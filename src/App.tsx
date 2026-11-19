@@ -137,6 +137,9 @@ const CeremonyPreview = lazy(() => import('./pages/CeremonyPreview').then((m) =>
 const HomeVolt2Preview = import.meta.env.DEV ? lazy(() => import('./pages/dev/HomeVolt2Preview')) : () => null;
 const NetworkPreview = import.meta.env.DEV ? lazy(() => import('./pages/dev/NetworkPreview')) : () => null;
 const EarningsPreview = import.meta.env.DEV ? lazy(() => import('./pages/dev/EarningsPreview')) : () => null;
+// MOMENTOS 3D — Fase 0 (docs/PARTIDA-3D-PLANO.md): prova do palco 3D no celular.
+const Lab3d = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3d')) : () => null;
+const Lab3dPartida = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dPartida')) : () => null;
 const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })));
 const TeamTraining = lazy(() => import('./pages/TeamTraining').then((m) => ({ default: m.TeamTraining })));
 const TeamValores = lazy(() => import('./pages/TeamValores').then((m) => ({ default: m.TeamValores })));
@@ -790,6 +793,22 @@ as a nice MVP. Let's Play Together! ⚽
           </Route>
           {import.meta.env.DEV && (
             <>
+              <Route
+                path="/dev/3d"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <Lab3d />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/3d-partida"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <Lab3dPartida />
+                  </Suspense>
+                }
+              />
               <Route
                 path="/dev/earnings"
                 element={

@@ -95,3 +95,7 @@ dex/.vite
 dex/dist
 .seed-plano.json
 scripts/fase0/.motor-antes/
+
+# Mixamo (Adobe) baixado pelo fundador — 30 MB de FBX. No git só o empacotado: public/partida3d/jogador.glb
+# (gerar: npm run empacotar:mixamo)
+public/partida3d/mixamo/

@@ -76,6 +76,12 @@ interface Props {
   onApito?: () => void;
   /** Fase 8: a Câmera do Craque já abre seguindo este jogador (a lenda do atleta). */
   seguirAoAbrir?: string;
+  /**
+   * MOMENTOS 3D (docs/PARTIDA-3D-PLANO.md, Fase 4): com isto, os lances que podem
+   * virar gol + estes extras (chaveDoMomento) cobrem o campo com o palco 3D. Ele
+   * desenha o MESMO quadro; tempo, replay e respostas continuam aqui.
+   */
+  momentos3d?: { extras: ReadonlySet<string> };
 }
 
 let montagens = 0;
@@ -131,6 +137,7 @@ export function PartidaVivaPalco(p: Props) {
   const velRef = useRef(velocidade);
   velRef.current = velocidade;
   const palcoRef = useRef<PalcoPixi | null>(null);
+  const m3dRef = useRef<import('@/partida3d/naPartida').Momentos3DNaPartida | null>(null);
   const [painel, setPainel] = useState<'tatica' | 'banco' | 'camera' | 'telaCheia' | null>(null);
   // TELA CHEIA (pedido do fundador 10/10: deitado, as barras do navegador achatavam o campo).
   const [telaCheia, setTelaCheia] = useState(semBarras);
@@ -190,6 +197,7 @@ export function PartidaVivaPalco(p: Props) {
   const [som, setSom] = useState(somLigado());
   const { w, h } = useViewport();
   const retrato = h > w;
+  useEffect(() => { m3dRef.current?.redimensionar(); }, [w, h]);
   // Margem do entalhe SÓ do lado da câmera (o iPhone reserva dos dois): o outro lado vira campo.
   const entalhe = useMemo(() => ladoDoEntalhe(), [w, h]); // eslint-disable-line react-hooks/exhaustive-deps
   const margemEsq = entalhe === 'dir' ? 'min(env(safe-area-inset-left, 0px), 8px)' : 'env(safe-area-inset-left, 0px)';
@@ -217,6 +225,16 @@ export function PartidaVivaPalco(p: Props) {
     if (!onde) return undefined;
     const palco = new PalcoPixi();
     palcoRef.current = palco;
+    // MOMENTOS 3D: o three.js só carrega com o 3D ligado (chunk à parte).
+    let m3d: import('@/partida3d/naPartida').Momentos3DNaPartida | null = null;
+    if (p.momentos3d && onde.parentElement) {
+      const extras = p.momentos3d.extras;
+      void import('@/partida3d/naPartida').then(({ Momentos3DNaPartida, coresDoConfronto }) => {
+        if (parado || !onde.parentElement) return;
+        m3d = new Momentos3DNaPartida(onde.parentElement, coresDoConfronto(p.camisaCasa), extras);
+        m3dRef.current = m3d;
+      }).catch((e) => console.warn('[partida viva] 3D não carregou — segue no 2D', e));
+    }
     // Prancheta: lida UMA vez quando o jogo para — o desenho e o painel mostram a mesma leitura.
     let lida: ReturnType<typeof lerPrancheta> | null = null;
     const lerAPrancheta = (pausadoAgora: boolean, q: { jogadores: Parameters<typeof lerPrancheta>[0]; dono: { id: string } | null }) => {
@@ -287,6 +305,7 @@ export function PartidaVivaPalco(p: Props) {
       };
       const umQuadro = (agora: number) => {
         const real = Math.min(0.25, Math.max(0, (agora - antes) / 1000));
+        let dtJogoAgora = 0, golEntrouAgora = false;
         antes = agora;
         // Fase 3 — o MUNDO PARALELO pedido no trilho: o jogo está pausado; tocam os quadros sem o comando.
         if (paraleloPedidoRef.current && !filme && !co.festa) {
@@ -331,14 +350,15 @@ export function PartidaVivaPalco(p: Props) {
           // só a prancheta (pausa pedida pelo manager) para o quadro.
           const ult0 = canal.ultimo();
           const fator = ult0?.pausado ? 0 : ult0?.decisao?.tipo === 'decisivo' ? 0.18 : 1;
-          acumulado += real * velRef.current * co.escalaDoTempo() * fator;
+          dtJogoAgora = real * velRef.current * co.escalaDoTempo() * fator;
+          acumulado += dtJogoAgora;
           if (!Number.isFinite(acumulado)) acumulado = 0; // NaN aqui parava o campo pra sempre
           let guarda = 0;
           while (acumulado >= DT && guarda++ < 4000) {
             entregarPendentes();
             co.passo();
             acumulado -= DT;
-            if (co.consumirCongelamento()) { congeladoAte = agora + CONGELA_MS; onde.style.filter = 'grayscale(1) contrast(1.15)'; acumulado = 0; break; }
+            if (co.consumirCongelamento()) { congeladoAte = agora + CONGELA_MS; onde.style.filter = 'grayscale(1) contrast(1.15)'; acumulado = 0; golEntrouAgora = true; break; }
           }
         }
         const replay = filme?.fase === 'replay' ? quadroDoReplay(filme.frames, fichas, filme.autorId, (agora - filme.ini) / REPLAY_MS)
@@ -370,8 +390,14 @@ export function PartidaVivaPalco(p: Props) {
           q = { ...q, camera: { ...cam } };
         } else cam = { ...q.camera };
         const ult = canal.ultimo();
+        // MOMENTOS 3D: no momento, o 3D desenha este mesmo quadro e o 2D descansa.
+        const no3d = m3d?.quadro({
+          q, real, dtJogo: dtJogoAgora, tJogo: co.t, ultimo: ult ?? null, golEntrou: golEntrouAgora,
+          filme: filme ? { fase: filme.fase, progresso: Math.min(1, (agora - filme.ini) / REPLAY_MS), lado: ult?.gol?.lado ?? 'home' } : null,
+          calmo: co.fila.length === 0 && !co.voo,
+        }) ?? false;
         const corr = ult?.decisao?.tipo === 'analista' ? ult.decisao.corredores : undefined;
-        palco.desenhar(
+        if (!no3d) palco.desenhar(
           q,
           filme?.fase === 'giz' ? { pontos: filme.pontos, progresso: Math.min(1, (agora - filme.ini) / (GIZ_MS * 0.7)) } : undefined,
           {
@@ -413,7 +439,7 @@ export function PartidaVivaPalco(p: Props) {
       raf = requestAnimationFrame(laco);
     });
     // Saiu do campo (fim de jogo, "Sair", troca de página): o som PARA junto.
-    return () => { parado = true; cancelAnimationFrame(raf); palco.destruir(); pararSom(); };
+    return () => { parado = true; cancelAnimationFrame(raf); palco.destruir(); m3d?.destruir(); m3dRef.current = null; pararSom(); };
     // fichas/seed fixos durante a partida (o palco remonta numa partida nova)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

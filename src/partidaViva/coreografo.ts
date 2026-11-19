@@ -47,6 +47,8 @@ export interface QuadroDoPalco {
   trilhaDoMatador: Ponto[];
   /** Fitas coladas no campo (DRIBLE, ROUBOU!, nomes na entrada…). */
   fitas: { x: number; z: number; texto: string; forte: boolean }[];
+  /** Gol em festa: quem marcou (o palco 3D faz o autor/time comemorar e o rival lamentar). */
+  festa?: { id: string; lado: 'home' | 'away' } | null;
 }
 
 /** Um quadro do filme do gol (pro replay). */
@@ -363,6 +365,7 @@ export class Coreografo {
       arcos: this.arcos.map((r) => ({ ...r, idade: this.t - r.em })),
       trilhaDoMatador: this.trilha,
       fitas: this.fitas.filter((f) => f.ate > this.t).map((f) => ({ x: f.de ? f.de.x : f.x, z: f.de ? f.de.z : f.z, texto: f.texto, forte: f.forte })),
+      festa: this.festa ? { id: this.festa.f.id, lado: this.festa.f.lado } : null,
     };
   }
 

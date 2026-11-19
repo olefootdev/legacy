@@ -81,6 +81,7 @@ import { gravarEntrega, salvarFilme, type FilmeDaPartida as Filme, type Trecho }
 import { enviarFilme } from '@/partidaViva/filmeServidor';
 import { fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
+import { escolherMomentos3D, momentos3dLigados } from '@/partida3d/momentos3d';
 
 // PARTIDA VIVA (beta): o palco em campo só carrega o PixiJS quando é aberto.
 const PartidaVivaPalco = lazy(() =>
@@ -432,6 +433,13 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
     return montarFichas('home', bench.slice(0, 11).map((v) => ({ id: v.id, nome: v.name, pos: v.pos, fadiga: v.fatigue, entidade: players[v.id], classe: classe(v.id) })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan?.seed, bench.length]);
+  // MOMENTOS 3D (Fase 4): os extras do plano (defesaça, trave, expulsão…); os lances
+  // que podem virar gol entram sempre. Só com o 3D ligado (env ou ?3d=1) e WebGL 2.
+  const momentos3d = useMemo(() => {
+    if (!plan || !momentos3dLigados()) return undefined;
+    return { extras: new Set(escolherMomentos3D(plan.events).extras) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan?.seed]);
 
   /**
    * UMA VERDADE SÓ: o banco que vai ao motor (até 12, os mais inteiros). O motor
@@ -999,6 +1007,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
               onApito={() => setApitoNoCampo(true)}
               banco={fichasDoBanco}
               gravar={gravar}
+              momentos3d={momentos3d}
             />
           </Suspense>
         )}

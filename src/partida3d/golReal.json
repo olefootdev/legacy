@@ -1,0 +1,219 @@
+{
+ "seed": "teste-16",
+ "casa": [
+  {
+   "id": "home-0",
+   "nome": "HOME 0",
+   "pos": "GOL"
+  },
+  {
+   "id": "home-1",
+   "nome": "HOME 1",
+   "pos": "ZAG"
+  },
+  {
+   "id": "home-2",
+   "nome": "HOME 2",
+   "pos": "ZAG"
+  },
+  {
+   "id": "home-3",
+   "nome": "HOME 3",
+   "pos": "LE"
+  },
+  {
+   "id": "home-4",
+   "nome": "HOME 4",
+   "pos": "LD"
+  },
+  {
+   "id": "home-5",
+   "nome": "HOME 5",
+   "pos": "VOL"
+  },
+  {
+   "id": "home-6",
+   "nome": "HOME 6",
+   "pos": "MC"
+  },
+  {
+   "id": "home-7",
+   "nome": "HOME 7",
+   "pos": "MC"
+  },
+  {
+   "id": "home-8",
+   "nome": "HOME 8",
+   "pos": "PE"
+  },
+  {
+   "id": "home-9",
+   "nome": "HOME 9",
+   "pos": "ATA"
+  },
+  {
+   "id": "home-10",
+   "nome": "HOME 10",
+   "pos": "PD"
+  }
+ ],
+ "fora": [
+  {
+   "id": "away-0",
+   "nome": "AWAY 0",
+   "pos": "GOL"
+  },
+  {
+   "id": "away-1",
+   "nome": "AWAY 1",
+   "pos": "ZAG"
+  },
+  {
+   "id": "away-2",
+   "nome": "AWAY 2",
+   "pos": "ZAG"
+  },
+  {
+   "id": "away-3",
+   "nome": "AWAY 3",
+   "pos": "LE"
+  },
+  {
+   "id": "away-4",
+   "nome": "AWAY 4",
+   "pos": "LD"
+  },
+  {
+   "id": "away-5",
+   "nome": "AWAY 5",
+   "pos": "VOL"
+  },
+  {
+   "id": "away-6",
+   "nome": "AWAY 6",
+   "pos": "MC"
+  },
+  {
+   "id": "away-7",
+   "nome": "AWAY 7",
+   "pos": "MC"
+  },
+  {
+   "id": "away-8",
+   "nome": "AWAY 8",
+   "pos": "PE"
+  },
+  {
+   "id": "away-9",
+   "nome": "AWAY 9",
+   "pos": "ATA"
+  },
+  {
+   "id": "away-10",
+   "nome": "AWAY 10",
+   "pos": "PD"
+  }
+ ],
+ "lance": {
+  "minute": 31,
+  "kind": "goal_home",
+  "actor_id": "home-10",
+  "actor_name": "HOME 10",
+  "actor_side": "home",
+  "xg": 0.144,
+  "weight_tier": "big",
+  "zone": "att",
+  "channel": "criacao",
+  "reason": "criação de jogo sob controle adversário",
+  "text": "GOL! HOME 10 empurrou pra rede, sem dó.",
+  "decisivo": {
+   "intent": "attack",
+   "contexto": "dois_marcadores",
+   "melhor": "tocar",
+   "rival": "zagueiro",
+   "duelo": {
+    "nosso": {
+     "id": "home-10",
+     "nome": "HOME 10"
+    },
+    "deles": {
+     "id": "away-4",
+     "nome": "AWAY 4"
+    },
+    "por_opcao": {
+     "chutar": [
+      84,
+      72
+     ],
+     "driblar": [
+      54,
+      72
+     ],
+     "tocar": [
+      47,
+      72
+     ]
+    }
+   },
+   "opcoes": {
+    "chutar": false,
+    "driblar": false,
+    "tocar": true
+   }
+  },
+  "assist_id": "home-8",
+  "cadeia": {
+   "inicio": {
+    "x": 20.0,
+    "z": 58.4
+   },
+   "acoes": [
+    {
+     "t": "passe",
+     "de": "home-3",
+     "para": "home-4",
+     "x": 24.0,
+     "z": 58.4
+    },
+    {
+     "t": "passe",
+     "de": "home-4",
+     "para": "home-3",
+     "x": 19.6,
+     "z": 15.0
+    },
+    {
+     "t": "conducao",
+     "de": "home-3",
+     "para": null,
+     "x": 53.7,
+     "z": 14.0
+    },
+    {
+     "t": "passe",
+     "de": "home-3",
+     "para": "home-8",
+     "x": 84.6,
+     "z": 9.4
+    },
+    {
+     "t": "passe",
+     "de": "home-8",
+     "para": "home-10",
+     "x": 87.4,
+     "z": 33.9
+    },
+    {
+     "t": "chute",
+     "de": "home-10",
+     "para": null,
+     "x": 104.5,
+     "z": 34.0,
+     "skill": "de_primeira",
+     "skill_nota": 84
+    }
+   ],
+   "finalizacao": "chute"
+  }
+ }
+}
