@@ -14,6 +14,7 @@ import { Atletas3D, type CoresDoTime } from './atletas3d';
 import { Mixamo3D } from './mixamo3d';
 import { Estadio3D } from './estadio3d';
 import { Diretor3D, type ModoCamera } from './diretor3d';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export type { ModoCamera };
 
@@ -22,6 +23,8 @@ const L = 68;
 /** Metros do campo → mundo 3D (centro do campo na origem, y pra cima). */
 const mx = (x: number) => x - C / 2;
 const mz = (z: number) => z - L / 2;
+/** Meia largura (m) da caixa de sombra do refletor — cobre o lance, não o campo. */
+const SOMBRA_R = 16;
 
 export type { CoresDoTime };
 
@@ -35,6 +38,8 @@ export class Palco3D {
   readonly estadio: Estadio3D;
   /** Corpos com movimento captado pros mais perto da bola (null = desligado). */
   readonly mixamo: Mixamo3D | null;
+  /** Os corpos de atleta já carregaram e aqueceram (ou não vão carregar: aí vale o corpo leve). Antes disso o lance fica no 2D. */
+  prontoPraCena = false;
   private bola: THREE.Mesh;
   private sombraBola: THREE.Mesh;
   /** O diretor de TV: plano de câmera, replay, câmera lenta, congelamento (diretor3d.ts). */
@@ -56,19 +61,43 @@ export class Palco3D {
 
     this.scene.background = new THREE.Color(0x0a0d14);
     this.scene.fog = new THREE.Fog(0x0a0d14, 160, 420);
-    this.scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x3a4a30, 1.25));
-    const sol = new THREE.DirectionalLight(0xfff4e0, 1.6);
-    sol.position.set(-40, 90, -30);
-    this.scene.add(sol);
+    this.montarLuz();
 
     this.montarCampo();
     this.montarGols();
     this.estadio = new Estadio3D(this.scene, { cores });
     this.atletas = new Atletas3D(this.scene, cores);
-    this.mixamo = animados > 0 ? new Mixamo3D(this.scene, cores, animados) : null;
-    this.mixamo?.carregar().catch((e) => console.warn('[palco3d] mixamo não carregou — segue com o corpo leve', e));
+    this.mixamo = animados > 0 ? new Mixamo3D(this.scene, cores, animados, !(import.meta.env.DEV && window.location.search.includes('xbot=1'))) : null;
+    this.mixamo?.carregar()
+      .then(async () => {
+        // Compila os shaders do uniforme e desenha cada corpo uma vez (camada ainda escondida),
+        // um por quadro — não na entrada do primeiro lance, e sem travar a partida 2D.
+        const t0 = performance.now();
+        const dev = (o: string) => { if (import.meta.env.DEV) console.info(`[palco3d] aquecimento: ${o} em ${Math.round(performance.now() - t0)} ms`); };
+        const { corpos, esconder } = this.mixamo!.preaquecer();
+        dev('vestidos');
+        try {
+          await this.renderer.compileAsync(this.scene, this.camera);
+          dev('shaders compilados');
+          for (const c of corpos) c.visible = false;
+          for (const c of corpos) {
+            c.visible = true;
+            const tr = performance.now();
+            this.renderer.render(this.scene, this.camera);
+            if (import.meta.env.DEV) console.info(`[palco3d] aquecimento: 1º desenho de um corpo ${Math.round(performance.now() - tr)} ms`);
+            c.visible = false;
+            // Um corpo a cada ~¼ s: o custo do primeiro desenho fica espalhado, não num tranco só.
+            await new Promise((r) => setTimeout(r, 250));
+          }
+        } finally { esconder(); }
+        this.prontoPraCena = true;
+        if (import.meta.env.DEV) console.info('[palco3d] corpos prontos e aquecidos em', Math.round(performance.now()), 'ms', this.mixamo!.portes.join(','));
+      })
+      .catch((e) => { this.prontoPraCena = true; console.warn('[palco3d] mixamo não carregou — segue com o corpo leve', e); });
+    if (!this.mixamo) this.prontoPraCena = true;
 
     this.bola = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+    this.bola.castShadow = true;
     this.scene.add(this.bola);
     this.sombraBola = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), this.matSombra);
     this.sombraBola.rotation.x = -Math.PI / 2;
@@ -77,6 +106,69 @@ export class Palco3D {
 
     this.redimensionar();
     if (import.meta.env.DEV) (window as unknown as { __palco3d?: unknown }).__palco3d = { THREE, scene: this.scene, camera: this.camera, palco: this };
+  }
+
+  /**
+   * LUZ DE ESTÁDIO (noite). Quatro torres de refletor nos cantos:
+   *  - o refletor principal (canto de cima à esquerda) faz SOMBRA DE VERDADE — só dos corpos
+   *    animados e da bola, numa caixa de 2·SOMBRA_R m que segue a câmera (mapa pequeno = barato);
+   *  - o canto oposto entra fraco e frio, contornando o jogador (o "recorte" da TV à noite);
+   *  - céu/gramado baixos e um ambiente de reflexo suave (pele e tecido deixam de parecer plástico);
+   *  - as outras 3 torres viram as sombras em X no gramado (atletas3d.ts), sem custo de luz.
+   * Sem SSAO: no celular custa mais que o lance inteiro. A "oclusão" é a sombra de contato no pé.
+   */
+  private refletor!: THREE.DirectionalLight;
+  /** De onde vem o refletor principal (unitário, apontando pra luz). */
+  private dirRefletor = new THREE.Vector3(-0.42, 1, -0.3).normalize();
+  private texelSombra = 1;
+
+  private montarLuz(): void {
+    const r = this.renderer;
+    // DEV: ?semsombra=1 desliga a sombra real (comparar quadros com e sem).
+    const comSombra = !(import.meta.env.DEV && window.location.search.includes('semsombra=1'));
+    r.shadowMap.enabled = comSombra;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    const celular = Math.min(window.innerWidth, window.innerHeight) < 600 || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    const tam = celular ? 1024 : 2048;
+
+    const ref = new THREE.DirectionalLight(0xfff1dc, 1.95);
+    ref.castShadow = comSombra;
+    ref.shadow.mapSize.set(tam, tam);
+    const sc = ref.shadow.camera;
+    sc.left = -SOMBRA_R; sc.right = SOMBRA_R; sc.top = SOMBRA_R; sc.bottom = -SOMBRA_R;
+    sc.near = 5; sc.far = 160;
+    ref.shadow.bias = -0.0005;
+    ref.shadow.normalBias = 0.025;
+    this.texelSombra = (2 * SOMBRA_R) / tam;
+    // A sombra é redesenhada a cada 2 quadros (os corpos animados entram duas vezes no
+    // desenho quando ela atualiza): a 30 Hz não se nota, e o custo cai pela metade.
+    ref.shadow.autoUpdate = false;
+    ref.shadow.needsUpdate = true;
+    this.scene.add(ref, ref.target);
+    this.refletor = ref;
+
+    // Canto oposto: contorno frio, sem sombra.
+    const contra = new THREE.DirectionalLight(0xc9d8ff, 0.75);
+    contra.position.set(45, 70, 32);
+    this.scene.add(contra);
+    // Céu de noite / gramado: só o preenchimento (era 1,25 — lavava o volume do corpo).
+    this.scene.add(new THREE.HemisphereLight(0xb9ccf0, 0x2c3a24, 0.55));
+    // Reflexo suave (ambiente neutro pré-filtrado uma vez).
+    const pm = new THREE.PMREMGenerator(r);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.32;
+    pm.dispose();
+  }
+
+  /** A caixa da sombra segue o ponto que a câmera olha, presa à grade do mapa (sem tremer). */
+  private quadroDaSombra = 0;
+  private seguirSombra(alvo: THREE.Vector3): void {
+    if ((this.quadroDaSombra++ & 1) === 1) return;
+    this.refletor.shadow.needsUpdate = true;
+    const t = this.texelSombra;
+    const cx = Math.round(alvo.x / t) * t, cz = Math.round(alvo.z / t) * t;
+    this.refletor.target.position.set(cx, 0, cz);
+    this.refletor.position.set(cx + this.dirRefletor.x * 80, this.dirRefletor.y * 80, cz + this.dirRefletor.z * 80);
   }
 
   /** Grama listrada + linhas do campo numa textura só (1 draw call). */
@@ -116,6 +208,7 @@ export class Palco3D {
     tex.anisotropy = 8;
     const campo = new THREE.Mesh(new THREE.PlaneGeometry(C + 10, L + 10), new THREE.MeshLambertMaterial({ map: tex }));
     campo.rotation.x = -Math.PI / 2;
+    campo.receiveShadow = true;
     this.scene.add(campo);
     // Entorno (pista escura até a arquibancada).
     const pista = new THREE.Mesh(new THREE.PlaneGeometry(C + 60, L + 60), new THREE.MeshLambertMaterial({ color: 0x1d2a1c }));
@@ -153,7 +246,7 @@ export class Palco3D {
     // Na partida o 2D manda no tempo: a animação anda no passo do jogo (câmera lenta, congelado).
     const dtImg = dtImagem ?? dt * this.diretor.escalaDaImagem();
     this.estadio.atualizar(dt, vivo.festa?.lado ?? null);
-    this.mixamo?.atualizar(q, dtImg);
+    this.mixamo?.atualizar(q, dtImg, this.diretor.emFoco);
     this.atletas.atualizar(q, dtImg, this.mixamo?.animados);
     this.bola.position.set(mx(q.bola.x), 0.22 + q.bola.h, mz(q.bola.z));
     this.bola.rotation.x += dtImg * 6;
@@ -163,6 +256,7 @@ export class Palco3D {
     this.camera.fov = p.fov;
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(p.olhar);
+    this.seguirSombra(p.olhar);
     this.renderer.render(this.scene, this.camera);
     this.medir();
   }
@@ -186,6 +280,13 @@ export class Palco3D {
 
   definirPixelRatio(pr: number): void {
     this.renderer.setPixelRatio(pr);
+    this.redimensionar();
+  }
+
+  /** O palco muda de lugar na página (foi montado antes do campo abrir, fora da tela, pra carregar adiantado). */
+  mudarDeCasa(host: HTMLElement): void {
+    this.host = host;
+    host.appendChild(this.renderer.domElement);
     this.redimensionar();
   }
 

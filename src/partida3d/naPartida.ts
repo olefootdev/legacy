@@ -24,7 +24,11 @@ export function coresDoConfronto(camisa?: { primaria: string; calcao: string }):
   return { home, away: dist(home.camisa, azul.camisa) < 140 ? vermelho : azul };
 }
 
-export interface EstadoDoFilme2D { fase: 'espera' | 'replay' | 'giz' | 'semCadeia' | 'paralelo'; progresso: number; lado: 'home' | 'away' }
+export interface EstadoDoFilme2D {
+  fase: 'espera' | 'replay' | 'giz' | 'semCadeia' | 'paralelo'; progresso: number; lado: 'home' | 'away';
+  /** Onde a bola está (z, 0–68) quando o replay troca a beira do campo pela câmera de trás do gol. */
+  zDaBeira?: number;
+}
 
 export interface QuadroDoMomento {
   q: QuadroDoPalco;
@@ -41,6 +45,40 @@ export interface QuadroDoMomento {
   calmo: boolean;
 }
 
+/**
+ * O PALCO ADIANTADO (24/11): montar os atletas custa ~19 s de trava (ler 2 arquivos, redirecionar 30 clipes, compilar
+ * os shaders, o primeiro desenho). Feito com o campo aberto, isso travava os primeiros minutos da partida. Agora o
+ * palco nasce na tela de entrada (procurando adversário, plano, entrada dos times), num berço fora da tela, e o apito
+ * espera por ele (`palco3dPronto`). Quando o campo abre, `Momentos3DNaPartida` só muda o palco de lugar.
+ */
+let adiantado: { palco: Palco3D; chave: string; berco: HTMLDivElement } | null = null;
+/** O palco desta partida (adiantado ou não), pra tela de entrada saber se o apito pode sair. */
+let daPartida: Palco3D | null = null;
+
+export function prepararPalco3d(cores: { home: CoresDoTime; away: CoresDoTime }): void {
+  if (adiantado || daPartida) return;
+  const berco = document.createElement('div');
+  Object.assign(berco.style, { position: 'fixed', left: '-10000px', top: '0', width: '960px', height: '540px', visibility: 'hidden', pointerEvents: 'none' });
+  document.body.appendChild(berco);
+  const palco = new Palco3D(berco, cores, 10);
+  adiantado = { palco, chave: JSON.stringify(cores), berco };
+  daPartida = palco;
+}
+
+/** Os atletas já carregaram e aqueceram? (Sem palco em preparo: sim — não há o que esperar.) */
+export function palco3dPronto(): boolean {
+  return !daPartida || daPartida.prontoPraCena;
+}
+
+/** Saiu da tela da partida sem o campo ter pego o palco adiantado: desmonta. */
+export function descartarPalco3d(): void {
+  if (!adiantado) return;
+  if (daPartida === adiantado.palco) daPartida = null;
+  adiantado.palco.destruir();
+  adiantado.berco.remove();
+  adiantado = null;
+}
+
 export class Momentos3DNaPartida {
   private palco: Palco3D;
   private camada: HTMLDivElement;
@@ -55,13 +93,36 @@ export class Momentos3DNaPartida {
     this.camada = document.createElement('div');
     Object.assign(this.camada.style, { position: 'absolute', inset: '0', opacity: '0', transition: 'opacity 380ms ease', pointerEvents: 'none', zIndex: '1', visibility: 'hidden' });
     host.appendChild(this.camada);
-    this.palco = new Palco3D(this.camada, cores, 10);
+    if (adiantado && adiantado.chave === JSON.stringify(cores)) {
+      // O palco já vinha carregando desde a tela de entrada: só muda de lugar.
+      this.palco = adiantado.palco;
+      this.palco.mudarDeCasa(this.camada);
+      adiantado.berco.remove();
+      adiantado = null;
+    } else {
+      descartarPalco3d();
+      this.palco = new Palco3D(this.camada, cores, 10);
+    }
+    daPartida = this.palco;
     this.palco.diretor.externo = true;
   }
 
   get emCena(): boolean { return this.ativo; }
 
+  /**
+   * O 3D só entra com os atletas prontos: entrar antes mostrava o lance com o corpo leve (boneco de blocos).
+   * A decisão do manager espera (entra no 3D assim que carregar); gol e lance já em andamento ficam no 2D.
+   */
   private quer3d(f: QuadroDoMomento): boolean {
+    const quer = this.pede3d(f);
+    if (!quer || this.ativo || this.palco.prontoPraCena) return quer;
+    const u = f.ultimo;
+    if (u?.gol) this.encerrados.add(u.gol.chave);
+    if (u?.lance && !u.decisao) this.encerrados.add(chaveDoMomento(u.lance));
+    return false;
+  }
+
+  private pede3d(f: QuadroDoMomento): boolean {
     const u = f.ultimo;
     if (f.filme?.fase === 'giz' || f.filme?.fase === 'paralelo') return false;
     if (f.filme) return true;
@@ -71,10 +132,10 @@ export class Momentos3DNaPartida {
     return false;
   }
 
-  private entrar(): void {
+  private entrar(comGol: boolean): void {
     this.ativo = true;
     this.calmoHa = 0;
-    this.palco.diretor.reiniciar();
+    this.palco.diretor.reiniciar(comGol);
     this.palco.redimensionar();
     this.camada.style.visibility = 'visible';
     this.camada.style.opacity = '1';
@@ -95,7 +156,7 @@ export class Momentos3DNaPartida {
   /** Um quadro do laço do 2D. Devolve true se o 3D desenhou (o 2D pode pular o desenho). */
   quadro(f: QuadroDoMomento): boolean {
     const quer = this.quer3d(f);
-    if (quer && !this.ativo) this.entrar();
+    if (quer && !this.ativo) this.entrar(!!f.ultimo?.gol);
     if (!this.ativo) return false;
     const d = this.palco.diretor;
 
@@ -104,8 +165,8 @@ export class Momentos3DNaPartida {
     if (dec?.tipo === 'decisivo' && dec.duelo && this.decisaoVista !== dec.chave) { this.decisaoVista = dec.chave; d.congelar(dec.duelo.nosso.id); }
     if (d.emDecisao() && dec?.tipo !== 'decisivo') d.soltar();
 
-    if (f.golEntrou) { this.golAberto = true; d.golEntrou(f.q); }
-    d.replayExterno = f.filme?.fase === 'replay' ? { progresso: f.filme.progresso, lado: f.filme.lado } : null;
+    if (f.golEntrou) { this.golAberto = true; d.golEntrou(f.q, f.ultimo?.gol?.actorId); }
+    d.replayExterno = f.filme?.fase === 'replay' ? { progresso: f.filme.progresso, lado: f.filme.lado, zDaBeira: f.filme.zDaBeira } : null;
 
     this.palco.desenhar(f.q, f.real, f.tJogo, f.dtJogo);
 
@@ -119,6 +180,7 @@ export class Momentos3DNaPartida {
   redimensionar(): void { this.palco.redimensionar(); }
 
   destruir(): void {
+    if (daPartida === this.palco) daPartida = null;
     this.palco.destruir();
     this.camada.remove();
   }

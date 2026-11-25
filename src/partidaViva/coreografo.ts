@@ -20,6 +20,7 @@ import { C, DT, L, esquema, lim, moverCorpo, semente, type Corpo, type Voo } fro
 import { L as T } from '@/i18n/L';
 import { ajustarPorEstilo, ajustarPorGrito, alvoNaForma, CLASSES_QUE_PRESSIONAM, formaDe, intencaoDoTime, profundidade, type Forma } from './forma';
 import { encenarGol, encenarLance, entrarEmCampo } from './encenacao';
+import { alvoDoPapel, distribuirPapeis, type Cena, type Papel } from './semBola';
 import { aplicarPosse, decidirToque, xDaZona, type PosseDoPlano } from './jogoAmbiente';
 import { tocarJogada } from './jogadaReal';
 import { soltarBolaParada } from './bolaParada';
@@ -120,6 +121,8 @@ export class Coreografo {
   /** Quando chegou a última jogada e quanto dura um minuto na tela (orçamento da compressão). */
   jogadaChegouEm = -1;
   minutoNaTela = -1;
+  /** O fator de ritmo da jogada em curso (ritmo.ts): o minuto dela dura base × fator. */
+  fatorDaJogada = 1;
   jogadaAte = -1;
   /** Bola parada: quem está posicionado (escanteio, barreira, pênalti) — o fim da jogada solta. */
   posicionados = new Set<Corpo>();
@@ -135,6 +138,16 @@ export class Coreografo {
   private possePrev: 'home' | 'away' = 'home';
   private transicaoAte = -1;
   private pressionando = new Set<Corpo>();
+  /** O jogo sem a bola (semBola.ts): o papel de quem está perto da jogada, redistribuído a cada meio segundo. */
+  private papeis = new Map<Corpo, Papel>();
+  private papeisEm = -1;
+  /** Decisão com espaço: o que o motor viu em quem vai receber (1 solto, −1 marcado) e até quando vale. */
+  private readonly colados = new Map<Corpo, Corpo>();
+  readonly espacoDoPlano = new Map<Corpo, { e: 1 | -1; ate: number }>();
+  private papeisDe: Corpo | null = null;
+  /** O último a ter a bola: enquanto ela voa, os papéis continuam valendo em relação a ele. */
+  private referencia: Corpo | null = null;
+  private alturaDaLinha: Record<'home' | 'away', number> = { home: 25, away: C - 25 };
   proxToque = 2;
   /** Quem deu o último passe (o jogo ambiente não devolve pra ele — sem pingue-pongue). */
   ultimoPassador: Corpo | null = null;
@@ -388,6 +401,7 @@ export class Coreografo {
     }
     // Pressão no portador: o mais perto sai (se a forma pede, ou se é de classe que pressiona).
     this.pressionando.clear();
+    this.lerSemBola();
     if (this.envolvidos || this.festa || !this.dono) return;
     const defende = this.posse === 'home' ? 'away' : 'home';
     const perto = this.corpos
@@ -402,6 +416,67 @@ export class Coreografo {
     });
   }
 
+  /** O jogo sem a bola: quem tem papel (apoio, profundidade, marcação, cobertura, linha) e a altura da linha de trás. */
+  private lerSemBola(): void {
+    if (this.dono) this.referencia = this.dono;
+    const ref = this.referencia;
+    // Sem jogo corrido (festa, bola parada montada, entrada em campo, reinício) ninguém tem papel.
+    if (!ref || this.festa || this.posicionados.size || this.t < this.entradaAte || this.t < this.reinicioAte || !this.corpos.includes(ref)) {
+      this.papeis.clear(); this.papeisDe = null;
+      return;
+    }
+    for (const lado of ['home', 'away'] as const) {
+      const tras = this.corpos.filter((c) => c.f.lado === lado && ['zag1', 'zag2', 'le', 'ld'].includes(c.f.slot));
+      if (tras.length) this.alturaDaLinha[lado] = tras.reduce((s, c) => s + this.naForma(c).x, 0) / tras.length;
+    }
+    if (ref !== this.papeisDe || this.t - this.papeisEm >= 0.5) {
+      this.papeisDe = ref; this.papeisEm = this.t;
+      this.papeis = distribuirPapeis(this.cenaSemBola());
+      this.colados.clear();
+      for (const [c, p] of this.papeis) if (p.colada && p.de) this.colados.set(p.de, c);
+    }
+    // A linha acompanha o companheiro de trás que está marcando mais fundo (até 7 m além da forma):
+    // quem sobra não fica pra trás dando condição, nem na frente abrindo um buraco.
+    for (const lado of ['home', 'away'] as const) {
+      const marcando = this.corpos.filter((c) => c.f.lado === lado && ['zag1', 'zag2', 'le', 'ld'].includes(c.f.slot) && this.papeis.get(c)?.tipo === 'marca');
+      if (!marcando.length) continue;
+      const linha = this.alturaDaLinha[lado];
+      const fundo = lado === 'home' ? Math.min(...marcando.map((c) => c.x)) : Math.max(...marcando.map((c) => c.x));
+      this.alturaDaLinha[lado] = lado === 'home' ? Math.max(Math.min(linha, fundo), linha - 7) : Math.min(Math.max(linha, fundo), linha + 7);
+    }
+  }
+
+  private cenaSemBola(): Cena {
+    return { corpos: this.corpos, dono: this.referencia, bola: this.bola, t: this.t, ocupados: this.pressionando, doPlano: this.espacoVivo(), colados: this.colados };
+  }
+
+  /** O motor viu espaço (1) ou marcação em cima (−1) em quem vai receber: vale de um pouco antes do passe até a bola chegar. */
+  marcarEspaco(quem: Corpo, e: 1 | -1, ate: number): void {
+    this.espacoDoPlano.set(quem, { e, ate });
+    this.papeisEm = -1; // redistribui os papéis já
+  }
+
+  private espacoVivo(): Map<Corpo, 1 | -1> {
+    const vivo = new Map<Corpo, 1 | -1>();
+    for (const [c, v] of this.espacoDoPlano) {
+      if (v.ate < this.t) this.espacoDoPlano.delete(c);
+      else vivo.set(c, v.e);
+    }
+    return vivo;
+  }
+
+  /** Ninguém da defesa encosta em quem o motor viu SOLTO: o alvo que cairia a menos de 6 m dele abre. */
+  private abrirBrecha(c: Corpo, p: Ponto): Ponto {
+    if (!this.espacoDoPlano.size) return p;
+    let { x, z } = p;
+    for (const [at, v] of this.espacoDoPlano) {
+      if (v.e !== 1 || v.ate < this.t || at.f.lado === c.f.lado) continue;
+      const k = Math.hypot(x - at.x, z - at.z);
+      if (k < 6 && k > 0.01) { x += ((x - at.x) / k) * (6 - k); z += ((z - at.z) / k) * (6 - k); }
+    }
+    return { x: lim(x, 2, C - 2), z: lim(z, 2, L - 2) };
+  }
+
   private alvoDaForma(c: Corpo): Ponto {
     if (c.alvo) return c.alvo;
     const dir = c.f.lado === 'home' ? 1 : -1;
@@ -411,6 +486,14 @@ export class Coreografo {
     }
     // Quem pressiona fecha a linha entre o portador e o próprio gol.
     if (this.pressionando.has(c)) return { x: this.bola.x - dir * 1.6, z: this.bola.z + (c.z > this.bola.z ? 1 : -1) };
+    const papel = this.papeis.get(c);
+    // Quem está num lance encenado segue a encenação; os outros jogam sem a bola.
+    if (papel && !(this.envolvidos?.has(c))) return this.abrirBrecha(c, alvoDoPapel(this.cenaSemBola(), c, papel, this.naForma(c), this.alturaDaLinha[c.f.lado]));
+    return this.abrirBrecha(c, this.naForma(c));
+  }
+
+  /** Onde a forma do time (bloco, classe, ordem do manager) põe este jogador. */
+  private naForma(c: Corpo): Ponto {
     return alvoNaForma({
       lado: c.f.lado,
       ancoraProf: profundidade(c.f.lado, c.ancora.x),

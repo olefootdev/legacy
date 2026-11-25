@@ -136,6 +136,8 @@ export interface AcaoDeLance {
   skill?: string;
   /** A nota do atributo que justifica a skill. */
   skill_nota?: number;
+  /** Decisão com espaço (25/11): o que o motor viu em quem recebe o passe — 1 = solto (faixa aberta), −1 = marcado em cima. */
+  e?: 1 | -1;
 }
 
 export interface CadeiaDeLance {

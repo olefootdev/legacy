@@ -99,3 +99,11 @@ scripts/fase0/.motor-antes/
 # Mixamo (Adobe) baixado pelo fundador — 30 MB de FBX. No git só o empacotado: public/partida3d/jogador.glb
 # (gerar: npm run empacotar:mixamo)
 public/partida3d/mixamo/
+
+# Arte comprada de terceiros (arquivos-fonte do vendedor): fica na máquina, fora do git e do site.
+# No jogo só entra o convertido (scripts/atleta3d/converter_comprado.py → public/partida3d/comprado/).
+arte-comprada/
+
+# Corpo 3D convertido da arte comprada: o repositório é público, então fica fora do git.
+# Vai pro site pelo deploy (o build local copia de public/). Gerar: scripts/atleta3d/converter_comprado.py
+public/partida3d/comprado/

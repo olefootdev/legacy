@@ -56,6 +56,15 @@ import { destinoAposEntrar } from '@/supabase/expansaoConvite';
  * de banco), limpa o save local e redireciona para /login.
  * Não age em rotas públicas (/login, /cadastro) para evitar loops.
  */
+// DEV: `?semsessao=1&elenco=teste` — elenco inventado no save local, pra ver a partida completa sem login.
+if (import.meta.env.DEV) {
+  try {
+    if (new URLSearchParams(window.location.search).get('elenco') === 'teste') {
+      void import('@/dev/elencoDeTeste').then((m) => m.semearElencoDeTeste());
+    }
+  } catch { /* sem window/storage: ignora */ }
+}
+
 function SessionGuard() {
   useEffect(() => {
     // DEV: `?semsessao=1` desliga o guard nesta aba — pra olhar telas internas
@@ -140,6 +149,9 @@ const EarningsPreview = import.meta.env.DEV ? lazy(() => import('./pages/dev/Ear
 // MOMENTOS 3D — Fase 0 (docs/PARTIDA-3D-PLANO.md): prova do palco 3D no celular.
 const Lab3d = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3d')) : () => null;
 const Lab3dPartida = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dPartida')) : () => null;
+const Lab3dAtleta = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dAtleta')) : () => null;
+// Player Lab: fábrica de atletas 3D (ferramenta interna — painel admin; no dev abre direto em /dev/player-lab).
+const PlayerLab = lazy(() => import('./player-lab/PlayerLab'));
 const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })));
 const TeamTraining = lazy(() => import('./pages/TeamTraining').then((m) => ({ default: m.TeamTraining })));
 const TeamValores = lazy(() => import('./pages/TeamValores').then((m) => ({ default: m.TeamValores })));
@@ -506,6 +518,14 @@ as a nice MVP. Let's Play Together! ⚽
           />
           <Route element={<RequireAdmin />}>
             <Route
+              path="/admin/player-lab"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <PlayerLab />
+                </Suspense>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <Suspense fallback={<RouteFallback />}>
@@ -806,6 +826,22 @@ as a nice MVP. Let's Play Together! ⚽
                 element={
                   <Suspense fallback={<RouteFallback />}>
                     <Lab3dPartida />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/player-lab"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <PlayerLab />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/atleta"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <Lab3dAtleta />
                   </Suspense>
                 }
               />

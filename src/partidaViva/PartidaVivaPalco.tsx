@@ -393,7 +393,10 @@ export function PartidaVivaPalco(p: Props) {
         // MOMENTOS 3D: no momento, o 3D desenha este mesmo quadro e o 2D descansa.
         const no3d = m3d?.quadro({
           q, real, dtJogo: dtJogoAgora, tJogo: co.t, ultimo: ult ?? null, golEntrou: golEntrouAgora,
-          filme: filme ? { fase: filme.fase, progresso: Math.min(1, (agora - filme.ini) / REPLAY_MS), lado: ult?.gol?.lado ?? 'home' } : null,
+          filme: filme ? {
+            fase: filme.fase, progresso: Math.min(1, (agora - filme.ini) / REPLAY_MS), lado: ult?.gol?.lado ?? 'home',
+            zDaBeira: m3d && filme.fase === 'replay' ? quadroDoReplay(filme.frames, fichas, filme.autorId, 0.5)?.bola.z : undefined,
+          } : null,
           calmo: co.fila.length === 0 && !co.voo,
         }) ?? false;
         const corr = ult?.decisao?.tipo === 'analista' ? ult.decisao.corredores : undefined;

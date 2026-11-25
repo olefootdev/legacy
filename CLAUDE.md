@@ -30,7 +30,12 @@ npm run test:arena          # Fase 4: assumir o lance (Python + conta + filme da
 npm run test:plano-salvo    # Fase 4: o adversário ausente joga pelo plano salvo (1.000 partidas)
 npm run estudo:gol-com-comando  # critério do plano: % dos gols com comando ativo (meta 35–50%)
 npm run estudo:tempo-de-tela    # critério do plano: tempo de tela da partida no modo Lances (meta ≤ 4 min)
+npm run estudo:jogo-2d          # o que o campo 2D mostra entre os lances: bolas tocadas, tamanho do passe, tabelas (RITMO=fixo = relógio antigo)
+npm run estudo:sem-bola         # o jogo sem a bola: opções de passe, marcação, cobertura, linha (semBola.ts)
+npm run test:camera-3d          # câmera do gol no 3D: bola no quadro no chute, na comemoração e no replay (40 partidas)
 npm run test:voz                # comando de voz (protótipo): a frase vira o comando certo
+npm run test:player-lab         # Player Lab: DNA, migração, semente, fábrica de 50 atletas sem clones, ZIP (docs/PLAYER-LAB.md)
+python3 server/smartfield/estudo_espaco.py --n 400   # decisão com espaço: o passe procura a célula mais livre (sem ver × vendo)
 npm run estudo:comandos     # nenhum comando vira atalho (rodar com 1.000; 300 é ruído de ±4 pp)
 npm run test:custodia       # custódia exata (placar/gols/finalizações = planos + escolhas)
 npm run estudo:fase0        # equilíbrio antes × depois (1.000 partidas; N=200 pra rápido)

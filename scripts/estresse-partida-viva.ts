@@ -17,6 +17,7 @@ import { Coreografo, DT } from '../src/partidaViva/coreografo';
 import { montarFichas } from '../src/partidaViva/escalacao';
 import { cronogramaDaCadeia, msParaMostrar } from '../src/partidaViva/cronograma';
 import { entregarQuadro } from '../src/partidaViva/gravacao';
+import { fatorDoMinuto } from '../src/partidaViva/ritmo';
 import { comprimirEventos } from '../src/partidaViva/compressao';
 import type { QuadroAoVivo } from '../src/partidaViva/tipos';
 import type { MatchPlan } from '../src/match/quickPlanTypes';
@@ -47,7 +48,9 @@ for (const [n, e] of partidas.entries()) {
   let naoNumero = false, vooDesde = -1;
   const cobrancas: { em: number; de: string; minuto: number }[] = [];
   const presos = new Map<unknown, { k: string; desde: number; avisado?: boolean }>();
+  const sumidos = new Map<unknown, { k: string; desde: number; avisado?: boolean }>();
   let posicionadosDesde = -1, filaDesde = -1, paradaDesde = -1, ultimaBola = { x: 0, z: 0 };
+  let seqDaFila = -1;
   const passo = () => {
     const antes = co.dono?.f.id ?? null;
     co.passo();
@@ -60,6 +63,10 @@ for (const [n, e] of partidas.entries()) {
     }
     if (co.posicionados.size) { if (posicionadosDesde < 0) posicionadosDesde = co.t; else if (co.t - posicionadosDesde > 15) { achados.push(`${minuto}': bola parada presa (${co.posicionados.size} posicionados há 15 s)`); posicionadosDesde = co.t + 1e9; } }
     else posicionadosDesde = -1;
+    // Posse nova do plano recomeça a contagem: com o motor de 24/11 (posses de 4+ ações, minuto que dura
+    // conforme a jogada) a fila fica ocupada de uma posse pra outra — isso é jogo corrido, não laço. O laço
+    // que este detector caça é UMA encenação que não termina.
+    if (co.jogadaSeq !== seqDaFila) { seqDaFila = co.jogadaSeq; filaDesde = -1; }
     if (co.fila.length) { if (filaDesde < 0) filaDesde = co.t; else if (co.t - filaDesde > 25) { achados.push(`${minuto}': encenação que não acaba (fila há 25 s: ${co.fila.length} itens, próximos em ${co.fila.slice(0, 4).map((f) => (f.em - co.t).toFixed(1)).join(', ')} s; festa=${!!co.festa}, posse=${co.posse}, reinício=${(co.reinicioAte - co.t).toFixed(1)})`); filaDesde = co.t + 1e9; } }
     else filaDesde = -1;
     const b = co.quadro(1).bola;
@@ -86,6 +93,17 @@ for (const [n, e] of partidas.entries()) {
       if (!k || co.posicionados.has(c) || co.festa) { presos.delete(c); continue; }
       if (!a || a.k !== k) presos.set(c, { k, desde: co.t });
       else if (co.t - a.desde > 20 && !a.avisado) { a.avisado = true; achados.push(`${minuto}': ${c.f.nome} PRESO no alvo ${k} há 20 s`); }
+    }
+    // Jogador SUMIDO (fundador 25/11: "estão em campo mas não aparecem"): fora do gramado por mais de 3 s, ou
+    // dois do mesmo time empilhados no mesmo ponto por mais de 5 s (um token cobre o outro).
+    for (const c of co.corpos) {
+      const foraDoCampo = c.x < -3 || c.x > 108 || c.z < -3 || c.z > 71;
+      const colado = co.corpos.find((o) => o !== c && o.f.lado === c.f.lado && Math.hypot(o.x - c.x, o.z - c.z) < 0.25);
+      const k = foraDoCampo ? 'fora' : colado ? `colado:${colado.f.id}` : '';
+      const a = sumidos.get(c);
+      if (!k || co.festa) { sumidos.delete(c); continue; }
+      if (!a || a.k !== k) sumidos.set(c, { k, desde: co.t });
+      else if (co.t - a.desde > (foraDoCampo ? 3 : 5) && !a.avisado) { a.avisado = true; achados.push(`${minuto}': ${c.f.nome} (${c.f.slot}) SUMIDO — ${foraDoCampo ? `fora do campo em ${c.x.toFixed(1)},${c.z.toFixed(1)}` : `empilhado com ${colado!.f.nome} (${colado!.f.slot}) em ${c.x.toFixed(1)},${c.z.toFixed(1)}`}; alvo=${c.alvo ? `${c.alvo.x.toFixed(1)},${c.alvo.z.toFixed(1)}` : '-'} posicionado=${co.posicionados.has(c)}`); }
     }
     // Passe que nunca chega.
     if (co.voo) { if (vooDesde < 0) vooDesde = co.t; else if (co.t - vooDesde > 6) { achados.push(`${minuto}': bola no ar há 6 s`); vooDesde = co.t + 1e9; } } else vooDesde = -1;
@@ -157,7 +175,8 @@ for (const [n, e] of partidas.entries()) {
       }
     }
     entregarQuadro(co, quadro({}), []);
-    esperar(PASSOS_POR_MINUTO);
+    // O relógio do campo segue a jogada (ritmo.ts, 24/11): o minuto dura base × fator.
+    esperar(Math.round(PASSOS_POR_MINUTO * fatorDoMinuto(jogadas.get(minuto))));
   }
   if (achados.length) {
     problemas += achados.length;

@@ -70,6 +70,7 @@ import { QuickNarrativeArcIndicator } from '@/components/matchquick/QuickNarrati
 import { ResultadoRua } from '@/components/match/ResultadoRua';
 import { buildAgentEcho, type AgentEchoTrait } from '@/match/quickAgentEcho';
 import { L, emIngles } from '@/i18n/L';
+import { msDoMinuto } from '@/partidaViva/ritmo';
 
 /** Rótulo de posição só pra tela (o valor `pos` não muda). */
 const POS_EN: Record<string, string> = {
@@ -1148,7 +1149,9 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     // do minuto É o lance; tocá-la antes por 1,1 s mostrava a mesma jogada duas vezes.
     const prox = eventsRef.current[eventIdxRef.current];
     const lanceJa = modoCampo && !!prox && prox.minute === nm && !!prox.cadeia?.acoes.length;
-    scheduleNext(lanceJa ? MINUTO_COM_LANCE_MS : relogioMs ?? CLOCK_MS);
+    // RITMO (24/11): no campo o minuto dura conforme a jogada — posse rica ganha tempo, posse pobre passa rápido.
+    const baseMs = relogioMs ?? CLOCK_MS;
+    scheduleNext(lanceJa ? MINUTO_COM_LANCE_MS : modoCampo ? msDoMinuto(jogadasRef.current.get(nm), baseMs) : baseMs);
   };
   tickRef.current = tick;
 
@@ -1288,6 +1291,40 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     setPhase('playing');
     scheduleNext(500);
   };
+
+  /** Lesão sem ninguém no banco: segue com 10 (o plano do motor já joga sem o lesionado). */
+  const resolveInjurySemBanco = () => {
+    const f = forced;
+    setForced(null);
+    if (f) pushFeed({ id: `inj10-${f.idx}`, minute: f.minute, kind: 'insight', text: L(`Sem reserva no banco: ${f.outName} sai e o time segue com um a menos.`, `No one on the bench: ${f.outName} goes off and the team plays a man down.`) });
+    setPhase('playing');
+    scheduleNext(500);
+  };
+
+  /** Reservas na ordem em que o trilho oferece na lesão: primeiro quem joga na posição de quem saiu, depois por OVR. */
+  const reservasPraLesao = useMemo<SquadCard[]>(() => {
+    const pos = forced?.kind === 'injury' ? field.find((c) => c.id === forced.outId)?.pos : undefined;
+    return [...benchPool].sort((a, b) => Number(b.pos === pos) - Number(a.pos === pos) || b.ovr - a.ovr);
+  }, [benchPool, field, forced]);
+
+  // LEGACY (25/11): a lesão tinha a única decisão SEM prazo — o jogo ficava parado até o manager escolher, e
+  // sem reserva no banco não havia o que escolher (parava pra sempre). Agora: 10 s, depois entra o primeiro da lista.
+  const resolveInjuryRef = useRef(resolveInjury);
+  resolveInjuryRef.current = resolveInjury;
+  const semBancoRef = useRef(resolveInjurySemBanco);
+  semBancoRef.current = resolveInjurySemBanco;
+  const reservasRef = useRef(reservasPraLesao);
+  reservasRef.current = reservasPraLesao;
+  const lesaoChave = phase === 'forced' && forced?.kind === 'injury' ? forced.idx : null;
+  useEffect(() => {
+    if (lesaoChave === null || !modoCampo) return undefined;
+    const t = window.setTimeout(() => {
+      const entra = reservasRef.current[0];
+      if (entra) resolveInjuryRef.current(entra); else semBancoRef.current();
+    }, reservasRef.current.length ? PRAZO_DECISIVO_MS : 2500);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesaoChave, modoCampo]);
 
   /** Batedores possíveis AGORA: quem está em campo e tem desfecho na tabela do
    *  motor (`penalti.por_batedor` — 11 + banco), os 4 de mais finalização. */
@@ -1639,8 +1676,11 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     } else if (phase === 'forced' && forced) {
       decisao = forced.kind === 'red'
         ? { tipo: 'expulsao', chave: `red-${forced.idx}`, titulo: L('Expulso', 'Sent off'), texto: L(`${forced.outName} foi expulso.`, `${forced.outName} was sent off.`), protagonista: forced.outName, opcoes: [{ id: 'ok', rotulo: L('Seguir com 10', 'Play on with 10') }] }
-        : { tipo: 'lesao', chave: `inj-${forced.idx}`, titulo: L('Lesão', 'Injury'), texto: L(`${forced.outName} sentiu. Quem entra?`, `${forced.outName} is hurt. Who comes on?`), protagonista: forced.outName,
-            opcoes: benchPool.slice(0, 6).map((b) => ({ id: b.id, rotulo: b.name, detalhe: `${b.pos} · ${b.ovr}` })) };
+        : { tipo: 'lesao', chave: `inj-${forced.idx}`, titulo: L('Lesão', 'Injury'), texto: reservasPraLesao.length ? L(`${forced.outName} sentiu. Quem entra?`, `${forced.outName} is hurt. Who comes on?`) : L(`${forced.outName} sentiu e não há reserva no banco.`, `${forced.outName} is hurt and the bench is empty.`), protagonista: forced.outName,
+            prazoMs: modoCampo ? (reservasPraLesao.length ? PRAZO_DECISIVO_MS : 2500) : undefined,
+            opcoes: reservasPraLesao.length
+              ? reservasPraLesao.slice(0, 6).map((b) => ({ id: b.id, rotulo: b.name, detalhe: `${b.pos} · ${b.ovr}` }))
+              : [{ id: 'ok', rotulo: L('Seguir com 10', 'Play on with 10') }] };
     } else if (phase === 'penalty' && penalty && modoCampo && batedores.length) {
       // LEGACY: o batedor sai no trilho; o campo mostra os times posicionados esperando.
       decisao = {
@@ -1676,7 +1716,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       acrescimo: modoCampo ? acrescimo : undefined,
       numeros: modoCampo ? numerosAte(minute) : undefined,
     });
-  }, [minute, phase, homeScore, awayScore, highlight, celebration, feed, style, activeBeat, leadIn, leadInReactable, clutch, forced, benchPool, gritoAtivo, ordens, field, subsUsed, pausado, acrescimo, batedores, modoCampo, paralelo, liveBoosters, legacyUsedIds, legacyActive]);
+  }, [minute, phase, homeScore, awayScore, highlight, celebration, feed, style, activeBeat, leadIn, leadInReactable, clutch, forced, benchPool, reservasPraLesao, gritoAtivo, ordens, field, subsUsed, pausado, acrescimo, batedores, modoCampo, paralelo, liveBoosters, legacyUsedIds, legacyActive]);
 
   // PARTIDA VIVA (Fase 4) — respostas vindas do campo caem nas mesmas funções dos botões.
   const responderRef = useRef<(id: string) => void>(() => {});
@@ -1742,6 +1782,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       if (forced.kind === 'red') { resolveRedCard(); return; }
       const b = benchPool.find((x) => x.id === id);
       if (b) resolveInjury(b);
+      else if (id === 'ok' && benchPool.length === 0) resolveInjurySemBanco();
     }
   };
   // Trava de segurança: com o campo segurando o gol, nunca mais que 20 s.

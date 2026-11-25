@@ -46,7 +46,8 @@ export function encenarParalelo(fichas: Ficha[], formacaoCasa: string, formacaoF
     if (lances.length) {
       for (const ev of lances) {
         co.receber({ ...base, minuto: m, lance: ev } as QuadroAoVivo);
-        passos(Math.round(msParaMostrar(ev.cadeia) / 1000 / DT));
+        // (lance de uma ação só — chute seco — dura menos de 1 s: o paralelo fica pelo menos 1,4 s na tela)
+        passos(Math.max(14, Math.round(msParaMostrar(ev.cadeia) / 1000 / DT)));
       }
     } else {
       co.receber({ ...base, minuto: m, lance: null, jogada: jogadas.get(m) ?? null } as QuadroAoVivo);

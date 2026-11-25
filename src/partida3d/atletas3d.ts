@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import type { QuadroDoPalco } from '@/partidaViva/coreografo';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface CoresDoTime { camisa: string; calcao: string }
 
@@ -48,6 +49,29 @@ interface Atleta {
 type Parte = 'tronco' | 'calcao' | 'cabeca' | 'cabelo' | 'sombra' | 'pernaCalcao' | 'coxa' | 'canela' | 'chuteira' | 'braco' | 'antebraco';
 const PARES: Parte[] = ['pernaCalcao', 'coxa', 'canela', 'chuteira', 'braco', 'antebraco'];
 
+/**
+ * Sombra de estádio: 4 torres nos cantos = 4 sombras fracas em X saindo do pé + o núcleo
+ * escuro de contato (a "oclusão" no gramado). Fixas no mundo (não giram com o jogador).
+ */
+function geometriaDaSombra(): THREE.BufferGeometry {
+  const pecas: THREE.BufferGeometry[] = [new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2)];
+  const ang = Math.atan2(L / 2, C / 2);
+  for (const a of [ang, Math.PI - ang, Math.PI + ang, -ang]) {
+    pecas.push(new THREE.PlaneGeometry(1.9, 0.62).rotateX(-Math.PI / 2).translate(0.78, 0, 0).rotateY(a));
+  }
+  return mergeGeometries(pecas);
+}
+
+function texturaDaSombra(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+}
+
 export class Atletas3D {
   private partes = {} as Record<Parte, THREE.InstancedMesh>;
   private atletas = new Map<string, Atleta>();
@@ -55,6 +79,7 @@ export class Atletas3D {
   private donoAntes: string | null = null;
   // Temporários reaproveitados (nada de alocação por quadro).
   private base = new THREE.Matrix4();
+  private chao = new THREE.Matrix4();
   private pelve = new THREE.Matrix4();
   private tronco = new THREE.Matrix4();
   private j1 = new THREE.Matrix4();
@@ -73,7 +98,7 @@ export class Atletas3D {
       calcao: new THREE.CylinderGeometry(0.2, 0.19, 0.22, 10).scale(1, 1, 0.78).translate(0, -0.05, 0),
       cabeca: new THREE.SphereGeometry(0.115, 14, 10).scale(0.92, 1.08, 1).translate(0, 0.14, 0.01),
       cabelo: new THREE.SphereGeometry(0.123, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.94, 1.08, 1.02).translate(0, 0.155, -0.005),
-      sombra: new THREE.CircleGeometry(0.5, 16).rotateX(-Math.PI / 2),
+      sombra: geometriaDaSombra(),
       pernaCalcao: new THREE.CylinderGeometry(0.098, 0.088, 0.2, 8).translate(0, -0.08, 0),
       coxa: new THREE.CylinderGeometry(0.075, 0.058, COXA, 8).translate(0, -COXA / 2, 0),
       canela: new THREE.CylinderGeometry(0.06, 0.042, CANELA, 8).translate(0, -CANELA / 2, 0),
@@ -84,7 +109,7 @@ export class Atletas3D {
     for (const nome of Object.keys(g) as Parte[]) {
       const sombra = nome === 'sombra';
       const mat = sombra
-        ? new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })
+        ? new THREE.MeshBasicMaterial({ color: 0xffffff, map: texturaDaSombra(), transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
         : new THREE.MeshStandardMaterial({ roughness: nome === 'cabelo' ? 0.9 : 0.72 });
       const n = PARES.includes(nome) ? MAX * 2 : MAX;
       const m = new THREE.InstancedMesh(g[nome], mat, n);
@@ -223,7 +248,7 @@ export class Atletas3D {
 
     this.q.setFromAxisAngle(this.v.set(0, 1, 0), a.ang);
     this.base.compose(this.v.set(x, 0, z), this.q, this.s);
-    P.sombra.setMatrixAt(a.i, this.base);
+    P.sombra.setMatrixAt(a.i, this.chao.makeTranslation(x, 0.015, z));
     if (oculto) {
       for (const nome of Object.keys(P) as Parte[]) {
         if (nome === 'sombra') continue;

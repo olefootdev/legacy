@@ -79,6 +79,9 @@ export function encenarGol(co: Coreografo, lado: 'home' | 'away', actorId?: stri
     // Bola parada no gol (escanteio, falta, pênalti): a preparação não entra no teto.
     const prep = cronogramaDaCadeia(cadeia).tempos.reduce((s, t) => s + t.prep, 0);
     const fim = encenarCadeia(co, cadeia, lado, 'gol', xg, GOL_MAX_S + prep);
+    // As faixas de cinema cobrem a jogada INTEIRA: no gol de bola parada a preparação passava do tempo e o
+    // cinema acabava antes do chute (no 3D a câmera voltava pra transmissão na hora da finalização).
+    co.cinemaAte = Math.max(co.cinemaAte, co.t + fim + 2);
     const autor = co.corpos.find((c) => c.f.id === actorId);
     if (autor) co.depois(fim + 0.7, () => comemorar(co, autor, lado));
     return;

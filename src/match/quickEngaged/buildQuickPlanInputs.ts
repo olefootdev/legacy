@@ -133,6 +133,26 @@ export function awayPayloadsFromPlayers(players: PlayerEntity[]): QuickPlanPlaye
   );
 }
 
+/** Sufixo do id do visitante que repetia um id da casa (ver `idsUnicosDoVisitante`). */
+export const SUFIXO_FORA = '@fora';
+/** O id como está no elenco de origem (sem o sufixo do visitante). */
+export const idDeOrigem = (id: string) => id.replace(/@fora\d*$/, '');
+
+/**
+ * Cada jogador da partida precisa de um id SÓ DELE. A mesma carta nos dois times (lenda, jogador do catálogo)
+ * chega com o mesmo id: o campo desenhava um token pros dois (um "sumia", no 2D e no 3D) e o motor somava os
+ * números dos dois no mesmo jogador. O visitante repetido ganha o sufixo `@fora`; a casa nunca muda.
+ */
+export function idsUnicosDoVisitante(away: QuickPlanPlayerPayload[], idsDaCasa: ReadonlySet<string>): QuickPlanPlayerPayload[] {
+  const vistos = new Set<string>();
+  return away.map((p) => {
+    let id = p.id;
+    for (let n = 0; idsDaCasa.has(id) || vistos.has(id); n++) id = `${p.id}${SUFIXO_FORA}${n || ''}`;
+    vistos.add(id);
+    return id === p.id ? p : { ...p, id };
+  });
+}
+
 /**
  * Monta os inputs do quick-plan a partir do estado do jogo.
  * `homePlayers` sai ordenado pela ordem de slot da lineup.
@@ -157,6 +177,11 @@ export function buildQuickPlanInputs(args: BuildQuickPlanArgs): QuickPlanInputsR
   const homeStrength = args.homeStrength
     ?? (homePlayers.length ? Math.round(ovrSum / homePlayers.length) : 70);
 
+  // Elenco real do adversário quando disponível (Liga Global); senão sintetiza.
+  const awayBruto = args.awayPlayers && args.awayPlayers.length >= 7
+    ? awayPayloadsFromPlayers(args.awayPlayers)
+    : buildAwayPayloads(args.awayStrength, args.awaySeedKey ?? args.seed);
+
   const input: FetchQuickPlanInput = {
     seed: args.seed,
     homeShort: args.homeShort,
@@ -165,10 +190,7 @@ export function buildQuickPlanInputs(args: BuildQuickPlanArgs): QuickPlanInputsR
     awayStrength: args.awayStrength,
     intensity,
     homeLineup: homePlayers.map((h) => h.payload),
-    // Elenco real do adversário quando disponível (Liga Global); senão sintetiza.
-    awayLineup: args.awayPlayers && args.awayPlayers.length >= 7
-      ? awayPayloadsFromPlayers(args.awayPlayers)
-      : buildAwayPayloads(args.awayStrength, args.awaySeedKey ?? args.seed),
+    awayLineup: idsUnicosDoVisitante(awayBruto, new Set(Object.keys(players))),
   };
 
   return { input, homePlayers };

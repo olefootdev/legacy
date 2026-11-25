@@ -143,6 +143,11 @@ function montar(
     co.bola = { x: canto.x, z: canto.z, h: 0 };
     aproximar(cobrador, canto, 12);
     ir(co, cobrador, canto.x - dirGol * 0.4, canto.z + (zCanto < L / 2 ? 0.8 : -0.8));
+    // Dois escanteios seguidos: o cobrador já estava na bandeirinha e tinha começado a voltar pro lugar —
+    // a poucos metros dela ele simplesmente fica (senão a cobrança compacta saía com ele ainda chegando).
+    if (cobrador?.alvo && Math.hypot(cobrador.x - cobrador.alvo.x, cobrador.z - cobrador.alvo.z) < 4) {
+      cobrador.x = cobrador.px = cobrador.alvo.x; cobrador.z = cobrador.pz = cobrador.alvo.z; cobrador.vx = cobrador.vz = 0;
+    }
     const perto = zCanto < L / 2 ? -1 : 1; // sinal do 1º pau
     const pontos = [
       { x: mx(5), z: L / 2 + perto * 4 },    // 1º pau

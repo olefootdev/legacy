@@ -12,6 +12,7 @@
  * npm run test:partida-viva
  */
 import { Coreografo, DT } from '../src/partidaViva/coreografo';
+import { fatorDoMinuto } from '../src/partidaViva/ritmo';
 import { montarFichas } from '../src/partidaViva/escalacao';
 import type { QuadroAoVivo } from '../src/partidaViva/tipos';
 import type { MatchPlanEvent } from '../src/match/quickPlanTypes';
@@ -620,12 +621,14 @@ confere(a.hist.some((v, i) => v !== outra.hist[i]), 'outra seed → outro filme'
     for (const j of roteiro) {
       co.receber({ ...quadro(j.m), jogada: j, folego: j.m === 5 ? { 'home-6': 77 } : undefined });
       const fitas = new Set<string>();
-      for (let i = 0; i < seg / DT; i++) {
+      // O relógio do campo segue a jogada (ritmo.ts, 24/11): o minuto dura base × fator.
+      for (let i = 0; i < (seg * fatorDoMinuto(j)) / DT; i++) {
         co.passo();
         for (const f of co.quadro(1).fitas) fitas.add(f.texto);
         passes += co.consumirSons().filter((x) => x === 'passe').length;
       }
-      log.push({ m: j.m, dono: co.dono?.f.id ?? null, posse: co.posse, fitas: [...fitas], passes });
+      // (a bola no ar conta por quem ela vai chegar: o minuto pode acabar com o passe em voo)
+      log.push({ m: j.m, dono: co.dono?.f.id ?? co.voo?.para?.f.id ?? null, posse: co.posse, fitas: [...fitas], passes });
     }
     return { co, log };
   };
@@ -636,7 +639,10 @@ confere(a.hist.some((v, i) => v !== outra.hist[i]), 'outra seed → outro filme'
     'reinício só quando aconteceu: lateral no 3\', nenhum lateral/tiro de meta/impedimento inventado nos outros');
   confere(log[3]!.dono === 'home-6', `drible perdido: o marcador fica com a bola (4': ${log[3]!.dono})`);
   confere(log[4]!.dono === 'home-9', `desarme + lançamento: a bola chega em quem a jogada diz (5': ${log[4]!.dono})`);
-  confere(log[4]!.passes <= 6, `nenhum toque inventado entre as jogadas (${log[4]!.passes} passes pra 5 da jogada + pontes)`);
+  // 24/11 (aprovado pelo fundador): passe longo rasteiro pode passar pelo terceiro homem (triangulação) —
+  // um toque a mais por passe CERTO, no máximo. Fora isso, nada inventado.
+  const passesCertos = roteiro.reduce((n, j) => n + j.acoes.filter((a) => a.t === 'passe' && a.ok !== 0).length, 0);
+  confere(log[4]!.passes <= 6 + passesCertos, `só os toques da jogada, as pontes e o terceiro homem (${log[4]!.passes} passes; teto ${6 + passesCertos})`);
   confere(co.corpos.find((c) => c.f.id === 'home-6')!.f.fadiga === 77, 'o fôlego do servidor chega na ficha (anel e passo)');
   const b = rodarJogadas(4);
   confere(JSON.stringify(b.co.corpos.map((c) => [c.x.toFixed(3), c.z.toFixed(3)])) === JSON.stringify(co.corpos.map((c) => [c.x.toFixed(3), c.z.toFixed(3)])), 'mesmas jogadas, mesmos passos = mesmo campo (o filme)');
