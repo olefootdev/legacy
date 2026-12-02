@@ -34,7 +34,7 @@ import { globalLeagueRoutes } from './routes/globalLeague.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminPaymentsRoutes } from './routes/adminPayments.js';
 import { telegramWebhookRoutes, telegramAdminRoutes, configurarNoBoot } from './routes/telegram.js';
-import { ligarAgenda } from './lib/telegram/agenda.js';
+import { ligarAgenda, rodarAgenda } from './lib/telegram/agenda.js';
 import { adminLicencasRoutes } from './routes/adminLicencas.js';
 import { adminExpansaoRoutes } from './routes/adminExpansao.js';
 import { adminPresaleRoutes } from './routes/adminPresale.js';
@@ -139,6 +139,14 @@ app.route('/', cspReportRoutes);
 // Telegram, sem Origin. A autenticação é o segredo no header (routes/telegram.ts).
 app.use('/api/telegram/webhook', bodyLimit(256 * 1024));
 app.route('/', telegramWebhookRoutes);
+
+// Cron do Cloudflare (server/cloudflare/worker.ts): acorda o contêiner na hora
+// dos posts. O Worker bloqueia /api/interno/* vindo de fora; só o cron chega.
+app.post('/api/interno/agenda', async (c) => {
+  if (c.req.header('x-olefoot-cron') !== '1') return c.json({ error: 'Forbidden' }, 403);
+  const postadas = await rodarAgenda();
+  return c.json({ ok: true, postadas });
+});
 
 app.use('*', csrfGuard);
 

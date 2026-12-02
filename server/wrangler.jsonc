@@ -1,0 +1,28 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // olefoot-server: Worker na frente + contêiner com o server/Dockerfile (Node + python3).
+  // Deploy: `npm run deploy:servidor` na raiz. Segredos: `npx wrangler secret put NOME -c server/wrangler.jsonc`.
+  "name": "olefoot-server",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "ServidorOlefoot",
+      "image": "./Dockerfile",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "class_name": "ServidorOlefoot", "name": "SERVIDOR" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ServidorOlefoot"] }],
+  // Posts do Telegram (horário de Brasília = UTC−3): mercado 12h00, MVP 20h05, ranking 21h30.
+  "triggers": { "crons": ["0 15 * * *", "5 23 * * *", "30 0 * * *"] },
+  // Variáveis que não são segredo. Segredos vão por `wrangler secret put`.
+  "vars": {
+    "CORS_ORIGIN": "https://game.olefoot.ai,https://olefoot.ai,https://www.olefoot.ai,https://revela.olefoot.ai,https://dex.olefoot.ai,https://olefoot-game.olefoot.workers.dev",
+    "TELEGRAM_WEBHOOK_URL": "https://olefoot-server.olefoot.workers.dev"
+  }
+}
