@@ -62,6 +62,12 @@ export type ProductEvent =
   | 'mundo_paralelo_oferecido'
   /** O manager tocou em "E se eu não tivesse mandado?" — quem volta mais: quem viu ou quem só recebeu a oferta? */
   | 'mundo_paralelo_visto'
+  /** Comando dado dentro da janela de ouro (a tensão passou do corte). */
+  | 'janela_de_ouro'
+  /** Escolheu o duelo da partida (qual corredor). */
+  | 'duelo_escolhido'
+  /** A cabine 3D pesou no aparelho e a partida voltou pro campo 2D. */
+  | 'cabine_caiu'
   /** Fase 4 (arena): pegou um filme e jogou dali (a prancheta voltou com os momentos). */
   | 'arena_assumiu'
   /** Fase 4 (arena): fechou o lance — saldo contra o dono do filme e contra ficar parado. */

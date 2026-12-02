@@ -96,8 +96,9 @@ console.log('\n🧭 estado do replan derivado da custódia\n');
 {
   const e46 = estadoNoMinuto([resumo], esc({ '20': 'chutar', '38': 'carrinho' }), 'second_half', 46);
   check('no intervalo: 1x1, 1 amarelo da casa, momento do 45\'', e46.home_score === 1 && e46.away_score === 1 && e46.cards_home === 1 && e46.momentum_end === 54);
-  const e73 = estadoNoMinuto([resumo], esc({ '20': 'chutar', '38': 'cercar' }, { '70': 'zag' }), 'from_minute', 73);
-  check('no 73\' (comando no 70\'): 3x0, momento do 70\'', e73.home_score === 3 && e73.away_score === 0 && e73.momentum_end === 59);
+  // 26/11: o replan do comando começa no minuto seguinte (era +3).
+  const e73 = estadoNoMinuto([resumo], esc({ '20': 'chutar', '38': 'cercar' }, { '70': 'zag' }), 'from_minute', 71);
+  check('no 71\' (comando no 70\'): 3x0, momento do 70\'', e73.home_score === 3 && e73.away_score === 0 && e73.momentum_end === 59, JSON.stringify(e73));
   const e40 = estadoNoMinuto([resumo], esc({ '20': 'chutar' }), 'from_minute', 40);
   check('no 40\': o gol deles do 38\' ainda não tem escolha → automática (combate segura): 1x0', e40.home_score === 1 && e40.away_score === 0);
 }

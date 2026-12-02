@@ -50,6 +50,7 @@ import {
   buildQuickPlanInputs,
   playerToHomeView,
   applyFormationToPayloads,
+  idDeOrigem,
   type QuickHomePlayerView,
 } from '@/match/quickEngaged/buildQuickPlanInputs';
 import {
@@ -81,6 +82,8 @@ import { gravarEntrega, salvarFilme, type FilmeDaPartida as Filme, type Trecho }
 import { enviarFilme } from '@/partidaViva/filmeServidor';
 import { fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
+import { escolherMomentos3D, momentos3dLigados } from '@/partida3d/momentos3d';
+import { RelogioDaPartida } from '@/partidaViva/relogio';
 
 // PARTIDA VIVA (beta): o palco em campo só carrega o PixiJS quando é aberto.
 const PartidaVivaPalco = lazy(() =>
@@ -355,10 +358,11 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
   // a partida só começa quando os times saíram do túnel, foram pras posições
   // de saída e o juiz apitou (trava de 16 s se o campo não responder).
   const [apitoNoCampo, setApitoNoCampo] = useState(false);
+  const [palco3dOk, setPalco3dOk] = useState(false);
   useEffect(() => {
     if (phase !== 'kickoff') return undefined;
     if (aoVivo) {
-      if (apitoNoCampo) { setPhase('playing'); return undefined; }
+      if (apitoNoCampo && palco3dOk) { setPhase('playing'); return undefined; }
       const trava = window.setTimeout(() => setApitoNoCampo(true), 16000);
       return () => window.clearTimeout(trava);
     }
@@ -370,7 +374,18 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
     return () => window.clearTimeout(t);
     // aoVivo é declarado mais abaixo (ler aqui dentro é seguro; na lista de deps, não).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, countdown, apitoNoCampo]);
+  }, [phase, countdown, apitoNoCampo, palco3dOk]);
+  // MOMENTOS 3D: a bola só rola com os atletas carregados (a carga trava a tela; melhor na entrada que no jogo).
+  // Teto de 25 s depois do plano chegar: aparelho lento joga no 2D e o 3D entra quando ficar pronto.
+  useEffect(() => {
+    if (phase !== 'kickoff' || palco3dOk) return undefined;
+    if (!momentos3dLigados()) { setPalco3dOk(true); return undefined; }
+    const desde = Date.now();
+    const iv = window.setInterval(() => {
+      void import('@/partida3d/naPartida').then((m) => { if (m.palco3dPronto() || Date.now() - desde > 25000) setPalco3dOk(true); }).catch(() => setPalco3dOk(true));
+    }, 300);
+    return () => window.clearInterval(iv);
+  }, [phase, palco3dOk]);
 
   // Ritmo fixo 1x: as durações por tier (quickPlanTypes) já miram ~30s de jogo.
   // Sem compressão dinâmica — previsível e calibrável num lugar só.
@@ -401,7 +416,10 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
   }, [pulando]);
   // LEGACY CONTÍNUO (feedback 10/10): o minuto sem lance não "voa" (era 0,24 s) —
   // ~1,1 s por minuto, com o campo jogando a posse do plano. Completa: 2,6 s.
-  const relogioVivo = !aoVivo ? undefined : pulando ? 50 : Math.round((modoVivo === 'completa' ? 2600 : 1100) / velVivo);
+  // 01/12: ms de JOGO — quem aplica a velocidade é o relógio único (relogio.ts), no mesmo passo do campo.
+  const relogioRef = useRef<RelogioDaPartida | null>(null);
+  relogioRef.current ??= new RelogioDaPartida();
+  const relogioVivo = !aoVivo ? undefined : modoVivo === 'completa' ? 2600 : 1100;
   useEffect(() => {
     if (phase === 'finished' || phase === 'error') void levantarTela();
   }, [phase]);
@@ -413,12 +431,12 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
     return [
       ...montarFichas(
         'home',
-        homePlayersRef.current.map((v) => ({ id: v.id, nome: v.name, pos: v.pos, fadiga: v.fatigue, entidade: players[v.id], classe: classe(v.id) })),
+        homePlayersRef.current.map((v) => ({ id: v.id, nome: v.name, pos: v.pos, fadiga: v.fatigue, entidade: players[v.id], classe: classe(v.id), ovr: v.ovr })),
         lineup as Record<string, string>,
       ),
       ...montarFichas(
         'away',
-        awayLineupRef.current.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: p.fatigue ?? 0, velocidade: p.velocidade, entidade: awayEnt.get(p.id), classe: classe(p.id) })),
+        awayLineupRef.current.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: p.fatigue ?? 0, velocidade: p.velocidade, entidade: awayEnt.get(idDeOrigem(p.id)), classe: classe(p.id), ovr: Math.round((p.finalizacao + p.passe + p.marcacao + p.velocidade + p.fisico + p.confianca) / 6) })),
       ),
     ];
     // Fichas fixadas quando o plano chega (subs ao vivo entram na Fase 4).
@@ -432,6 +450,22 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
     return montarFichas('home', bench.slice(0, 11).map((v) => ({ id: v.id, nome: v.name, pos: v.pos, fadiga: v.fatigue, entidade: players[v.id], classe: classe(v.id) })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan?.seed, bench.length]);
+  // MOMENTOS 3D: o palco nasce AQUI, na tela de entrada, fora da tela (naPartida.ts): carregar os atletas com o campo
+  // aberto travava os primeiros minutos. O apito espera por ele (efeito do kickoff, acima).
+  useEffect(() => {
+    if (!aoVivo || !momentos3dLigados()) return undefined;
+    let vivo = true;
+    void import('@/partida3d/naPartida').then((m) => { if (vivo) m.prepararPalco3d(m.coresDoConfronto(camisaDoClube(club))); }).catch(() => undefined);
+    return () => { vivo = false; void import('@/partida3d/naPartida').then((m) => m.descartarPalco3d()).catch(() => undefined); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aoVivo]);
+  // MOMENTOS 3D (Fase 4): os extras do plano (defesaça, trave, expulsão…); os lances
+  // que podem virar gol entram sempre. Só com o 3D ligado (env ou ?3d=1) e WebGL 2.
+  const momentos3d = useMemo(() => {
+    if (!plan || !momentos3dLigados()) return undefined;
+    return { extras: new Set(escolherMomentos3D(plan.events).extras) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan?.seed]);
 
   /**
    * UMA VERDADE SÓ: o banco que vai ao motor (até 12, os mais inteiros). O motor
@@ -541,7 +575,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
 
   // UMA VERDADE SÓ: qualquer comando (estilo, formação, leitura, reação, troca,
   // grito, ordem, lenda) → o servidor refaz o plano a partir de `ctx.inicio`
-  // (minuto+3; o passado não muda). Mesma entrada do replan do intervalo. Os
+  // (minuto+1; o passado não muda). Mesma entrada do replan do intervalo. Os
   // comandos e as escolhas viajam inteiros no contexto; o servidor deriva o
   // estado da custódia e ignora o placar que o celular diz.
   const pedirReplan = useCallback(
@@ -932,7 +966,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
             golEsperaCampo={aoVivo}
             pedirReplan={pedirReplan}
             modoCampo={aoVivo}
-            segurarLance={aoVivo ? (ev) => Math.round(msParaMostrar(ev.cadeia) / velVivo) : undefined}
+            segurarLance={aoVivo ? (ev) => msParaMostrar(ev.cadeia) : undefined}
+            relogio={relogioRef.current}
             relogioMs={relogioVivo}
             initialFormation={formationRef.current}
             onFormationChange={(f) => { formationRef.current = f; }}
@@ -999,6 +1034,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
               onApito={() => setApitoNoCampo(true)}
               banco={fichasDoBanco}
               gravar={gravar}
+              momentos3d={momentos3d}
+              relogio={relogioRef.current}
             />
           </Suspense>
         )}

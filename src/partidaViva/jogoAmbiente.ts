@@ -66,43 +66,60 @@ function roubada(co: Coreografo, lado: 'home' | 'away', ator: string): void {
   co.proxToque = co.t + 1.6;
 }
 
-export function lateral(co: Coreografo, lado: 'home' | 'away'): void {
+/**
+ * `daJogada`: reinício de uma posse do plano (jogadaReal.ts) — corte rápido de transmissão: a bola sai, quem cobra
+ * já aparece com ela e a posse real começa (nenhum passe inventado aqui; o primeiro toque é o do plano).
+ */
+export function lateral(co: Coreografo, lado: 'home' | 'away', daJogada = false): void {
   const ponto = { x: lim(co.bola.x, 4, C - 4), z: co.bola.z < L / 2 ? 0.3 : L - 0.3 };
-  co.voo = { x0: co.bola.x, z0: co.bola.z, x1: ponto.x, z1: ponto.z, t: 0, dur: 0.6, altura: 0.4, para: null, fixo: true };
-  co.dono = null;
+  const total = daJogada ? 1.1 : 2.6;
+  co.reinicioAte = co.t + total;
+  co.proxToque = co.t + total;
+  // 27/11: a bola sai do pé de quem está nela; sem ninguém nela, é corte de TV direto pra cobrança.
+  const sai = co.bolaParaFora(ponto, daJogada ? 0.4 : 0.6, 0.4);
   co.fita(T('LATERAL', 'THROW-IN'), ponto.x, ponto.z, 1.6);
   const cobrador = co.maisPerto(lado, ponto.x, ponto.z, true);
-  if (cobrador) cobrador.alvo = { ...ponto };
-  co.reinicioAte = co.t + 2.6;
-  co.proxToque = co.t + 2.6;
-  co.depois(1.8, () => {
+  const cobra = daJogada ? 0.9 : 1.8;
+  // Quem cobra está NA BOLA na hora da cobrança (corre se dá; senão o corte o põe a 1 m, com a bola já fora).
+  if (cobrador) co.depois(sai, () => { co.cobradorNaBola(cobrador, ponto, Math.max(0.3, cobra - sai), lado); });
+  co.depois(cobra, () => {
     co.posse = lado;
     if (!cobrador) return;
-    cobrador.x = cobrador.px = ponto.x; cobrador.z = cobrador.pz = ponto.z;
-    co.bola = { x: ponto.x, z: ponto.z, h: 0 };
+    cobrador.alvo = null;
+    co.passoNormal(cobrador);
+    co.voo = null; co.dono = cobrador;
+    co.jeito(cobrador, 'lateral', 2.5);
+    if (daJogada) return;
     const receptor = co.corpos.filter((c) => c.f.lado === lado && c !== cobrador && c.f.slot !== 'gol')
       .sort((a, b) => Math.hypot(a.x - ponto.x, a.z - ponto.z) - Math.hypot(b.x - ponto.x, b.z - ponto.z))[0];
-    cobrador.alvo = null;
     if (receptor) { co.passar(receptor, 0.7, 1.4); co.sons.push('passe'); }
   });
 }
 
-export function tiroDeMeta(co: Coreografo, lado: 'home' | 'away'): void {
+export function tiroDeMeta(co: Coreografo, lado: 'home' | 'away', daJogada = false): void {
   const linha = lado === 'home' ? 0.3 : C - 0.3;
-  co.voo = { x0: co.bola.x, z0: co.bola.z, x1: linha, z1: lim(co.bola.z, L / 2 - 18, L / 2 + 18), t: 0, dur: 0.7, altura: 0.8, para: null, fixo: true };
-  co.dono = null;
-  co.fita(T('TIRO DE META', 'GOAL KICK'), linha, co.bola.z, 1.8);
   const goleiro = co.achar(lado, 'gol');
   const marca = { x: lado === 'home' ? 5.5 : C - 5.5, z: L / 2 + (co.rnd() < 0.5 ? -8 : 8) };
-  co.reinicioAte = co.t + 3.6;
-  co.proxToque = co.t + 3.6;
-  co.depois(1.2, () => {
-    co.bola = { ...marca, h: 0 };
-    if (goleiro) goleiro.alvo = { x: marca.x - (lado === 'home' ? 1.5 : -1.5), z: marca.z };
-  });
-  co.depois(2.8, () => {
+  const total = daJogada ? 1.2 : 3.6;
+  co.reinicioAte = co.t + total;
+  co.proxToque = co.t + total;
+  // 27/11: a bola passa da linha de fundo saindo do pé de alguém (ou é corte direto); depois, CORTE pra cobrança:
+  // a bola na marca e o goleiro nela — a bola nunca rola sozinha da linha até a marca.
+  const voa = co.bolaParaFora({ x: linha, z: lim(co.bola.z, L / 2 - 18, L / 2 + 18) }, daJogada ? 0.45 : 0.7, 0.8);
+  co.fita(T('TIRO DE META', 'GOAL KICK'), linha, co.bola.z, 1.8);
+  // Um corte só: se a bola já saiu pelo corte (ninguém nela), ele já volta com a bola na marca e o goleiro nela.
+  const naMarca = () => {
+    co.voo = null; co.vooEspera = null; co.dono = null;
+    co.bola = { x: marca.x, z: marca.z, h: 0 }; co.pbola = { ...co.bola };
+    co.marcarCorte();
+    if (goleiro) co.cobradorNaBola(goleiro, marca, daJogada ? 0.45 : 1.5, lado);
+  };
+  if (voa === 0) naMarca();
+  else co.depois(daJogada ? 0.5 : 1.2, naMarca);
+  co.depois(daJogada ? 1.0 : 2.8, () => {
     co.posse = lado;
-    if (goleiro) { goleiro.x = goleiro.px = marca.x; goleiro.z = goleiro.pz = marca.z; goleiro.alvo = null; co.dono = goleiro; }
+    if (goleiro) { goleiro.alvo = null; co.passoNormal(goleiro); co.voo = null; co.dono = goleiro; }
+    if (daJogada) return;
     const alvo = co.corpos.filter((c) => c.f.lado === lado && c.f.slot !== 'gol')
       .sort((a, b) => Math.abs(a.x - C / 2) - Math.abs(b.x - C / 2))[0];
     if (alvo) { co.passar(alvo, 1.4, 4); co.sons.push('passe'); }
@@ -132,15 +149,13 @@ function impedimento(co: Coreografo, lado: 'home' | 'away'): void {
     co.fita(T('IMPEDIMENTO', 'OFFSIDE'), 0, 0, 1.8, true, corredor);
     co.sons.push('apito');
     corredor.alvo = null;
-    co.voo = null;
-    co.bola = { x: ponto.x, z: ponto.z, h: 0 };
     co.dono = null;
   });
   co.depois(2.8, () => {
     co.posse = lado;
     const cobrador = co.maisPerto(lado, ponto.x, ponto.z, true);
     if (!cobrador) return;
-    cobrador.x = cobrador.px = ponto.x; cobrador.z = cobrador.pz = ponto.z;
+    co.voo = null;
     co.dono = cobrador;
     const receptor = co.corpos.filter((c) => c.f.lado === lado && c !== cobrador && c.f.slot !== 'gol')
       .sort((a, b) => Math.hypot(a.x - ponto.x, a.z - ponto.z) - Math.hypot(b.x - ponto.x, b.z - ponto.z))[1];
@@ -225,8 +240,13 @@ export function decidirToque(co: Coreografo, daVez: Corpo): boolean {
     if (nota < melhor) { melhor = nota; alvo = c; }
   }
   const longe = Math.hypot(alvo.x - daVez.x, alvo.z - daVez.z) > 22;
-  co.passar(alvo, longe ? 1.1 : 0.7, longe ? 2.4 : 0.3);
-  co.sons.push('passe');
+  // Ele vira pro companheiro antes de tocar (corpo.ts): o passe sai 0,3 s depois, de frente.
+  // (só quando é ele que está com a bola; senão o toque sai na hora, como sempre)
+  const toca = () => { co.passar(alvo, longe ? 1.1 : 0.7, longe ? 2.4 : 0.3); co.sons.push('passe'); };
+  if (co.dono === daVez) {
+    co.mirasAgendadas.push({ em: co.t + 0.3, de: daVez, para: alvo, x: alvo.x, z: alvo.z });
+    co.depois(0.3, () => { if (!co.voo) toca(); });
+  } else toca();
   co.proxToque = co.t + (cansado ? 2.2 : 1.6) + co.rnd() * 1.6;
   return true;
 }

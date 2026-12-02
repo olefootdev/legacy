@@ -357,3 +357,116 @@ Ver `docs/PARTIDA-VIVA-PLANO.md` (Fase 1) — todos os intervalos travados dentr
   time de fora no primeiro minuto em que a situação do placar DELE bate. Mesma régua dos comandos da
   casa (teto no DNA, duração e recarga do grito). Plano vazio = partida idêntica.
 - Detalhes, números e o que não foi visto: `docs/PARTIDA-VIVA-PLANO.md`, "Fase 4 — O filme como arena".
+
+## 10. Jogo combinado (24/11) — a posse deixa de ser 3 ações soltas
+Pedido do fundador ("tem que ter um jogo": passe, tabela, triangulação) e decisão dele de mexer no motor.
+
+**Ações novas do portador** (as duas saem na cadeia como `passe` — o aparelho não ganhou tipo novo):
+- **Apoio** (`w_apoio` 1,40 · `base_apoio` 0,975): toque curto pro companheiro da MESMA célula. Não avança e
+  não gasta uma das ações da posse (`max_acoes`) — custa 2 s e tem teto de 4 por posse (`max_apoios`). Procura o
+  terceiro homem (a bola não volta pra quem acabou de tocar, se houver outro). Duas trocas seguidas "mexem a
+  defesa": o próximo passe pra frente, condução ou tabela ganha `bonus_troca` (+5) no duelo. Pesa mais com DNA de
+  posse e sob pressão; menos com DNA vertical e com o time atrás no fim.
+- **Tabela** (`w_tabela` 0,15 · `base_tabela` 0,60): A toca na parede e recebe na frente (avança um terço; no
+  último terço sai `livre`). Duelo de tempo de bola contra o marcador — a diferença de qualidade pesa 60% do que
+  pesa num drible. Perdida, pode virar falta.
+
+**Geometria encadeada** (`_em_metros`): o ponto de cada ação fica dentro da célula dela, mas o mais perto possível
+de onde a bola estava (antes era o centro da célula de 35 m). Lançamento, cruzamento e ponto explícito continuam
+indo aonde o motor mandou.
+
+**Recalibrado junto:** `w_chute` 0,20 → 0,30 e `falta_base` 0,30 → 0,36 (as trocas de passe diluíam chute e duelo).
+
+| Medida | Antes | Depois | Intervalo |
+|---|---|---|---|
+| Ações por posse | 2,54 | 3,90 | 2,5–5 |
+| Passes certos por partida | 76 | ~180 | — |
+| Passe mediano no plano | 29 m | 7 m | — |
+| Passes de mais de 32 m | 36% | 1% | — |
+| Gols por jogo | 2,75 | 2,63 | 2,4–3,0 |
+| Chutes por time | 10,11 | 9,59 | 9–16 |
+| Faltas por jogo | 18,83 | 18,81 | 18–30 |
+| Time 10 pontos pior vence | 22,6% | 19,2% | 15–25% |
+| Casa vence no confronto igual | 46,4% | 44,8% | 42–48% |
+| p95 de CPU | ~19 ms | ~30 ms | ≤ 40 |
+
+Bateria de 1.000: todos os intervalos dentro. **Atenção:** chutes (9,59) e faltas (18,81) estão perto do piso.
+As partidas mudam pra mesma semente (o motor sorteia mais vezes por posse): filme antigo e custódia de partida
+já jogada não são afetados (guardam o plano), mas plano novo ≠ plano antigo.
+
+## 11. Lesões (25/11)
+
+Medido em 400 partidas do motor: a regra antiga (1,2% por minuto com a bola, fixo) dava **0,53 lesão por partida** só no time da casa — 40% das partidas com pelo menos uma, 11% com duas ou mais — e cada lesão para o jogo.
+
+- Agora a chance por minuto é `lesao_base` (0,22%) + `lesao_cansaco` (0,90%) × a parte do time de linha com fôlego gasto acima de 55, e há **no máximo uma por plano**. Resultado: **0,20 por partida** (uma a cada cinco), nenhuma partida com duas no mesmo plano; metade delas depois dos 56'.
+- Um replano depois da lesão pode sortear outra (o motor não sabe da primeira): fica raro, mas não impossível.
+- No LEGACY a lesão era a única decisão sem prazo: o jogo ficava parado até a escolha, e com o banco vazio não havia o que escolher. Agora tem 10 s (entra o primeiro da lista: quem joga na posição de quem saiu, depois OVR) e, sem reserva, o time segue com 10 em 2,5 s (`QuickPlanPlayer.tsx`).
+
+## 12. Decisão com espaço (25/11) — o portador enxerga onde a marcação está frouxa
+
+Fundador, 25/11: "inteligência 5 de 10". Até aqui o passe sorteava a célula-alvo (frente ou lado) sem olhar
+quem estava lá. Agora o motor mede o **espaço** de cada célula e decide com ele.
+
+- **Espaço** = a parte do peso de ocupação da célula que é do time com a bola (`nosso / (nosso + deles)`,
+  superioridade numérica na faixa). A pressão não serve de medida: satura em 1,8 em quase todo o campo.
+- **Contra o normal daquele passe** (`ESPACO_NORMAL`, medido em 250 partidas, por terço de saída, avanço e
+  meio/ponta), em desvios, limitado a ±2,5. Sem isso o time só rodava a bola atrás e pela ponta, onde sempre
+  sobra gente nossa — a primeira versão derrubou os gols de 2,63 para 2,14.
+- **Passe** (`alvo_do_passe`): a vontade de antes (frente, mais com DNA vertical; senão o lado) vira peso e é
+  multiplicada por `exp(visão × sobra)`. Entra a diagonal pra frente (`espaco_diagonal`) e só entra célula
+  com alguém pra receber. `visão = espaco_passe × (0,8 + 0,4 × tatico/100)`.
+- **Condução**: o peso sobe com a célula da frente aberta e cai com ela fechada (`espaco_conducao`).
+- **Chute apertado**: no último terço, abaixo do normal e com a faixa vizinha bem mais aberta, parte do peso
+  do chute passa pro passe (`espaco_chute`).
+- **Quem recebe**: o que se desmarca melhor (0,6 tatico + 0,4 velocidade) é mais procurado (`espaco_receptor`).
+- **Recompensa**: passe pra faixa aberta ganha `espaco_duelo` pontos por desvio no duelo; o chute de quem
+  está numa faixa com superioridade vale `espaco_xg` a mais de xG por desvio.
+
+Recalibrado junto: `xg_centro` 0,16 → 0,168 e `mando_xg` 0,08 → 0,14 (o espaço favorecia quem é melhor e
+tirava o mando: zebra 20,2% → 14,6% e casa 43% → 42% antes do ajuste).
+
+Estudo (`python3 server/smartfield/estudo_espaco.py --n 400`, as mesmas partidas com a visão desligada e ligada):
+
+| | sem ver | vendo |
+|---|---|---|
+| passe que foi pra célula mais livre | 31,0% | 48,4% |
+| passes certos | 89,4% | 89,4% |
+| conduções por partida | 23,5 | 24,5 |
+| chutes por partida | 18,4 | 17,8 |
+| gols por partida | 2,84 | 2,76 |
+
+Bateria de 1.000 depois: gols 2,74 · chutes 9,33 · zebra 16,4% · casa 45,0% · 0×0 7,0% · p95 29 ms.
+
+**No campo (mesmo dia):** cada passe do plano leva `e` — 1 quando o motor viu quem recebe SOLTO (sobra ≥ 0,4
+desvio), −1 quando viu MARCADO (≤ −0,4). O coreógrafo obedece (`marcarEspaco`, `semBola.ts`): até 3 s antes do
+passe, ninguém da defesa fica a menos de 6 m do solto, e um rival cola no marcado (o mesmo até a bola chegar).
+Medido no domínio da bola, 40 partidas (`npm run estudo:sem-bola`): solto recebe com o rival mais perto a 8,4 m
+(92,6% com mais de 3 m); marcado, a 4,6 m (57,3%); os outros passes, 7,8 m (84,9%). São ~20 passes por partida
+com marca (11 soltos, 9 marcados) dos ~107 dominados na tela.
+
+**Limites:** o espaço é o da grade 3×3 do servidor, não o do campo desenhado; quando o passe é a primeira ação
+da posse o marcador tem menos de 1 s e não chega (por isso 4,6 m e não 2,5 m). O plano passou a carregar `posses.passes_com_escolha` e
+`posses.passes_no_espaco`. O mesmo seed gera outro plano depois desta mudança.
+
+## 13. Posse encadeada (26/11) — um ponto por ação, a partida inteira
+
+Até aqui a posse do minuto (`jogadas`) e a cadeia do lance (`events[].cadeia`) eram convertidas pra metros
+separadamente, com sorteios diferentes — a mesma ação caía em pontos diferentes (17% batiam) e cada posse começava
+do centro da célula, sem saber onde a anterior tinha acabado. Agora `_pontuar` percorre as posses em ordem e guarda
+UM ponto por ação (por `id` do dicionário): "onde a bola estava" atravessa a troca de posse (roubada, falta, lateral
+e a mesma bola continuam dali; saída, tiro de meta e impedimento recomeçam do lugar da regra). A cadeia lê os mesmos
+pontos; o que é montado à parte (cadeia do cartão, do pênalti) procura a mesma ação na posse. `cadeia.inicio` é a
+ação anterior da posse (ou o fim da posse anterior), e `cadeia.ponte` traz os toques da posse antes da cadeia —
+o campo leva a bola por eles em vez de cortar. Só geometria: o resultado da partida é o mesmo (bateria igual).
+Medido em 30 partidas: cadeia = posse em 99,9% das ações; o 1º toque de uma posse além do alcance da ação, p90
+13,6 m → 4,3 m.
+
+## 14. O comando interfere (26/11)
+
+`estudo_comandos.py` ganhou os 5 estilos e uma pergunta nova: cada comando mexe no jogo pro lado que promete
+(GF, GS ou cartões, as mesmas 1.000 partidas com e sem ele, efeito mínimo 0,04 gol — o "replan vazio" varia ±0,02
+de ruído)? Antes: 5 de 11. Os estilos posse, pressão, atacar e contra-ataque e as ordens individuais mexiam dentro
+do ruído — no motor, a solidez de quem defende quase não pesava na qualidade da chance, e a posse não pesava nos
+gols sofridos. Mudou: `xg *= 1 − 0,45·dz(solidez de quem defende) + 0,20·dz(pressão de quem ataca)` (sem DNA,
+dz = 0: nada muda — a bateria segue igual, 2,75 gols, casa 45,0%); os estilos chegam ao teto ±0,15 no eixo que
+prometem; as ordens individuais vão até ±11 (eram ±4). Nenhum comando passa de +6 pp de vitória (atalho).

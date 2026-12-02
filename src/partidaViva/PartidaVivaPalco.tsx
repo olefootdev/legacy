@@ -30,16 +30,21 @@ import { camisaDoGoleiro, type CamisaDoClube } from '@/club/camisa';
 import { chaveDoLance, Coreografo, DT } from './coreografo';
 import { PalcoPixi } from './palco';
 import { deitarTela, ehIOS, ladoDoEntalhe, levantarTela, podeTelaCheia, pontoLocal, semBarras } from './orientacao';
-import { CartaoFicha, LambeDoGol, Narracao, PainelCamera, PainelSubstituicao, NumerosNoTrilho, PainelDecisao, PainelPrancheta, PainelTatica, SkillNoTrilho } from './trilhos';
+import { duelosPossiveis, pontosDoDuelo, type Duelo } from './leitura';
+import { CartaoFicha, EscolhaDoDuelo, PlacarDoDuelo, JanelaDeOuro, OURO_EM, OURO_MS, LambeDoGol, Narracao, PainelCamera, PainelSubstituicao, NumerosNoTrilho, PainelDecisao, PainelPrancheta, PainelTatica, SkillNoTrilho } from './trilhos';
 import type { SkillEmCampo } from './skills';
 import { corredorEmMetros, lerPrancheta } from './prancheta';
 import { iniciais } from './escalacao';
 import { entregarQuadro, type Entrega } from './gravacao';
+import { acelerarAte, FATOR_PULANDO, velocidadeDaHora, type RelogioDaPartida, type Velocidade } from './relogio';
 import type { CanalAoVivo } from './canal';
 import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo } from './tipos';
+import { lembrarVisao, visaoLembrada, type Visao } from '@/partida3d/momentos3d';
+import { MapaDeTensao, movimentoReduzido } from './tensao';
 import { desligarSom, ligarSom, pararSom, somLigado, tiqueDoSom, tocar } from './som';
 import { ESPERA_ANTES_MS, GIZ_MS, pontosDoGiz, quadroDoReplay, REPLAY_MS, type PontoDoGiz } from './filme';
 import type { QuadroDoFilme } from './coreografo';
+import { CardDoGol } from './CardDoGol';
 import { encenarParalelo, quadroDoParalelo, type Paralelo } from './mundoParalelo';
 
 export type ModoDeAssistir = 'lances' | 'completa';
@@ -76,11 +81,28 @@ interface Props {
   onApito?: () => void;
   /** Fase 8: a Câmera do Craque já abre seguindo este jogador (a lenda do atleta). */
   seguirAoAbrir?: string;
+  /**
+   * MOMENTOS 3D (docs/PARTIDA-3D-PLANO.md, Fase 4): com isto, os lances que podem
+   * virar gol + estes extras (chaveDoMomento) cobrem o campo com o palco 3D. Ele
+   * desenha o MESMO quadro; tempo, replay e respostas continuam aqui.
+   */
+  momentos3d?: { extras: ReadonlySet<string> };
+  /** O relógio único da partida: o laço do campo move o minuto com o mesmo tempo de jogo. */
+  relogio?: RelogioDaPartida;
 }
 
 let montagens = 0;
 
 const CONGELA_MS = 1100;
+/** CARD DO GOL (29/11): quanto o campo mostra a rede e a corrida da comemoração antes do card do jogador cobrir a tela. */
+const ESPERA_CARD_MS = 1500;
+/** Com o 3D em cena, o gol tem o PLANO-SEQUÊNCIA (30/11): a grua sobe por ~3 s antes do card. */
+const ESPERA_CARD_3D_MS = 4300;
+/** `?cardgol=0` volta ao roteiro antigo (close → replay → giz), pra comparar. */
+const CARD_DO_GOL = typeof window === 'undefined' || new URLSearchParams(window.location.search).get('cardgol') !== '0';
+
+/** MINUTO DO CAOS: fim de jogo com o placar em aberto. */
+const emCaos = (q: QuadroAoVivo | null | undefined) => !!q && q.minuto >= 85 && Math.abs(q.placarCasa - q.placarFora) <= 1 && !FASES_FORA_DO_CAMPO.has(q.fase);
 
 function useViewport() {
   // A área VISÍVEL (visualViewport): com as barras do navegador aparecendo e
@@ -128,9 +150,44 @@ export function PartidaVivaPalco(p: Props) {
   const campoRef = useRef<HTMLDivElement>(null);
   const faixaCimaRef = useRef<HTMLDivElement>(null);
   const faixaBaixoRef = useRef<HTMLDivElement>(null);
+  /** Corte de transmissão na bola parada (coreografo.cortar): a tela escurece por um instante. */
+  const corteRef = useRef<HTMLDivElement>(null);
   const velRef = useRef(velocidade);
   velRef.current = velocidade;
+  /** A velocidade valendo neste instante (em rampa) e a que o botão mostra: 1× no lance 3D e nas decisões. */
+  const ritmoRef = useRef<number>(velocidade);
+  const [velNaHora, setVelNaHora] = useState<Velocidade>(velocidade);
+  const velNaHoraRef = useRef<Velocidade>(velocidade);
+  const pulandoRef = useRef(pulando);
+  pulandoRef.current = pulando;
   const palcoRef = useRef<PalcoPixi | null>(null);
+  const m3dRef = useRef<import('@/partida3d/naPartida').Momentos3DNaPartida | null>(null);
+  /** MAPA DE TENSÃO (30/11): um número só pra câmera, som, luz, torcida e janela de ouro. */
+  const mapaRef = useRef(new MapaDeTensao());
+  const [ouro, setOuro] = useState<{ chave: number; comBola: boolean } | null>(null);
+  const ouroRef = useRef<{ ate: number; livreEm: number }>({ ate: 0, livreEm: 0 });
+  /** Comando dado dentro da janela: o estádio responde (imagem e som; o jogo recebe o comando de sempre). */
+  const respostaRef = useRef(0);
+  const clarao = useRef<HTMLDivElement>(null);
+  /** CABINE (30/11): o 3D de longe no jogo corrido, ou o campo 2D (lembrado no aparelho). */
+  const [visao, setVisao] = useState<Visao>(visaoLembrada);
+  const visaoRef = useRef(visao);
+  visaoRef.current = visao;
+  const [avisoDaCabine, setAvisoDaCabine] = useState<string | null>(null);
+  useEffect(() => {
+    if (!avisoDaCabine) return undefined;
+    const t = window.setTimeout(() => setAvisoDaCabine(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [avisoDaCabine]);
+  useEffect(() => { m3dRef.current?.definirCabine(visao === 'cabine'); }, [visao]);
+  const trocarVisao = () => { const v: Visao = visao === 'cabine' ? 'campo' : 'cabine'; lembrarVisao(v); setVisao(v); if (v === 'cabine' && m3dRef.current && !m3dRef.current.pronto) setAvisoDaCabine(L('A cabine está carregando…', 'The booth is loading…')); };
+  /** DUELO DA PARTIDA: oferecido nos primeiros minutos; contado nas ações do plano, um minuto depois de jogadas no campo. */
+  const [duelo, setDuelo] = useState<Duelo | null>(null);
+  const [placarDuelo, setPlacarDuelo] = useState<[number, number]>([0, 0]);
+  const [dueloDispensado, setDueloDispensado] = useState(false);
+  const dueloRef = useRef<Duelo | null>(null);
+  dueloRef.current = duelo;
+  const jogadaDoDuelo = useRef<QuadroAoVivo['jogada']>(null);
   const [painel, setPainel] = useState<'tatica' | 'banco' | 'camera' | 'telaCheia' | null>(null);
   // TELA CHEIA (pedido do fundador 10/10: deitado, as barras do navegador achatavam o campo).
   const [telaCheia, setTelaCheia] = useState(semBarras);
@@ -144,7 +201,11 @@ export function PartidaVivaPalco(p: Props) {
     if (podeTelaCheia()) { void deitarTela(); return; }
     setPainel(painel === 'telaCheia' ? null : 'telaCheia'); // iPhone: só instalando na tela de início
   };
+  const caosRef = useRef(0);
   const noFilme = !!p.roteiro;
+  const noFilmeRef = useRef(noFilme);
+  noFilmeRef.current = noFilme;
+  const respiroRef = useRef(1);
   const montagemRef = useRef<{ id: number; comEntrada: boolean } | null>(null);
   const apitoRef = useRef(p.onApito);
   apitoRef.current = p.onApito;
@@ -184,12 +245,16 @@ export function PartidaVivaPalco(p: Props) {
   const paraleloPedidoRef = useRef<Paralelo | null>(null);
   const [paralelosVistos, setParalelosVistos] = useState<ReadonlySet<string>>(() => new Set());
   const [paraleloNaTela, setParaleloNaTela] = useState<string | null>(null);
+  /** CARD DO GOL: a chave do gol cujo card está na tela, e o que os botões dele fazem (o laço do campo é quem sabe). */
+  const [cardDoGol, setCardDoGol] = useState<{ chave: string; comReplay: boolean } | null>(null);
+  const acoesDoCardRef = useRef<{ voltar: () => void; replay: () => void } | null>(null);
   /** Contagem antes do apito (3, 2, 1) — os times já estão na posição. */
   const [contagem, setContagem] = useState<number | null>(null);
   const pularFilmeRef = useRef(false);
   const [som, setSom] = useState(somLigado());
   const { w, h } = useViewport();
   const retrato = h > w;
+  useEffect(() => { m3dRef.current?.redimensionar(); }, [w, h]);
   // Margem do entalhe SÓ do lado da câmera (o iPhone reserva dos dois): o outro lado vira campo.
   const entalhe = useMemo(() => ladoDoEntalhe(), [w, h]); // eslint-disable-line react-hooks/exhaustive-deps
   const margemEsq = entalhe === 'dir' ? 'min(env(safe-area-inset-left, 0px), 8px)' : 'env(safe-area-inset-left, 0px)';
@@ -209,6 +274,19 @@ export function PartidaVivaPalco(p: Props) {
     if (feitas.length) setVersao((v) => v + 1);
   };
 
+  /**
+   * Um quadro novo na espera. O minuto virou = o campo já teve o tempo inteiro do minuto anterior (relógio único): o que
+   * ele contava aparece AGORA. Sem isto, com passe no ar o tempo todo, a narração ficava 12 minutos atrás (01/12).
+   */
+  const porPendente = (q: QuadroAoVivo) => {
+    const a = pendenteRef.current;
+    if (a && a.q.minuto < q.minuto && !(a.q.gol && a.q.gol.chave !== golVistoRef.current)) {
+      setMostrado({ placarCasa: a.q.placarCasa, placarFora: a.q.placarFora, narracao: a.q.narracao, golVisto: golVistoRef.current, numeros: a.q.numeros });
+    }
+    // (no mesmo minuto a espera não recomeça a contar: cada comando dado zerava o prazo)
+    pendenteRef.current = { q, desde: a && a.q.minuto === q.minuto && !q.gol ? a.desde : performance.now() };
+  };
+
   // PixiJS + laço: passo fixo de 10 Hz, desenho interpolado a cada quadro.
   // O tempo real é multiplicado pela velocidade escolhida e pela câmera lenta;
   // quando o gol entra, a imagem congela em P&B por um instante.
@@ -217,6 +295,21 @@ export function PartidaVivaPalco(p: Props) {
     if (!onde) return undefined;
     const palco = new PalcoPixi();
     palcoRef.current = palco;
+    // MOMENTOS 3D: o three.js só carrega com o 3D ligado (chunk à parte).
+    let m3d: import('@/partida3d/naPartida').Momentos3DNaPartida | null = null;
+    if (p.momentos3d && onde.parentElement) {
+      const extras = p.momentos3d.extras;
+      void import('@/partida3d/naPartida').then(({ Momentos3DNaPartida, coresDoConfronto }) => {
+        if (parado || !onde.parentElement) return;
+        m3d = new Momentos3DNaPartida(onde.parentElement, coresDoConfronto(p.camisaCasa), extras);
+        m3dRef.current = m3d;
+        m3d.definirCabine(visaoRef.current === 'cabine');
+        // (não grava a escolha: no próximo jogo o aparelho tem outra chance)
+        // (só responde a decisão que está aberta agora)
+        m3d.aoEscolher = (id) => { const d = canal.ultimo()?.decisao; if (d?.tipo === 'decisivo' && d.opcoes.some((o) => o.id === id)) canal.responder(id); };
+        m3d.aoNaoAguentar = () => { setVisao('campo'); setAvisoDaCabine(L('Seu aparelho ficou pesado: voltamos pro campo.', 'Your device slowed down: back to the pitch.')); track('cabine_caiu', { minuto: canal.ultimo()?.minuto ?? 0 }); };
+      }).catch((e) => console.warn('[partida viva] 3D não carregou — segue no 2D', e));
+    }
     // Prancheta: lida UMA vez quando o jogo para — o desenho e o painel mostram a mesma leitura.
     let lida: ReturnType<typeof lerPrancheta> | null = null;
     const lerAPrancheta = (pausadoAgora: boolean, q: { jogadores: Parameters<typeof lerPrancheta>[0]; dono: { id: string } | null }) => {
@@ -225,7 +318,7 @@ export function PartidaVivaPalco(p: Props) {
       return lida;
     };
     let cam = { x: 52.5, z: 34, zoom: 1 };
-    let raf = 0, acumulado = 0, antes = performance.now(), parado = false, congeladoAte = 0, cinemaAntes = false;
+    let raf = 0, acumulado = 0, antes = performance.now(), parado = false, congeladoAte = 0, cinemaAntes = false, ultimoCorte = -1;
     void palco.iniciar(onde).then(() => {
       // Desmontou antes do PixiJS terminar (StrictMode monta duas vezes):
       // destrói aqui, senão sobra um canvas morto por cima do certo.
@@ -245,7 +338,7 @@ export function PartidaVivaPalco(p: Props) {
           const e = roteiro[proxima++]!;
           aplicarRef.current(e.q);
           canal.publicar(e.q);
-          pendenteRef.current = { q: e.q, desde: performance.now() };
+          porPendente(e.q);
         }
       };
       const passosAte = (achar: (e: Entrega) => boolean) => {
@@ -254,12 +347,13 @@ export function PartidaVivaPalco(p: Props) {
         return alvo ? Math.max(0, alvo.p - co.passos) : 0;
       };
       // Roteiro do gol (Fase 5): comemoração → REPLAY → jogada a giz → a Rápida segue.
-      type Filme = { fase: 'espera' | 'replay' | 'giz' | 'semCadeia' | 'paralelo'; ini: number; frames: QuadroDoFilme[]; autorId?: string; pontos: PontoDoGiz[]; par?: Paralelo };
+      type Filme = { fase: 'espera' | 'replay' | 'giz' | 'semCadeia' | 'paralelo' | 'card'; ini: number; frames: QuadroDoFilme[]; autorId?: string; pontos: PontoDoGiz[]; par?: Paralelo };
       let filme: Filme | null = null;
       let golAtendido: unknown = null;
       const terminarFilme = () => {
         const eraParalelo = filme?.fase === 'paralelo';
         filme = null;
+        setCardDoGol(null);
         if (replayRef.current) { replayRef.current.style.opacity = '0'; replayRef.current.textContent = 'REPLAY'; }
         if (eraParalelo) {
           // Fim do Mundo Paralelo: o jogo de verdade volta de onde parou.
@@ -273,6 +367,21 @@ export function PartidaVivaPalco(p: Props) {
       };
       // O laço NUNCA morre (bug do fundador 10/10: o campo travou no 16' e o
       // relógio seguiu): o próximo quadro é pedido antes, e um erro vira registro.
+      // CARD DO GOL: "Voltar para a partida" encerra o roteiro (a Rápida segue e o campo recomeça do meio); "Ver o
+      // replay" toca o replay + o giz e depois segue (o roteiro de antes).
+      acoesDoCardRef.current = {
+        voltar: () => {
+          if (filme?.fase !== 'card') return;
+          m3d?.encerrarGol(canal.ultimo() ?? null);
+          terminarFilme();
+        },
+        replay: () => {
+          if (filme?.fase !== 'card' || !filme.frames.length) return;
+          setCardDoGol(null);
+          filme = { ...filme, fase: 'replay', ini: performance.now() };
+          if (replayRef.current) replayRef.current.style.opacity = '1';
+        },
+      };
       let errosNoLaco = 0;
       let contagemVista: number | null = null;
       const laco = (agora: number) => {
@@ -287,7 +396,16 @@ export function PartidaVivaPalco(p: Props) {
       };
       const umQuadro = (agora: number) => {
         const real = Math.min(0.25, Math.max(0, (agora - antes) / 1000));
+        let dtJogoAgora = 0, golEntrouAgora = false;
         antes = agora;
+        if (import.meta.env.DEV) (window as unknown as { __partida?: unknown }).__partida = { co, canal, em3d: () => !!m3d?.emCena, vel: () => velNaHoraRef.current };
+        p.relogio?.bater(agora);
+        const hora = velocidadeDaHora({
+          escolhida: velRef.current, quadro: canal.ultimo(), momentos: p.momentos3d?.extras ?? null,
+          momentoNaTela: !!m3d?.emMomento || (!!filme && filme.fase !== 'paralelo'), noFilme: noFilmeRef.current,
+        });
+        ritmoRef.current = acelerarAte(ritmoRef.current, hora, real);
+        if (hora !== velNaHoraRef.current) { velNaHoraRef.current = hora; setVelNaHora(hora); }
         // Fase 3 — o MUNDO PARALELO pedido no trilho: o jogo está pausado; tocam os quadros sem o comando.
         if (paraleloPedidoRef.current && !filme && !co.festa) {
           const par = paraleloPedidoRef.current;
@@ -319,11 +437,21 @@ export function PartidaVivaPalco(p: Props) {
         }
         if (filme && pularFilmeRef.current) terminarFilme();
         pularFilmeRef.current = false;
-        if (filme?.fase === 'espera' && agora - filme.ini > ESPERA_ANTES_MS) { filme = { ...filme, fase: 'replay', ini: agora }; if (replayRef.current) replayRef.current.style.opacity = '1'; }
+        // CARD DO GOL (29/11): depois da rede e da corrida (ESPERA_CARD_MS), o card do jogador cobre a tela — no lugar do
+        // close no rosto. O replay virou opção do card. `ESPERA_ANTES_MS` segue sendo o tempo do roteiro antigo.
+        if ((filme?.fase === 'espera' || filme?.fase === 'semCadeia') && agora - filme.ini > (CARD_DO_GOL ? (m3d?.emCena && !movimentoReduzido() ? ESPERA_CARD_3D_MS : ESPERA_CARD_MS) : ESPERA_ANTES_MS) && (CARD_DO_GOL || filme.fase === 'espera')) {
+          if (CARD_DO_GOL) {
+            const chave = canal.ultimo()?.gol?.chave ?? String(agora);
+            setCardDoGol({ chave, comReplay: filme.fase === 'espera' && filme.frames.length > 0 });
+            filme = { ...filme, fase: 'card', ini: agora };
+          } else { filme = { ...filme, fase: 'replay', ini: agora }; if (replayRef.current) replayRef.current.style.opacity = '1'; }
+        }
+        // (trava: o card nunca segura o jogo mais que 25 s — ele mesmo volta sozinho em ~13 s)
+        else if (filme?.fase === 'card' && agora - filme.ini > 25000) { m3d?.encerrarGol(canal.ultimo() ?? null); terminarFilme(); }
         else if (filme?.fase === 'replay' && agora - filme.ini > REPLAY_MS) { filme = { ...filme, fase: 'giz', ini: agora }; if (replayRef.current) replayRef.current.style.opacity = '0'; }
         else if ((filme?.fase === 'giz' && agora - filme.ini > GIZ_MS) || (filme?.fase === 'semCadeia' && agora - filme.ini > 2600)) terminarFilme();
         else if (filme?.fase === 'paralelo' && agora - filme.ini > (filme.par?.duracao ?? 0) * 1000 + 600) terminarFilme();
-        const rodando = !filme || filme.fase === 'espera' || filme.fase === 'semCadeia';
+        const rodando = !filme || filme.fase === 'espera' || filme.fase === 'semCadeia' || filme.fase === 'card';
         if (rodando && agora >= congeladoAte) {
           if (onde.style.filter) onde.style.filter = '';
           // No momento decisivo o campo congela até o manager escolher.
@@ -331,14 +459,17 @@ export function PartidaVivaPalco(p: Props) {
           // só a prancheta (pausa pedida pelo manager) para o quadro.
           const ult0 = canal.ultimo();
           const fator = ult0?.pausado ? 0 : ult0?.decisao?.tipo === 'decisivo' ? 0.18 : 1;
-          acumulado += real * velRef.current * co.escalaDoTempo() * fator;
+          dtJogoAgora = real * ritmoRef.current * co.escalaDoTempo() * fator;
+          acumulado += dtJogoAgora;
+          // O MINUTO anda com o campo (pulando: corre até o próximo lance, que nunca é pulado no meio).
+          p.relogio?.andar(1000 * (pulandoRef.current && !ult0?.lance && !ult0?.pausado && hora === velRef.current ? real * FATOR_PULANDO : dtJogoAgora));
           if (!Number.isFinite(acumulado)) acumulado = 0; // NaN aqui parava o campo pra sempre
           let guarda = 0;
           while (acumulado >= DT && guarda++ < 4000) {
             entregarPendentes();
             co.passo();
             acumulado -= DT;
-            if (co.consumirCongelamento()) { congeladoAte = agora + CONGELA_MS; onde.style.filter = 'grayscale(1) contrast(1.15)'; acumulado = 0; break; }
+            if (co.consumirCongelamento()) { congeladoAte = agora + CONGELA_MS; onde.style.filter = 'grayscale(1) contrast(1.15)'; acumulado = 0; golEntrouAgora = true; break; }
           }
         }
         const replay = filme?.fase === 'replay' ? quadroDoReplay(filme.frames, fichas, filme.autorId, (agora - filme.ini) / REPLAY_MS)
@@ -370,8 +501,44 @@ export function PartidaVivaPalco(p: Props) {
           q = { ...q, camera: { ...cam } };
         } else cam = { ...q.camera };
         const ult = canal.ultimo();
+        // TENSÃO: no replay e no mundo paralelo não anda (o que está na tela já passou).
+        const mapa = mapaRef.current;
+        if (import.meta.env.DEV) (window as unknown as { __mapa?: unknown }).__mapa = mapa;
+        if (!filme && !ult?.pausado) mapa.atualizar(q, dtJogoAgora, { minuto: ult?.minuto, placarCasa: ult?.placarCasa, placarFora: ult?.placarFora });
+        // A resposta do estádio ao comando dado na hora: 3 s de calor por cima do lance.
+        const resposta = Math.max(0, 1 - (agora - respostaRef.current) / 3000);
+        // MINUTO DO CAOS: dos 85' em diante com o placar em aberto (empate ou um gol). Só apresentação.
+        const caosAgora = emCaos(ult) ? 1 : 0;
+        caosRef.current += (caosAgora - caosRef.current) * Math.min(1, real * 0.8);
+        const tensao = Math.min(100, Math.max(mapa.valor, 46 * caosRef.current) + 22 * resposta);
+        // JANELA DE OURO: passou de OURO_EM com o jogo rolando — uma a cada 14 s, nunca por cima de decisão, gol ou filme.
+        const pode = !noFilmeRef.current && !filme && !co.festa && !!ult && !ult.pausado && !ult.decisao && !ult.gol && ult.fase === 'playing' && ult.estilo !== undefined && !q.cobranca;
+        if (pode && mapa.valor >= OURO_EM && agora > ouroRef.current.livreEm) {
+          ouroRef.current = { ate: agora + OURO_MS, livreEm: agora + 14000 };
+          setOuro({ chave: agora, comBola: mapa.lado === 'home' });
+        } else if (ouroRef.current.ate && (agora > ouroRef.current.ate || !pode)) { ouroRef.current.ate = 0; setOuro(null); }
+        // 2D: o enquadramento também respira (até 14% mais perto).
+        if (!seguindoRef.current && !replay && !filme) {
+          const alvoZoom = 1 + (movimentoReduzido() ? 0.05 : 0.14) * Math.max(0, Math.min(1, (tensao - 25) / 60));
+          respiroRef.current += (alvoZoom - respiroRef.current) * Math.min(1, real * 2.4);
+          if (respiroRef.current > 1.002) q = { ...q, camera: { ...q.camera, zoom: q.camera.zoom * respiroRef.current } };
+        }
+        // (com o 3D em cena, o toque fora da hora espera um décimo: o corpo prepara o gesto — Match Director 2.0)
+        co.preparoDoCorpo = !!m3d?.emCena;
+        // MOMENTOS 3D: no momento, o 3D desenha este mesmo quadro e o 2D descansa.
+        const no3d = m3d?.quadro({
+          q, real, dtJogo: dtJogoAgora, tJogo: co.t, ultimo: ult ?? null, golEntrou: golEntrouAgora,
+          filme: filme ? {
+            fase: filme.fase, progresso: Math.min(1, (agora - filme.ini) / REPLAY_MS), lado: ult?.gol?.lado ?? 'home',
+            zDaBeira: m3d && filme.fase === 'replay' ? quadroDoReplay(filme.frames, fichas, filme.autorId, 0.5)?.bola.z : undefined,
+          } : null,
+          calmo: co.fila.length === 0 && !co.voo,
+          tensao,
+          caos: caosRef.current,
+          duelo: dueloRef.current ? { nosso: dueloRef.current.nosso.id, deles: dueloRef.current.deles.id } : null,
+        }) ?? false;
         const corr = ult?.decisao?.tipo === 'analista' ? ult.decisao.corredores : undefined;
-        palco.desenhar(
+        if (!no3d) palco.desenhar(
           q,
           filme?.fase === 'giz' ? { pontos: filme.pontos, progresso: Math.min(1, (agora - filme.ini) / (GIZ_MS * 0.7)) } : undefined,
           {
@@ -401,7 +568,16 @@ export function PartidaVivaPalco(p: Props) {
         const perto = Math.min(q.bola.x, 105 - q.bola.x);
         // Telas da Rápida (intervalo, pênaltis, fim) por cima: a torcida cala.
         const fora = FASES_FORA_DO_CAMPO.has(canal.ultimo()?.fase ?? 'playing');
-        tiqueDoSom(q.cinema ? 0.8 : 1 - Math.min(perto, 40) / 40, co.escalaDoTempo() < 0.9, real, fora);
+        tiqueDoSom(Math.max(tensao / 100, q.cinema ? 0.8 : 0.7 * (1 - Math.min(perto, 40) / 40)), co.escalaDoTempo() < 0.9, real, fora);
+        if (co.corteEm !== ultimoCorte) {
+          ultimoCorte = co.corteEm;
+          const el = corteRef.current;
+          if (el && ultimoCorte >= 0) {
+            el.style.transition = 'none';
+            el.style.opacity = '0.92';
+            requestAnimationFrame(() => { el.style.transition = 'opacity 420ms ease-out'; el.style.opacity = '0'; });
+          }
+        }
         const cinema = !!filme && filme.fase !== 'semCadeia' || q.cinema || ['decisivo', 'lesao', 'expulsao', 'penalti'].includes(canal.ultimo()?.decisao?.tipo ?? '');
         if (cinema !== cinemaAntes) {
           cinemaAntes = cinema;
@@ -413,7 +589,7 @@ export function PartidaVivaPalco(p: Props) {
       raf = requestAnimationFrame(laco);
     });
     // Saiu do campo (fim de jogo, "Sair", troca de página): o som PARA junto.
-    return () => { parado = true; cancelAnimationFrame(raf); palco.destruir(); pararSom(); };
+    return () => { parado = true; cancelAnimationFrame(raf); palco.destruir(); m3d?.destruir(); m3dRef.current = null; pararSom(); };
     // fichas/seed fixos durante a partida (o palco remonta numa partida nova)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -425,7 +601,7 @@ export function PartidaVivaPalco(p: Props) {
     const co = coreoRef.current;
     if (co) p.gravar?.(montagemRef.current!, co.passos, quadro);
     aplicarRef.current(quadro);
-    pendenteRef.current = { q: quadro, desde: performance.now() };
+    porPendente(quadro);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quadro]);
 
@@ -442,7 +618,7 @@ export function PartidaVivaPalco(p: Props) {
     const { x, y } = pontoLocal(clientX, clientY, caixa, retrato);
     if (x < 0 || y < 0 || x > (retrato ? caixa.height : caixa.width) || y > (retrato ? caixa.width : caixa.height)) return null;
     // As fichas se mexem: o alvo é o da casa mais perto do dedo (até ~44 px).
-    return palcoRef.current?.fichaDoLadoEm(x, y, 'home', 44) ?? null;
+    return (m3dRef.current?.emCena ? m3dRef.current.jogadorEm(x, y, 'home', 44) : palcoRef.current?.fichaDoLadoEm(x, y, 'home', 44)) ?? null;
   };
   const foraDoCampo = !noFilme && !!quadro && FASES_FORA_DO_CAMPO.has(quadro.fase);
   const decisao = quadro?.decisao ?? null;
@@ -457,7 +633,7 @@ export function PartidaVivaPalco(p: Props) {
   /** Toque no campo → ficha (o palco pode estar girado 90° por CSS). */
   const tocarNoCampo = (e: React.PointerEvent<HTMLDivElement>) => {
     const { x, y } = pontoLocal(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect(), retrato);
-    const id = palcoRef.current?.fichaEm(x, y) ?? null;
+    const id = m3dRef.current?.emCena ? m3dRef.current.jogadorEm(x, y) : palcoRef.current?.fichaEm(x, y) ?? null;
     // Substituição aberta: tocar em alguém da casa no campo = escolher quem SAI.
     if (painel === 'banco') {
       const sai = fichaDaCasaEm(e.clientX, e.clientY);
@@ -484,6 +660,43 @@ export function PartidaVivaPalco(p: Props) {
     if (paraleloOferecido) track('mundo_paralelo_oferecido', { minuto: quadro?.minuto ?? 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paraleloOferecido]);
+
+  const jogadaAgora = quadro?.jogada ?? null;
+  useEffect(() => {
+    const antes = jogadaDoDuelo.current;
+    // a posse só conta quando a seguinte começa (o campo já mostrou)
+    if (duelo && antes && antes.m !== jogadaAgora?.m) {
+      const [n, t] = pontosDoDuelo(antes, duelo);
+      if (n || t) setPlacarDuelo((p0) => [p0[0] + n, p0[1] + t]);
+    }
+    if (jogadaAgora) jogadaDoDuelo.current = jogadaAgora;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jogadaAgora?.m, duelo]);
+  const duelos = useMemo(() => duelosPossiveis(fichas, p.ladoDeQuemAssiste ?? 'home'), [fichas, p.ladoDeQuemAssiste]);
+  // Oferecido na partida ao vivo, do 1' ao 12', sem nada aberto; some sozinho em 14 s.
+  const ofereceDuelo = !noFilme && !duelo && !dueloDispensado && duelos.length > 1 && (quadro?.minuto ?? 0) >= 1 && (quadro?.minuto ?? 0) <= 12 && quadro?.fase === 'playing' && !decisao && !gol && !painel && !fichaSel && !ouro && quadro?.estilo !== undefined;
+  useEffect(() => {
+    if (!ofereceDuelo) return undefined;
+    const t = window.setTimeout(() => setDueloDispensado(true), 14000);
+    return () => window.clearTimeout(t);
+  }, [ofereceDuelo]);
+
+  /** Todo comando passa por aqui: dado dentro da janela de ouro, o estádio responde. */
+  const canalDosComandos = useMemo(() => ({
+    ...canal,
+    responder: (id: string) => {
+      if (/^(estilo|grito|ordem):/.test(id) && ouroRef.current.ate > performance.now()) {
+        ouroRef.current.ate = 0;
+        setOuro(null);
+        respostaRef.current = performance.now();
+        tocar('resposta');
+        track('janela_de_ouro', { comando: id.split(':')[0]!, minuto: canal.ultimo()?.minuto ?? 0 });
+        const el = clarao.current;
+        if (el) { el.style.transition = 'none'; el.style.opacity = movimentoReduzido() ? '0.5' : '1'; void el.offsetWidth; /* (sem isto o navegador junta os dois e nada aparece) */ el.style.transition = 'opacity 1600ms ease-out 250ms'; el.style.opacity = '0'; }
+      }
+      canal.responder(id);
+    },
+  }), [canal]);
 
   // Celular em retrato: o palco é sempre horizontal e gira 90° por CSS.
   const larg = retrato ? h : w;
@@ -517,7 +730,7 @@ export function PartidaVivaPalco(p: Props) {
           <div>
             {/* O RELÓGIO grande (feedback 10/10: tempo no futebol é muito importante). */}
             <div className="flex items-end justify-between gap-1">
-              <span className={`font-spray font-black leading-[0.85] text-rua tabular-nums ${quadro?.acrescimo ? 'text-[32px]' : 'text-[40px]'}`} aria-label={L(`Minuto ${quadro?.minuto ?? 0}`, `Minute ${quadro?.minuto ?? 0}`)}>
+              <span className={`font-spray font-black leading-[0.85] text-rua tabular-nums ${emCaos(quadro) ? 'pv-caos ' : ''}${quadro?.acrescimo ? 'text-[32px]' : 'text-[40px]'}`} aria-label={L(`Minuto ${quadro?.minuto ?? 0}`, `Minute ${quadro?.minuto ?? 0}`)}>
                 {quadro?.minuto ?? 0}{quadro?.acrescimo ? `+${quadro.acrescimo}` : ''}&prime;
               </span>
               <span className="pb-0.5 font-prova text-[10px] uppercase text-mudo">
@@ -538,6 +751,7 @@ export function PartidaVivaPalco(p: Props) {
                 ))}
               </div>
             </div>
+            {duelo && !golNaTela && <PlacarDoDuelo nosso={duelo.nosso.nome} deles={duelo.deles.nome} placar={placarDuelo} />}
             {/* Fase 12 — os números ao vivo (dos lances mostrados + posse do fluxo). */}
             {/* No gol o cabeçalho recolhe: o lambe ocupa o trilho. */}
             {mostrado.numeros && !golNaTela && !painel && <NumerosNoTrilho n={mostrado.numeros} />}
@@ -547,6 +761,10 @@ export function PartidaVivaPalco(p: Props) {
           {!golNaTela && !painel && <SkillNoTrilho skill={skill} />}
           {decisao && !noFilme ? (
             <PainelDecisao decisao={decisao} protagonista={protagonista} onResponder={canal.responder} />
+          ) : ofereceDuelo ? (
+            <EscolhaDoDuelo duelos={duelos} onDispensar={() => setDueloDispensado(true)} onEscolher={(id) => { const d = duelos.find((x) => x.id === id); if (d) { setDuelo(d); jogadaDoDuelo.current = jogadaAgora; track('duelo_escolhido', { qual: id }); } }} />
+          ) : ouro && !painel && !gol && !fichaSel ? (
+            <JanelaDeOuro key={ouro.chave} comBola={ouro.comBola} atual={quadro?.estilo} onMandar={(id) => canalDosComandos.responder(`estilo:${id}`)} />
           ) : gol && mostrado.golVisto === gol.chave ? (
             <LambeDoGol quadro={quadro ? { ...quadro, placarCasa: mostrado.placarCasa, placarFora: mostrado.placarFora } : quadro} autor={autorDoGol} nome={gol.nome} />
           ) : painel === 'telaCheia' ? (
@@ -570,12 +788,12 @@ export function PartidaVivaPalco(p: Props) {
           ) : painel === 'tatica' && !noFilme ? (
             <PainelTatica
               atual={quadro?.estilo}
-              onEscolher={(id) => canal.responder(`estilo:${id}`)}
+              onEscolher={(id) => canalDosComandos.responder(`estilo:${id}`)}
               onFechar={() => setPainel(null)}
               minuto={quadro?.minuto}
               grito={quadro?.grito}
               gritoLivreEm={quadro?.gritoLivreEm}
-              onGritar={quadro?.gritoLivreEm !== undefined ? (id) => canal.responder(`grito:${id}`) : undefined}
+              onGritar={quadro?.gritoLivreEm !== undefined ? (id) => canalDosComandos.responder(`grito:${id}`) : undefined}
             />
           ) : painel === 'banco' && quadro?.banco ? (
             <PainelSubstituicao
@@ -595,7 +813,7 @@ export function PartidaVivaPalco(p: Props) {
               f={fichaSel}
               onFechar={() => setSelecionada(null)}
               ordem={noFilme ? undefined : quadro?.ordens?.[fichaSel.id]}
-              onOrdem={quadro?.ordens && !noFilme ? (id) => canal.responder(`ordem:${fichaSel.id}:${id}`) : undefined}
+              onOrdem={quadro?.ordens && !noFilme ? (id) => canalDosComandos.responder(`ordem:${fichaSel.id}:${id}`) : undefined}
               seguindo={seguindo === fichaSel.id}
               onSeguir={() => { setSeguindo(seguindo === fichaSel.id ? null : fichaSel.id); setSelecionada(null); }}
               onSubstituir={!noFilme && quadro?.banco?.length && (quadro.subsRestantes ?? 0) > 0
@@ -640,6 +858,12 @@ export function PartidaVivaPalco(p: Props) {
         {/* CENTRO — só o campo (+ faixas de cinema nos lances grandes) */}
         <div className="relative min-w-0 overflow-hidden">
           <div ref={campoRef} onPointerDown={tocarNoCampo} className="absolute inset-0 cursor-pointer transition-[filter] duration-200" />
+          {avisoDaCabine && (
+            <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-[5] -translate-x-1/2 bg-asfalto-27 px-2 py-1 font-prova text-[11px] text-papel">{avisoDaCabine}</div>
+          )}
+          <div ref={corteRef} className="pointer-events-none absolute inset-0 z-[4] bg-black opacity-0" />
+          {/* A resposta do estádio: moldura acesa em volta do campo (não cobre o jogo). */}
+          <div ref={clarao} aria-hidden className="pointer-events-none absolute inset-0 z-[3] opacity-0" style={{ boxShadow: 'inset 0 0 0 4px var(--color-rua), inset 0 0 70px 10px color-mix(in srgb, var(--color-rua) 55%, transparent)' }} />
           {contagem != null && !noFilme && (
             <div className="pointer-events-none absolute inset-0 z-[3] flex flex-col items-center justify-center gap-2">
               <span
@@ -684,11 +908,15 @@ export function PartidaVivaPalco(p: Props) {
             rotulo={L(`Velocidade ${velocidade}×`, `Speed ${velocidade}×`)}
           >
             <span className="font-impact text-[15px] leading-none">{velocidade}×</span>
+            {velNaHora !== velocidade && <span className="leading-none text-rua">{L('lance 1×', 'play 1×')}</span>}
           </Botao>
           {noFilme ? (
             <Botao ativo={painel === 'camera' || !!seguindo} onClick={() => { setPainel(painel === 'camera' ? null : 'camera'); setSelecionada(null); }}>{L('Câmera', 'Camera')}</Botao>
           ) : (
             <Botao ativo={painel === 'tatica'} onClick={() => { setPainel(painel === 'tatica' ? null : 'tatica'); setSelecionada(null); }}>{L('Tática', 'Tactics')}</Botao>
+          )}
+          {p.momentos3d && (
+            <Botao ativo={visao === 'cabine'} onClick={trocarVisao} rotulo={L('Cabine 3D', '3D booth')}>{visao === 'cabine' ? L('Campo', 'Pitch') : L('Cabine', 'Booth')}</Botao>
           )}
           {quadro?.banco && !noFilme && (
             <Botao ativo={painel === 'banco'} onClick={() => { setPainel(painel === 'banco' ? null : 'banco'); setSelecionada(null); setSaiEscolhido(null); setEntraEscolhido(null); }}>
@@ -702,7 +930,7 @@ export function PartidaVivaPalco(p: Props) {
           )}
           {/* COMANDO DE VOZ (protótipo 14/10): só na partida ao vivo do LEGACY (não no filme). */}
           {!noFilme && quadro?.subsRestantes !== undefined && (
-            <BotaoDeVoz canal={canal} quadro={quadro} corpos={() => coreoRef.current?.corpos.map((c) => c.f) ?? fichas} som={som} />
+            <BotaoDeVoz canal={canalDosComandos} quadro={quadro} corpos={() => coreoRef.current?.corpos.map((c) => c.f) ?? fichas} som={som} />
           )}
           {ofereceTelaCheia && (
             <Botao ativo={painel === 'telaCheia'} onClick={pedirTelaCheia} rotulo={L('Tela cheia', 'Full screen')}>
@@ -720,6 +948,29 @@ export function PartidaVivaPalco(p: Props) {
           </Botao>
         </aside>
       </div>
+
+      {/* CARD DO GOL (29/11): cobre o palco todo (trilhos + campo), no lugar do close no rosto. */}
+      {cardDoGol && gol && (
+        <CardDoGol
+          key={cardDoGol.chave}
+          nosso={p.ladoDeQuemAssiste ?? 'home'}
+          dados={{
+            chave: cardDoGol.chave,
+            autor: autorDoGol,
+            nome: gol.nome,
+            lado: gol.lado,
+            minuto: quadro?.minuto ?? 0,
+            placarCasa: mostrado.placarCasa,
+            placarFora: mostrado.placarFora,
+            siglaCasa,
+            siglaFora,
+            xg: gol.xg,
+          }}
+          autoMs={noFilme ? 5000 : 12000}
+          onVoltar={() => acoesDoCardRef.current?.voltar()}
+          onReplay={cardDoGol.comReplay ? () => acoesDoCardRef.current?.replay() : undefined}
+        />
+      )}
     </div>,
     document.body,
   );

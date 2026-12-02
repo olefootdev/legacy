@@ -136,6 +136,8 @@ export interface AcaoDeLance {
   skill?: string;
   /** A nota do atributo que justifica a skill. */
   skill_nota?: number;
+  /** Decisão com espaço (25/11): o que o motor viu em quem recebe o passe — 1 = solto (faixa aberta), −1 = marcado em cima. */
+  e?: 1 | -1;
 }
 
 export interface CadeiaDeLance {
@@ -144,6 +146,11 @@ export interface CadeiaDeLance {
   finalizacao: 'chute' | 'cabeceio' | 'cobranca' | null;
   /** Lance de BAIXA TENSÃO comprimido no aparelho (src/partidaViva/compressao.ts): bola parada rápida, sem respiro. Só visual. */
   compacta?: boolean;
+  /**
+   * A PONTE (26/11): os toques da posse ANTES da cadeia (e os que a compressão pulou), em ordem — o campo leva a
+   * bola por eles até `inicio`, em vez de cortar. `de` = quem fica com a bola ali. Só visual.
+   */
+  ponte?: { x: number; z: number; de: string | null }[];
 }
 
 /** O momento decisivo como o motor o emite (server/smartfield/decisivo.py). */

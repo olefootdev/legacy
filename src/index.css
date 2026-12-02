@@ -580,6 +580,16 @@
 }
 
 /* Partida Viva: contagem 3, 2, 1 antes do apito (chapado, sem brilho). */
+@keyframes pv-card-auto {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes pv-ouro { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-rua) 70%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-rua) 25%, transparent); } }
+@keyframes pv-caos { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+.pv-caos { display: inline-block; transform-origin: left bottom; animation: pv-caos 0.9s ease-in-out infinite; color: #ff5a3c; }
+.pv-ouro { animation: pv-ouro 0.65s ease-in-out infinite; }
+.olefoot-reduce-motion .pv-ouro, .olefoot-reduce-motion .pv-caos { animation: none; }
 @keyframes pv-contagem {
   0%   { opacity: 0; transform: scale(1.6) rotate(-4deg); }
   18%  { opacity: 1; transform: scale(1) rotate(-4deg); }

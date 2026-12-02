@@ -3,7 +3,7 @@
 LEGACY, Fase 4b — estudo de balanceamento dos comandos ao vivo.
 
 Joga cada confronto como o celular joga: plano inteiro → replan a partir de
-m+3 a cada comando (estado = placar/momento/cartões até ali) → replan do
+m+1 a cada comando (estado = placar/momento/cartões até ali) → replan do
 intervalo (sempre, como na Rápida). Compara políticas de comando contra a
 mesma partida SEM comando (mesmos confrontos, mesmas seeds).
 
@@ -83,14 +83,14 @@ def jogar(inp, politica):
                     inp["home_team"]["lineup"][k] = {**p, "id": f"reserva-{trocas}", "name": f"Reserva {trocas}",
                                                      **{a: max(35, p[a] - 6) for a in ("finalizacao", "passe", "marcacao", "velocidade", "fisico", "drible")},
                                                      "fatigue": 0, "entrou_em": m}
-            if not (m <= 45 and m + 3 > 45) and m + 3 <= 90:
-                replan("from_minute", m + 3, {})
+            if not (m <= 45 and m + 1 > 45) and m + 1 <= 90:
+                replan("from_minute", m + 1, {})
         h, a = placar_ate(eventos, m)
         novos = politica(m, h, a)
         if not novos:
             continue
         comandos.extend({**c, "minuto": m} for c in novos if c)
-        inicio = m + 3
+        inicio = m + 1
         # No 1º tempo nenhum replan começa depois do 45' — o do intervalo leva o comando.
         if m <= 45 and inicio > 45:
             continue
@@ -119,27 +119,37 @@ POLITICAS = {
         {"tipo": "ordem", "ordem": "marcar", "jogador": "home-1", "alvo": "away-9"}] if m == 10 else [],
     "ordem: segurar (2 ZAG, 10')": lambda m, h, a: [
         {"tipo": "ordem", "ordem": "segurar", "jogador": "home-1"}, {"tipo": "ordem", "ordem": "segurar", "jogador": "home-2"}] if m == 10 else [],
+    # 26/11: os ESTILOS do dock (valem até mudar) — cada um empurra o jogo pro lado dele.
+    "estilo: atacar (10')": lambda m, h, a: [{"tipo": "estilo", "estilo": "attack"}] if m == 10 else [],
+    "estilo: fechar (10')": lambda m, h, a: [{"tipo": "estilo", "estilo": "defend"}] if m == 10 else [],
+    "estilo: pressão (10')": lambda m, h, a: [{"tipo": "estilo", "estilo": "press"}] if m == 10 else [],
+    "estilo: posse (10')": lambda m, h, a: [{"tipo": "estilo", "estilo": "possession"}] if m == 10 else [],
+    "estilo: contra-ataque (10')": lambda m, h, a: [{"tipo": "estilo", "estilo": "counter"}] if m == 10 else [],
     "tudo (cobrar 15' + atacar espaço)": lambda m, h, a: (
         ([{"tipo": "ordem", "ordem": "atacar_espaco", "jogador": "home-9"}] if m == 10 else [])
         + ([{"tipo": "cobrar"}] if m >= 5 and (m - 5) % 15 == 0 else [])),
 }
 
 
+def _politica(nome, n):
+    entradas = [entrada(i) for i in range(n)]
+    for e in entradas:
+        e.pop("mode", None); e.pop("first_half", None)  # sempre a partida inteira
+    v = e_ = d = gf = gs = cart = 0
+    for inp in entradas:
+        h, a, c = jogar(inp, POLITICAS[nome])
+        v += h > a; e_ += h == a; d += h < a; gf += h; gs += a; cart += c
+    return (100 * v / n, 100 * e_ / n, 100 * d / n, gf / n, gs / n, cart / n)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=600)
     args = ap.parse_args()
-    entradas = [entrada(i) for i in range(args.n)]
-    for e in entradas:
-        e.pop("mode", None); e.pop("first_half", None)  # sempre a partida inteira
-    res = {}
-    for nome, pol in POLITICAS.items():
-        v = e_ = d = gf = gs = cart = 0
-        for inp in entradas:
-            h, a, c = jogar(inp, pol)
-            v += h > a; e_ += h == a; d += h < a; gf += h; gs += a; cart += c
-        n = len(entradas)
-        res[nome] = (100 * v / n, 100 * e_ / n, 100 * d / n, gf / n, gs / n, cart / n)
+    # Uma política por núcleo (26/11: 17 políticas × 1.000 partidas em série levavam ~40 min).
+    from multiprocessing import Pool
+    with Pool(min(len(POLITICAS), os.cpu_count() or 1)) as pool:
+        res = dict(zip(POLITICAS, pool.starmap(_politica, [(nome, args.n) for nome in POLITICAS])))
     base = res["sem comando"]
     print(f"{'política':44} {'vit%':>6} {'Δvit':>6} {'emp%':>6} {'der%':>6} {'GF':>5} {'GS':>5} {'cart':>5}")
     falhas = []
@@ -152,6 +162,32 @@ def main():
             falhas.append(f"replan vazio mexe {dv:+.1f} pp (tem que ficar perto de 0)")
     if res["cobrar a cada 15'"][5] <= base[5]:
         falhas.append("cobrar não custou cartão")
+    # O COMANDO INTERFERE (26/11): cada um mexe no jogo pro lado que promete, além do ruído (mesmas seeds).
+    # (coluna, sinal esperado, mínimo): GF=3, GS=4, cartões=5.
+    PROMESSA = {
+        "incentivar a cada 15'": [(3, +1, 0.04)],
+        "cobrar a cada 15'": [(5, +1, 0.15)],
+        "acalmar a cada 15'": [(5, -1, 0.10)],
+        "ordem: atacar o espaço (ATA, 10')": [(3, +1, 0.04)],
+        "ordem: marcar o 10 (ZAG no ATA deles, 10')": [(4, -1, 0.04)],
+        "ordem: segurar (2 ZAG, 10')": [(4, -1, 0.04)],
+        "estilo: atacar (10')": [(3, +1, 0.04), (4, +1, 0.04)],
+        "estilo: fechar (10')": [(4, -1, 0.04), (3, -1, 0.04)],
+        "estilo: pressão (10')": [(3, +1, 0.04)],
+        "estilo: posse (10')": [(4, -1, 0.04)],
+        "estilo: contra-ataque (10')": [(4, -1, 0.04)],
+    }
+    nomes_col = {3: "GF", 4: "GS", 5: "cart"}
+    cumpre = 0
+    print("\no comando interfere (mesmas partidas, sem comando × com):")
+    for nome, regras in PROMESSA.items():
+        if nome not in res:
+            continue
+        ok = all((res[nome][col] - base[col]) * sinal >= minimo for col, sinal, minimo in regras)
+        cumpre += ok
+        detalhe = " · ".join(f"{nomes_col[col]} {res[nome][col] - base[col]:+.2f} (quer {'+' if sinal > 0 else '−'}{minimo})" for col, sinal, minimo in regras)
+        print(f"  {'✓' if ok else '✗'} {nome:44} {detalhe}")
+    print(f"comandos que interferem: {cumpre}/{len(PROMESSA)} = {100 * cumpre / len(PROMESSA):.0f}%")
     if falhas:
         print("\n✗ " + "\n✗ ".join(falhas))
         sys.exit(1)

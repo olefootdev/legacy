@@ -133,7 +133,8 @@ export function ajustarPorEstilo(f: Forma, estilo: string | undefined, comBola: 
     case 'defend': d.alturaLinha = -0.18; d.compactacao = 0.15; d.pressao = -0.2; break;
     case 'possession': if (comBola) { d.compactacao = 0.08; d.largura = 0.05; d.alturaLinha = 0.03; } break;
     case 'counter': if (comBola) d.compactacao = -0.15; else d.alturaLinha = -0.1; break;
-    case 'press': if (!comBola) { d.alturaLinha = 0.15; d.pressao = 0.35; } break;
+    // Pressão: sem a bola, sobe e aperta; com a bola, a linha também fica lá em cima (pra roubar de novo perto do gol deles).
+    case 'press': if (!comBola) { d.alturaLinha = 0.18; d.pressao = 0.35; } else d.alturaLinha = 0.1; break;
     case 'attack': d.alturaLinha = 0.12; d.largura = 0.1; d.pressao = 0.1; break;
   }
   return { alturaLinha: u(f.alturaLinha + d.alturaLinha), largura: u(f.largura + d.largura), compactacao: u(f.compactacao + d.compactacao), pressao: u(f.pressao + d.pressao) };
@@ -150,6 +151,23 @@ export function ajustarPorGrito(f: Forma, grito: string | undefined, comBola: bo
     case 'cobrar': if (!comBola) { d.alturaLinha = 0.1; d.pressao = 0.3; } break;
     case 'acalmar': d.compactacao = 0.1; d.alturaLinha = -0.05; d.pressao = -0.1; break;
   }
+  return { alturaLinha: u(f.alturaLinha + d.alturaLinha), largura: u(f.largura + d.largura), compactacao: u(f.compactacao + d.compactacao), pressao: u(f.pressao + d.pressao) };
+}
+
+/**
+ * CONSEQUÊNCIA (Fase 3, 26/11): o que aconteceu no jogo muda o jeito de o time ocupar o campo.
+ * - acabou de sofrer o gol: sobe a linha e aperta por uns minutos (a reação);
+ * - perdendo depois dos 60': sobe aos poucos (e mais depois dos 80');
+ * - ganhando depois dos 75': recua e fecha;
+ * - com um a menos: fecha o bloco.
+ */
+export function ajustarPorConsequencia(f: Forma, args: { reagindo: boolean; meu: number; deles: number; minuto: number; aMenos: number }): Forma {
+  const d = { alturaLinha: 0, largura: 0, compactacao: 0, pressao: 0 };
+  const { reagindo, meu, deles, minuto, aMenos } = args;
+  if (reagindo) { d.alturaLinha += 0.14; d.pressao += 0.3; }
+  else if (meu < deles && minuto >= 60) { d.alturaLinha += minuto >= 80 ? 0.12 : 0.07; d.pressao += 0.2; d.largura += 0.05; }
+  else if (meu > deles && minuto >= 75) { d.alturaLinha -= 0.09; d.compactacao += 0.1; d.pressao -= 0.12; }
+  if (aMenos > 0) { d.compactacao += 0.1 * aMenos; d.alturaLinha -= 0.04 * aMenos; d.largura -= 0.05 * aMenos; }
   return { alturaLinha: u(f.alturaLinha + d.alturaLinha), largura: u(f.largura + d.largura), compactacao: u(f.compactacao + d.compactacao), pressao: u(f.pressao + d.pressao) };
 }
 

@@ -14,24 +14,37 @@ import type { Ficha } from './tipos';
 
 /** Quanto da jogada o replay mostra (s de jogo) e em que velocidade. */
 export const REPLAY_TRECHO_S = 2.2;
+/** A gravação segue 0,7 s depois que a bola entra; o replay para 0,3 s depois dela (o resto era bola parada na rede). */
+export const REPLAY_SOBRA_S = 0.4;
 export const REPLAY_MS = 4000;
 export const GIZ_MS = 2600;
 export const ESPERA_ANTES_MS = 1600;
 
-/** Quadro do replay em `p` (0–1), com a câmera colada no autor. */
+/**
+ * Quadro do replay em `p` (0–1), com a câmera colada no autor.
+ * A gravação tem 10 quadros por segundo e o replay toca em câmera lenta: sem ligar um quadro no outro eram
+ * ~5 imagens por segundo (aos trancos), e os corpos do 3D ficavam parados deslizando (velocidade zero).
+ */
 export function quadroDoReplay(frames: QuadroDoFilme[], fichas: Ficha[], autorId: string | undefined, p: number): QuadroDoPalco | null {
   if (!frames.length) return null;
-  const fim = frames[frames.length - 1]!.t;
+  const fim = Math.max(frames[0]!.t, frames[frames.length - 1]!.t - REPLAY_SOBRA_S);
   const t = fim - REPLAY_TRECHO_S + Math.min(1, Math.max(0, p)) * REPLAY_TRECHO_S;
   let i = frames.findIndex((f) => f.t >= t);
   if (i < 0) i = frames.length - 1;
   const f = frames[i]!;
+  const a = frames[i - 1] ?? f;
+  const dt = f.t - a.t;
+  const k = dt > 1e-6 ? Math.min(1, Math.max(0, (t - a.t) / dt)) : 1;
+  const entre = (x0: number, x1: number) => x0 + (x1 - x0) * k;
   const iAutor = fichas.findIndex((x) => x.id === autorId);
-  const ax = iAutor >= 0 ? f.pos[iAutor * 2]! : f.bola.x;
-  const az = iAutor >= 0 ? f.pos[iAutor * 2 + 1]! : f.bola.z;
+  const ax = iAutor >= 0 ? entre(a.pos[iAutor * 2]!, f.pos[iAutor * 2]!) : entre(a.bola.x, f.bola.x);
+  const az = iAutor >= 0 ? entre(a.pos[iAutor * 2 + 1]!, f.pos[iAutor * 2 + 1]!) : entre(a.bola.z, f.bola.z);
   return {
-    jogadores: fichas.map((ficha, k) => ({ f: ficha, x: f.pos[k * 2]!, z: f.pos[k * 2 + 1]!, vx: 0, vz: 0, apagado: false })),
-    bola: f.bola,
+    jogadores: fichas.map((ficha, j) => {
+      const x0 = a.pos[j * 2]!, z0 = a.pos[j * 2 + 1]!, x1 = f.pos[j * 2]!, z1 = f.pos[j * 2 + 1]!;
+      return { f: ficha, x: entre(x0, x1), z: entre(z0, z1), vx: dt > 1e-6 ? (x1 - x0) / dt : 0, vz: dt > 1e-6 ? (z1 - z0) / dt : 0, apagado: false };
+    }),
+    bola: { x: entre(a.bola.x, f.bola.x), z: entre(a.bola.z, f.bola.z), h: entre(a.bola.h, f.bola.h) },
     rastro: [],
     dono: null,
     camera: { x: ax - 3, z: az, zoom: 1.6 },

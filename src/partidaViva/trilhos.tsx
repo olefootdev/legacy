@@ -82,6 +82,62 @@ export function PainelDecisao({ decisao, protagonista, onResponder }: {
   );
 }
 
+/** Janela de ouro: o que faz sentido mandar com a bola e sem ela (os mesmos estilos do painel de tática). */
+export const COMANDOS_DE_OURO: Record<'ataque' | 'defesa', { id: string; rotulo: string }[]> = {
+  ataque: [{ id: 'attack', rotulo: L('Pra cima!', 'Go for it!') }, { id: 'possession', rotulo: L('Segura a bola', 'Keep it') }],
+  defesa: [{ id: 'press', rotulo: L('Aperta!', 'Press!') }, { id: 'defend', rotulo: L('Fecha a casa', 'Shut it down') }],
+};
+export const OURO_MS = 2600;
+/** Corte da tensão: 70 dá ~4 janelas por partida em jogo corrido (80 dava 2; 62, 6) — `npm run regua:adrenalina`. */
+export const OURO_EM = 70;
+
+/**
+ * JANELA DE OURO (30/11): a tensão passou de 70. Dois comandos do painel de tática ficam a um toque por 2,6 s; quem manda na
+ * hora vê o estádio responder. O efeito no jogo é o do comando de sempre — a janela só muda a apresentação.
+ */
+export function JanelaDeOuro({ comBola, atual, onMandar }: { comBola: boolean; atual?: string; onMandar: (id: string) => void }) {
+  return (
+    <div className="pv-ouro flex min-h-0 flex-col gap-1.5 border-2 border-rua bg-asfalto-27 p-1.5" role="group" aria-label={L('Janela de ouro', 'Golden window')}>
+      <span className="font-impact text-[19px] uppercase leading-none text-rua">{L('É agora!', 'Now!')}</span>
+      <Prazo chave="ouro" ms={OURO_MS} />
+      {COMANDOS_DE_OURO[comBola ? 'ataque' : 'defesa'].map((c) => (
+        <button key={c.id} type="button" aria-pressed={atual === c.id} onClick={() => onMandar(c.id)}
+          className={`min-h-[44px] w-full border-2 px-1.5 text-left font-impact text-[16px] uppercase leading-tight ${atual === c.id ? 'border-papel bg-concreto text-papel' : 'border-rua bg-rua text-asfalto-27'}`}>
+          {c.rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** DUELO DA PARTIDA (30/11): o manager escolhe um confronto no começo; o placar dele segue até o fim. Só apresentação. */
+export function EscolhaDoDuelo({ duelos, onEscolher, onDispensar }: { duelos: { id: string; nosso: Ficha; deles: Ficha }[]; onEscolher: (id: string) => void; onDispensar: () => void }) {
+  return (
+    <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto" role="group" aria-label={L('Duelo da partida', 'Match duel')}>
+      <div className="flex items-center justify-between">
+        <span className="bg-cal px-1.5 py-0.5 font-prova text-[11px] text-asfalto-27">{L('Duelo da partida', 'Match duel')}</span>
+        <button type="button" onClick={onDispensar} aria-label={L('Fechar', 'Close')} className="px-1 text-mudo">✕</button>
+      </div>
+      <Prazo chave="duelo" ms={14000} />
+      {duelos.map((d) => (
+        <button key={d.id} type="button" onClick={() => onEscolher(d.id)} className={`${BOTAO} min-h-[40px] border-linha bg-concreto text-papel hover:border-papel`}>
+          <span className="font-voz text-[15px] leading-none text-rua">{d.nosso.nome}</span>
+          <span className="block truncate text-mudo">× {d.deles.nome}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+export function PlacarDoDuelo({ nosso, deles, placar }: { nosso: string; deles: string; placar: [number, number] }) {
+  return (
+    <div className="mt-1 flex items-center gap-1 border-l-[3px] border-rua pl-1 font-prova text-[10px] leading-tight" aria-label={L(`Duelo: ${nosso} ${placar[0]}, ${deles} ${placar[1]}`, `Duel: ${nosso} ${placar[0]}, ${deles} ${placar[1]}`)}>
+      <span className="min-w-0 flex-1 truncate text-papel">{nosso}</span>
+      <span className="shrink-0 font-impact text-[13px] tabular-nums text-rua">{placar[0]}×{placar[1]}</span>
+      <span className="min-w-0 flex-1 truncate text-right text-suave">{deles}</span>
+    </div>
+  );
+}
+
 export const GRITOS: { id: string; rotulo: string; efeito: string }[] = [
   { id: 'incentivar', rotulo: L('Incentivar', 'Fire up'), efeito: L('mais ímpeto · cansa', 'more drive · tires') },
   { id: 'cobrar', rotulo: L('Cobrar', 'Demand'), efeito: L('aperta a saída · mais falta', 'presses · more fouls') },

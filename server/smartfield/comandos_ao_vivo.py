@@ -8,7 +8,7 @@ Os comandos do manager que mudam o RESULTADO, dados no campo do Legacy:
   criatividade, solidez, disciplina, intensidade). Nada de mecânica nova: o
   grito só empurra eixos que o motor já sabe usar, com custo embutido
   (intensidade cansa; cobrar derruba a disciplina → mais falta e cartão).
-- ORDENS INDIVIDUAIS (até nova ordem): ±4 no máximo em atributos do jogador,
+- ORDENS INDIVIDUAIS (até nova ordem): ±11 no máximo em atributos do jogador (26/11; era ±4),
   sempre a partir da base dele (trocar de ordem não acumula).
 
 Tudo é validado aqui: comando adulterado vira nada, nunca multiplicador.
@@ -36,11 +36,13 @@ GRITOS: Dict[str, Dict[str, float]] = {
 # (vale até o próximo estilo). Cada estilo tem custo: fechar segura e cria
 # menos; abrir cria e expõe. Teto por eixo: o mesmo ±0,15 dos gritos.
 ESTILOS: Dict[str, Dict[str, float]] = {
-    "defend": {"solidez": 0.12, "posse": -0.06, "vertical": -0.06, "intensidade": -0.04},
-    "counter": {"solidez": 0.08, "vertical": 0.10, "posse": -0.10},
-    "possession": {"posse": 0.12, "criatividade": 0.04, "vertical": -0.06},
-    "press": {"pressao": 0.12, "intensidade": 0.06},
-    "attack": {"vertical": 0.12, "intensidade": 0.06, "solidez": -0.10},
+    # 26/11: o estudo_comandos mediu que posse, pressão, atacar e contra-ataque mexiam no jogo dentro do
+    # ruído — cada um ganhou força no eixo que promete (o teto por eixo continua ±0,15).
+    "defend": {"solidez": 0.15, "posse": -0.06, "vertical": -0.08, "intensidade": -0.04},
+    "counter": {"solidez": 0.13, "vertical": 0.13, "posse": -0.10},
+    "possession": {"posse": 0.15, "criatividade": 0.05, "vertical": -0.06, "solidez": 0.10},
+    "press": {"pressao": 0.15, "intensidade": 0.08, "vertical": 0.05},
+    "attack": {"vertical": 0.15, "intensidade": 0.08, "solidez": -0.15, "criatividade": 0.04},
 }
 
 # A LENDA ativada (buff do LEGACY): por 15 minutos o time joga com mais ímpeto
@@ -52,9 +54,9 @@ MAX_LENDAS = 3
 
 ORDENS: Dict[str, Dict[str, int]] = {
     # Segura a posição: lê melhor o jogo, marca mais, aparece menos na frente.
-    "segurar": {"tatico": 4, "marcacao": 3, "finalizacao": -4},
-    # Ataca o espaço: mais arranque e finalização — abre a defesa.
-    "atacar_espaco": {"velocidade": 3, "finalizacao": 4, "marcacao": -4, "tatico": -3},
+    "segurar": {"tatico": 10, "marcacao": 10, "finalizacao": -8},
+    # Ataca o espaço: mais arranque e finalização — abre a defesa. (26/11: ±4 mexia no jogo dentro do ruído.)
+    "atacar_espaco": {"velocidade": 8, "finalizacao": 11, "marcacao": -8, "tatico": -6},
     # Marca de perto: mais desarme e corpo — constrói menos.
     "marcar": {"marcacao": 4, "fisico": 2, "passe": -3},
 }

@@ -44,17 +44,29 @@ export function ouvir(lang: 'pt' | 'en', cb: { parcial: (t: string) => void; fin
   r.interimResults = true;
   r.maxAlternatives = 3;
   let entregue = false;
-  r.onresult = (e) => {
-    const ult = e.results[e.results.length - 1];
-    if (!ult) return;
-    if (ult.isFinal) {
-      entregue = true;
-      cb.final(Array.from({ length: ult.length }, (_, i) => ult[i]!.transcript.trim()).filter(Boolean));
-    } else cb.parcial(ult[0]?.transcript ?? '');
+  // 27/11: o reconhecedor do Chrome às vezes não fecha (sem rede pro serviço de fala, permissão pendente):
+  // o botão ficava em "Ouvindo…" pra sempre. Teto de 8 s, e quem chama nunca recebe exceção.
+  let teto = 0;
+  const entregar = (f: () => void) => {
+    if (entregue) return;
+    entregue = true;
+    window.clearTimeout(teto);
+    try { f(); } catch (err) { console.warn('[voz] comando não entendido', err); }
   };
-  r.onerror = (e) => { if (!entregue) { entregue = true; cb.erro(e.error); } };
-  r.onend = () => { if (!entregue) { entregue = true; cb.final([]); } };
+  r.onresult = (e) => {
+    try {
+      const ult = e.results[e.results.length - 1];
+      if (!ult) return;
+      if (ult.isFinal) {
+        const alts = Array.from({ length: ult.length }, (_, i) => ult[i]?.transcript?.trim() ?? '').filter(Boolean);
+        entregar(() => cb.final(alts));
+      } else if (!entregue) cb.parcial(ult[0]?.transcript ?? '');
+    } catch (err) { entregar(() => cb.erro(String(err))); }
+  };
+  r.onerror = (e) => entregar(() => cb.erro(e.error));
+  r.onend = () => entregar(() => cb.final([]));
   try { r.start(); } catch { return null; }
+  teto = window.setTimeout(() => { try { r.abort(); } catch { /* já parou */ } entregar(() => cb.final([])); }, 8000);
   return { parar: () => { try { r.stop(); } catch { /* já parou */ } } };
 }
 

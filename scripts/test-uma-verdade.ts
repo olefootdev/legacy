@@ -23,7 +23,7 @@ import { emendarEventos, estadoAte, golDoLance, lanceDe, escolhasVazias, type Es
 import type { MatchPlan, MatchPlanEvent } from '../src/match/quickPlanTypes';
 import { estadoNoMinuto, notaDaPartida, resumirPlano, validarRelato, type ResumoDoPlano } from '../server/src/lib/smartProfile/custodia';
 import { fraseDaProva } from '../src/match/provaDeCausa';
-import { encenarParalelo } from '../src/partidaViva/mundoParalelo';
+import { encenarParalelo, focoDoParalelo } from '../src/partidaViva/mundoParalelo';
 import { montarFichas } from '../src/partidaViva/escalacao';
 import { ovrDe } from '../server/src/lib/smartProfile/ovr';
 import { atributosCompletos } from '../server/src/lib/smartProfile/derivar';
@@ -195,7 +195,7 @@ async function jogar(motor: Motor, i: number): Promise<Jogo> {
     }
     // Comando de estilo → replan a partir de m+3 (no 1º tempo, nunca depois do 45').
     if (minutosDeComando.has(m)) {
-      const inicio = m + 3;
+      const inicio = m + 1;
       if (!((m <= 45 && inicio > 45) || inicio > 90)) {
         const estilo = ESTILOS[Math.floor(sorteio() * ESTILOS.length)];
         comandos.push({ minuto: m, tipo: 'estilo', estilo });
@@ -220,6 +220,7 @@ async function jogar(motor: Motor, i: number): Promise<Jogo> {
           jogo.paralelos++;
           if (a && b && a.frames.length >= 10 && a.duracao >= 1 && JSON.stringify(a.frames) === JSON.stringify(b.frames)
             && a.frames.every((f) => f.pos.every(Number.isFinite) && Number.isFinite(f.bola.x + f.bola.z))) jogo.paralelosOk++;
+          else console.log(`  paralelo falhou (partida ${i}, ${inicio}'): ${!a || !b ? 'não encenou' : `quadros ${a.frames.length}, duração ${a.duracao.toFixed(2)} s, iguais ${JSON.stringify(a.frames) === JSON.stringify(b.frames)}, finito ${a.frames.every((f) => f.pos.every(Number.isFinite) && Number.isFinite(f.bola.x + f.bola.z))}`} · foco ${JSON.stringify(focoDoParalelo(novo.prova))} · janela ${novo.prova.janela}`);
         }
         jogo.resumos.push(resumirPlano(novo, titulares, { banco, escolhasDeclaradas: declaradas, estadoFonte: 'custodia' }));
         const emenda = emendarEventos(events, idx, m, novo);

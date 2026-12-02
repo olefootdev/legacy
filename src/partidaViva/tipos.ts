@@ -50,6 +50,12 @@ export interface QuadroAoVivo {
   paralelo?: { chave: string; rotulo: string; prova: import('@/match/provaDeCausa').ProvaDeCausa } | null;
   /** Fase 2 do Motor de Posses: a posse deste minuto, toque a toque — o campo encena ela (nada inventado). */
   jogada?: JogadaDoPlano | null;
+  /**
+   * MATCH DIRECTOR 2.0 (28/11): o lance DESTE minuto enquanto a chamada e o momento decisivo o seguram. O campo não toca
+   * a jogada inteira (o gol depois voltava a bola pro começo e todo mundo corria de volta): toca só o que vem antes do
+   * lance e leva quem vai agir pra perto de onde age. Só desenho — o desfecho chega no `lance`/`gol`.
+   */
+  aVista?: { chave: string; lado: 'home' | 'away'; cadeia: CadeiaDeLance; gol: boolean; autorId?: string; /** O lance é do minuto SEGUINTE: só posiciona quem não joga a posse de agora. */ cedo?: boolean } | null;
   /** Fôlego do servidor (só nos minutos em que muda): id → fadiga 0–100. O anel e o passo seguem isto. */
   folego?: Record<string, number>;
   /** Fase 12: os números ao vivo (até este minuto). */
@@ -102,6 +108,9 @@ export interface Ficha {
   /** Fase 12: o que o jogador decide fora dos lances (passe longo, encarar, correr). 0–100. */
   passe?: number;
   drible?: number;
+  /** Card do gol (29/11): o overall e a posição de quem marcou. */
+  ovr?: number;
+  pos?: string;
 }
 
 /**
