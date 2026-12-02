@@ -447,3 +447,26 @@ com marca (11 soltos, 9 marcados) dos ~107 dominados na tela.
 **Limites:** o espaço é o da grade 3×3 do servidor, não o do campo desenhado; quando o passe é a primeira ação
 da posse o marcador tem menos de 1 s e não chega (por isso 4,6 m e não 2,5 m). O plano passou a carregar `posses.passes_com_escolha` e
 `posses.passes_no_espaco`. O mesmo seed gera outro plano depois desta mudança.
+
+## 13. Posse encadeada (26/11) — um ponto por ação, a partida inteira
+
+Até aqui a posse do minuto (`jogadas`) e a cadeia do lance (`events[].cadeia`) eram convertidas pra metros
+separadamente, com sorteios diferentes — a mesma ação caía em pontos diferentes (17% batiam) e cada posse começava
+do centro da célula, sem saber onde a anterior tinha acabado. Agora `_pontuar` percorre as posses em ordem e guarda
+UM ponto por ação (por `id` do dicionário): "onde a bola estava" atravessa a troca de posse (roubada, falta, lateral
+e a mesma bola continuam dali; saída, tiro de meta e impedimento recomeçam do lugar da regra). A cadeia lê os mesmos
+pontos; o que é montado à parte (cadeia do cartão, do pênalti) procura a mesma ação na posse. `cadeia.inicio` é a
+ação anterior da posse (ou o fim da posse anterior), e `cadeia.ponte` traz os toques da posse antes da cadeia —
+o campo leva a bola por eles em vez de cortar. Só geometria: o resultado da partida é o mesmo (bateria igual).
+Medido em 30 partidas: cadeia = posse em 99,9% das ações; o 1º toque de uma posse além do alcance da ação, p90
+13,6 m → 4,3 m.
+
+## 14. O comando interfere (26/11)
+
+`estudo_comandos.py` ganhou os 5 estilos e uma pergunta nova: cada comando mexe no jogo pro lado que promete
+(GF, GS ou cartões, as mesmas 1.000 partidas com e sem ele, efeito mínimo 0,04 gol — o "replan vazio" varia ±0,02
+de ruído)? Antes: 5 de 11. Os estilos posse, pressão, atacar e contra-ataque e as ordens individuais mexiam dentro
+do ruído — no motor, a solidez de quem defende quase não pesava na qualidade da chance, e a posse não pesava nos
+gols sofridos. Mudou: `xg *= 1 − 0,45·dz(solidez de quem defende) + 0,20·dz(pressão de quem ataca)` (sem DNA,
+dz = 0: nada muda — a bateria segue igual, 2,75 gols, casa 45,0%); os estilos chegam ao teto ±0,15 no eixo que
+prometem; as ordens individuais vão até ±11 (eram ±4). Nenhum comando passa de +6 pp de vitória (atalho).

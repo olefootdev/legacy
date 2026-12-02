@@ -88,13 +88,16 @@ export interface Veredito {
  * O estado da partida num minuto, derivado da cadeia de planos + escolhas:
  * é o que o servidor usa como ponto de partida de um replan, no lugar do que
  * o celular diz. `momentum_end` é o momento do minuto em que o comando foi
- * dado (o replan começa 3 minutos depois; no intervalo, o do 45').
+ * dado (o replan começa no minuto seguinte — 26/11, era 3 depois; no intervalo, o do 45').
  */
+/** O replan de um comando começa este tanto de minutos depois dele (o aparelho: QuickPlanPlayer, `m + 1`). */
+export const REPLAN_DEPOIS = 1;
+
 export function estadoNoMinuto(planos: readonly PlanoDaVerdade[], escolhas: Escolhas, modo: 'second_half' | 'from_minute', fromMinute: number) {
   const { lances, momentum } = costurar(planos);
   const inicio = modo === 'second_half' ? 46 : fromMinute;
   const conta = contarPartida(lances, escolhas, inicio);
-  const minutoDoComando = modo === 'second_half' ? 45 : Math.max(1, fromMinute - 3);
+  const minutoDoComando = modo === 'second_half' ? 45 : Math.max(1, fromMinute - REPLAN_DEPOIS);
   return {
     home_score: conta.placar[0], away_score: conta.placar[1],
     momentum_end: momentum[minutoDoComando - 1] ?? 50,

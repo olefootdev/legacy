@@ -83,6 +83,7 @@ import { enviarFilme } from '@/partidaViva/filmeServidor';
 import { fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
 import { escolherMomentos3D, momentos3dLigados } from '@/partida3d/momentos3d';
+import { RelogioDaPartida } from '@/partidaViva/relogio';
 
 // PARTIDA VIVA (beta): o palco em campo só carrega o PixiJS quando é aberto.
 const PartidaVivaPalco = lazy(() =>
@@ -415,7 +416,10 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
   }, [pulando]);
   // LEGACY CONTÍNUO (feedback 10/10): o minuto sem lance não "voa" (era 0,24 s) —
   // ~1,1 s por minuto, com o campo jogando a posse do plano. Completa: 2,6 s.
-  const relogioVivo = !aoVivo ? undefined : pulando ? 50 : Math.round((modoVivo === 'completa' ? 2600 : 1100) / velVivo);
+  // 01/12: ms de JOGO — quem aplica a velocidade é o relógio único (relogio.ts), no mesmo passo do campo.
+  const relogioRef = useRef<RelogioDaPartida | null>(null);
+  relogioRef.current ??= new RelogioDaPartida();
+  const relogioVivo = !aoVivo ? undefined : modoVivo === 'completa' ? 2600 : 1100;
   useEffect(() => {
     if (phase === 'finished' || phase === 'error') void levantarTela();
   }, [phase]);
@@ -427,12 +431,12 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
     return [
       ...montarFichas(
         'home',
-        homePlayersRef.current.map((v) => ({ id: v.id, nome: v.name, pos: v.pos, fadiga: v.fatigue, entidade: players[v.id], classe: classe(v.id) })),
+        homePlayersRef.current.map((v) => ({ id: v.id, nome: v.name, pos: v.pos, fadiga: v.fatigue, entidade: players[v.id], classe: classe(v.id), ovr: v.ovr })),
         lineup as Record<string, string>,
       ),
       ...montarFichas(
         'away',
-        awayLineupRef.current.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: p.fatigue ?? 0, velocidade: p.velocidade, entidade: awayEnt.get(idDeOrigem(p.id)), classe: classe(p.id) })),
+        awayLineupRef.current.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: p.fatigue ?? 0, velocidade: p.velocidade, entidade: awayEnt.get(idDeOrigem(p.id)), classe: classe(p.id), ovr: Math.round((p.finalizacao + p.passe + p.marcacao + p.velocidade + p.fisico + p.confianca) / 6) })),
       ),
     ];
     // Fichas fixadas quando o plano chega (subs ao vivo entram na Fase 4).
@@ -571,7 +575,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
 
   // UMA VERDADE SÓ: qualquer comando (estilo, formação, leitura, reação, troca,
   // grito, ordem, lenda) → o servidor refaz o plano a partir de `ctx.inicio`
-  // (minuto+3; o passado não muda). Mesma entrada do replan do intervalo. Os
+  // (minuto+1; o passado não muda). Mesma entrada do replan do intervalo. Os
   // comandos e as escolhas viajam inteiros no contexto; o servidor deriva o
   // estado da custódia e ignora o placar que o celular diz.
   const pedirReplan = useCallback(
@@ -962,7 +966,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
             golEsperaCampo={aoVivo}
             pedirReplan={pedirReplan}
             modoCampo={aoVivo}
-            segurarLance={aoVivo ? (ev) => Math.round(msParaMostrar(ev.cadeia) / velVivo) : undefined}
+            segurarLance={aoVivo ? (ev) => msParaMostrar(ev.cadeia) : undefined}
+            relogio={relogioRef.current}
             relogioMs={relogioVivo}
             initialFormation={formationRef.current}
             onFormationChange={(f) => { formationRef.current = f; }}
@@ -1030,6 +1035,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
               banco={fichasDoBanco}
               gravar={gravar}
               momentos3d={momentos3d}
+              relogio={relogioRef.current}
             />
           </Suspense>
         )}

@@ -9,7 +9,7 @@
  * Limpa cada clipe: tira as trilhas dos dedos, as de escala e as de posição
  * (fora o quadril), e enxuga chaves redundantes. Rodar: npx tsx scripts/empacotar-mixamo.mts
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
@@ -45,15 +45,43 @@ modelo.traverse((o) => {
   console.log(`${m.name}: ${antes} → ${m.geometry.attributes.position!.count} vértices`);
 });
 
+/** Altura do quadril e do tornozelo no repouso (o esqueleto de cada FBX). */
+const repouso = (o: THREE.Object3D) => {
+  let h: THREE.Object3D | null = null, p: THREE.Object3D | null = null;
+  o.traverse((x) => { if (!h && /Hips$/.test(x.name)) h = x; if (/LeftFoot$/.test(x.name)) p = x; });
+  o.updateMatrixWorld(true);
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  (h as THREE.Object3D | null)?.getWorldPosition(a); (p as THREE.Object3D | null)?.getWorldPosition(b);
+  return { quadril: a.y, pe: b.y };
+};
+const base = repouso(modelo);
 const DEDOS = /(Thumb|Index|Middle|Ring|Pinky)\d/;
 const clipes: THREE.AnimationClip[] = [];
+const faltando: string[] = [];
 for (const [nome, def] of Object.entries(CLIPES)) {
-  const o = ld.parse(ab(def.foraDoPack ? join(raiz, `${def.arq}.fbx`) : join(raiz, 'Soccer Game Pack', `${def.arq}.fbx`)), '');
+  const arq = def.foraDoPack ? join(raiz, `${def.arq}.fbx`) : join(raiz, 'Soccer Game Pack', `${def.arq}.fbx`);
+  // Fase D: os clipes novos são opcionais — sem o arquivo, o jogo usa o substituto (ver clipesMixamo.ts).
+  if (def.opcional && !existsSync(arq)) { faltando.push(`${nome} (${arq})`); continue; }
+  const o = ld.parse(ab(arq), '');
   // Arquivo baixado "With Skin" traz um "Take 001" vazio junto: fica o clipe mais longo.
-  const c = [...o.animations].sort((a, b) => b.duration - a.duration)[0]!;
+  let c = [...o.animations].sort((a, b) => b.duration - a.duration)[0]!;
+  // Só o trecho que o jogo usa (as comemorações de 6–8 s pesam no celular).
+  if (def.corte) c = THREE.AnimationUtils.subclip(c, nome, Math.round(def.corte[0] * 30), Math.round(Math.min(def.corte[1], c.duration) * 30), 30);
   c.name = nome;
+  // Baixado "Without Skin" fora do pack, o esqueleto vem com outro prefixo (mixamorig5:Hips): sem traduzir,
+  // nenhuma trilha encaixa no boneco e o clipe sai vazio (o exportador só avisa).
+  for (const t of c.tracks) t.name = t.name.replace(/^mixamorig\d+/, 'mixamorig');
   c.tracks = c.tracks.filter((t) => !DEDOS.test(t.name) && !t.name.endsWith('.scale') && (!t.name.endsWith('.position') || t.name.endsWith('Hips.position')));
   const hp = c.tracks.find((t) => t.name.endsWith('Hips.position'));
+  // Esqueleto de outro tamanho (os baixados fora do pack: perna 81 cm × 95,5 do boneco): a altura do quadril
+  // é remapeada pela perna, senão o boneco anda 15 cm afundado (joelho dobrado). A `v` do clipe em
+  // clipesMixamo.ts já está na escala do boneco.
+  const r = repouso(o);
+  const perna = (base.quadril - base.pe) / Math.max(1, r.quadril - r.pe);
+  if (hp && Math.abs(perna - 1) > 0.02) {
+    for (let i = 1; i < hp.values.length; i += 3) hp.values[i] = (hp.values[i]! - r.pe) * perna + base.pe;
+    console.log(`  ↳ esqueleto de outro tamanho: quadril reescalado ×${perna.toFixed(3)}`);
+  }
   if (hp) {
     const x0 = hp.values[0]!, z0 = hp.values[2]!;
     for (let i = 0; i < hp.values.length; i += 3) {
@@ -70,4 +98,5 @@ const glb = await new Promise<ArrayBuffer>((ok, erro) =>
   new GLTFExporter().parse(modelo, (r) => ok(r as ArrayBuffer), erro, { binary: true, animations: clipes, onlyVisible: false }),
 );
 writeFileSync('public/partida3d/jogador.glb', Buffer.from(glb));
+if (faltando.length) console.log(`\nopcionais ausentes (o jogo usa o substituto):\n  ${faltando.join('\n  ')}`);
 console.log(`\npublic/partida3d/jogador.glb — ${(glb.byteLength / 1024 / 1024).toFixed(2)} MB, ${clipes.length} clipes`);

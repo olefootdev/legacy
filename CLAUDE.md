@@ -33,10 +33,16 @@ npm run estudo:tempo-de-tela    # critério do plano: tempo de tela da partida n
 npm run estudo:jogo-2d          # o que o campo 2D mostra entre os lances: bolas tocadas, tamanho do passe, tabelas (RITMO=fixo = relógio antigo)
 npm run estudo:sem-bola         # o jogo sem a bola: opções de passe, marcação, cobertura, linha (semBola.ts)
 npm run test:camera-3d          # câmera do gol no 3D: bola no quadro no chute, na comemoração e no replay (40 partidas)
+npm run test:espetaculo       # a festa junta o time, os rivais voltam andando, ninguém fica preso
+npm run test:leitura          # a leitura da cabine é verdade? espaço aceso = mais solto, linha rompida = mais perigo, futuros não entregam o desfecho, duelo com ponto
+npm run regua:adrenalina       # câmera de longe: cabeça ≤ 12 px, bola ≥ 99% no quadro, zoom do perigo × da calma, janelas de ouro por partida (SEM=1 / PERTO=1 comparam)
+npm run regua:corpo-3d          # Match Director 2.0 (docs/MATCH-DIRECTOR-2.md): corpo 3D nos toques — preparo, contato na hora, pé na bola, pé patinando (SEM_PREPARO=1 = antes)
+npm run test:relogio        # relógio único: minuto e campo no mesmo tempo em 1×/2×/4×; lance 3D e decisão sempre 1×
 npm run test:voz                # comando de voz (protótipo): a frase vira o comando certo
 npm run test:player-lab         # Player Lab: DNA, migração, semente, fábrica de 50 atletas sem clones, ZIP (docs/PLAYER-LAB.md)
 python3 server/smartfield/estudo_espaco.py --n 400   # decisão com espaço: o passe procura a célula mais livre (sem ver × vendo)
-npm run estudo:comandos     # nenhum comando vira atalho (rodar com 1.000; 300 é ruído de ±4 pp)
+npm run estudo:comandos     # nenhum comando vira atalho + cada comando mexe no jogo pro lado que promete (rodar com 1.000; 300 é ruído de ±4 pp)
+npm run regua:partida       # RÉGUA DA PARTIDA (26/11): continuidade (saltos da bola/jogadores), BOLA FANTASMA (G1–G3, 27/11), CORPO/GOLEIRO/FALTA (H1–H4, F1, 27/11 — corpo.ts), posse encadeada, consequência dos eventos, comando do manager, tempo de tela — nota 0–10
 npm run test:custodia       # custódia exata (placar/gols/finalizações = planos + escolhas)
 npm run estudo:fase0        # equilíbrio antes × depois (1.000 partidas; N=200 pra rápido)
 # (test:spirit-machine, test:awareness e test:analytics já falham na base — 09/10)

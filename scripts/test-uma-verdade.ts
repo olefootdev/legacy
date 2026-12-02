@@ -195,7 +195,7 @@ async function jogar(motor: Motor, i: number): Promise<Jogo> {
     }
     // Comando de estilo → replan a partir de m+3 (no 1º tempo, nunca depois do 45').
     if (minutosDeComando.has(m)) {
-      const inicio = m + 3;
+      const inicio = m + 1;
       if (!((m <= 45 && inicio > 45) || inicio > 90)) {
         const estilo = ESTILOS[Math.floor(sorteio() * ESTILOS.length)];
         comandos.push({ minuto: m, tipo: 'estilo', estilo });

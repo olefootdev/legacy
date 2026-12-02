@@ -71,6 +71,7 @@ import { ResultadoRua } from '@/components/match/ResultadoRua';
 import { buildAgentEcho, type AgentEchoTrait } from '@/match/quickAgentEcho';
 import { L, emIngles } from '@/i18n/L';
 import { msDoMinuto } from '@/partidaViva/ritmo';
+import type { RelogioDaPartida } from '@/partidaViva/relogio';
 
 /** Rótulo de posição só pra tela (o valor `pos` não muda). */
 const POS_EN: Record<string, string> = {
@@ -190,6 +191,9 @@ interface Props {
   /** PARTIDA VIVA — tempo mínimo (ms) que um lance fica na tela, pro campo
    *  conseguir mostrar a jogada inteira. Só apresentação: não muda desfecho. */
   segurarLance?: (ev: MatchPlanEvent) => number;
+  /** PARTIDA VIVA — o relógio único: com o campo aberto, toda espera do minuto anda no tempo de JOGO que o campo mede
+   *  (velocidade, câmera lenta e pausa inclusas). `relogioMs` e `segurarLance` são ms de jogo (1×). */
+  relogio?: RelogioDaPartida;
   /** PARTIDA VIVA — ms de tela por minuto sem lance (modo Completa, velocidade,
    *  pular). Ausente = ritmo normal da Rápida. Só apresentação. */
   relogioMs?: number;
@@ -197,11 +201,11 @@ interface Props {
    *  respostas caem nas MESMAS funções dos botões desta tela. */
   registrarResposta?: (fn: ((id: string) => void) | null) => void;
   /** PARTIDA VIVA (Fase 5) — no gol, espera o campo terminar replay + giz
-   *  (resposta 'seguir'); trava de segurança de 20 s. Só ritmo de exibição. */
+   *  (resposta 'seguir'); trava de segurança de 30 s. Só ritmo de exibição. */
   golEsperaCampo?: boolean;
   /** UMA VERDADE SÓ — todo comando (estilo, formação, leitura, reação, troca,
    *  grito, ordem, lenda) chega ao resultado por aqui: o pai refaz o plano no
-   *  servidor a partir de `ctx.inicio` (minuto+3); o player emenda o futuro
+   *  servidor a partir de `ctx.inicio` (minuto+1); o player emenda o futuro
    *  exatamente ali (o passado não muda) e o relógio espera a resposta. */
   pedirReplan?: (ctx: ContextoDoReplan) => Promise<MatchPlan | null>;
   /** LEGACY (Partida Viva): o campo está aberto — trilhos, prazos, acréscimos, números ao vivo. */
@@ -223,6 +227,8 @@ const RECARGA_GRITO_MIN = 15;
 const ESPERA_REPLAN_MS = 8000;
 /** LEGACY: o momento decisivo tem prazo — sem resposta, o jogador decide sozinho (o jogo nunca fica parado). */
 export const PRAZO_DECISIVO_MS = 10000;
+/** O vermelho é aviso (não há o que escolher): o jogo segue com 10 sozinho depois disto. */
+const PRAZO_VERMELHO_MS = 4000;
 const DURACAO_GRITO_MIN = 10;
 
 /** Narração rica vinda do backend (Sonnet) — chaves por beat_id e por minuto. */
@@ -476,7 +482,7 @@ export function acrescimoDaEtapa(vistos: readonly MatchPlanEvent[], tempo: 1 | 2
   return Math.max(tempo === 1 ? 1 : 2, Math.min(tempo === 1 ? 4 : 6, Math.round(1 + paradas)));
 }
 
-export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, onFormationChange }: Props) {
+export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, relogio, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, onFormationChange }: Props) {
   void speedMultiplier;
   const [phase, setPhase] = useState<PlayerPhase>('playing');
   const [minute, setMinute] = useState(0);
@@ -491,6 +497,9 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   const [subsUsed, setSubsUsed] = useState(0);
   const subsUsedRef = useRef(0);
   const pausadoRef = useRef(false);
+  /** Aba escondida (27/11): o relógio espera o manager voltar — antes a partida corria sem ninguém olhando. */
+  const ocultoRef = useRef(false);
+  const adiadoRef = useRef<number | null>(null);
   const bumpSubs = (n: number) => { if (n <= 0) return; subsUsedRef.current += n; setSubsUsed(subsUsedRef.current); };
   const [subOut, setSubOut] = useState<string | null>(null); // id do titular escolhido pra sair
   const [homeScore, setHomeScore] = useState(0);
@@ -606,6 +615,13 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   const fxSeqRef = useRef(0); // chave única do FX flutuante (retrigger AnimatePresence)
   const prevEventKindRef = useRef<MatchPlanEvent['kind'] | undefined>(undefined); // p/ detectar rebote
   const leadInPendingRef = useRef<{ ev: MatchPlanEvent; idx: number } | null>(null); // lance aguardando a reação
+  /** MATCH DIRECTOR 2.0 (28/11): o lance deste minuto, enquanto a chamada/o decisivo seguram ele — o campo se posiciona. */
+  const aVistaRef = useRef<MatchPlanEvent | null>(null);
+  // (no minuto ANTES do lance, `cedo`: o campo já começa a aproximar quem vai agir nele)
+  const aVistaDe = (ev: MatchPlanEvent | null | undefined, m: number, cedo = false) =>
+    ev && ev.minute === (cedo ? m + 1 : m) && ev.cadeia?.acoes.length && !ev.kind.startsWith('penalty_')
+      ? { chave: `${ev.minute}-${ev.kind}-${ev.actor_id ?? ''}`, lado: ev.actor_side, cadeia: ev.cadeia, gol: ev.kind.startsWith('goal_'), autorId: ev.actor_id ?? undefined, cedo }
+      : null;
   const leadInResolvedRef = useRef(false); // evita reação + timeout dispararem 2×
   // Tally por jogador (gols/chutes/defesas) → nota da partida + crédito (Fase D).
   const statsRef = useRef<Record<string, { goals: number; shots: number; saves: number; side: 'home' | 'away' }>>({});
@@ -708,12 +724,65 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   };
 
   /** Agenda o próximo passo do relógio (pausa quando uma decisão está aberta). */
-  const scheduleNext = (delay: number) => {
+  const pararRelogio = () => {
     if (timerRef.current != null) window.clearTimeout(timerRef.current);
-    if (pausadoRef.current) return; // prancheta do LEGACY: o relógio espera o manager voltar ao jogo
-    timerRef.current = window.setTimeout(() => { tickRef.current(); }, delay);
+    if (relogio?.pendente) relogio.cancelar();
   };
+  const passoDoRelogio = () => { relogioIdRef.current = null; ultimoTickRef.current = Date.now(); tickRef.current(); };
+  const scheduleNext = (delay: number) => {
+    pararRelogio();
+    if (pausadoRef.current) return; // prancheta do LEGACY: o relógio espera o manager voltar ao jogo
+    // LEGACY: o minuto anda no tempo do campo (aba escondida = campo parado = relógio parado).
+    if (modoCampoRef.current && relogio) { timerRef.current = null; relogio.agendar(delay, passoDoRelogio); return; }
+    if (ocultoRef.current) { adiadoRef.current = delay; return; } // aba escondida: segue quando voltar
+    const id = window.setTimeout(() => { if (timerRef.current === id) timerRef.current = null; passoDoRelogio(); }, delay);
+    timerRef.current = id;
+    relogioIdRef.current = id;
+  };
+  /** O timeout pendente é o do relógio (e não o de outra fase que também usa timerRef)? */
+  const relogioIdRef = useRef<number | null>(null);
+  /** Quando o relógio andou pela última vez (o vigia abaixo destrava se parar sem motivo). */
+  const ultimoTickRef = useRef(Date.now());
   const tickRef = useRef<() => void>(() => {});
+  const modoCampoRef = useRef(modoCampo);
+  modoCampoRef.current = modoCampo;
+  // Saiu do campo no meio: a espera em andamento passa pro relógio da Rápida. Campo montando (PixiJS) ou morto: o
+  // relógio anda por aqui, em 1×, até o laço do campo bater.
+  useEffect(() => {
+    if (!relogio) return undefined;
+    if (!modoCampo) {
+      const falta = relogio.restante;
+      if (falta != null) scheduleNext(Math.min(falta, 600));
+      return undefined;
+    }
+    const iv = window.setInterval(() => {
+      if (!document.hidden && !pausadoRef.current && relogio.semCampo(performance.now())) relogio.andar(200);
+    }, 200);
+    return () => window.clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modoCampo, relogio]);
+  // A partida ao vivo não anda com a aba escondida: o campo (requestAnimationFrame) para sozinho; o relógio,
+  // não — abrir a partida atrás de outra janela fazia o manager chegar e encontrar o jogo no 10'.
+  useEffect(() => {
+    if (!modoCampo || typeof document === 'undefined') return undefined;
+    const mudou = () => {
+      if (document.hidden) {
+        if (ocultoRef.current) return;
+        ocultoRef.current = true;
+        const t = timerRef.current;
+        if (t != null && t === relogioIdRef.current) { window.clearTimeout(t); timerRef.current = null; relogioIdRef.current = null; adiadoRef.current = 400; }
+        return;
+      }
+      ocultoRef.current = false;
+      const d = adiadoRef.current;
+      adiadoRef.current = null;
+      if (d != null) scheduleNext(Math.max(400, d));
+    };
+    mudou();
+    document.addEventListener('visibilitychange', mudou);
+    return () => document.removeEventListener('visibilitychange', mudou);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modoCampo]);
 
   /**
    * UMA VERDADE SÓ: a ÚNICA função que soma gol no placar desta tela. Só é
@@ -899,6 +968,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
    *  chance grande), anuncia a CHAMADA de contexto ("Olha o contra-ataque!") por um
    *  instante — assim o desfecho nunca sai "do nada". Depois processa o lance. */
   const handleEvent = (next: MatchPlanEvent, idx: number) => {
+    aVistaRef.current = next.cadeia?.acoes.length ? next : null;
     const lead = classifyTransition({
       event: next,
       momentumHome: momentumRef.current[Math.max(0, Math.min(89, next.minute - 1))] ?? 50,
@@ -915,15 +985,20 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       setPhase('leadin');
       leadInPendingRef.current = reactable ? { ev: next, idx } : null;
       leadInResolvedRef.current = false;
-      if (timerRef.current != null) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => {
+      pararRelogio();
+      const semEscolha = () => {
         if (leadInResolvedRef.current) return; // não escolheu → neutro, sem buff
         leadInResolvedRef.current = true;
         leadInPendingRef.current = null;
         setLeadIn(null);
         setLeadInReactable(false);
+        // (a chamada acabou: sem isto a fase ficava 'leadin' por minutos e barrava Analista, prancheta, voz e trocas)
+        setPhase('playing');
         processSignalEvent(next, idx);
-      }, reactable ? LEADIN_REACT_MS : LEADIN_MS);
+      };
+      // Só anúncio: anda no relógio da partida. Com escolha: é tempo de gente lendo, em segundos de verdade.
+      if (!reactable && modoCampoRef.current && relogio) relogio.agendar(LEADIN_MS, semEscolha);
+      else timerRef.current = window.setTimeout(semEscolha, reactable ? LEADIN_REACT_MS : LEADIN_MS);
       return;
     }
     processSignalEvent(next, idx);
@@ -939,7 +1014,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     if (!pend || !lead || leadInResolvedRef.current) return;
     leadInResolvedRef.current = true;
     leadInPendingRef.current = null;
-    if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    pararRelogio();
     const { ev, idx } = pend;
     const attack = lead.intent === 'attack';
     const effect = choice.effect;
@@ -976,6 +1051,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
 
     setLeadIn(null);
     setLeadInReactable(false);
+    setPhase('playing');
     processSignalEvent(ev, idx);
   };
 
@@ -1257,7 +1333,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   /** Substituição A QUALQUER MOMENTO: pausa o relógio pra escolher o reserva. */
   const openSub = (outId: string) => {
     if (phase !== 'playing' || benchPool.length === 0 || subsUsedRef.current >= MAX_SUBS) return;
-    if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    pararRelogio();
     setSubOut(outId);
     setPhase('sub');
   };
@@ -1326,11 +1402,25 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesaoChave, modoCampo]);
 
+  // 27/11 — O JOGO PAROU NO 85' (fundador): o VERMELHO era a única decisão sem prazo — o campo esperava o clique em
+  // "Seguir com 10" pra sempre. Agora: 4 s (o trilho mostra a contagem), depois segue sozinho.
+  const resolveRedRef = useRef(resolveRedCard);
+  resolveRedRef.current = resolveRedCard;
+  const vermelhoChave = phase === 'forced' && forced?.kind === 'red' ? forced.idx : null;
+  useEffect(() => {
+    if (vermelhoChave === null || !modoCampo) return undefined;
+    const t = window.setTimeout(() => resolveRedRef.current(), PRAZO_VERMELHO_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vermelhoChave, modoCampo]);
+
   /** Batedores possíveis AGORA: quem está em campo e tem desfecho na tabela do
-   *  motor (`penalti.por_batedor` — 11 + banco), os 4 de mais finalização. */
+   *  motor (`penalti.por_batedor` — 11 + banco), os 4 de mais finalização.
+   *  Ninguém de campo na tabela (borda): os de campo mesmo — sem batedor o pênalti ficava sem prazo, parado. */
   const batedores = useMemo<PenaltyTaker[]>(() => {
     const ev = penalty ? eventsRef.current[penalty.idx] : undefined;
-    const tabela = ev?.penalti?.por_batedor;
+    const tabela0 = ev?.penalti?.por_batedor;
+    const tabela = tabela0 && field.some((c) => c.id in tabela0) ? tabela0 : undefined;
     return field
       .filter((c) => !tabela || c.id in tabela)
       .map((c) => ({ id: c.id, name: c.name, finalizacao: Math.round(c.attrs?.finalizacao ?? c.ovr), portrait: c.portrait }))
@@ -1356,7 +1446,8 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     const lance = evPen ? lanceDe(evPen) : null;
     const scored = !!lance && golDoLance(lance, escolhasRef.current);
     if (scored) {
-      marcarGol('home', taker.id, pen.minute, null, L(`Pênalti! ${taker.name} bate com categoria e marca!`, `Penalty! ${taker.name} strikes with class and scores!`));
+      // (com a linha no feed: sem ela o gol saía sem autor, o campo não comemorava e o jogo ficava 30 s parado)
+      marcarGol('home', taker.id, pen.minute, `peng-${pen.idx}`, L(`Pênalti! ${taker.name} bate com categoria e marca!`, `Penalty! ${taker.name} strikes with class and scores!`));
       momentumRef.current = nudgeMomentumCurve(momentumRef.current, pen.minute, 15); // pênalti convertido empurra o momento
       setCelebration({
         key: `pen-${pen.idx}`,
@@ -1397,7 +1488,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   // Inicia o relógio corrido no mount; limpa o timer ao desmontar.
   useEffect(() => {
     scheduleNext(relogioMs ?? CLOCK_MS);
-    return () => { if (timerRef.current != null) window.clearTimeout(timerRef.current); };
+    return () => { pararRelogio(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1425,7 +1516,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       const key = (fxSeqRef.current += 1);
       setFloatFx({ key, text: fxText, tier: fxTier });
       window.setTimeout(() => setFloatFx((f) => (f && f.key === key ? null : f)), 1500);
-      // UMA VERDADE SÓ: a leitura vira peso no motor pelo replan (minuto+3); nada muda aqui.
+      // UMA VERDADE SÓ: a leitura vira peso no motor pelo replan (minuto+1); nada muda aqui.
       if (effect !== 'neutral') replanAoVivo({ causa: { tipo: 'decisao' }, rotulo: L(`a leitura "${choice.label}"`, `the "${choice.label}" read`) });
     }
     setActiveBeat(null);
@@ -1479,7 +1570,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   };
   /**
    * Pede ao servidor que refaça o futuro com TUDO que o manager fez até agora
-   * (ledger, reações, comandos, escalação, escolhas). Começa em minuto+3 (ou
+   * (ledger, reações, comandos, escalação, escolhas). Começa em minuto+1 (ou
    * um minuto depois do último replan — o servidor exige ordem crescente). No
    * 1º tempo nenhum replan começa depois do 45': o do intervalo leva tudo.
    * Um pedido por vez; comando durante o voo refaz quando o atual pousa.
@@ -1493,7 +1584,8 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     if (!pedirReplan) return;
     if (replanEmVooRef.current) { replanSujoRef.current = true; if (motivo) motivoPendenteRef.current = motivo; return; }
     const m = minuteRef.current;
-    const inicio = Math.max(m + 3, ultimoInicioRef.current + 1);
+    // O comando vale a partir do MINUTO SEGUINTE (26/11; era m+3): o relógio espera o plano novo no fim deste minuto.
+    const inicio = Math.max(m + 1, ultimoInicioRef.current + 1);
     if ((m <= 45 && inicio > 45) || inicio > 90) return;
     // O estado no COMEÇO do plano novo (os lances entre agora e lá ainda vão
     // acontecer, do plano antigo) — a mesma conta que o servidor faz da custódia.
@@ -1675,7 +1767,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       };
     } else if (phase === 'forced' && forced) {
       decisao = forced.kind === 'red'
-        ? { tipo: 'expulsao', chave: `red-${forced.idx}`, titulo: L('Expulso', 'Sent off'), texto: L(`${forced.outName} foi expulso.`, `${forced.outName} was sent off.`), protagonista: forced.outName, opcoes: [{ id: 'ok', rotulo: L('Seguir com 10', 'Play on with 10') }] }
+        ? { tipo: 'expulsao', chave: `red-${forced.idx}`, titulo: L('Expulso', 'Sent off'), texto: L(`${forced.outName} foi expulso.`, `${forced.outName} was sent off.`), protagonista: forced.outName, prazoMs: modoCampo ? PRAZO_VERMELHO_MS : undefined, opcoes: [{ id: 'ok', rotulo: L('Seguir com 10', 'Play on with 10') }] }
         : { tipo: 'lesao', chave: `inj-${forced.idx}`, titulo: L('Lesão', 'Injury'), texto: reservasPraLesao.length ? L(`${forced.outName} sentiu. Quem entra?`, `${forced.outName} is hurt. Who comes on?`) : L(`${forced.outName} sentiu e não há reserva no banco.`, `${forced.outName} is hurt and the bench is empty.`), protagonista: forced.outName,
             prazoMs: modoCampo ? (reservasPraLesao.length ? PRAZO_DECISIVO_MS : 2500) : undefined,
             opcoes: reservasPraLesao.length
@@ -1707,10 +1799,15 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       placarFora: awayScore,
       momento: momentumRef.current[Math.max(0, Math.min(momentumRef.current.length - 1, minute - 1))] ?? 50,
       lance: highlight,
-      gol: celebration ? { chave: celebration.key, nome: celebration.name, lado: celebration.side, actorId: golDoFeed?.actorId, cadeia: cadeiaDoGol, xg: eventoDoGol?.xg } : null,
+      gol: celebration ? { chave: celebration.key, nome: celebration.name, lado: celebration.side, actorId: eventoDoGol?.actor_id ?? golDoFeed?.actorId, cadeia: cadeiaDoGol, xg: eventoDoGol?.xg } : null,
       narracao: [...feed].reverse().slice(0, 6).map((f) => ({ id: f.id, minuto: f.minute, texto: f.text })),
       posse: posseDoMinuto(minute),
       jogada: jogadasRef.current.get(minute) ?? null,
+      // O lance que vem (só na chamada e no decisivo): o campo posiciona quem vai agir — o desfecho continua no lance.
+      aVista: !modoCampo ? null
+        : phase === 'leadin' || phase === 'clutch' ? aVistaDe(aVistaRef.current, minute)
+        : phase === 'playing' ? aVistaDe(eventsRef.current[eventIdxRef.current], minute) ?? aVistaDe(eventsRef.current[eventIdxRef.current], minute, true)
+        : null,
       paralelo: paralelo ? { chave: paralelo.chave, rotulo: paralelo.rotulo, prova: paralelo.prova } : null,
       folego: folegoRef.current.get(minute),
       acrescimo: modoCampo ? acrescimo : undefined,
@@ -1753,7 +1850,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     if (id === 'pausar') {
       if (phase !== 'playing' || !modoCampo) return;
       pausadoRef.current = true;
-      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      pararRelogio();
       setPausado(true);
       return;
     }
@@ -1785,14 +1882,61 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       else if (id === 'ok' && benchPool.length === 0) resolveInjurySemBanco();
     }
   };
-  // Trava de segurança: com o campo segurando o gol, nunca mais que 20 s.
+  // Trava de segurança: com o campo segurando o gol, nunca mais que 30 s (o card do gol espera o CTA ~13 s; com
+  // "ver o replay", mais replay + giz).
   const celebracaoChave = celebration?.key;
   useEffect(() => {
     if (!golEsperaCampo || !celebracaoChave) return undefined;
-    const t = window.setTimeout(() => dismissCelebration(), 20000);
+    const t = window.setTimeout(() => dismissCelebration(), 30000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [golEsperaCampo, celebracaoChave]);
+
+  // VIGIA DO RELÓGIO (27/11): o fundador viu o relógio parar de vez depois de um comando de voz e não deu
+  // pra reproduzir aqui. Com a bola rolando (sem decisão, prancheta, gol na tela ou aba escondida), o
+  // relógio anda a cada poucos segundos; parado 30 s é trava — registra o estado (pra achar a causa) e destrava.
+  const vigiaRef = useRef({ phase, pausado, celebracao: !!celebration });
+  vigiaRef.current = { phase, pausado, celebracao: !!celebration };
+  // Decisão presa (27/11, jogo parado no 85'): toda decisão tem prazo; se alguma passar de 45 s, o vigia registra e
+  // resolve com a escolha padrão (a mesma do prazo) — o jogo nunca fica parado esperando.
+  const faseDesdeRef = useRef({ phase, desde: Date.now() });
+  if (faseDesdeRef.current.phase !== phase) faseDesdeRef.current = { phase, desde: Date.now() };
+  const batedoresRef = useRef(batedores);
+  batedoresRef.current = batedores;
+  const clutchRef = useRef(clutch);
+  clutchRef.current = clutch;
+  const forcedRef = useRef(forced);
+  forcedRef.current = forced;
+  useEffect(() => {
+    if (!modoCampo) return undefined;
+    const iv = window.setInterval(() => {
+      const f = faseDesdeRef.current;
+      if (['forced', 'penalty', 'clutch', 'leadin'].includes(f.phase) && !pausadoRef.current && !ocultoRef.current && Date.now() - f.desde > 45000) {
+        console.warn('[relógio] decisão presa há', Math.round((Date.now() - f.desde) / 1000), 's — resolvendo', { fase: f.phase, minuto: minuteRef.current, forced: forcedRef.current?.kind });
+        faseDesdeRef.current = { phase: f.phase, desde: Date.now() };
+        if (f.phase === 'forced' && forcedRef.current?.kind === 'red') resolveRedRef.current();
+        else if (f.phase === 'forced') { const entra = reservasRef.current[0]; if (entra) resolveInjuryRef.current(entra); else semBancoRef.current(); }
+        else if (f.phase === 'penalty' && batedoresRef.current[0]) takePenaltyRef.current(batedoresRef.current[0]);
+        else if (f.phase === 'clutch' && clutchRef.current) { const o = clutchRef.current.moment.options[0]; if (o) resolverClutchRef.current(o.key); }
+        else { setPhase('playing'); scheduleNext(0); }
+        return;
+      }
+      const v = vigiaRef.current;
+      if (v.phase !== 'playing' || v.pausado || v.celebracao || ocultoRef.current || pausadoRef.current) { ultimoTickRef.current = Date.now(); return; }
+      const parado = Date.now() - ultimoTickRef.current;
+      if (parado < 30000) return;
+      console.warn('[relógio] parado há', Math.round(parado / 1000), 's — destravando', {
+        minuto: minuteRef.current, timer: timerRef.current, relogio: relogioIdRef.current,
+        replanPendente: replanPendenteRef.current, replanEmVoo: replanEmVooRef.current, replanSujo: replanSujoRef.current,
+        evento: eventIdxRef.current, adiado: adiadoRef.current,
+      });
+      ultimoTickRef.current = Date.now();
+      replanPendenteRef.current = null;
+      scheduleNext(0);
+    }, 5000);
+    return () => window.clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modoCampo]);
 
   useEffect(() => {
     if (!registrarResposta) return undefined;

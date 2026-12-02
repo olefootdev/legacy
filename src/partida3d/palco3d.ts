@@ -14,6 +14,9 @@ import { Atletas3D, type CoresDoTime } from './atletas3d';
 import { Mixamo3D } from './mixamo3d';
 import { Estadio3D } from './estadio3d';
 import { Diretor3D, type ModoCamera } from './diretor3d';
+import { Leitura3D, type LeituraNoQuadro } from './leitura3d';
+import { Bola3D, Redes3D } from './bola3d';
+import { Acabamento3D, type Nivel } from './acabamento3d';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export type { ModoCamera };
@@ -28,7 +31,9 @@ const SOMBRA_R = 16;
 
 export type { CoresDoTime };
 
-export interface Medidas { fps: number; p10: number; drawCalls: number; triangulos: number; pixelRatio: number }
+export interface Medidas { fps: number; p10: number; drawCalls: number; triangulos: number; pixelRatio: number; nivel?: Nivel }
+/** S6 (Match Director 2.0): o resumo de um momento 3D — o que o aparelho aguentou do começo ao fim do lance. */
+export interface ResumoDoMomento { quadros: number; p50ms: number; p95ms: number; fps: number; nivel: Nivel; desceu: number; pixelRatio: number; largura: number; altura: number }
 
 export class Palco3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -40,15 +45,20 @@ export class Palco3D {
   readonly mixamo: Mixamo3D | null;
   /** Os corpos de atleta já carregaram e aqueceram (ou não vão carregar: aí vale o corpo leve). Antes disso o lance fica no 2D. */
   prontoPraCena = false;
-  private bola: THREE.Mesh;
-  private sombraBola: THREE.Mesh;
+  /** Bola com gomos, giro, quique e rastro; redes que estufam (bola3d.ts). */
+  private bola!: Bola3D;
+  private redes!: Redes3D;
+  private leitura!: Leitura3D;
+  /** O que a cabine mostra por cima do gramado (null = nada). Quem monta o quadro é a partida (naPartida.ts). */
+  leituraDoQuadro: LeituraNoQuadro | null = null;
   /** O diretor de TV: plano de câmera, replay, câmera lenta, congelamento (diretor3d.ts). */
   readonly diretor = new Diretor3D();
   get modo(): ModoCamera { return this.diretor.modo; }
   set modo(m: ModoCamera) { this.diretor.modo = m; }
+  /** Bloom, lente, SMAA/FXAA e o nível que se ajusta ao aparelho (acabamento3d.ts). */
+  readonly acabamento: Acabamento3D;
   private quadros: number[] = [];
   private ultimo = performance.now();
-  private matSombra = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
 
   constructor(private host: HTMLElement, private cores: { home: CoresDoTime; away: CoresDoTime }, animados = 10) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -62,6 +72,8 @@ export class Palco3D {
     this.scene.background = new THREE.Color(0x0a0d14);
     this.scene.fog = new THREE.Fog(0x0a0d14, 160, 420);
     this.montarLuz();
+    this.acabamento = new Acabamento3D(this.renderer, this.scene, this.camera, this.celular);
+    this.acabamento.aoMudar = (n) => this.sombraDoNivel(n);
 
     this.montarCampo();
     this.montarGols();
@@ -78,12 +90,21 @@ export class Palco3D {
         dev('vestidos');
         try {
           await this.renderer.compileAsync(this.scene, this.camera);
+          // Os mesmos materiais desenhados no alvo do pós-processamento são outro programa (sem ACES/sRGB):
+          // compila os dois — o nível pode descer pro desenho direto no meio da partida sem engasgar.
+          const alvo = this.acabamento.alvo;
+          if (alvo) {
+            const antes = this.renderer.getRenderTarget();
+            this.renderer.setRenderTarget(alvo);
+            await this.renderer.compileAsync(this.scene, this.camera);
+            this.renderer.setRenderTarget(antes);
+          }
           dev('shaders compilados');
           for (const c of corpos) c.visible = false;
           for (const c of corpos) {
             c.visible = true;
             const tr = performance.now();
-            this.renderer.render(this.scene, this.camera);
+            this.acabamento.render(0, false);
             if (import.meta.env.DEV) console.info(`[palco3d] aquecimento: 1º desenho de um corpo ${Math.round(performance.now() - tr)} ms`);
             c.visible = false;
             // Um corpo a cada ~¼ s: o custo do primeiro desenho fica espalhado, não num tranco só.
@@ -96,13 +117,8 @@ export class Palco3D {
       .catch((e) => { this.prontoPraCena = true; console.warn('[palco3d] mixamo não carregou — segue com o corpo leve', e); });
     if (!this.mixamo) this.prontoPraCena = true;
 
-    this.bola = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
-    this.bola.castShadow = true;
-    this.scene.add(this.bola);
-    this.sombraBola = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), this.matSombra);
-    this.sombraBola.rotation.x = -Math.PI / 2;
-    this.sombraBola.position.y = 0.02;
-    this.scene.add(this.sombraBola);
+    this.bola = new Bola3D(this.scene);
+    this.leitura = new Leitura3D(this.scene);
 
     this.redimensionar();
     if (import.meta.env.DEV) (window as unknown as { __palco3d?: unknown }).__palco3d = { THREE, scene: this.scene, camera: this.camera, palco: this };
@@ -121,6 +137,18 @@ export class Palco3D {
   /** De onde vem o refletor principal (unitário, apontando pra luz). */
   private dirRefletor = new THREE.Vector3(-0.42, 1, -0.3).normalize();
   private texelSombra = 1;
+  readonly celular = Math.min(window.innerWidth, window.innerHeight) < 600 || /Android|iPhone|iPad/i.test(navigator.userAgent);
+
+  /** No nível baixo a sombra cai pra 1024 (na partida o nível só desce; o laboratório pode subir de novo). */
+  private sombraDoNivel(n: Nivel): void {
+    const tam = n === 'baixo' || this.celular ? 1024 : 2048;
+    if (this.refletor.shadow.mapSize.x === tam) return;
+    this.refletor.shadow.mapSize.set(tam, tam);
+    this.refletor.shadow.map?.dispose();
+    (this.refletor.shadow as { map: THREE.WebGLRenderTarget | null }).map = null;
+    this.texelSombra = (2 * SOMBRA_R) / tam;
+    this.refletor.shadow.needsUpdate = true;
+  }
 
   private montarLuz(): void {
     const r = this.renderer;
@@ -128,8 +156,7 @@ export class Palco3D {
     const comSombra = !(import.meta.env.DEV && window.location.search.includes('semsombra=1'));
     r.shadowMap.enabled = comSombra;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
-    const celular = Math.min(window.innerWidth, window.innerHeight) < 600 || /Android|iPhone|iPad/i.test(navigator.userAgent);
-    const tam = celular ? 1024 : 2048;
+    const tam = this.celular ? 1024 : 2048;
 
     const ref = new THREE.DirectionalLight(0xfff1dc, 1.95);
     ref.castShadow = comSombra;
@@ -219,7 +246,6 @@ export class Palco3D {
 
   private montarGols(): void {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-    const rede = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.25 });
     for (const lado of [0, 1]) {
       const g = new THREE.Group();
       const poste = new THREE.CylinderGeometry(0.07, 0.07, 2.44, 8);
@@ -228,12 +254,10 @@ export class Palco3D {
       trave.rotation.x = Math.PI / 2;
       trave.position.set(0, 2.44, 0);
       g.add(trave);
-      const fundo = new THREE.Mesh(new THREE.BoxGeometry(2, 2.44, 7.32, 4, 4, 12), rede);
-      fundo.position.set(lado ? 1 : -1, 1.22, 0);
-      g.add(fundo);
       g.position.set(lado ? mx(C) : mx(0), 0, 0);
       this.scene.add(g);
     }
+    this.redes = new Redes3D(this.scene);
   }
 
   /**
@@ -245,37 +269,78 @@ export class Palco3D {
     const q = this.diretor.quadro(vivo, tJogo, dt);
     // Na partida o 2D manda no tempo: a animação anda no passo do jogo (câmera lenta, congelado).
     const dtImg = dtImagem ?? dt * this.diretor.escalaDaImagem();
-    this.estadio.atualizar(dt, vivo.festa?.lado ?? null);
+    // A LUZ respira com a tensão: o estádio escurece um nada na calma e acende no perigo.
+    this.renderer.toneMappingExposure += (0.98 + 0.12 * (this.diretor.tensao / 100) - this.renderer.toneMappingExposure) * Math.min(1, dt * 2);
+    this.estadio.atualizar(dt, vivo, this.diretor.tensao);
     this.mixamo?.atualizar(q, dtImg, this.diretor.emFoco);
+    this.atletas.soSombra = !!this.mixamo?.leve;
     this.atletas.atualizar(q, dtImg, this.mixamo?.animados);
-    this.bola.position.set(mx(q.bola.x), 0.22 + q.bola.h, mz(q.bola.z));
-    this.bola.rotation.x += dtImg * 6;
-    this.sombraBola.position.set(mx(q.bola.x), 0.02, mz(q.bola.z));
+    this.bola.atualizar(q, dtImg);
+    this.redes.atualizar(q, dtImg, this.bola.velocidade);
+    this.leitura.atualizar(this.leituraDoQuadro, dt);
     const p = this.diretor.pose(q, dt);
     this.camera.position.copy(p.pos);
     this.camera.fov = p.fov;
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(p.olhar);
+    if (p.rolo) this.camera.rotateZ(p.rolo);
     this.seguirSombra(p.olhar);
-    this.renderer.render(this.scene, this.camera);
+    this.acabamento.render(dt);
     this.medir();
+  }
+
+  /** S6: tempos de quadro do momento em curso (null = fora de um momento). */
+  private momento: number[] | null = null;
+  private trocasAntes = 0;
+  iniciarMomento(): void { this.momento = []; this.trocasAntes = this.acabamento.trocas.length; }
+  /** Fecha o momento e devolve o resumo (P50/P95 do tempo de quadro, nível, quantas vezes a qualidade desceu). */
+  fimDoMomento(): ResumoDoMomento | null {
+    const m = this.momento;
+    this.momento = null;
+    if (!m || m.length < 10) return null;
+    const ord = [...m].sort((a, b) => a - b);
+    const p50 = ord[Math.floor(ord.length * 0.5)]!, p95 = ord[Math.min(ord.length - 1, Math.floor(ord.length * 0.95))]!;
+    return {
+      quadros: m.length, p50ms: +p50.toFixed(1), p95ms: +p95.toFixed(1), fps: +(1000 / p50).toFixed(1), nivel: this.acabamento.nivel,
+      desceu: this.acabamento.trocas.length - this.trocasAntes, pixelRatio: this.renderer.getPixelRatio(),
+      largura: this.host.clientWidth, altura: this.host.clientHeight,
+    };
+  }
+  /** O P95 do momento em curso (o painel de medida mostra ao vivo). */
+  get p95DoMomento(): number {
+    const m = this.momento;
+    if (!m || m.length < 10) return 0;
+    const ord = [...m].sort((a, b) => a - b);
+    return ord[Math.min(ord.length - 1, Math.floor(ord.length * 0.95))]!;
   }
 
   private medir(): void {
     const agora = performance.now();
+    // (o 3D parado entre um lance e outro não é quadro lento)
+    if (this.momento && agora - this.ultimo > 0 && agora - this.ultimo < 600) this.momento.push(agora - this.ultimo);
     this.quadros.push(agora - this.ultimo);
     this.ultimo = agora;
     if (this.quadros.length > 600) this.quadros.shift();
   }
 
   medidas(): Medidas {
-    if (this.quadros.length < 10) return { fps: 0, p10: 0, drawCalls: 0, triangulos: 0, pixelRatio: this.renderer.getPixelRatio() };
+    if (this.quadros.length < 10) return { fps: 0, p10: 0, drawCalls: 0, triangulos: 0, pixelRatio: this.renderer.getPixelRatio(), nivel: this.acabamento.nivel };
     const ult = this.quadros.slice(-60);
     const media = ult.reduce((s, v) => s + v, 0) / Math.max(1, ult.length);
     const ord = [...this.quadros].sort((a, b) => b - a);
     const p10ms = ord[Math.floor(ord.length * 0.1)] ?? media;
     const info = this.renderer.info.render;
-    return { fps: 1000 / media, p10: 1000 / p10ms, drawCalls: info.calls, triangulos: info.triangles, pixelRatio: this.renderer.getPixelRatio() };
+    return { fps: 1000 / media, p10: 1000 / p10ms, drawCalls: info.calls, triangulos: info.triangles, pixelRatio: this.renderer.getPixelRatio(), nivel: this.acabamento.nivel };
+  }
+
+  private vTela = new THREE.Vector3();
+  /** Onde um ponto do campo (m) cai na camada (px). null = fora do quadro. */
+  naTela(x: number, h: number, z: number, prender = false): { x: number; y: number } | null {
+    this.vTela.set(mx(x), h, mz(z)).project(this.camera);
+    // (preso: o ponto fora do quadro encosta na borda — a opção da decisão não pode sumir)
+    if (prender && this.vTela.z <= 1) { this.vTela.x = THREE.MathUtils.clamp(this.vTela.x, -1, 1); this.vTela.y = THREE.MathUtils.clamp(this.vTela.y, -0.9, 1); }
+    if (this.vTela.z > 1 || Math.abs(this.vTela.x) > 1.02 || Math.abs(this.vTela.y) > 1.02) return null;
+    return { x: ((this.vTela.x + 1) / 2) * this.host.clientWidth, y: ((1 - this.vTela.y) / 2) * this.host.clientHeight };
   }
 
   definirPixelRatio(pr: number): void {
@@ -292,7 +357,7 @@ export class Palco3D {
 
   redimensionar(): void {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false);
+    this.acabamento.setSize(w, h);
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.camera.aspect = w / h;
@@ -300,6 +365,7 @@ export class Palco3D {
   }
 
   destruir(): void {
+    this.acabamento.dispose();
     this.renderer.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;

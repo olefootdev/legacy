@@ -9,13 +9,14 @@
  *  - placas de LED em volta do campo (textura rolando; no gol, "GOL" piscando);
  *  - faixas com o nome do clube no parapeito, bandeirinhas de escanteio, bancos.
  *
- * Torcida: ~9 mil torcedores num InstancedMesh só (12 triângulos cada). Pulo,
- * balanço e cor da cabeça saem do SHADER (custo de CPU zero por quadro): no gol,
- * a torcida do time que marcou pula; a outra fica.
+ * Torcida viva (torcida3d.ts): ~9 mil torcedores em quadrados virados pra câmera, com
+ * poses de um atlas e humor dirigido pela partida; flashes e bandeiras.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CoresDoTime } from './atletas3d';
+import type { QuadroDoPalco } from '@/partidaViva/coreografo';
+import { Torcida3D, type LugarDaBandeira, type LugarDoTorcedor } from './torcida3d';
 
 const C = 105;
 const L = 68;
@@ -78,12 +79,11 @@ export interface OpcoesDoEstadio {
 }
 
 export class Estadio3D {
-  private uTorcida = { uTempo: { value: 0 }, uPulo: { value: 0 }, uLado: { value: 0 } };
+  private torcida!: Torcida3D;
   private placasNormais: THREE.CanvasTexture;
   private placasGol: THREE.CanvasTexture;
   private matPlacas: THREE.MeshBasicMaterial;
   private tempo = 0;
-  private pulo = 0;
   readonly torcedores: number;
 
   constructor(private scene: THREE.Scene, private o: OpcoesDoEstadio) {
@@ -134,7 +134,8 @@ export class Estadio3D {
     const faixas = mergeGeometries(LADOS.map((l) =>
       new THREE.BoxGeometry(0.5, 0.35, l.comp).translate(frenteTeto - 0.2, alturaTeto - 0.45, 0).applyMatrix4(matrizDoLado(l)),
     ));
-    scene.add(new THREE.Mesh(faixas, new THREE.MeshBasicMaterial({ color: 0xfff6dc })));
+    // Fase D: a faixa é luz (acima de 1,0 em linear) — é o que o bloom faz brilhar; sem pós, o ACES segura no branco.
+    scene.add(new THREE.Mesh(faixas, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff6dc).multiplyScalar(2.4) })));
     const brilhos: number[] = [];
     const v = new THREE.Vector3();
     for (const l of LADOS) for (let w = -l.comp / 2 + 3; w <= l.comp / 2 - 3; w += 6) {
@@ -148,7 +149,7 @@ export class Estadio3D {
       gr.addColorStop(0, 'rgba(255,255,245,1)'); gr.addColorStop(0.2, 'rgba(255,246,215,0.55)'); gr.addColorStop(1, 'rgba(255,240,200,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     });
-    scene.add(new THREE.Points(geoBrilho, new THREE.PointsMaterial({ map: texBrilho, size: 7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })));
+    scene.add(new THREE.Points(geoBrilho, new THREE.PointsMaterial({ map: texBrilho, color: new THREE.Color(1, 1, 1).multiplyScalar(2.2), size: 7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })));
 
     // ── Faixas com o nome do clube no parapeito do anel inferior ──────────
     const faixaClube = (nome: string, fundo: string, letra: string) => textura(1024, 96, (g) => {
@@ -184,7 +185,8 @@ export class Estadio3D {
       }
     });
     for (const t of [this.placasNormais, this.placasGol]) { t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); }
-    this.matPlacas = new THREE.MeshBasicMaterial({ map: this.placasNormais });
+    // LED é luz: 1,35× (o branco das letras passa de 1,0 e o bloom acende a placa; o fundo escuro não).
+    this.matPlacas = new THREE.MeshBasicMaterial({ map: this.placasNormais, color: new THREE.Color(1.35, 1.35, 1.35) });
     const placas: THREE.BufferGeometry[] = [];
     for (const [cx, cz, comp, rot] of [
       [0, -(L / 2 + PLACAS), C + 6, 0], [0, L / 2 + PLACAS, C + 6, Math.PI],
@@ -224,9 +226,9 @@ export class Estadio3D {
     // Visitante: um gomo atrás do gol oeste. Resto: casa (cores do clube + neutros).
     const casa = [home.camisa, home.camisa, home.camisa, home.calcao, '#e8e2d4', '#22252c'];
     const fora = [away.camisa, away.camisa, away.calcao];
-    const pos: number[] = [], cor: number[] = [], fase: number[] = [], torce: number[] = [], pele: number[] = [];
-    const v = new THREE.Vector3(), c = new THREE.Color();
     const PELES = ['#f1c9a8', '#d9a47e', '#b07850', '#7a4f33', '#4f3322'];
+    const lugares: LugarDoTorcedor[] = [];
+    const v = new THREE.Vector3();
     for (const l of LADOS) {
       const n = Math.floor(l.comp / 0.9);
       for (const f of fileiras) for (let i = 0; i < n; i++) {
@@ -234,65 +236,38 @@ export class Estadio3D {
         const w = -l.comp / 2 + 0.6 + i * 0.9 + (rnd() - 0.5) * 0.2;
         noMundo(l, f.u + (rnd() - 0.5) * 0.15, f.v, w, v);
         const visitante = l.nome === 'oeste' && Math.abs(w) < 16;
-        pos.push(v.x, v.y, v.z, l.rot);
-        c.set(visitante ? fora[Math.floor(rnd() * fora.length)]! : casa[Math.floor(rnd() * casa.length)]!);
-        c.multiplyScalar(0.75 + rnd() * 0.3);
-        cor.push(c.r, c.g, c.b);
-        c.set(PELES[Math.floor(rnd() * PELES.length)]!);
-        pele.push(c.r, c.g, c.b);
-        fase.push(rnd() * 6.28);
-        torce.push(visitante ? -1 : 1);
+        const cor = new THREE.Color(visitante ? fora[Math.floor(rnd() * fora.length)]! : casa[Math.floor(rnd() * casa.length)]!).multiplyScalar(0.75 + rnd() * 0.3);
+        const pele = new THREE.Color(PELES[Math.floor(rnd() * PELES.length)]!);
+        lugares.push({ x: v.x, y: v.y, z: v.z, torce: visitante ? -1 : 1, cor, pele, fase: rnd(), escala: 0.88 + rnd() * 0.2 });
       }
     }
-    const qtd = fase.length;
-    // Um torcedor: caixa de 12 triângulos; a ponta de cima (cabeça) pinta com a pele no shader.
-    const geo = new THREE.BoxGeometry(0.46, 1.05, 0.34).translate(0, 0.52, 0);
-    const mat = new THREE.MeshLambertMaterial();
-    mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.uTorcida);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', `#include <common>
-attribute float aFase; attribute float aTorce; attribute vec3 aPele;
-uniform float uTempo, uPulo, uLado;
-varying float vAlt; varying vec3 vPele;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-vAlt = position.y; vPele = aPele;
-float festa = uPulo * step(0.5, aTorce * uLado);
-transformed.y += festa * abs(sin(uTempo * 8.5 + aFase)) * 0.55 + sin(uTempo * 1.4 + aFase) * 0.03;
-transformed.x += sin(uTempo * 2.0 + aFase) * 0.04;`);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vAlt; varying vec3 vPele;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vAlt > 0.8) diffuseColor.rgb = vPele;');
-    };
-    const im = new THREE.InstancedMesh(geo, mat, qtd);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
-    for (let i = 0; i < qtd; i++) {
-      p.set(pos[i * 4]!, pos[i * 4 + 1]!, pos[i * 4 + 2]!);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pos[i * 4 + 3]!);
-      s.setScalar(0.9 + ((fase[i]! * 13) % 1) * 0.2);
-      im.setMatrixAt(i, m.compose(p, q, s));
-      im.setColorAt(i, c.setRGB(cor[i * 3]!, cor[i * 3 + 1]!, cor[i * 3 + 2]!));
+    // Bandeiras na frente do anel de baixo: 7 da casa espalhadas, 2 no gomo visitante.
+    // O BANCO (reservas e comissão): reage com a torcida do time dele — levanta no perigo, pula no gol.
+    for (const sx of [-1, 1] as const) for (let k = 0; k < 8; k++) {
+      const mais = { x: sx * 9 - 2.9 + k * 0.83, y: 0.02, z: -(L / 2 + 2.75) };
+      const modelo = lugares[0]!;
+      lugares.push({ ...modelo, ...mais, fase: (k * 0.137 + (sx > 0 ? 0.4 : 0)) % 1, torce: sx < 0 ? 1 : -1, cor: new THREE.Color(sx < 0 ? home.camisa : away.camisa).multiplyScalar(0.85), pele: new THREE.Color(PELES[k % PELES.length]!) } as LugarDoTorcedor);
     }
-    geo.setAttribute('aFase', new THREE.InstancedBufferAttribute(new Float32Array(fase), 1));
-    geo.setAttribute('aTorce', new THREE.InstancedBufferAttribute(new Float32Array(torce), 1));
-    geo.setAttribute('aPele', new THREE.InstancedBufferAttribute(new Float32Array(pele), 3));
-    im.frustumCulled = false;
-    this.scene.add(im);
-    return qtd;
+    const bandeiras: LugarDaBandeira[] = [];
+    const fil = fileiras[2]!;
+    const poe = (l: Lado, w: number, torce: 1 | -1) => { noMundo(l, fil.u, fil.v + 2.4, w, v); bandeiras.push({ x: v.x, y: v.y, z: v.z, rot: l.rot - Math.PI / 2, torce }); };
+    for (const w of [-36, -12, 12, 36]) poe(LADOS[1]!, w, 1);
+    for (const w of [-28, 20]) poe(LADOS[0]!, w, 1);
+    poe(LADOS[2]!, -6, 1);
+    poe(LADOS[3]!, -8, -1); poe(LADOS[3]!, 6, -1);
+    this.torcida = new Torcida3D(this.scene, lugares, bandeiras, { home, away });
+    return lugares.length;
   }
 
-  /** `festa`: lado que marcou (null fora do gol). */
-  atualizar(dt: number, festa: 'home' | 'away' | null): void {
+  /** `vivo`: o quadro da partida (a torcida lê o humor dele). */
+  atualizar(dt: number, vivo: QuadroDoPalco | null, tensao = 0): void {
     this.tempo += dt;
-    const alvo = festa ? 1 : 0;
-    this.pulo += (alvo - this.pulo) * Math.min(1, dt * (festa ? 4 : 0.8));
-    this.uTorcida.uTempo.value = this.tempo;
-    this.uTorcida.uPulo.value = this.pulo;
-    if (festa) this.uTorcida.uLado.value = festa === 'home' ? 1 : -1;
+    const festa = vivo?.festa?.lado ?? null;
+    this.torcida.atualizar(dt, vivo, tensao);
     // Placas: rolam devagar; no gol, "GOOOL" piscando e correndo rápido.
     const gol = festa !== null;
     const tex = gol && Math.floor(this.tempo * 3) % 2 === 0 ? this.placasGol : gol ? this.placasNormais : this.placasNormais;
     if (this.matPlacas.map !== tex) { this.matPlacas.map = tex; this.matPlacas.needsUpdate = true; }
-    tex.offset.x = (tex.offset.x + dt * (gol ? 0.35 : 0.025)) % 1;
+    tex.offset.x = (tex.offset.x + dt * (gol ? 0.35 : 0.02 + 0.06 * (tensao / 100))) % 1;
   }
 }

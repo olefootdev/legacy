@@ -29,11 +29,36 @@ function preloadSemVite(arquivo: string, override: boolean): void {
   }
 }
 
+/**
+ * O que NÃO pode ir pro ar, mesmo estando em public/ nesta máquina: o corpo comprado (licença de terceiros), os FBX crus do
+ * Mixamo (proibido redistribuir) e os corpos antigos, que trazem um corte marcado AGPL3. Vale pra qualquer build e confere.
+ */
+const NAO_PUBLICA = /^partida3d\/(comprado|mixamo)(\/|$)|^partida3d\/atletas\/[^/]+\.(gltf|bin)$|culturalibre_hair_02|(^|\/)\.DS_Store$/;
+function soOQuePodePublicar() {
+  let saida = '';
+  return {
+    name: 'so-o-que-pode-publicar',
+    apply: 'build' as const,
+    configResolved(c: { root: string; build: { outDir: string } }) { saida = path.resolve(c.root, c.build.outDir); },
+    closeBundle() {
+      const limpa = (dir: string): void => {
+        if (!fs.existsSync(dir)) return;
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+          const f = path.join(dir, e.name), rel = path.relative(saida, f).split(path.sep).join('/');
+          if (NAO_PUBLICA.test(rel)) { fs.rmSync(f, { recursive: true }); continue; }
+          if (e.isDirectory()) limpa(f);
+        }
+      };
+      limpa(saida);
+    },
+  };
+}
+
 export default defineConfig(() => {
   preloadSemVite(path.join(rootDir, '.env'), false);
   preloadSemVite(path.join(rootDir, '.env.local'), true);
   return {
-    plugins: [cloudflare(), react(), tailwindcss()],
+    plugins: [cloudflare(), react(), tailwindcss(), soOQuePodePublicar()],
     root: rootDir,
     envDir: rootDir,
     resolve: {

@@ -11,7 +11,9 @@
  * Nada aqui decide jogo — só desenha o `QuadroDoPalco`.
  */
 import * as THREE from 'three';
+import { provedorDigital } from '@/player-lab/digital/registro';
 import type { QuadroDoPalco } from '@/partidaViva/coreografo';
+import { virarCorpo } from '@/partidaViva/corpo';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface CoresDoTime { camisa: string; calcao: string }
@@ -136,7 +138,8 @@ export class Atletas3D {
     const t = this.coresTimes[lado];
     const camisa = goleiro ? (lado === 'home' ? '#f2c230' : '#3fbf6a') : t.camisa;
     const careca = h % 9 === 0;
-    const pele = PELES[h % PELES.length]!;
+    const dig = provedorDigital()?.cores(id);
+    const pele = dig?.pele ?? PELES[h % PELES.length]!;
     const a: Atleta = {
       i: this.atletas.size,
       fase: (h % 628) / 100,
@@ -149,7 +152,7 @@ export class Atletas3D {
         calcao: new THREE.Color(goleiro ? '#1b1b1b' : t.calcao),
         meiao: new THREE.Color(camisa),
         pele: new THREE.Color(pele),
-        cabelo: new THREE.Color(careca ? pele : CABELOS[(h >>> 4) % CABELOS.length]!),
+        cabelo: new THREE.Color(dig ? dig.cabelo : careca ? pele : CABELOS[(h >>> 4) % CABELOS.length]!),
       },
       px: NaN,
       pz: NaN,
@@ -208,20 +211,22 @@ export class Atletas3D {
       a.fase += (dist / (1.6 + 0.3 * vel)) * Math.PI * 2;
       const alvoAmp = vel < 0.35 ? 0 : Math.min(1, vel / 7.5);
       a.amp += (alvoAmp - a.amp) * Math.min(1, dt * 6);
-      if (vel > 0.4) {
-        let d = Math.atan2(j.vx, j.vz) - a.ang;
-        while (d > Math.PI) d -= Math.PI * 2;
-        while (d < -Math.PI) d += Math.PI * 2;
-        a.ang += d * Math.min(1, dt * 8);
-      }
+      // O mesmo ímã dos corpos animados (corpo.ts): o goleiro de frente pra bola, quem chuta pro alvo.
+      a.ang = virarCorpo(a.ang, j, q, dt);
       if (a.chute >= 0) { a.chute += dt; if (a.chute > 0.5) a.chute = -1; }
       this.posar(a, x, z, ocultos?.has(j.f.id) ?? false);
     }
-    for (const p of Object.values(this.partes)) p.instanceMatrix.needsUpdate = true;
+    for (const p of Object.values(this.partes)) if (p.visible) p.instanceMatrix.needsUpdate = true;
 
     const dono = q.dono ? q.jogadores.find((j) => j.f.id === q.dono!.id) : null;
     this.anel.visible = !!dono;
     if (dono) this.anel.position.set(dono.x - C / 2, 0.03, dono.z - L / 2);
+  }
+
+  /** O corpo leve de verdade (corpoLeve3d.ts) carregou: daqui só saem a sombra de contato e o anel. */
+  set soSombra(sim: boolean) {
+    if (sim === !this.partes.tronco.visible) return;
+    for (const nome of Object.keys(this.partes) as Parte[]) if (nome !== 'sombra') this.partes[nome].visible = !sim;
   }
 
   private zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -249,6 +254,7 @@ export class Atletas3D {
     this.q.setFromAxisAngle(this.v.set(0, 1, 0), a.ang);
     this.base.compose(this.v.set(x, 0, z), this.q, this.s);
     P.sombra.setMatrixAt(a.i, this.chao.makeTranslation(x, 0.015, z));
+    if (!P.tronco.visible) return;
     if (oculto) {
       for (const nome of Object.keys(P) as Parte[]) {
         if (nome === 'sombra') continue;

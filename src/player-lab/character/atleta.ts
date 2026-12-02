@@ -3,6 +3,7 @@
  * (public/partida3d/atletas/<porte>.gltf, gerados por scripts/atleta3d/gerar_atleta.py).
  * É o mesmo caminho da partida: uniforme (uniforme3d), rosto (face-engine), corpo (body-engine).
  */
+import { ARQUIVO_CORPO } from './corpoBase';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -22,7 +23,7 @@ export function carregarBase(porte: Porte): Promise<GLTF> {
   let p = bases.get(porte);
   if (!p) {
     const t0 = performance.now();
-    p = new GLTFLoader().loadAsync(porte === 'comprado' ? '/partida3d/comprado/jogador01.glb' : porte === 'comprado_gol' ? '/partida3d/comprado/jogador01_goleiro.glb' : `${PASTA_ATLETAS}${porte}.gltf`).then((g) => { temposDeCarga[porte] = Math.round(performance.now() - t0); return g; });
+    p = new GLTFLoader().loadAsync(porte === 'comprado' ? ARQUIVO_CORPO.linha : porte === 'comprado_gol' ? ARQUIVO_CORPO.goleiro : `${PASTA_ATLETAS}${porte}.gltf`).then((g) => { temposDeCarga[porte] = Math.round(performance.now() - t0); return g; });
     p.catch(() => bases.delete(porte));
     bases.set(porte, p);
   }

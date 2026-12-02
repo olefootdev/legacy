@@ -69,6 +69,76 @@ export function nivelarCabeca(raiz: THREE.Object3D, alvo = 0.08, forca = 1): voi
   girarNoMundo(c.cabeca, esq, corrige * 0.6);
 }
 
+const pCab = new THREE.Vector3(), dAlvoOlhar = new THREE.Vector3(), frenteY = new THREE.Vector3(), esqY = new THREE.Vector3();
+
+/** Pra onde a cabeça está virada agora (suavizado por corpo; o primeiro quadro já nasce olhando). */
+export interface Olhar { yaw: number; pitch: number; vivo: boolean }
+
+/**
+ * CABEÇA OLHA A BOLA (Fase D). Depois do mixer, pescoço e cabeça giram na direção de `alvo` (mundo):
+ * primeiro de lado (em volta da vertical, até `limite` rad — passou disso, a bola está nas costas e a
+ * cabeça para no limite, como quem olha por cima do ombro), depois pra cima/baixo (a inclinação é
+ * MEDIDA no plano novo, como em `nivelarCabeca`, então serve pra qualquer clipe). A direção anda
+ * suave (~0,15 s) pra cabeça não estalar quando a bola troca de pé. `forca` 0–1 mistura com o clipe.
+ */
+export function olharPara(raiz: THREE.Object3D, alvo: THREE.Vector3, o: Olhar, dt: number, forca = 1, limite = 1.15): void {
+  let c = cache.get(raiz);
+  if (!c) {
+    c = {};
+    raiz.traverse((x) => { if (x.name.endsWith('Neck')) c!.pescoco = x; else if (x.name.endsWith('Head')) c!.cabeca = x; });
+    cache.set(raiz, c);
+  }
+  if (!c.cabeca || forca <= 0.001) { o.vivo = false; return; }
+  raiz.updateMatrixWorld(true);
+  raiz.getWorldQuaternion(qRaiz);
+  esq.set(1, 0, 0).applyQuaternion(qRaiz);
+  frente.set(0, 0, 1).applyQuaternion(qRaiz);
+  cima.set(0, 1, 0).applyQuaternion(qRaiz);
+  c.cabeca.getWorldPosition(pCab);
+  dAlvoOlhar.subVectors(alvo, pCab);
+  const fr = dAlvoOlhar.dot(frente), lt = dAlvoOlhar.dot(esq), up = dAlvoOlhar.dot(cima);
+  const yawAlvo = THREE.MathUtils.clamp(Math.atan2(lt, fr), -limite, limite);
+  // > 0 = olhar pra baixo. A bola no pé de quem conduz fica no limite de baixo (o queixo não cola no peito).
+  const pitchAlvo = THREE.MathUtils.clamp(Math.atan2(-up, Math.hypot(fr, lt)), -0.35, 0.62);
+  if (!o.vivo) { o.yaw = yawAlvo; o.pitch = pitchAlvo; o.vivo = true; }
+  const k = Math.min(1, dt * 7);
+  o.yaw += (yawAlvo - o.yaw) * k;
+  o.pitch += (pitchAlvo - o.pitch) * k;
+  const yaw = o.yaw * forca;
+  if (c.pescoco) girarNoMundo(c.pescoco, cima, yaw * 0.4);
+  girarNoMundo(c.cabeca, cima, yaw * 0.6);
+  // Inclinação no plano do olhar novo.
+  frenteY.copy(frente).multiplyScalar(Math.cos(o.yaw)).addScaledVector(esq, Math.sin(o.yaw));
+  esqY.copy(esq).multiplyScalar(Math.cos(o.yaw)).addScaledVector(frente, -Math.sin(o.yaw));
+  c.cabeca.getWorldQuaternion(qOsso);
+  eixoOsso.set(0, 1, 0).applyQuaternion(qOsso);
+  const inclinacao = Math.atan2(eixoOsso.dot(frenteY), eixoOsso.dot(cima));
+  const corrige = THREE.MathUtils.clamp(o.pitch - inclinacao, -0.9, 0.9) * forca;
+  if (c.pescoco) girarNoMundo(c.pescoco, esqY, corrige * 0.4);
+  girarNoMundo(c.cabeca, esqY, corrige * 0.6);
+}
+
+const cacheColuna = new WeakMap<THREE.Object3D, THREE.Object3D[]>();
+/**
+ * ARRANCADA (Fase D): o tronco vai pra frente na aceleração e no sprint — o clipe de corrida é um só,
+ * e acelerado até 1,7× ele corria "em pé". `ang` em radianos (positivo = pra frente), dividido pela coluna.
+ */
+export function inclinarTronco(raiz: THREE.Object3D, ang: number): void {
+  if (Math.abs(ang) < 0.003) return;
+  let col = cacheColuna.get(raiz);
+  if (!col) {
+    col = [];
+    raiz.traverse((x) => { if (/Spine[12]?$/.test(x.name)) col!.push(x); });
+    cacheColuna.set(raiz, col);
+  }
+  if (!col.length) return;
+  raiz.updateMatrixWorld(true);
+  raiz.getWorldQuaternion(qRaiz);
+  esq.set(1, 0, 0).applyQuaternion(qRaiz);
+  // girar em +esquerda leva o topo pra frente (ver nivelarCabeca)
+  for (const o of col) girarNoMundo(o, esq, ang / col.length);
+}
+
 const pA = new THREE.Vector3(), pB = new THREE.Vector3(), dir = new THREE.Vector3();
 const cacheBracos = new WeakMap<THREE.Object3D, [THREE.Object3D, THREE.Object3D][]>();
 
@@ -232,4 +302,48 @@ export function bracosDeAtleta(raiz: THREE.Object3D, forca = 1): void {
     osso.quaternion.premultiply(qPaiInv.multiply(qMira).multiply(qPai));
     osso.updateMatrixWorld(true);
   }
+}
+
+/**
+ * MATCH DIRECTOR 2.0 — S3: IK ANALÍTICO DE DUAS JUNTAS na perna (quadril → joelho → tornozelo). Leva o tornozelo
+ * até `alvo` (mundo) mexendo só a coxa e a canela, no plano da própria perna (o joelho continua apontando pra onde
+ * a animação mandava), e devolve o pé à orientação que ele tinha no mundo (a sola fica como o clipe deixou).
+ * Roda DEPOIS do mixer, como o resto da postura (animarSemAcumular garante que não acumula).
+ */
+const ikA = new THREE.Vector3(), ikB = new THREE.Vector3(), ikC = new THREE.Vector3(), ikV = new THREE.Vector3(), ikEixo = new THREE.Vector3();
+const ikU = new THREE.Vector3(), ikW = new THREE.Vector3(), ikQ = new THREE.Quaternion(), ikPe = new THREE.Quaternion();
+const ikQa = new THREE.Quaternion(), ikQp = new THREE.Quaternion();
+function girarOssoNoMundo(osso: THREE.Object3D, q: THREE.Quaternion): void {
+  osso.getWorldQuaternion(ikQa);
+  osso.parent!.getWorldQuaternion(ikQp);
+  osso.quaternion.copy(ikQp.invert().multiply(q.clone().multiply(ikQa)));
+  osso.updateMatrixWorld(true);
+}
+export function ikPerna(coxa: THREE.Object3D, canela: THREE.Object3D, pe: THREE.Object3D, alvo: THREE.Vector3): void {
+  coxa.getWorldPosition(ikA); canela.getWorldPosition(ikB); pe.getWorldPosition(ikC);
+  pe.getWorldQuaternion(ikPe);
+  const la = ikA.distanceTo(ikB), lb = ikB.distanceTo(ikC);
+  if (la < 1e-4 || lb < 1e-4) return;
+  const quer = THREE.MathUtils.clamp(ikA.distanceTo(alvo), Math.abs(la - lb) + 1e-3, la + lb - 1e-3);
+  const agora = ikA.distanceTo(ikC);
+  // 1) joelho: o ângulo interno que dá a distância quadril→alvo (lei dos cossenos)
+  const ang = (d: number) => Math.acos(THREE.MathUtils.clamp((la * la + lb * lb - d * d) / (2 * la * lb), -1, 1));
+  const delta = ang(quer) - ang(agora);
+  ikU.subVectors(ikB, ikA); ikW.subVectors(ikC, ikB);
+  ikEixo.crossVectors(ikU, ikW);
+  if (Math.abs(delta) > 1e-4 && ikEixo.lengthSq() > 1e-10) {
+    ikEixo.normalize();
+    // o sentido certo é o que leva o tornozelo pra distância querida
+    const dist = (s: number) => ikV.copy(ikW).applyAxisAngle(ikEixo, s * delta).add(ikB).distanceTo(ikA);
+    const s = Math.abs(dist(1) - quer) <= Math.abs(dist(-1) - quer) ? 1 : -1;
+    girarOssoNoMundo(canela, ikQ.setFromAxisAngle(ikEixo, s * delta));
+  }
+  // 2) coxa: o quadril→tornozelo aponta pro alvo
+  pe.getWorldPosition(ikC);
+  ikU.subVectors(ikC, ikA).normalize(); ikW.subVectors(alvo, ikA).normalize();
+  if (ikU.lengthSq() > 0.5 && ikW.lengthSq() > 0.5) girarOssoNoMundo(coxa, ikQ.setFromUnitVectors(ikU, ikW));
+  // 3) o pé volta à orientação que tinha no mundo
+  pe.parent!.getWorldQuaternion(ikQp);
+  pe.quaternion.copy(ikQp.invert().multiply(ikPe));
+  pe.updateMatrixWorld(true);
 }

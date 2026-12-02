@@ -64,6 +64,40 @@ export function escolherMomentos3D(events: readonly MatchPlanEvent[]): Momentos3
 }
 
 /**
+ * A CABINE NA PARTIDA INTEIRA (30/11): 'cabine' = o 3D de longe desenha o jogo corrido; 'campo' = o 2D, com o 3D só nos
+ * momentos. Fica lembrado no aparelho. Sem escolha: `VITE_CABINE=1` abre na cabine; senão, no campo. `?visao=` força (lab).
+ */
+export type Visao = 'cabine' | 'campo';
+export function visaoLembrada(): Visao {
+  try {
+    const u = new URLSearchParams(window.location.search).get('visao');
+    if (u === 'cabine' || u === 'campo') return u;
+    const g = localStorage.getItem('olefoot:visao');
+    if (g === 'cabine' || g === 'campo') return g;
+  } catch { /* sem storage */ }
+  return import.meta.env.VITE_CABINE === '1' ? 'cabine' : 'campo';
+}
+export function lembrarVisao(v: Visao): void { try { localStorage.setItem('olefoot:visao', v); } catch { /* sem storage */ } }
+
+/**
+ * O APARELHO AGUENTA? Vigia o tempo de quadro com a cabine aberta: 5 s seguidos com a mediana acima de 45 ms (menos de 22
+ * quadros por segundo) e a qualidade já no mínimo = volta pro campo 2D. Conta pura (testável).
+ */
+export class VigiaDaCabine {
+  private ruins = 0; private janela: number[] = []; private soma = 0;
+  quadro(ms: number, noMinimo: boolean): boolean {
+    if (ms > 1500) return false;   // (aba escondida, não é quadro lento)
+    this.janela.push(ms); this.soma += ms;
+    if (this.soma < 1000) return false;
+    const o = this.janela.sort((a, b) => a - b), med = o[o.length >> 1]!;
+    this.janela = []; this.soma = 0;
+    this.ruins = med > 45 && noMinimo ? this.ruins + 1 : 0;
+    return this.ruins >= 5;
+  }
+  zerar(): void { this.ruins = 0; this.janela = []; this.soma = 0; }
+}
+
+/**
  * Momentos 3D ligados neste aparelho? `VITE_MOMENTOS_3D=1` liga pra todos; `?3d=1`
  * / `?3d=0` na URL liga/desliga e fica lembrado. Sem WebGL 2, nunca.
  */

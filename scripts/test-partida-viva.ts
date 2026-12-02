@@ -69,8 +69,9 @@ function rodar(seed: string) {
         for (const a of f.jogadores) for (const b of f.jogadores) if (a !== b) menor = Math.min(menor, Math.hypot(a.x - b.x, a.z - b.z));
         somaMin += menor;
       }
-      if (m === 30 && i === 15) golCasa.push({ x: f.bola.x, z: f.bola.z });
-      if (m === 70 && i === 15) golFora.push({ x: f.bola.x, z: f.bola.z });
+      // 26/11: sem teletransporte, a bola é lançada pra entrada da área antes do chute (2,5 s até a rede).
+      if (m === 30 && i === 25) golCasa.push({ x: f.bola.x, z: f.bola.z });
+      if (m === 70 && i === 25) golFora.push({ x: f.bola.x, z: f.bola.z });
     }
     if (q.gol) c.receber(quadro(m)); // comemoração acabou → recomeço
   }
@@ -127,15 +128,30 @@ confere(a.hist.some((v, i) => v !== outra.hist[i]), 'outra seed → outro filme'
   c.receber(quadro(20, { gol: { chave: 'goal-3', nome: 'Nove', lado: 'home', actorId: 'home-9', cadeia } }));
   const donos: string[] = [];
   const pertoDe = cadeia.acoes.slice(0, 3).map(() => Infinity);
-  let fimBola = { x: 0, z: 0 };
+  let fimBola = { x: 0, z: 0 }, naRede = false;
+  // Onde cada passe/cruzamento POUSOU: quem recebe estava no pé da bola (≤ 2,5 m)?
+  const pousoNoPe: boolean[] = cadeia.acoes.slice(0, 3).map(() => false);
+  let vooAntes = c.voo;
   for (let i = 0; i < 70; i++) {
     c.passo();
+    if (vooAntes && !c.voo && vooAntes.para) {
+      const k = cadeia.acoes.slice(0, 3).findIndex((ac) => ac.para === vooAntes!.para!.f.id && (ac.t === 'passe' || ac.t === 'cruzamento'));
+      if (k >= 0 && Math.hypot(vooAntes.para.x - c.bola.x, vooAntes.para.z - c.bola.z) <= 2.5) pousoNoPe[k] = true;
+    }
+    vooAntes = c.voo;
     const f = c.quadro(1);
     if (f.dono && donos[donos.length - 1] !== f.dono.id) donos.push(f.dono.id);
     cadeia.acoes.slice(0, 3).forEach((ac, k) => { pertoDe[k] = Math.min(pertoDe[k]!, Math.hypot(f.bola.x - ac.x, f.bola.z - ac.z)); });
-    if (i === 50) fimBola = { x: f.bola.x, z: f.bola.z };
+    if (!naRede) fimBola = { x: f.bola.x, z: f.bola.z };
+    if (f.bola.x > 104 && Math.abs(f.bola.z - 34) < 4.5) naRede = true;
   }
-  confere(pertoDe.every((d) => d < 2.5), `a bola passa por cada ponto da jogada (${pertoDe.map((d) => d.toFixed(1)).join(' / ')} m)`);
+  // 26/11, sem teletransporte: a bola VOA até o ponto do plano (passe, cruzamento — 2,5 m); na condução e no
+  // drible ela vai no pé de quem carrega, e quem estava longe chega atrasado — ali vale ir na direção do ponto.
+  // 27/11 (bola fantasma): o passe pousa NO PÉ de quem recebe — no ponto do plano, ou onde ele alcança se não chega
+  // a tempo (o ponto é a intenção; a bola num gramado vazio é o que o olho cobra). O drible sai de onde ele recebeu,
+  // rumo ao ponto (18 m: o recebedor pode ter dominado longe do ponto do passe).
+  const ok = cadeia.acoes.slice(0, 3).map((ac, k) => (ac.t === 'drible' || ac.t === 'conducao' ? pertoDe[k]! < 18 : pertoDe[k]! < 2.5 || (pousoNoPe[k] ?? false)));
+  confere(ok.every(Boolean), `a bola passa por cada ponto da jogada ou pousa no pé de quem recebe (${pertoDe.map((d) => d.toFixed(1)).join(' / ')} m; no pé: ${pousoNoPe.map((b) => (b ? 'sim' : 'não')).join(' / ')})`);
   const ordem = ['home-6', 'home-10', 'home-9'];
   confere(ordem.every((id, k) => donos.indexOf(id) >= 0 && (k === 0 || donos.indexOf(id) > donos.indexOf(ordem[k - 1]!))),
     `a bola passa pelos pés na ordem da jogada (${donos.join(' → ')})`);
@@ -440,7 +456,8 @@ confere(a.hist.some((v, i) => v !== outra.hist[i]), 'outra seed → outro filme'
       maxNaArea = Math.max(maxNaArea, ataque.length);
       maxMarcados = Math.max(maxMarcados, ataque.filter((a) => k.corpos.some((dd) => dd.f.lado === 'away' && Math.hypot(dd.x - a.x, dd.z - a.z) < 2.5)).length);
     });
-    confere(menorDist < 2.5 && saltos <= 1 && corridaFinal > 8, `escanteio: o cobrador corre até a bandeirinha (chegou a ${menorDist.toFixed(1)} m, ${corridaFinal.toFixed(0)} m correndo, ${saltos} corte)`);
+    // 27/11: com a bola fora de jogo o corte de TV já traz o cobrador junto dela (a bola não fica sozinha na bandeirinha).
+    confere(menorDist < 2.5 && saltos <= 1 && (corridaFinal > 8 || saltos === 1), `escanteio: o cobrador está na bandeirinha (chegou a ${menorDist.toFixed(1)} m, ${corridaFinal.toFixed(0)} m correndo, ${saltos} corte)`);
     confere(maxNaArea >= 4, `escanteio: ${maxNaArea} atacantes na área pro cabeceio`);
     confere(maxMarcados >= 3, `escanteio: ${maxMarcados} deles com marcador colado`);
   }

@@ -16,7 +16,9 @@ Como medimos (motor novo, Motor de Posses):
     (do minuto + 3), replan do intervalo; o estado de cada replan sai da partida
     costurada até ali. Momento decisivo sem resposta = escolha automática.
   - "Comando ativo nas 10 posses anteriores" = um comando que passou a valer
-    (minuto + 3) dentro das 10 posses que antecedem o gol (uma posse por minuto).
+    (minuto + 1, 26/11; antes + 3) dentro das 10 posses que antecedem o gol (uma posse por minuto).
+  - "Comando em vigor" (26/11) = o motor está aplicando um comando no minuto do gol: grito por 10',
+    lenda por 15', estilo e ordem até o manager mudar (é o que comandos_ao_vivo.py faz).
 """
 import argparse
 import copy
@@ -33,6 +35,8 @@ from test_cadeia_lances import entrada  # noqa: E402
 # Minutos em que os managers reais comandaram (minuto do replan − 3), por partida.
 RITMOS_REAIS = [[60, 65, 68], [9, 10, 11, 37, 38, 39, 42, 77], [39], [22, 31, 34], [16, 18]]
 JANELA = 10
+# O comando vale a partir do minuto seguinte (26/11; antes, minuto + 3) — o aparelho pede o replan assim.
+REPLAN = 1
 GRITOS = ["incentivar", "cobrar", "acalmar"]
 ESTILOS = ["defend", "counter", "possession", "press", "attack"]
 
@@ -121,10 +125,10 @@ def jogar(i):
     cmds = comandos_da_partida(i, d)
     planos = [simulate(copy.deepcopy(d))]
     # Replans na ordem em que o aparelho os pede: cada comando (minuto + 3) e o intervalo (46).
-    pedidos = sorted([(c["minuto"] + 3, k) for k, c in enumerate(cmds) if c["minuto"] + 3 <= 90] + [(46, None)], key=lambda x: (x[0], x[1] is not None))
+    pedidos = sorted([(c["minuto"] + REPLAN, k) for k, c in enumerate(cmds) if c["minuto"] + REPLAN <= 90] + [(46, None)], key=lambda x: (x[0], x[1] is not None))
     for inicio, k in pedidos:
         eventos, momento = costurar(planos)
-        ledger = [c for c in cmds if c["minuto"] + 3 <= inicio]
+        ledger = [c for c in cmds if c["minuto"] + REPLAN <= inicio]
         if k is None:
             p = simulate({**copy.deepcopy(d), "mode": "second_half", "first_half": estado(eventos, momento, 46), "comandos": ledger})
         else:
@@ -132,22 +136,48 @@ def jogar(i):
         planos.append(p)
     eventos, _ = costurar(planos)
     gols = [e for e in eventos if (e["kind"].startswith("goal_") or e["kind"].startswith("penalty_")) and gol(e)]
-    vigencias = [c["minuto"] + 3 for c in cmds if c["minuto"] + 3 <= 90]
+    vigencias = [c["minuto"] + REPLAN for c in cmds if c["minuto"] + REPLAN <= 90]
     com = [g for g in gols if any(g["minute"] - JANELA + 1 <= v <= g["minute"] for v in vigencias)]
-    return gols, com, len(cmds)
+    em_vigor = [g for g in gols if vigora(cmds, g["minute"])]
+    return gols, com, len(cmds), em_vigor
+
+
+def vigora(cmds, minuto):
+    """Algum comando está VALENDO no motor neste minuto? Grito: 10'; lenda: 15'; estilo: até o próximo estilo;
+    ordem: até a próxima ordem pro mesmo jogador (é o que comandos_ao_vivo.py aplica)."""
+    for i, c in enumerate(cmds):
+        ini = c["minuto"] + REPLAN
+        if ini > minuto:
+            continue
+        if c["tipo"] in GRITOS:
+            if minuto < ini + 10:
+                return True
+        elif c["tipo"] == "lenda":
+            if minuto < ini + 15:
+                return True
+        elif c["tipo"] == "estilo":
+            prox = next((d for d in cmds[i + 1:] if d["tipo"] == "estilo" and d["minuto"] + REPLAN <= minuto), None)
+            if prox is None:
+                return True
+        elif c["tipo"] == "ordem":
+            prox = next((d for d in cmds[i + 1:] if d["tipo"] == "ordem" and d["jogador"] == c["jogador"] and d["minuto"] + REPLAN <= minuto), None)
+            if prox is None:
+                return True
+    return False
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=1000)
     n = ap.parse_args().n
-    total = com = total_casa = com_casa = 0
+    total = com = total_casa = com_casa = vigor = 0
     por_ritmo = {}
     cmds = []
     for i in range(n):
-        gols, comc, k = jogar(i)
+        gols, comc, k, emv = jogar(i)
         total += len(gols)
         com += len(comc)
+        vigor += len(emv)
         total_casa += sum(1 for g in gols if g["actor_side"] == "home")
         com_casa += sum(1 for g in comc if g["actor_side"] == "home")
         cmds.append(k)
@@ -160,11 +190,14 @@ def main():
     print(f"\n{n} partidas no ritmo real dos managers (média {statistics.mean(cmds):.1f} comandos por partida)")
     print(f"gols: {total} ({total / n:.2f} por partida) · com comando ativo nas {JANELA} posses anteriores: {com} = {pct:.1f}%")
     print(f"só gols da casa: {com_casa}/{total_casa} = {100 * com_casa / max(1, total_casa):.1f}%")
+    pv = 100 * vigor / max(1, total)
+    print(f"gols com um comando em vigor no motor (grito 10', lenda 15', estilo e ordem até mudar): {vigor} = {pv:.1f}%")
     for k in sorted(por_ritmo):
         t, c = por_ritmo[k]
         print(f"  partidas com {k} comando(s): {100 * c / max(1, t):.1f}% dos gols com comando ativo ({c}/{t})")
     alvo = "DENTRO" if 35 <= pct <= 50 else "FORA"
-    print(f"\ncritério do plano (35%–50%): {alvo}")
+    print(f"\ncritério do plano (35%–50%), comando que COMEÇOU nas {JANELA} posses anteriores: {alvo}")
+    print(f"critério do plano (35%–50%), comando EM VIGOR no gol: {'DENTRO' if 35 <= pv <= 50 else 'FORA'}")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@
  * Altura = escala uniforme do boneco. Perna mais longa levanta o boneco o mesmo tanto (o pé
  * continua no chão). Tudo reversível: `aplicarCorpo(boneco, null)` devolve o porte como veio.
  */
+import { SOLA } from '../character/corpoBase';
 import * as THREE from 'three';
 import type { CorpoDna } from '../types/dna';
 
@@ -64,7 +65,7 @@ export function aplicarCorpo(boneco: THREE.Object3D, corpo: CorpoDna | null, esc
   // volta ao repouso do arquivo
   for (const [osso, p] of b.pos) osso.position.copy(p);
   for (const [sk, originais] of b.inv) originais.forEach((m, i) => sk.boneInverses[i]!.copy(m));
-  if (!corpo) { boneco.scale.setScalar(escalaBase); boneco.position.y = 0; return { escala: escalaBase, sobe: 0 }; }
+  if (!corpo) { boneco.scale.setScalar(escalaBase); boneco.position.y = SOLA * escalaBase; return { escala: escalaBase, sobe: 0 }; }
 
   const v = (k: keyof typeof CURSO) => 1 + CURSO[k] * Math.max(-1, Math.min(1, corpo[k]));
   const musc = CURSO.musculo * Math.max(-1, Math.min(1, corpo.musculo));
@@ -114,7 +115,7 @@ export function aplicarCorpo(boneco: THREE.Object3D, corpo: CorpoDna | null, esc
   const alturaAgora = b.altura + ganho;
   const escala = escalaBase * (corpo.altura / alturaAgora);
   boneco.scale.setScalar(escala);
-  boneco.position.y = ganho * escala;
+  boneco.position.y = (ganho + SOLA) * escala;
   return { escala, sobe: ganho * escala };
 }
 

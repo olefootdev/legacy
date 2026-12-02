@@ -10,18 +10,24 @@ import type { Ficha } from './tipos';
 export const DT = 0.1;
 export const C = 105;
 export const L = 68;
+/** Bola "no pé" de quem a tem (mais longe que isso, ele vai buscá-la). */
+export const BOLA_PERTO = 2.5;
+/** Pé na bola: a esta distância alguém pode chutá-la. */
+export const PE_NA_BOLA = 1.6;
 
 export interface Corpo {
   f: Ficha;
   x: number; z: number; vx: number; vz: number;
   px: number; pz: number; // posição no passo anterior (interpolação)
+  /** Posição dois passos atrás (Match Director S4: a curva entre os décimos sai suave, sem quebra de velocidade). */
+  ppx?: number; ppz?: number;
   ancora: { x: number; z: number };
   alvo: { x: number; z: number } | null;
   vmax: number;
 }
 
 /** `fixo`: a bola vai ao PONTO (jogada contada), não persegue o receptor. */
-export interface Voo { x0: number; z0: number; x1: number; z1: number; t: number; dur: number; altura: number; para: Corpo | null; fixo?: boolean }
+export interface Voo { x0: number; z0: number; x1: number; z1: number; t: number; dur: number; altura: number; para: Corpo | null; fixo?: boolean; /** A ponte de antes do lance (pode correr mais). */ ponte?: boolean; /** Não é chute: a bola rolando pro lugar da falta/cobrança. */ rola?: boolean; /** Altura de onde a bola sai (lateral com a mão, goleiro). */ h0?: number; /** Quem chuta (diagnóstico da régua). */ de?: Corpo | null; /** Desvio de rota aplicado até agora (a bola encontra o pé). */ ox?: number; oz?: number; /** Finalização (chega no gol na hora: não entra na trava do passo). */ chute?: boolean }
 
 export function semente(str: string): () => number {
   let h = 1779033703 ^ str.length;
@@ -45,7 +51,9 @@ export function esquema(f: string): FormationSchemeId {
 export function moverCorpo(c: Corpo, alvo: { x: number; z: number }, todos: readonly Corpo[]): void {
   const dx = alvo.x - c.x, dz = alvo.z - c.z;
   const d = Math.hypot(dx, dz) || 1e-6;
-  const v = c.vmax * Math.min(1, d / 5);
+  // Freia como gente (27/11): só o que precisa pra parar no alvo (v² = 2·a·d, a = 7 m/s²). Antes freava linear
+  // desde 5 m e os últimos metros levavam mais de 1 s — quem ia receber chegava depois da bola (a bola fantasma).
+  const v = Math.min(c.vmax, Math.sqrt(2 * 7 * Math.max(0, d - 0.15)));
   let ax = (dx / d) * v - c.vx, az = (dz / d) * v - c.vz;
   for (const o of todos) {
     if (o === c) continue;
@@ -54,7 +62,12 @@ export function moverCorpo(c: Corpo, alvo: { x: number; z: number }, todos: read
   }
   const m = Math.hypot(ax, az), A = 10 * DT;
   if (m > A) { ax = (ax / m) * A; az = (az / m) * A; }
+  const s0 = Math.hypot(c.vx, c.vz);
   c.vx += ax; c.vz += az;
+  // O empurrão de quem está perto não vira velocidade de desenho (bateria 27/11: 10–11 m/s com o teto em 9,5): ninguém
+  // passa do próprio teto — só quem já vinha mais rápido (o teto caiu agora) desacelera aos poucos, sem tranco.
+  const s = Math.hypot(c.vx, c.vz), teto = Math.max(c.vmax, s0 - A);
+  if (s > teto) { c.vx *= teto / s; c.vz *= teto / s; }
   c.x = lim(c.x + c.vx * DT, -2, C + 2);
   c.z = lim(c.z + c.vz * DT, -2, L + 2);
 }

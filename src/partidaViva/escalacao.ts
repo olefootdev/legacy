@@ -58,6 +58,8 @@ export interface JogadorDeEntrada {
   velocidade?: number;
   entidade?: PlayerEntity;
   classe?: string;
+  /** Card do gol: o overall que a escalação mostra. */
+  ovr?: number;
 }
 
 /** Distribui 11 jogadores nos slots; `fixos` (slot → id) tem prioridade. */
@@ -97,5 +99,7 @@ export function montarFichas(
       classe: j.classe,
       passe: j.entidade?.attrs.passe,
       drible: j.entidade?.attrs.drible,
+      ovr: j.ovr,
+      pos: j.pos,
     }));
 }

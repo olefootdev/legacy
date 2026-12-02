@@ -18,7 +18,7 @@ const ESPACO: Record<string, number> = { passe: 0.75, lancamento: 1.1, cruzament
 export const espacoDaAcao = (ac: Pick<AcaoDaJogada, 't'>): number => ESPACO[ac.t] ?? 0.6;
 
 /** Reinício de uma posse do plano na tela (s): corte rápido — a bola sai, quem cobra aparece com ela. */
-export const PREPARO_DO_REINICIO: Partial<Record<JogadaDoPlano['inicio'], number>> = { lateral: 1.1, tiro_meta: 1.2, impedimento: 1.2, falta: 0.9 };
+export const PREPARO_DO_REINICIO: Partial<Record<JogadaDoPlano['inicio'], number>> = { lateral: 1.1, tiro_meta: 1.2, impedimento: 1.2, falta: 1.4 };
 
 /** Tempo natural da posse (s), sem reinício. */
 export function tempoNatural(j: JogadaDoPlano): number {

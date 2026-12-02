@@ -50,7 +50,7 @@ CAL: Dict[str, float] = {
     # decisão do portador (§2.2)
     "temperatura": 0.55,
     "w_passe": 1.00, "w_conducao": 0.40, "w_drible": 0.25, "w_lancamento": 0.20,
-    "w_cruzamento": 0.30, "w_chute": 0.30, "w_chute_centro": 0.50, "w_recuo": 0.15,
+    "w_cruzamento": 0.30, "w_chute": 0.30, "w_chute_centro": 0.50, "w_recuo": 0.15, "w_recuo_gk": 0.25,
     "chute_mid_min_fin": 78,
     # duelos (§2.3): base + 0,38·σ(d/0,12) − 0,19
     "base_passe": 0.89, "base_conducao": 0.82, "base_lancamento": 0.62,
@@ -58,7 +58,7 @@ CAL: Dict[str, float] = {
     "duelo_escala": 0.12, "duelo_ganho": 0.38,
     # faltas e cartões (§2.4): o duelo físico (condução/drible) pode virar falta,
     # ganho ou perdido; o passe interceptado sob pressão também (o bote atrasado).
-    "falta_base": 0.36, "falta_fair": 0.22, "falta_duelo_perdido": 0.7, "falta_no_passe": 0.20,
+    "falta_base": 0.40, "falta_fair": 0.22, "falta_duelo_perdido": 0.7, "falta_no_passe": 0.20,
     "amarelo_base": 0.07, "amarelo_fair": 0.16, "amarelo_terco": 0.05, "amarelo_drible": 0.08,
     "vermelho_direto": 0.010, "penalti_na_area": 0.04,
     # chute × goleiro (§2.5)
@@ -293,17 +293,26 @@ _FAIXA_PROF = {0: (0.07, 0.36), 1: (0.38, 0.65), 2: (0.67, 0.93)}
 _FAIXA_Z = {0: (0.04, 0.32), 1: (0.35, 0.65), 2: (0.68, 0.96)}
 
 
-def _em_metros(acs: List[Dict[str, Any]], geo: "_Lado", rng_c: random.Random) -> List[Dict[str, Any]]:
-    """Ações da posse (célula da grade) → pontos em metros no referencial do campo.
+def _pontuar(acs: List[Dict[str, Any]], geo: "_Lado", rng_c: random.Random, ant_abs: Optional[Tuple[float, float]],
+             pontos: Dict[int, Tuple[float, float]]) -> Optional[Tuple[float, float]]:
+    """Ações da posse (célula da grade) → pontos em metros no referencial do campo, guardados em `pontos` (por ação).
 
     GEOMETRIA ENCADEADA (24/11): antes cada ponto era o CENTRO da célula (35 m de lado) — passe entre
     células vizinhas saía com 30–60 m, em zigue-zague. Agora o ponto fica dentro da célula da ação, mas o
     mais perto que der de onde a bola estava: toque na mesma faixa tem 6–12 m, passe pra faixa vizinha
     10–20 m. Bola longa (lançamento, cruzamento) e ponto explícito continuam indo aonde o motor mandou.
-    """
-    saida: List[Dict[str, Any]] = []
-    ant: Optional[Tuple[float, float]] = None
+
+    POSSE ENCADEADA (26/11): "onde a bola estava" atravessa a troca de posse (`ant_abs`, em metros): a
+    roubada, a falta e o lateral começam onde a posse anterior acabou. E cada ação tem UM ponto só — a
+    cadeia do lance e a posse do minuto leem do mesmo lugar (antes eram sorteadas duas vezes).
+    Devolve onde a bola ficou."""
+    ant = geo.relativo(*ant_abs) if ant_abs else None
+    ultimo = ant_abs
     for a in acs:
+        if id(a) in pontos:
+            ultimo = pontos[id(a)]
+            ant = geo.relativo(*ultimo)
+            continue
         t, c = a["cell"]
         if a["t"] in ("chute", "cabeceio", "cobranca", "cobranca_falta"):
             prof, zr = 1.0, 0.5
@@ -326,11 +335,39 @@ def _em_metros(acs: List[Dict[str, Any]], geo: "_Lado", rng_c: random.Random) ->
                     zr = max(z0, min(z1, ant[1] + (0.10 if j2 >= 0 else -0.10)))
                     if abs(zr - ant[1]) * L < 4.0:
                         zr = max(z0, min(z1, ant[1] - (0.10 if j2 >= 0 else -0.10)))
-            ant = (prof, zr)
+            if a["t"] not in ("chute", "cabeceio", "cobranca", "cobranca_falta", "desvio"):
+                ant = (prof, zr)
         x, z = geo.ponto(prof, zr)
+        pontos[id(a)] = (x, z)
+        ultimo = (x, z)
+    return ultimo
+
+
+def _saida(acs: List[Dict[str, Any]], pontos: Dict[int, Tuple[float, float]]) -> List[Dict[str, Any]]:
+    saida: List[Dict[str, Any]] = []
+    for a in acs:
+        x, z = pontos[id(a)]
         saida.append({"t": a["t"], "de": a["de"]["id"], "para": a["para"]["id"] if a["para"] else None, "x": x, "z": z,
                       **({} if a["ok"] else {"ok": 0}), **({"e": a["e"]} if a.get("e") else {})})
     return saida
+
+
+def _quem_fica(a: Dict[str, Any]) -> Optional[str]:
+    """Quem fica com a bola depois da ação (a ponte do campo passa por ele)."""
+    if a["t"] in ("passe", "lancamento", "cruzamento", "escanteio"):
+        return a["para"]["id"] if a["ok"] and a["para"] else None
+    if a["t"] in ("conducao", "drible"):
+        return a["de"]["id"] if a["ok"] else (a["para"]["id"] if a["para"] else None)
+    if a["t"] == "desarme":
+        return a["de"]["id"]
+    return None
+
+
+def _em_metros(acs: List[Dict[str, Any]], geo: "_Lado", rng_c: random.Random) -> List[Dict[str, Any]]:
+    """Pontos de uma lista avulsa de ações (sem posse encadeada)."""
+    pontos: Dict[int, Tuple[float, float]] = {}
+    _pontuar(acs, geo, rng_c, None, pontos)
+    return _saida(acs, pontos)
 
 
 class _Lado:
@@ -341,6 +378,10 @@ class _Lado:
         x = prof * C if self.casa else (1 - prof) * C
         z = z_rel * L if self.casa else (1 - z_rel) * L
         return round(max(0.5, min(C - 0.5, x)), 1), round(max(0.5, min(L - 0.5, z)), 1)
+
+    def relativo(self, x: float, z: float) -> Tuple[float, float]:
+        """O inverso de `ponto`: metros → (profundidade, z relativo) no referencial deste time."""
+        return (x / C, z / L) if self.casa else (1 - x / C, 1 - z / L)
 
 
 def simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -668,6 +709,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         passes = 0
         veio_de: Optional[str] = None  # quem deu o último toque de apoio
         apoios = 0  # toques de apoio nesta posse (teto: CAL["max_apoios"])
+        gk_tocou = False  # o goleiro já entrou na construção desta posse (uma vez só: sem pingue-pongue com ele)
         trocas = 0  # toques de apoio seguidos (2 = a defesa mexeu: bônus no próximo duelo pra frente)
         segundos = 0.0
         fim: Optional[str] = None
@@ -770,6 +812,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
             xg *= 1.0 - CAL["xg_pressao"] * (pressao_em(onde) / 1.8) * (0.4 if como in ("cabeceio", "cobranca_falta") else 1.0)
             xg *= 1.0 - CAL["xg_goleiro"] * (gk_attr - 60.0) / 40.0
             xg *= 1.0 + 0.30 * dz(dna_a, "criatividade") + 0.15 * dz(dna_a, "posse") - 0.10 * dz(dna_a, "vertical")
+            # 26/11 — o comando interfere: time SÓLIDO (fechar, contra-ataque) concede chance pior; time que
+            # pressiona alto finaliza um pouco melhor (rouba perto do gol). Sem DNA, dz = 0: nada muda.
+            xg *= 1.0 - 0.45 * dz(dna_d, "solidez") + 0.20 * dz(dna_a, "pressao")
             if livre:
                 xg *= CAL["xg_livre"]
             if como == "chute":
@@ -1008,6 +1053,12 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 pesos["recuo"] = CAL["w_recuo"] + 0.40 * P + 0.20 * dz(dna_a, "solidez") - 0.20 * dz(dna_a, "vertical") + (0.2 if urg < 0 else 0.0)
                 if int_a == "defensive":
                     pesos["recuo"] += 0.15
+            # GOLEIRO NA CONSTRUÇÃO (fundador 27/11): no próprio terço, apertado, a bola volta pro goleiro e a
+            # jogada recomeça dele. Com a bola, o goleiro só passa (curto ou longo) — não sai conduzindo.
+            if portador.get("role") == "gk":
+                pesos.pop("conducao", None)
+            elif t == 0 and not gk_tocou and goleiro(lado) is not None:
+                pesos["recuo_gk"] = CAL["w_recuo_gk"] + 0.60 * P + 0.25 * dz(dna_a, "posse") - 0.25 * dz(dna_a, "vertical") - max(0.0, urg)
             # Jogo combinado: precisa de um companheiro na mesma faixa (a mesma célula).
             tem_apoio = any(p["id"] != portador["id"] and p.get("role") != "gk" for p, _ in of_tab[cell])
             if tem_apoio and portador.get("role") != "gk" and apoios < int(CAL["max_apoios"]):
@@ -1204,6 +1255,17 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     registrar("passe", parede, portador, cell, False)
                     fim = "perda"
                     fim_info.update({"recuperador": marc, "vitima": parede, "cell": cell})
+            elif acao == "recuo_gk":
+                # Toque pro goleiro (não gasta uma das ações da posse, como o apoio): a bola volta e ele sai jogando.
+                segundos += 3
+                passes += 1
+                passo -= 1
+                gk_tocou = True
+                gk = goleiro(lado)
+                registrar("passe", portador, gk, (0, 1), prof=0.09, zr=0.5)
+                veio_de = portador["id"]
+                portador, cell = gk, (0, 1)  # type: ignore[assignment]
+                livre = False
             elif acao == "recuo":
                 segundos += 4
                 alvo = (t - 1, c if rng.random() < 0.5 else 1)
@@ -1358,7 +1420,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         # Fluxo do minuto: quem teve a bola, em que terço, se roubou, quem carregou.
         fluxo.append([minute, "h" if lado == "home" else "a", ("def", "mid", "att")[terco_max], 1 if roubou else 0, (acoes[0]["de"] if acoes else portador)["id"]])
         # FASE 2 — a posse inteira deste minuto, pro campo encenar o que aconteceu de verdade.
-        jogadas_brutas.append({"m": minute, "lado": lado, "acoes": acoes[herdadas:], "fim": fim, "inicio": tipo_inicio,
+        jogadas_brutas.append({"m": minute, "lado": lado, "acoes": acoes[herdadas:], "origem": acoes[:herdadas], "fim": fim, "inicio": tipo_inicio,
                                "portador": portador, "cell": cell, "reinicio": proximo["tipo"]})
         if minute % 5 == 0 or minute == 90:
             folego.append([minute, {p["id"]: int(round(p["fatigue"])) for p in home_lineup + away_lineup}])
@@ -1392,6 +1454,35 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 momentum_curve=momentum_curve, home_score=home_score, away_score=away_score,
             ))
 
+    # ── POSSE ENCADEADA (26/11): um ponto por ação, a partida inteira em ordem ──────
+    # Cada posse começa onde a anterior acabou (roubada, falta, lateral, a mesma bola); saída de bola, tiro
+    # de meta e impedimento recomeçam do lugar da regra. A cadeia do lance e a posse do minuto usam os
+    # MESMOS pontos — o campo não sorteia o lance de novo.
+    pontos: Dict[int, Tuple[float, float]] = {}
+    antes_da_posse: Dict[int, Optional[Tuple[float, float]]] = {}
+    posse_do_minuto: Dict[int, List[Dict[str, Any]]] = {}
+    if not sem_cadeia:
+        ant_abs: Optional[Tuple[float, float]] = None
+        for j in jogadas_brutas:
+            if j["inicio"] in ("saida", "tiro_meta", "impedimento"):
+                ant_abs = None
+            antes_da_posse[j["m"]] = ant_abs
+            seq = list(j.get("origem") or []) + list(j["acoes"])
+            posse_do_minuto[j["m"]] = seq
+            ant_abs = _pontuar(seq, _Lado(j["lado"]), _rng(f"{seed}|jogada|{j['m']}"), ant_abs, pontos)
+            if not seq and j.get("portador") is not None:
+                ant_abs = _Lado(j["lado"]).ponto(PROF[j["cell"][0]], ZREL[j["cell"][1]])
+
+    def do_jogo(a: Dict[str, Any], minuto: int) -> None:
+        """Ação montada à parte (cadeia de cartão, pênalti): o ponto da MESMA ação na posse do minuto."""
+        if id(a) in pontos:
+            return
+        chave = (a["t"], a["de"]["id"], a["para"]["id"] if a["para"] else None)
+        for b in posse_do_minuto.get(minuto, []):
+            if (b["t"], b["de"]["id"], b["para"]["id"] if b["para"] else None) == chave and id(b) in pontos:
+                pontos[id(a)] = pontos[id(b)]
+                return
+
     # ── cadeias (a posse de verdade), em metros ──────────────────────────────
     for ev in events:
         acs = ev.pop("_acoes", None)
@@ -1406,20 +1497,37 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         geo = _Lado(outro_ev if cartao else lado_ev)
         base = ev["kind"].rsplit("_", 1)[0]
         finaliza = base in ("goal", "shot", "chance", "save", "woodwork", "penalty")
+        completas = list(acs)
         # Comprimento: as últimas ações antes da finalização (gol = 3–6 ações).
         if finaliza and len(acs) > 6:
             acs = acs[-6:]
         elif len(acs) > 7:
             acs = acs[-7:]
-        saida = _em_metros(acs, geo, rng_c)
-        if not saida:
+        if not acs:
             continue
+        for a in completas:
+            do_jogo(a, ev["minute"])
+        # O que sobrou sem ponto (pênalti, cartão fora da posse) continua de onde a bola estava.
+        ant_ev = antes_da_posse.get(ev["minute"])
+        _pontuar(completas, geo, rng_c, ant_ev, pontos)
+        saida = _saida(acs, pontos)
         if corner_sem and saida[-1]["t"] != "escanteio":
             pass
-        p0 = saida[0]
-        inicio = (p0["x"] - (4.0 if geo.casa else -4.0), p0["z"])
+        # Onde a bola estava antes da 1ª ação da cadeia: a ação anterior da posse, ou o fim da posse anterior.
+        k = len(completas) - len(acs)
+        if k > 0:
+            inicio = pontos[id(completas[k - 1])]
+        elif ant_ev is not None:
+            inicio = ant_ev
+        else:
+            p0 = saida[0]
+            inicio = (p0["x"] - (4.0 if geo.casa else -4.0), p0["z"])
         fim_t = saida[-1]["t"] if finaliza and saida[-1]["t"] in ("chute", "cabeceio", "cobranca", "cobranca_falta") else None
         ev["cadeia"] = {"inicio": {"x": round(max(0.5, min(C - 0.5, inicio[0])), 1), "z": round(inicio[1], 1)}, "acoes": saida, "finalizacao": fim_t}
+        # A PONTE (26/11): os toques da posse antes da cadeia — o campo leva a bola por eles até o início do lance,
+        # em vez de cortar (a bola "aparecia" no começo da jogada).
+        if k > 1:
+            ev["cadeia"]["ponte"] = [{"x": pontos[id(a)][0], "z": pontos[id(a)][1], "de": _quem_fica(a)} for a in completas[:k - 1]]
         nomear_skills(ev["cadeia"], ev, home_lineup + away_lineup)
 
     # FASE 2 — as jogadas de cada minuto (o campo encena as posses sem lance também).
@@ -1430,9 +1538,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         for j in jogadas_brutas:
             geo = _Lado(j["lado"])
             acs = j["acoes"][-8:]
-            rng_j = _rng(f"{seed}|jogada|{j['m']}")
             item: Dict[str, Any] = {"m": j["m"], "lado": "h" if j["lado"] == "home" else "a", "inicio": j["inicio"],
-                                    "acoes": _em_metros(acs, geo, rng_j), "fim": j["fim"], "reinicio": j["reinicio"]}
+                                    "acoes": _saida(acs, pontos), "fim": j["fim"], "reinicio": j["reinicio"]}
             if not acs:
                 x, z = geo.ponto(PROF[j["cell"][0]], ZREL[j["cell"][1]])
                 item["portador"] = {"id": j["portador"]["id"], "x": x, "z": z}

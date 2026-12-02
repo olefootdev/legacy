@@ -1097,3 +1097,57 @@ O passe do plano agora diz se o motor viu quem recebe solto (`e: 1`) ou marcado 
 `docs/MOTOR-DE-POSSES.md` §12. `jogadaReal.ts` avisa o coreógrafo até 3 s antes (`marcarEspaco`); `semBola.ts`
 dá um marcador colado ao marcado (o mesmo até a bola chegar, mirando onde ele vai estar) e tira a marcação do
 solto; `abrirBrecha` afasta a 6 m qualquer defensor que cairia perto dele. Só posição: o resultado do passe é o do plano.
+
+## 15. Cronologia, consequência e comando (26/11) — fundador: "a bola está num lado e de repente já está do outro"
+
+Pedido: cronologia dos fatos (nada de bola "aparecendo" no escanteio), eventos com efeito direto no que se vê e o
+manager mudando a tática de verdade. Régua nova: `npm run regua:partida` — 30 partidas do motor tocadas no campo
+três vezes (tudo ligado · sem consequência · sem comando), 15 itens com nota de 0 a 10.
+
+**Fase 1 — o fio da bola (o campo).** A bola tem corpo (`coreografo.ts`): no ar, no máximo 42 m/s; quem fica com
+ela longe do pé corre até ela e ela rola devagar ao encontro dele (bola solta, não puxada por um fio). Ninguém
+aparece no lugar: `correr()` põe o alvo e o passo pra chegar no prazo, até um sprint. O lance começa pela PONTE
+(`encenacao.ts`): a bola sai de onde está e passa pelos dois últimos toques antes da jogada (`cadeia.ponte`, do
+motor e da compressão) até o começo dela; se o campo estava mais longe do que a ponte cobre, a jogada espera a bola
+(até 0,9 s). Bola parada: a bola sai pela linha à vista (o desvio entra no lance comprimido), rola até a
+bandeirinha/marca, e quem não chega TROTANDO no prazo entra pelo **corte de transmissão** — só com a bola fora de
+jogo; o palco escurece a tela por 0,4 s (`coreografo.cortar`, `PartidaVivaPalco` → `corteRef`).
+Antes × depois (régua, 30 partidas): saltos da bola 227 → 0,5 por partida · jogadores reposicionados de uma vez
+261 → 0 · bola andando sozinha 0 s · cortes com a bola em jogo 0 (na bola parada: ~11 por partida).
+
+**Fase 2 — posse encadeada (o motor, só geometria).** Um ponto por ação, a partida inteira em ordem
+(`motor_posses._pontuar`): roubada, falta e lateral começam onde a posse anterior acabou; a cadeia do lance e a
+posse do minuto leem do MESMO ponto (antes eram sorteadas duas vezes: 17% batiam, agora 99,9%). A bola que pula
+entre posses (o 1º toque além do alcance da ação) caiu de p90 13,6 m pra 4,3 m. Placar, gols e números não mudam
+(a bateria de 1.000 é a mesma).
+
+**Fase 3 — consequência (`forma.ajustarPorConsequencia`, `coreografo`).** Sofreu o gol: sobe a linha e aperta por 5
+minutos (+4 a 5 m). Perdendo depois dos 60': sobe aos poucos; ganhando depois dos 75': fecha. Amarelo: o pendurado
+defende um passo atrás, a 5 m do atacante, e freia em vez de dar o bote (bote 11,8% → 5,1% do tempo). Vermelho: a
+fita no expulso, ele sai andando pela lateral e o companheiro mais à frente e mais perto recua pra cobrir (atacante
+expulso não é coberto: o time fica com um a menos lá na frente). Cansaço: quem está no vermelho, longe da bola,
+anda (velocidade 0,42 da de quem está inteiro).
+
+**Fase 4 — o manager interfere.** O replan do comando começa no MINUTO SEGUINTE (era +3; o relógio espera o plano
+novo no fim do minuto). A pressão sobe a linha também com a bola (+6 m na hora; fechar: −5,5 m). O estudo dos
+comandos ganhou os 5 estilos e mede se cada comando mexe no jogo pro lado que promete (GF, GS, cartões), além de
+nenhum virar atalho: era 5 de 11, agora 9 de 11 (MOTOR-DE-POSSES §14 — a solidez de quem defende passou a pesar
+na qualidade da chance; estilos e ordens mais fortes; nenhum passa de +6 pp de vitória). As duas ordens
+individuais (atacar o espaço, segurar) ficam no limite do ruído no placar do time (+0,04 / −0,03 gol). O critério antigo — 35–50% dos gols com um comando que começou nas 10 posses anteriores —
+segue em ~21%: depende de quantas vezes o manager comanda (3,4 por partida no ritmo real), não do motor; a régua
+mostra sem nota.
+
+**Câmera 3D mais aberta (fundador: "uma câmera um pouco mais de longe").** Transmissão a 25 m de altura e 26 m
+além da lateral (era 21 × 20), atrás do gol 9 m além da linha (era 6,5).
+
+**Tempo de tela:** a ponte custa ~0,3 s por lance; a folga do fim e a bola parada compacta encolheram (o corte faz o
+trabalho que a corrida fazia) — mediana do manager típico 3min58s (critério ≤ 4 min; no limite).
+
+**Cronologia além da ponte:** a posse do minuto não some mais quando o lance anterior ainda está em cena (espera e
+toca logo depois), e o lance sem jogada contada (o vermelho) não engole a posse do minuto. O diretor 3D reconhece o
+chute pela posse do campo e sai de trás do gol quando a bola volta pro outro campo (antes o salto da bola cortava).
+
+**Régua final (26/11): 9,9/10** — fases 1, 2 e 3 em 10; fase 4 em 9,6 (as duas ordens individuais).
+
+**Não entrou:** LLM no cérebro dos jogadores (decidir jogada a jogada custaria milhares de chamadas e quebraria a
+custódia); memória de duelo (exige mexer no motor e recalibrar a bateria).

@@ -150,6 +150,7 @@ const EarningsPreview = import.meta.env.DEV ? lazy(() => import('./pages/dev/Ear
 const Lab3d = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3d')) : () => null;
 const Lab3dPartida = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dPartida')) : () => null;
 const Lab3dAtleta = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dAtleta')) : () => null;
+const Lab3dDigital = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dDigital')) : () => null;
 // Player Lab: fábrica de atletas 3D (ferramenta interna — painel admin; no dev abre direto em /dev/player-lab).
 const PlayerLab = lazy(() => import('./player-lab/PlayerLab'));
 const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })));
@@ -834,6 +835,14 @@ as a nice MVP. Let's Play Together! ⚽
                 element={
                   <Suspense fallback={<RouteFallback />}>
                     <PlayerLab />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/digital"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <Lab3dDigital />
                   </Suspense>
                 }
               />

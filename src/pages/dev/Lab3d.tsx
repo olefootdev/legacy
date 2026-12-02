@@ -10,6 +10,7 @@ import { montarFichas } from '@/partidaViva/escalacao';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
 import type { CadeiaDeLance } from '@/match/quickPlanTypes';
 import { Palco3D, type Medidas, type ModoCamera } from '@/partida3d/palco3d';
+import { desligarDigitais, ligarDigitaisDoLab } from './digitaisDoLab';
 import golReal from '@/partida3d/golReal.json';
 
 interface JogadorDoFixture { id: string; nome: string; pos: string }
@@ -57,6 +58,12 @@ const CAMERAS: { id: ModoCamera; rotulo: string }[] = [
 const OPCOES = ['Chutar colocado', 'Encher o pé', 'Tocar pro lado'];
 
 export default function Lab3d() {
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => { void ligarDigitaisDoLab().then(() => setPronto(true)); return desligarDigitais; }, []);
+  return pronto ? <Cena3d /> : null;
+}
+
+function Cena3d() {
   const host = useRef<HTMLDivElement>(null);
   const palcoRef = useRef<Palco3D | null>(null);
   const [cam, setCam] = useState<ModoCamera>('auto');
@@ -81,6 +88,7 @@ export default function Lab3d() {
     palco.modo = cam;
     palco.definirPixelRatio(pr);
     palcoRef.current = palco;
+    (window as unknown as { __palco?: unknown }).__palco = palco;
     let co = novoCoreografo();
     let golEnviado = false;
     let decidiu = false;

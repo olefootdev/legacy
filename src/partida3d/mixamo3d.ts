@@ -32,7 +32,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { QuadroDoPalco } from '@/partidaViva/coreografo';
+import type { QuadroDoPalco, TipoDeGesto } from '@/partidaViva/coreografo';
+import { corpoNoChute, difAng, rumoQuerido, virarCorpo } from '@/partidaViva/corpo';
 import type { CoresDoTime } from './atletas3d';
 
 const C = 105;
@@ -42,8 +43,9 @@ const ESCALA = 0.01 * 1.1; // cm → m, um pouco maior pra ler na TV
 import { CLIPES, type Golpe, type Loco } from './clipesMixamo';
 import { redirecionarClipeAosPoucos } from './redirecionar';
 import { vestirAtleta, apagarAtleta, type Uniforme } from './uniforme3d';
+import { CorpoLeve3D } from './corpoLeve3d';
 import { RostoVivo, type Emocao } from './vida';
-import { animarSemAcumular, bracosDeAtleta, nivelarCabeca, posturaDeAtleta, relaxarMaos } from './postura';
+import { animarSemAcumular, bracosDeAtleta, ikPerna, inclinarTronco, nivelarCabeca, olharPara, posturaDeAtleta, relaxarMaos, type Olhar } from './postura';
 import type { Ficha } from '@/partidaViva/tipos';
 // Player Lab: jogador com visual aprovado e vinculado entra em campo com o rosto, o corpo, o cabelo e a pele dele.
 import { carregarVinculos, dnaDoJogador } from '@/player-lab/player-dna/vinculos';
@@ -52,7 +54,10 @@ import { Escalacao } from '@/player-lab/player-dna/elenco';
 import type { PlayerDNA } from '@/player-lab/types/dna';
 import { aplicarRosto, podarRosto } from '@/player-lab/face-engine/aplicar';
 import { PRESETS_ROSTO } from '@/player-lab/face-engine/presets';
+import { ARQUIVO_CORPO, SOLA } from '@/player-lab/character/corpoBase';
 import { TONS_JOHN } from '@/player-lab/player-factory/fabrica';
+// Rosto digital (piloto): sem provedor ligado, nada muda.
+import { provedorDigital } from '@/player-lab/digital/registro';
 import { aplicarCorpo } from '@/player-lab/body-engine/corpo';
 
 type TipoCorpo = 'xbot' | 'forte' | 'medio' | 'magro' | 'goleiro';
@@ -62,8 +67,7 @@ const TIPOS_ATLETA = ['forte', 'medio', 'magro', 'goleiro'] as const;
  * Os três portes de linha são o mesmo arquivo (o que muda é altura, tom de pele, cabelo e rosto, por jogador);
  * o goleiro é o arquivo com manga longa e luva. `VITE_ATLETA_ANTIGO=1` volta aos corpos gerados.
  */
-const PADRAO_JOHN = import.meta.env.VITE_ATLETA_ANTIGO !== '1';
-const ARQUIVO_JOHN = { linha: '/partida3d/comprado/jogador01.glb', goleiro: '/partida3d/comprado/jogador01_goleiro.glb' };
+const PADRAO_JOHN = import.meta.env?.VITE_ATLETA_ANTIGO !== '1';
 /** Tom de pele + cor de cabelo do padrão JOHN, pelo sorteio do jogador (os mesmos tons da fábrica, com os pesos dela). */
 const TONS_DA_PARTIDA = TONS_JOHN.flatMap((t) => Array.from({ length: Math.round(t[1] * 2) }, () => t));
 /** Atleta em metros; 1,1 = um pouco maior pra ler na TV (como o X Bot). */
@@ -121,7 +125,78 @@ function luminancia(hex: string): number {
   return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 }
 
-const LOCOS: Loco[] = ['parado', 'frente', 'corrida', 'costas', 'esquerda', 'direita', 'goleiroParado', 'comemora', 'lamenta'];
+const LOCOS: Loco[] = ['parado', 'frente', 'corrida', 'costas', 'esquerda', 'direita', 'goleiroParado', 'comemora', 'lamenta', 'goleiroOrganiza', 'sprint', 'conduz', 'comemora2', 'comemora3', 'comemora4', 'trote',
+  'gkLadoE', 'gkLadoD', 'pedeBola', 'aponta', 'reclama', 'aplaude', 'frustra', 'torcida'];
+/** Golpe opcional que não veio no pacote → o que toca no lugar. */
+const SUBSTITUTO: Partial<Record<Golpe, Golpe>> = { cabeceioAlto: 'cabeceio', levanta2: 'levanta', lancamento: 'passe', passe2: 'passe', dominio2: 'dominio', bicicleta: 'cabeceioAlto', gkPegaAlto: 'pega', gkBloqueio: 'pega', gkErra: 'defesaEsq' };
+const COMEMORACOES: Loco[] = ['comemora', 'comemora2', 'comemora3', 'comemora4', 'torcida'];
+/** Rodada 3 (29/11): o COMPORTAMENTO — gestos que dão vida a quem não está com a bola (corpo inteiro parado, tronco correndo). */
+type Gesto = 'pedeBola' | 'aponta' | 'reclama' | 'aplaude' | 'frustra';
+const GESTOS: Gesto[] = ['pedeBola', 'aponta', 'reclama', 'aplaude', 'frustra'];
+/**
+ * VIRADAS (§8 do PDF): giro no lugar (90°/180°), virada correndo (180°), corte correndo (~36°) e a frenagem. O clipe gira
+ * o quadril; a raiz desenhada desconta esse giro, então o corpo vira COM os passos do clipe (o pé não patina) e acaba
+ * de frente pro rumo que o jogo quer. `d` = giro do quadril no clipe (rad, medido no carregamento).
+ */
+const VIRADAS = new Set<Golpe>(['giro90', 'giro90E', 'giro180', 'giro180E', 'virada180', 'virada180E', 'viradaCorrendo', 'viradaCorrendoE', 'freia']);
+/** Depois de uma virada, quanto esperar até a próxima (s). */
+/** Rodada 4: o máximo que o quadril desce pra perna alcançar (m). */
+const QUEDA_MAX = 0.06;
+/** Rodada 4: os gestos do goleiro em que a mão vai na bola. */
+const MAOS_DO_GOLEIRO = new Set<Golpe>(['pega', 'gkPegaAlto', 'gkBloqueio', 'defesaEsq', 'defesaDir']);   // (o gkErra não: a defesa que não chega)
+const VIRADA_PAUSA = 0.35;
+/** Clipes que também tocam SÓ NO TRONCO por cima da corrida (Fase D: meio corpo). */
+type Tronco = 'comemora' | 'lamenta' | 'goleiroOrganiza' | Gesto;
+const TRONCOS: Tronco[] = ['comemora', 'lamenta', 'goleiroOrganiza', ...GESTOS];
+/**
+ * MEIO CORPO. O three não tem máscara de camada: o clipe de tronco é uma cópia só com as trilhas da coluna
+ * alta, pescoço, cabeça, ombros e braços. Tocado junto da locomoção, as pernas ficam só com a corrida e o
+ * tronco vira a média ponderada dos dois — quem marcou corre pra bandeira com os braços pra cima.
+ */
+const OSSO_DO_TRONCO = /(Spine1|Spine2|Neck|Head|Shoulder|Arm|Hand)[^.]*\.(quaternion)$/;
+const troncoCache = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
+function soTronco(clip: THREE.AnimationClip): THREE.AnimationClip {
+  let t = troncoCache.get(clip);
+  if (!t) {
+    t = new THREE.AnimationClip(`${clip.name}_tronco`, clip.duration, clip.tracks.filter((k) => OSSO_DO_TRONCO.test(k.name) && !/(Leg|Foot|Toe)/.test(k.name)));
+    troncoCache.set(clip, t);
+  }
+  return t;
+}
+/** Peso que dá a fração `f` do tronco ao clipe de cima (a locomoção soma 1). */
+const pesoDaFracao = (f: number) => (f >= 0.95 ? 19 : f / (1 - f));
+/** Gesto do coreógrafo → clipe (o desarme e a falta variam pelo sorteio do jogador). */
+const CLIPE_DO_GESTO: Record<TipoDeGesto, (sorte: number) => Golpe> = {
+  desarme: (s) => (s % 2 ? 'carrinho' : 'carrinho2'), falta: () => 'carrinho', tombo: () => 'tombo', dominio: (s) => (s % 2 ? 'dominio2' : 'dominio'), coxa: () => 'coxa', peito: () => 'peito',
+};
+/**
+ * MATCH DIRECTOR 2.0 (E1): quanto do clipe ANTES do contato pode aparecer (s). O PDF sugere 200–400 ms no passe,
+ * 450–800 no chute; o limite real é o `contato` de cada clipe (o passe do pack só tem 0,22 s antes do toque).
+ */
+const PREPARO_MAX: Partial<Record<Golpe, number>> = {
+  lancamento: 0.5, bicicleta: 0.7,
+  passe: 0.22, passe2: 0.45, chute: 0.36, chuteCorrendo: 0.32, cabeceio: 0.6, cabeceioAlto: 0.7, cobranca: 0.62,
+  lateral: 0.9, maoGoleiro: 0.9, chutao: 0.9, rolaGoleiro: 0.7,
+};
+/** E2: quanto a raiz desenhada pode escorregar pra o pé encontrar a bola (m). O PDF sugere 15–30 cm. */
+const WARP_MAX = 0.35;
+/** O passo de ajuste do pivô (S3, 28/11): a que distância do lugar do clipe o pé travado sai do chão, quanto dura, quanto sobe. */
+const PASSO_LIMIAR = 0.12, PASSO_DUR = 0.15, PASSO_ALTURA = 0.09;
+/** Gestos em que o warping vale (pé ou cabeça na bola; a mão do lateral/goleiro já segura a bola no clipe). */
+const COM_WARP = new Set<Golpe>(['lancamento', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'chutao', 'rolaGoleiro']);
+/** Quanto o gesto preparado espera a bola sair, segurando no contato, antes de desistir (s). */
+const SEGURA_MAX = 0.25;
+/** Gestos do pé que valem um pelo outro na saída (o preparado segue; o golpe não recomeça). */
+const DO_PE = new Set<Golpe>(['passe', 'passe2', 'chute', 'chuteCorrendo', 'lancamento']);
+const mesmoGesto = (a: Golpe, b: Golpe) => a === b || (DO_PE.has(a) && DO_PE.has(b));
+/** Toques na bola (o fim deles — depois do contato — pode ser cortado pelo preparo do próximo). */
+const DE_BOLA = new Set<Golpe>(['lancamento', 'bicicleta', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'lateral', 'maoGoleiro', 'chutao', 'rolaGoleiro']);
+/** Gestos que vêm do JEITO do toque (mão, cobrança): preparados, seguem na saída. */
+const DE_JEITO = new Set<Golpe>(['lateral', 'cobranca', 'maoGoleiro', 'chutao', 'rolaGoleiro']);
+/** Golpes que o preparo do próximo toque pode interromper (o domínio de quem já vai passar). */
+const INTERROMPIVEL = new Set<Golpe>(['dominio', 'dominio2', 'coxa', 'peito', ...VIRADAS]);
+/** Quem caiu fica no chão este tanto (s) antes de levantar — levanta antes se o jogo o chamar (correndo). */
+const NO_CHAO_S = 1.3;
 
 interface Corpo {
   raiz: THREE.Group;
@@ -138,12 +213,58 @@ interface Corpo {
   rosto: RostoVivo | null;
   luz: number;
   mixer: THREE.AnimationMixer;
-  loco: Record<Loco, THREE.AnimationAction>;
+  /** Locomoção (os opcionais da Fase D só existem se o clipe foi empacotado). */
+  loco: Partial<Record<Loco, THREE.AnimationAction>>;
+  /** Os mesmos clipes de humor só no tronco (meio corpo). */
+  tronco: Partial<Record<Tronco, THREE.AnimationAction>>;
+  /** Pra onde a cabeça olha (suavizado). */
+  olhar: Olhar;
+  /** Inclinação do tronco na arrancada (suavizada) e a velocidade do quadro anterior. */
+  incl: number;
+  vAntes: number;
   golpe: THREE.AnimationAction | null;
   golpeAte: number;
+  /** Qual golpe está tocando (o tombo encadeia o levantar). */
+  golpeNome: Golpe | null;
+  /** Quando o golpe começou e quanto dura a entrada dele (a locomoção sai no MESMO ritmo — ver emGolpe). */
+  golpeDesde: number;
+  golpeFade: number;
+  /**
+   * MATCH DIRECTOR 2.0 (E1): o golpe começou ANTES da bola sair (a agenda do coreógrafo avisou). Segura no contato
+   * até o `toque` chegar; `solto` = a bola já saiu e o clipe seguiu do contato.
+   */
+  preparo: { g: Golpe; contato: number; em: number; solto: boolean; chave: string; desde: number } | null;
+  /**
+   * MATCH DIRECTOR 2.0 (E2): deslocamento SÓ DE DESENHO da raiz (m, x/z do palco) pra o pé do gesto preparado encostar
+   * na bola no contato — até WARP_MAX, entra com o preparo e sai em ~0,3 s. A posição do jogo não muda.
+   */
+  warp: { x: number; z: number };
+  /**
+   * RODADA 4 — O FREIO DA VIRADA: deslocamento SÓ DE DESENHO (m) que segura o corpo enquanto o clipe de virada pisa no
+   * lugar (o ponto do jogo segue andando). Depois da virada ele devolve em ~0,3 s — o corpo "arranca" pra alcançar o
+   * ponto. Teto de 1,6 m; o 2D, a bola e o placar não mudam.
+   */
+  freio: { x: number; z: number };
+  /** S3: a fase da passada (0–1), comum a todos os clipes de corrida (a mistura não sai de fase). */
+  fase: number;
+  /** S3: a trava de cada pé no gramado (posição do tornozelo no mundo) e o peso dela. */
+  /** `passo`: o pé está no ar num passo de ajuste (o giro no lugar), de (x0, z0), `s` de 0 a 1. */
+  pes: Record<'Left' | 'Right', { on: boolean; x: number; z: number; peso: number; passo?: { x0: number; z0: number; s: number } | null }>;
+  /** O rumo do corpo no quadro anterior (o pivô mede a pressa da virada). */
+  angDosPes?: number;
   tempo: number;
   mats: THREE.MeshStandardMaterial[];
   dono: string | null;
+  /** Virada em curso: o rumo no começo (a0), quanto girar (delta) e o giro do quadril do clipe no começo. `ate`: fim da pausa. */
+  virada?: { a0: number; delta: number; y0: number; total: number; fim: number; t0: number; dur: number; x0: number; z0: number; ini: number; px?: number; pz?: number } | null;
+  viradaAte?: number;
+  /** Há quanto tempo o rumo querido está longe do corpo (a virada só sai se durar). */
+  querVirar?: number;
+  /** RODADA 4: quanto o quadril desce (m) pra perna alcançar o pé travado, e o quanto ele quer descer. */
+  queda?: number;
+  quedaAlvo?: number;
+  /** ANIMATION LOD (§12): tempo acumulado desde a última atualização do esqueleto (quem está longe anima a 15–30 Hz). */
+  lodAcc?: number;
 }
 
 interface Estado { ang: number; lado: 'home' | 'away'; goleiro: boolean; sorte: number }
@@ -196,20 +317,28 @@ vec3 regiao(vec3 p) {
 
 export class Mixamo3D {
   pronto = false;
+  /** Régua do corpo (scripts/medir-corpo-3d.mts): avisado a cada golpe que começa. Fora da régua, null. */
+  /** Régua (SEM_PES=1): desliga a trava dos pés pra comparar. */
+  semPes = false;
+  aoGolpe: ((i: { id: string; g: Golpe; inicio: number; contato: number; escala: number }) => void) | null = null;
   private corpos: Corpo[] = [];
   private clipes = {} as Record<Loco | Golpe, THREE.AnimationClip>;
   private estados = new Map<string, Estado>();
   /** Padrão JOHN: quem não tem atleta próprio no Player Lab é uma pessoa do ELENCO fixo (a mesma até o fim da partida). */
   private escalacao = new Escalacao();
   private dnaDe(id: string, e: Estado): PlayerDNA | undefined {
-    return dnaDoJogador(id) ?? (PADRAO_JOHN && !id.startsWith('__') ? this.escalacao.dna(id, e.lado, e.goleiro, e.sorte) : undefined);
+    return provedorDigital()?.dna(id) ?? dnaDoJogador(id) ?? (PADRAO_JOHN && !id.startsWith('__') ? this.escalacao.dna(id, e.lado, e.goleiro, e.sorte) : undefined);
   }
   private donoAntes: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number } | null = null;
   private soltura: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number; espera: number } | null = null;
   /** Há jogador com visual do Player Lab (os corpos guardaram os morphs de rosto)? */
   private comRosto = false;
+  /** Quantos corpos completos podem estar em cena (o celular na cabine usa poucos: de longe o leve não se distingue). */
+  limite = Infinity;
   /** Quem está com corpo animado agora (o palco esconde o corpo leve deles). */
   readonly animados = new Set<string>();
+  /** Quem não tem corpo animado: o John simplificado, em dois desenhos (null = não carregou: valem os blocos de atletas3d). */
+  leve: CorpoLeve3D | null = null;
 
   /** `atletas`: corpos de jogador de verdade (false = X Bot pintado). */
   constructor(private scene: THREE.Scene, private cores: { home: CoresDoTime; away: CoresDoTime }, private n = 10, private atletas = true) {}
@@ -221,21 +350,23 @@ export class Mixamo3D {
   async carregar(url = '/partida3d/jogador.glb', pastaAtletas = '/partida3d/atletas/'): Promise<void> {
     const loader = new GLTFLoader();
     const tc = performance.now();
-    const marca = (o: string) => { if (import.meta.env.DEV) console.info(`[mixamo3d] carga: ${o} aos ${Math.round(performance.now() - tc)} ms`); };
+    const marca = (o: string) => { if (import.meta.env?.DEV) console.info(`[mixamo3d] carga: ${o} aos ${Math.round(performance.now() - tc)} ms`); };
     const gltf = await loader.loadAsync(url);
     marca('boneco-base lido');
     const modelo = gltf.scene;
     for (const k of Object.keys(CLIPES) as (Loco | Golpe)[]) {
       const clip = gltf.animations.find((a) => a.name === k);
-      if (!clip) throw new Error(`clipe ${k} faltando em ${url}`);
+      if (!clip) { if (CLIPES[k].opcional) continue; throw new Error(`clipe ${k} faltando em ${url}`); }
       this.clipes[k] = clip;
     }
+    // §8: as viradas perdem o giro do quadril (a curva fica guardada e vai pra raiz desenhada) — antes de redirecionar.
+    for (const g of VIRADAS) if (this.clipes[g]) { this.yawDoClipe(g); this.tirarGiro(g); }
     // Atletas: um arquivo por porte; os clipes do X Bot redirecionados uma vez por porte.
     const modelos = new Map<TipoCorpo, { cena: THREE.Object3D; clipes: Record<Loco | Golpe, THREE.AnimationClip> }>();
     if (this.atletas) {
       try {
         const [vinculados, ...arqs] = await Promise.all([carregarVinculos(), ...(PADRAO_JOHN
-          ? [loader.loadAsync(ARQUIVO_JOHN.linha), loader.loadAsync(ARQUIVO_JOHN.goleiro)]
+          ? [loader.loadAsync(ARQUIVO_CORPO.linha), loader.loadAsync(ARQUIVO_CORPO.goleiro)]
           : TIPOS_ATLETA.map((t) => loader.loadAsync(`${pastaAtletas}${t}.gltf`)))]);
         // Ninguém com visual do Player Lab nesta máquina: os morphs de rosto saem da geometria (não ocupam a placa).
         // No padrão JOHN ficam: é a estrutura do rosto que separa um jogador do outro (uma cabeça só, 2 mil pontos).
@@ -252,6 +383,7 @@ export class Mixamo3D {
           const clipes = {} as Record<Loco | Golpe, THREE.AnimationClip>;
           // Um clipe por vez, devolvendo o quadro: redirecionar tudo de uma vez travava a partida 2D ~1 s.
           for (const k of Object.keys(CLIPES) as (Loco | Golpe)[]) {
+            if (!this.clipes[k]) continue;   // opcional que não veio no pacote
             const ti = performance.now();
             clipes[k] = await redirecionarClipeAosPoucos(this.clipes[k], modelo, cena);
             pior = Math.max(pior, performance.now() - ti);
@@ -259,7 +391,7 @@ export class Mixamo3D {
           modelos.set(t, { cena, clipes });
           feitos.set(cena, clipes);
         }
-        if (import.meta.env.DEV) console.info(`[mixamo3d] clipes redirecionados: ${Math.round(performance.now() - t0)} ms no total, clipe mais longo ${Math.round(pior)} ms (fatiado)`);
+        if (import.meta.env?.DEV) console.info(`[mixamo3d] clipes redirecionados: ${Math.round(performance.now() - t0)} ms no total, clipe mais longo ${Math.round(pior)} ms (fatiado)`);
       } catch (e) {
         console.warn('[mixamo3d] atletas não carregaram — segue com o X Bot', e);
         modelos.clear();
@@ -273,6 +405,7 @@ export class Mixamo3D {
       const boneco = clonarEsqueleto(fonte ? fonte.cena : modelo) as THREE.Group;
       unificarEsqueleto(boneco);
       boneco.scale.setScalar(fonte ? ESCALA_ATLETA : ESCALA);
+      if (fonte && PADRAO_JOHN) boneco.position.y = SOLA * ESCALA_ATLETA;
       const mats: THREE.MeshStandardMaterial[] = [];
       const malhas: THREE.Mesh[] = [];
       boneco.traverse((o) => {
@@ -290,8 +423,9 @@ export class Mixamo3D {
       this.scene.add(raiz);
       const clipes = fonte ? fonte.clipes : this.clipes;
       const mixer = new THREE.AnimationMixer(boneco);
-      const loco = {} as Record<Loco, THREE.AnimationAction>;
+      const loco: Partial<Record<Loco, THREE.AnimationAction>> = {};
       for (const k of LOCOS) {
+        if (!clipes[k]) continue;
         const a = mixer.clipAction(clipes[k]);
         a.setEffectiveWeight(0);
         a.play();
@@ -299,10 +433,29 @@ export class Mixamo3D {
         a.time = ((i * 0.37) % 1) * clipes[k].duration;
         loco[k] = a;
       }
+      const tronco: Partial<Record<Tronco, THREE.AnimationAction>> = {};
+      for (const k of TRONCOS) {
+        if (!clipes[k]) continue;   // gesto opcional que não veio no pacote
+        const a = mixer.clipAction(soTronco(clipes[k]));
+        a.setEffectiveWeight(0);
+        a.play();
+        a.time = ((i * 0.53) % 1) * clipes[k].duration;
+        tronco[k] = a;
+      }
       const rosto = fonte ? new RostoVivo(boneco, (i * 0.37) % 1) : null;
-      this.corpos.push({ raiz, boneco, tipo, clipes, malhas, vestidos: new Map(), rosto, luz: 1, mixer, loco, golpe: null, golpeAte: 0, tempo: 0, mats, dono: null });
+      this.corpos.push({ raiz, boneco, tipo, clipes, malhas, vestidos: new Map(), rosto, luz: 1, mixer, loco, tronco, olhar: { yaw: 0, pitch: 0, vivo: false }, incl: 0, vAntes: 0, golpe: null, golpeAte: 0, golpeNome: null, golpeDesde: 0, golpeFade: 0.06, preparo: null, warp: { x: 0, z: 0 }, freio: { x: 0, z: 0 }, fase: 0, pes: { Left: { on: false, x: 0, z: 0, peso: 0 }, Right: { on: false, x: 0, z: 0, peso: 0 } }, tempo: 0, mats, dono: null });
     }
     marca('corpos clonados');
+    if (PADRAO_JOHN && modelos.size && !(import.meta.env?.DEV && typeof location !== 'undefined' && location.search.includes('blocos=1'))) {
+      try {
+        const molde = (t: TipoCorpo) => this.corpos.find((c) => c.tipo === t) ?? this.corpos[0]!;
+        this.leve = await CorpoLeve3D.carregar(this.scene, {
+          linha: { ...modelos.get('medio')!, marcha: (k) => this.marcha(molde('medio'), k) },
+          goleiro: { ...modelos.get('goleiro')!, marcha: (k) => this.marcha(molde('goleiro'), k) },
+        }, (f) => this.visualLeve(f));
+        marca('corpo leve pronto');
+      } catch (e) { console.warn('[mixamo3d] corpo leve não carregou — seguem os blocos', e); }
+    }
     this.pronto = true;
   }
 
@@ -325,6 +478,10 @@ export class Mixamo3D {
       vestirAtleta(c.boneco, this.uniformeDe(f, { ang: 0, lado, goleiro: c.tipo === 'goleiro', sorte: SORTE_DA_PELE[i] ?? i }));
       // Todos os cortes à mostra: a textura de cada um sobe junto.
       for (const m of c.malhas) m.visible = true;
+      // rosto digital: os shaders e as texturas dele também sobem agora (senão a 1ª entrada travava)
+      const dig = provedorDigital();
+      const quem = dig?.ids.filter((id) => (dig.dna(id)?.body.base === 'comprado_gol') === (c.tipo === 'goleiro')) ?? [];
+      if (dig && quem.length) dig.vestir(c.boneco, quem[i % quem.length]!);
       c.raiz.position.set((i - this.corpos.length / 2) * 1.5, 0, 0);
       c.raiz.visible = true;
     });
@@ -365,6 +522,13 @@ export class Mixamo3D {
     };
   }
 
+  /** O mesmo jogador no corpo leve: uniforme, pele, cabelo e altura iguais aos do corpo animado. */
+  private visualLeve(f: Ficha): { u: Uniforme; escala: number } {
+    const e = this.estado(f.id, f.lado, f.slot === 'gol');
+    const dna = this.dnaDe(f.id, e);
+    return { u: this.uniformeDe(f, e), escala: dna ? (ESCALA_ATLETA * dna.body.altura) / 1.8 : ESCALA_ATLETA * (0.955 + ((e.sorte >>> 22) % 11) * 0.009 + (e.goleiro ? 0.04 : 0)) };
+  }
+
   private estado(id: string, lado: 'home' | 'away', goleiro: boolean): Estado {
     let e = this.estados.get(id);
     if (!e) { e = { ang: lado === 'home' ? Math.PI / 2 : -Math.PI / 2, lado, goleiro, sorte: hash(id) }; this.estados.set(id, e); }
@@ -374,6 +538,8 @@ export class Mixamo3D {
   private vestir(c: Corpo, f: Ficha, e: Estado, apagado: boolean): void {
     const id = f.id;
     if (c.tipo !== 'xbot') {
+      const dig = provedorDigital();
+      dig?.vestir(c.boneco, null);   // o corpo volta a ser o John antes de vestir o próximo dono
       const ja = c.vestidos.get(id);
       if (ja) c.malhas.forEach((m, i) => { m.material = ja[i]!.mats; m.visible = ja[i]!.vis; });
       else {
@@ -386,6 +552,7 @@ export class Mixamo3D {
       if (this.comRosto) aplicarRosto(c.boneco, dna?.face.morphs ?? (PADRAO_JOHN ? PRESETS_ROSTO[(e.sorte >>> 7) % PRESETS_ROSTO.length]!.morphs : {}));
       if (dna || c.comCorpo) { aplicarCorpo(c.boneco, dna?.body ?? null, ESCALA_ATLETA); c.comCorpo = !!dna; }
       if (PADRAO_JOHN && !dna) c.boneco.scale.setScalar(ESCALA_ATLETA * (0.955 + ((e.sorte >>> 22) % 11) * 0.009 + (e.goleiro ? 0.04 : 0)));
+      if (dig?.tem(id)) dig.vestir(c.boneco, id);
       c.luz = -1;
       this.luzDoAtleta(c, apagado);
       c.dono = id;
@@ -426,19 +593,641 @@ export class Mixamo3D {
     return livres.find((c) => c.tipo === quer) ?? (quer === 'goleiro' ? undefined : livres.find((c) => c.tipo !== 'goleiro'));
   }
 
-  private golpe(c: Corpo, g: Golpe): void {
+  /** `inicio`: segundo do clipe em que começa (padrão: o contato). `fade`: quanto dura a entrada (padrão 0,06 s). */
+  private golpe(c: Corpo, g0: Golpe, inicio?: number, fade?: number): void {
+    const g: Golpe = c.clipes[g0] ? g0 : SUBSTITUTO[g0] ?? g0;
     const clip = c.clipes[g];
+    if (!clip) return;
     if (c.golpe) c.golpe.fadeOut(0.08);
     const a = c.mixer.clipAction(clip);
     a.reset();
     a.setLoop(THREE.LoopOnce, 1);
     a.clampWhenFinished = true;
-    a.time = CLIPES[g].contato ?? 0;
+    const def = CLIPES[g];
+    const contato = Math.min(def.contato ?? 0, Math.max(0, clip.duration - 0.05));
+    a.time = inicio !== undefined ? THREE.MathUtils.clamp(inicio, 0, contato) : contato;
+    a.paused = false;
     a.setEffectiveWeight(1);
-    a.fadeIn(0.06);
+    c.golpeFade = fade ?? (g === 'levanta' || g === 'levanta2' ? 0.02 : 0.06);
+    a.fadeIn(c.golpeFade);
     a.play();
     c.golpe = a;
-    c.golpeAte = c.tempo + (clip.duration - a.time);
+    c.golpeNome = g;
+    c.golpeDesde = c.tempo;
+    if (!VIRADAS.has(g)) c.virada = null;
+    if (this.aoGolpe && c.dono) this.aoGolpe({ id: c.dono, g, inicio: a.time, contato: def.contato ?? 0, escala: a.getEffectiveTimeScale() });
+    // O tombo segura o fim do clipe (no chão) até a hora de levantar.
+    // (do início até o contato, e do contato o que o clipe tiver — no máximo `max`)
+    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
+  }
+
+  /** Toques da agenda em que o corpo desistiu de esperar (não prepara de novo o mesmo). */
+  private desistiu = new Set<string>();
+
+  /** O gesto que a agenda pede, pelo que já se sabe ANTES da bola sair (na saída, `gatilho` confirma ou troca). */
+  private golpeDaAgenda(ag: NonNullable<QuadroDoPalco['agenda']>[number], j: QuadroDoPalco['jogadores'][number], e: Estado, q: QuadroDoPalco): Golpe {
+    const jeito = q.jeitos?.find((x) => x.id === ag.id)?.g ?? null;
+    const longe = Math.hypot(ag.x - j.x, ag.z - j.z);
+    if (jeito === 'lateral') return 'lateral';
+    if (jeito === 'cobranca') return 'cobranca';
+    if (jeito === 'mao') return longe > 32 ? 'chutao' : 'maoGoleiro';
+    if (ag.g === 'cabeceio') {
+      // Com a bola perto, a altura dela decide (rasteira = de pé); longe, no ar, é cabeceio.
+      const perto = Math.hypot(q.bola.x - j.x, q.bola.z - j.z) < 3;
+      if (perto && q.bola.h < 1.0) return Math.hypot(j.vx, j.vz) > 4 ? 'chuteCorrendo' : 'chute';
+      return perto && q.bola.h > 1.75 ? 'cabeceioAlto' : 'cabeceio';
+    }
+    if (e.goleiro && ag.g !== 'chute') return longe < 22 ? 'rolaGoleiro' : 'chute';
+    if (ag.g === 'chute') return Math.hypot(j.vx, j.vz) > 4 ? 'chuteCorrendo' : 'chute';
+    // Rodada 3: o passe longo correndo é o lançamento (a bola sobe por cima da linha).
+    if (longe > 28 && Math.hypot(j.vx, j.vz) > 2.5) return 'lancamento';
+    return this.qualPasse(e, j);
+  }
+
+  /**
+   * Rodada 5: o passe de chapa com balanço (passe2) é de quem está quase parado (até 2,5 m/s) — o balanço longo correndo
+   * patinaria —, e só metade do elenco o tem (pelo sorteio do jogador: cada um tem o seu jeito de passar).
+   */
+  private qualPasse(e: Estado | undefined, j: QuadroDoPalco['jogadores'][number] | undefined): Golpe {
+    if (this.semPasse2 || !e || !j || e.sorte % 2 === 0 || Math.hypot(j.vx, j.vz) > 2.5) return 'passe';
+    return 'passe2';
+  }
+  semPasse2 = false;
+
+  private prepararOuSegurar(c: Corpo, j: QuadroDoPalco['jogadores'][number], e: Estado, q: QuadroDoPalco, dt: number, toqueAgora: string | null): void {
+    const p = c.preparo;
+    if (p) {
+      const a = c.golpe;
+      if (!a || c.golpeNome !== p.g) { c.preparo = null; return; }
+      if (p.solto) return;
+      // A bola saiu: o clipe passa pelo contato NESTE quadro (se ainda faltava muito, salta pro contato — o toque
+      // não espera o pé).
+      if (toqueAgora === j.f.id) { p.solto = true; a.paused = false; a.time = Math.max(a.time, p.contato - dt * 0.5); return; }
+      // O próximo passo do mixer passaria do contato e a bola não saiu: segura um pouco antes dele (sem voltar o clipe).
+      if (a.paused || a.time + dt * a.getEffectiveTimeScale() >= p.contato - 0.004) { a.time = Math.max(a.time, Math.min(a.time + dt, p.contato - 0.004)); a.paused = true; c.golpeAte += dt; }
+      if (q.t !== undefined && q.t > p.em + SEGURA_MAX) {
+        // A bola não saiu dele (outro chegou antes, a fila atrasou): volta pra corrida; o toque, se vier, sai normal.
+        a.paused = false; a.fadeOut(0.15); c.golpe = null; c.golpeNome = null; c.preparo = null;
+        this.desistiu.add(p.chave);
+        if (this.desistiu.size > 80) this.desistiu = new Set([...this.desistiu].slice(-40));
+      }
+      return;
+    }
+    if (!q.agenda || q.t === undefined) return;
+    // Ocupado com outro gesto: só o domínio e o FIM de um toque (já passou do contato) dão lugar ao próximo.
+    if (c.golpe && c.golpeNome && !INTERROMPIVEL.has(c.golpeNome) && !(DE_BOLA.has(c.golpeNome) && c.golpe.time > (CLIPES[c.golpeNome].contato ?? 0) + 0.12)) return;
+    for (const ag of q.agenda) {
+      if (ag.id !== j.f.id) continue;
+      const chave = `${ag.id}|${ag.em.toFixed(2)}`;
+      const naBola = Math.hypot(q.bola.x - j.x, q.bola.z - j.z) <= 1.6;
+      // Desistiu (a bola atrasou)? Só tenta de novo com a bola já no pé dele.
+      if (this.desistiu.has(chave) && !naBola) continue;
+      let g = this.golpeDaAgenda(ag, j, e, q);
+      if (!c.clipes[g] && SUBSTITUTO[g]) g = SUBSTITUTO[g]!;
+      if (!c.clipes[g]) return;
+      const contato = CLIPES[g].contato ?? 0;
+      const lead = Math.min(contato, PREPARO_MAX[g] ?? 0.3);
+      let falta = ag.em - q.t;
+      // Atrasado (a hora passou e a bola não saiu): prepara só com quem bate já na bola — e segura até o toque.
+      if (falta < 0.04) { if (!naBola) continue; falta = Math.min(lead, 0.2); }
+      if (falta > lead || lead < 0.05) return;
+      const f = Math.max(0.04, falta);
+      this.golpe(c, g, contato - f, Math.min(0.25, Math.max(0.06, f * 0.6)));
+      // (o atrasado conta a espera a partir de agora)
+      c.preparo = { g, contato, em: Math.max(ag.em, q.t + f), solto: false, chave, desde: q.t };
+      return;
+    }
+  }
+
+  /**
+   * S3: a passada de um clipe de corrida — quando o pé esquerdo pisa (o tornozelo mais baixo) e quanto dura um ciclo
+   * (de uma pisada à próxima). Medido no próprio clipe, por porte, uma vez.
+   */
+  private marchas = new Map<string, { inicio: number; ciclo: number } | null>();
+  private marcha(c: Corpo, k: Loco): { inicio: number; ciclo: number } | null {
+    const chave = `${c.tipo}|${k}`;
+    if (this.marchas.has(chave)) return this.marchas.get(chave)!;
+    const clip = c.clipes[k];
+    let r: { inicio: number; ciclo: number } | null = null;
+    let pe: THREE.Object3D | null = null;
+    c.boneco.traverse((o) => { if (!pe && /LeftFoot$/.test(o.name)) pe = o; });
+    if (clip && pe) {
+      const m = new THREE.AnimationMixer(c.boneco);
+      const a = m.clipAction(clip);
+      a.play();
+      const n = 96, alt: number[] = [], v = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { m.setTime((clip.duration * i) / n); c.raiz.updateMatrixWorld(true); alt.push(c.raiz.worldToLocal((pe as THREE.Object3D).getWorldPosition(v)).y); }
+      a.stop(); m.uncacheRoot(c.boneco);
+      const lo = Math.min(...alt), hi = Math.max(...alt), corte = lo + (hi - lo) * 0.25;
+      // pisadas: o fundo de cada vale abaixo do corte (o ciclo é fechado: o último vizinho do primeiro)
+      const vales: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const a0 = alt[(i - 1 + n) % n]!, a1 = alt[i]!, a2 = alt[(i + 1) % n]!;
+        if (a1 <= corte && a1 <= a0 && a1 < a2) vales.push(i);
+      }
+      if (vales.length) {
+        const ciclo = vales.length > 1 ? clip.duration / vales.length : clip.duration;
+        r = { inicio: (clip.duration * vales[0]!) / n, ciclo };
+      }
+    }
+    this.marchas.set(chave, r);
+    return r;
+  }
+
+  /** Os ossos da perna de cada lado (por corpo). */
+  private pernas = new WeakMap<Corpo, Record<'Left' | 'Right', { coxa: THREE.Object3D; canela: THREE.Object3D; pe: THREE.Object3D; ponta: THREE.Object3D } | null>>();
+  private pernasDe(c: Corpo) {
+    let p = this.pernas.get(c);
+    if (!p) {
+      const o: Record<string, THREE.Object3D> = {};
+      c.boneco.traverse((b) => { const m = /(Left|Right)(UpLeg|Leg|Foot|ToeBase)$/.exec(b.name); if (m && !o[m[1]! + m[2]!]) o[m[1]! + m[2]!] = b; });
+      const lado = (l: 'Left' | 'Right') => o[`${l}UpLeg`] && o[`${l}Leg`] && o[`${l}Foot`] && o[`${l}ToeBase`] ? { coxa: o[`${l}UpLeg`]!, canela: o[`${l}Leg`]!, pe: o[`${l}Foot`]!, ponta: o[`${l}ToeBase`]! } : null;
+      p = { Left: lado('Left'), Right: lado('Right') };
+      this.pernas.set(c, p);
+    }
+    return p;
+  }
+
+  /**
+   * S3 — PÉ NO CHÃO: o pé chato no gramado (tornozelo e ponta baixos) fica TRAVADO onde pisou; o IK de duas juntas
+   * leva o tornozelo de volta à trava (só no plano do chão — a altura é a do clipe). Solta quando o clipe levanta o
+   * pé, quando a trava fica a mais de 18 cm (melhor deslizar que esticar a perna) e em qualquer golpe.
+   * PIVÔ (28/11): na virada devagar (giro no lugar, troca de direção) o pé travado ficava pra trás e, solto, patinava
+   * pelo gramado (P95 de 77 cm por apoio no giro devagar). Agora, a 12 cm do lugar em que o clipe quer o pé, ele dá
+   * um PASSO de ajuste — levanta 9 cm e pousa no lugar novo em 0,15 s, um pé de cada vez — como um jogador gira.
+   */
+  private travarPes(c: Corpo, dt: number, ativo: boolean, vel = 0): void {
+    const pernas = this.pernasDe(c);
+    c.raiz.updateMatrixWorld(true);
+    // RODADA 4 — O QUADRIL DESCE (§ "pelvis drop" do PDF): a perna que não alcança o pé travado (esticada até o fim) puxa
+    // o quadril pra baixo — até 6 cm, suave —, em vez de o tornozelo ficar curto e o pé deslizar. Usa o que faltou no
+    // quadro anterior (o IK abaixo mede de novo).
+    const quer = this.semQuadril || !ativo ? 0 : Math.min(QUEDA_MAX, c.quedaAlvo ?? 0);
+    c.queda = (c.queda ?? 0) + (quer - (c.queda ?? 0)) * Math.min(1, dt * 12);
+    c.quedaAlvo = 0;
+    const desceu = c.queda > 0.002;
+    // (o pé que não está travado não pode afundar no gramado junto com o quadril: guarda onde o clipe o deixou)
+    if (desceu) for (const l of ['Left', 'Right'] as const) { const o = pernas[l]; if (o) o.pe.getWorldPosition(this.peAntes[l]); }
+    const feito = { Left: false, Right: false };
+    if (desceu) {
+      const h = this.quadrilDe(c);
+      if (h?.parent) {
+        h.getWorldPosition(this.vQ); this.vQ.y -= c.queda;
+        h.position.copy(h.parent.worldToLocal(this.vQ));
+        h.updateMatrixWorld(true);
+      }
+    }
+    // O pivô vale devagar (giro no lugar) e, correndo, só na virada rápida (> 270°/s): na corrida reta o clipe já pisa.
+    const ry = c.raiz.rotation.y;
+    let dr = ry - (c.angDosPes ?? ry);
+    while (dr > Math.PI) dr -= Math.PI * 2;
+    while (dr < -Math.PI) dr += Math.PI * 2;
+    c.angDosPes = ry;
+    const pivo = !this.semPivo && (vel < 3 || Math.abs(dr) / Math.max(1e-3, dt) > 4.7);
+    for (const lado of ['Left', 'Right'] as const) {
+      const o = pernas[lado];
+      const t = c.pes[lado];
+      const outro = c.pes[lado === 'Left' ? 'Right' : 'Left'];
+      if (!o) continue;
+      o.pe.getWorldPosition(this.vPe);
+      o.ponta.getWorldPosition(this.vPonta);
+      // (o quadril desceu: o pé do clipe desceu junto — a altura dele é a de antes)
+      if (desceu) { this.vPe.y += c.queda; this.vPonta.y += c.queda; }
+      const chato = ativo && this.vPe.y < 0.14 && this.vPonta.y < 0.06;
+      if (t.passo) {
+        if (!ativo) { t.passo = null; t.on = false; t.peso = 0; continue; }
+        t.passo.s = Math.min(1, t.passo.s + dt / PASSO_DUR);
+        const s = t.passo.s, e = s * s * (3 - 2 * s);
+        this.vAlvo.set(t.passo.x0 + (this.vPe.x - t.passo.x0) * e, this.vPe.y + Math.sin(Math.PI * s) * PASSO_ALTURA, t.passo.z0 + (this.vPe.z - t.passo.z0) * e);
+        { ikPerna(o.coxa, o.canela, o.pe, this.vAlvo); feito[lado] = true; }
+        if (s >= 1) {
+          t.passo = null;
+          // pousa: travado onde o clipe quer o pé (ou solto, se o clipe já o levantou)
+          if (chato) { t.on = true; t.x = this.vPe.x; t.z = this.vPe.z; t.peso = 1; } else { t.on = false; t.peso = 0; }
+        }
+        continue;
+      }
+      if (chato && !t.on) { t.on = true; t.x = this.vPe.x; t.z = this.vPe.z; t.peso = Math.max(t.peso, 0.35); }
+      if (!chato) t.on = false;
+      t.peso += ((t.on ? 1 : 0) - t.peso) * Math.min(1, dt * (t.on ? 30 : 14));
+      if (t.peso < 0.01) continue;
+      const dx = t.x - this.vPe.x, dz = t.z - this.vPe.z, d = Math.hypot(dx, dz);
+      // o passo de ajuste: devagar, travado, longe do lugar do clipe — e o outro pé no chão
+      if (t.on && d > PASSO_LIMIAR && pivo && !outro.passo) {
+        t.passo = { x0: this.vPe.x + dx * t.peso, z0: this.vPe.z + dz * t.peso, s: 0 };
+        t.on = false;
+        this.vAlvo.set(t.passo.x0, this.vPe.y, t.passo.z0);
+        { ikPerna(o.coxa, o.canela, o.pe, this.vAlvo); feito[lado] = true; }
+        continue;
+      }
+      if (d > 0.18) { t.on = false; if (d > 0.3) { t.peso = 0; continue; } }
+      this.vAlvo.set(this.vPe.x + dx * t.peso, this.vPe.y, this.vPe.z + dz * t.peso);
+      this.medirAlcance(c, o);
+      { ikPerna(o.coxa, o.canela, o.pe, this.vAlvo); feito[lado] = true; }
+    }
+    if (desceu) for (const l of ['Left', 'Right'] as const) { const o = pernas[l]; if (o && !feito[l]) ikPerna(o.coxa, o.canela, o.pe, this.peAntes[l]); }
+  }
+  /** Régua: sem o passo de ajuste do pivô (como era antes). */
+  semPivo = false;
+  /** Régua: sem o quadril descendo. `pernaCurta`: o que faltou de perna em cada trava (m), depois da descida. */
+  semQuadril = false;
+  pernaCurta: number[] = [];
+  private vQ = new THREE.Vector3();
+  private peAntes = { Left: new THREE.Vector3(), Right: new THREE.Vector3() };
+  private vQ2 = new THREE.Vector3();
+  private quadris = new WeakMap<Corpo, THREE.Object3D | null>();
+  private quadrilDe(c: Corpo): THREE.Object3D | null {
+    if (!this.quadris.has(c)) { let h: THREE.Object3D | null = null; c.boneco.traverse((o) => { if (!h && /Hips$/.test(o.name)) h = o; }); this.quadris.set(c, h); }
+    return this.quadris.get(c)!;
+  }
+  /** O quanto falta de perna pra chegar em `vAlvo` (guarda pro quadril descer no próximo quadro). */
+  private medirAlcance(c: Corpo, o: { coxa: THREE.Object3D; canela: THREE.Object3D; pe: THREE.Object3D }): void {
+    o.coxa.getWorldPosition(this.vQ); o.canela.getWorldPosition(this.vQ2);
+    const la = this.vQ.distanceTo(this.vQ2);
+    o.pe.getWorldPosition(this.vPonta);
+    const lb = this.vQ2.distanceTo(this.vPonta);
+    const sobra = this.vQ.distanceTo(this.vAlvo) - (la + lb) * 0.985;
+    // o que o quadril precisa ter descido (desde a pose do clipe) pra esta perna alcançar
+    const precisa = Math.max(0, (c.queda ?? 0) + sobra);
+    c.quedaAlvo = Math.max(c.quedaAlvo ?? 0, precisa);
+    if (this.medindo) this.pernaCurta.push(Math.max(0, sobra));
+  }
+  /** Régua liga: guarda o que faltou de perna em cada trava. */
+  medindo = false;
+
+  /**
+   * RODADA 4 — A MÃO DO GOLEIRO NA BOLA (hand IK): perto do contato do mergulho/pegada, o braço (ombro → cotovelo →
+   * mão) leva a mão até a bola — as duas na pegada, a mais perto no mergulho —, num sino de ±0,2 s em volta do contato.
+   * Só se a bola está ao alcance (braço + 35 cm): a defesa que não chega continua não chegando.
+   */
+  private bracos = new WeakMap<Corpo, Record<'Left' | 'Right', { ombro: THREE.Object3D; cotovelo: THREE.Object3D; mao: THREE.Object3D } | null>>();
+  private bracosDe(c: Corpo) {
+    let b = this.bracos.get(c);
+    if (!b) {
+      const o: Record<string, THREE.Object3D> = {};
+      c.boneco.traverse((x) => { const m = /(Left|Right)(Arm|ForeArm|Hand)$/.exec(x.name); if (m && !o[m[1]! + m[2]!]) o[m[1]! + m[2]!] = x; });
+      const lado = (l: 'Left' | 'Right') => o[`${l}Arm`] && o[`${l}ForeArm`] && o[`${l}Hand`] ? { ombro: o[`${l}Arm`]!, cotovelo: o[`${l}ForeArm`]!, mao: o[`${l}Hand`]! } : null;
+      b = { Left: lado('Left'), Right: lado('Right') };
+      this.bracos.set(c, b);
+    }
+    return b;
+  }
+  semMaoNaBola = false;
+  /** Régua: no quadro do contato, a mão mais perto da bola (m) — antes e depois do IK. */
+  maoNaBola: { antes: number; depois: number; g: string; bx?: number; gx?: number; bvx?: number }[] = [];
+  private vMao = new THREE.Vector3();
+  private vBolaM = new THREE.Vector3();
+  private maoNaBolaDoGoleiro(c: Corpo, bola: { x: number; z: number; h?: number }, dt: number): void {
+    const g = c.golpeNome;
+    if (!c.golpe || !g || !MAOS_DO_GOLEIRO.has(g)) return;
+    const contato = CLIPES[g].contato ?? 0, tc = c.golpe.time;
+    const u = (tc - contato) / 0.2;
+    const peso = Math.exp(-u * u * 2);
+    const noContato = tc >= contato && tc - dt < contato;
+    if (peso < 0.02 && !noContato) return;
+    const b = this.bracosDe(c);
+    this.vBolaM.set(bola.x - C / 2, bola.h ?? 0, bola.z - L / 2);
+    const lados = (['Left', 'Right'] as const).filter((l) => b[l]);
+    const dist = (l: 'Left' | 'Right') => b[l]!.mao.getWorldPosition(this.vMao).distanceTo(this.vBolaM);
+    const antes = lados.length ? Math.min(...lados.map(dist)) : 9;
+    const ambas = g === 'pega' || g === 'gkPegaAlto' || g === 'gkBloqueio';
+    const usar = ambas ? lados : lados.length ? [lados.reduce((a, l) => (dist(l) < dist(a) ? l : a))] : [];
+    if (!this.semMaoNaBola) {
+      // as mãos lado a lado na bola (11 cm do centro, no eixo do corpo)
+      const ex = Math.cos(c.raiz.rotation.y) * 0.11, ez = -Math.sin(c.raiz.rotation.y) * 0.11;
+      for (const l of usar) {
+        const br = b[l]!;
+        br.ombro.getWorldPosition(this.vQ); br.cotovelo.getWorldPosition(this.vQ2);
+        const alcance = this.vQ.distanceTo(this.vQ2) + this.vQ2.distanceTo(br.mao.getWorldPosition(this.vMao));
+        const sx = ambas ? (l === 'Left' ? 1 : -1) : 0;
+        this.vAlvo.set(this.vBolaM.x + ex * sx, this.vBolaM.y, this.vBolaM.z + ez * sx);
+        if (this.vQ.distanceTo(this.vAlvo) > alcance + 0.35) continue;
+        // a mão vai da pose do clipe até a bola pelo peso do sino
+        this.vAlvo.sub(this.vMao).multiplyScalar(peso).add(this.vMao);
+        ikPerna(br.ombro, br.cotovelo, br.mao, this.vAlvo);
+      }
+    }
+    if (noContato && this.medindo) this.maoNaBola.push({ antes, depois: lados.length ? Math.min(...lados.map(dist)) : 9, g, bx: bola.x, gx: c.raiz.position.x + C / 2, bvx: this.vBola.x });
+  }
+  private vPe = new THREE.Vector3();
+  private vPonta = new THREE.Vector3();
+  private vAlvo = new THREE.Vector3();
+
+  /** Onde fica o osso do contato no segundo do contato, no espaço da raiz (por porte e gesto; medido no clipe). */
+  private contatoLocal = new Map<string, THREE.Vector3 | null>();
+  private pontoDoContato(c: Corpo, g: Golpe): THREE.Vector3 | null {
+    const k = `${c.tipo}|${g}`;
+    if (this.contatoLocal.has(k)) return this.contatoLocal.get(k)!;
+    const clip = c.clipes[g];
+    let ponto: THREE.Vector3 | null = null;
+    if (clip) {
+      const ossos: Record<string, THREE.Object3D> = {};
+      c.boneco.traverse((o) => { const m = /(LeftToeBase|RightToeBase|Head)$/.exec(o.name); if (m && !ossos[m[1]!]) ossos[m[1]!] = o; });
+      const contato = Math.min(CLIPES[g].contato ?? 0, clip.duration);
+      // O clipe sozinho num mixer de medida: o pé que CHUTA é o que mais anda logo antes do contato.
+      const m = new THREE.AnimationMixer(c.boneco);
+      const a = m.clipAction(clip);
+      a.play();
+      const em = (t: number, n: string) => { m.setTime(t); c.raiz.updateMatrixWorld(true); return c.raiz.worldToLocal(ossos[n]!.getWorldPosition(new THREE.Vector3())); };
+      if (g === 'cabeceio' || g === 'cabeceioAlto') ponto = ossos.Head ? em(contato, 'Head') : null;
+      else if (ossos.LeftToeBase && ossos.RightToeBase) {
+        const antes = Math.max(0, contato - 0.08);
+        const l0 = em(antes, 'LeftToeBase'), r0 = em(antes, 'RightToeBase');
+        const l1 = em(contato, 'LeftToeBase'), r1 = em(contato, 'RightToeBase');
+        ponto = l1.distanceTo(l0) > r1.distanceTo(r0) ? l1 : r1;
+      }
+      a.stop();
+      m.uncacheRoot(c.boneco);
+    }
+    this.contatoLocal.set(k, ponto);
+    return ponto;
+  }
+
+  /** E2: a raiz desenhada escorrega pra o osso do contato encontrar a bola (só no gesto preparado, com a bola perto). */
+  private warpDoContato(c: Corpo, j: QuadroDoPalco['jogadores'][number], q: QuadroDoPalco, ang: number, dt: number): void {
+    const p = c.preparo;
+    let ax = 0, az = 0;
+    if (p && COM_WARP.has(p.g) && q.t !== undefined && Math.hypot(q.bola.x - j.x, q.bola.z - j.z) < 2.5) {
+      const local = this.pontoDoContato(c, p.g);
+      if (local) {
+        const cs = Math.cos(ang), sn = Math.sin(ang);
+        // osso do contato no mundo (relativo à raiz), girado pelo corpo: x' = x·cos + z·sin; z' = −x·sin + z·cos
+        const ox = local.x * cs + local.z * sn, oz = -local.x * sn + local.z * cs;
+        let dx = q.bola.x - ox - j.x, dz = q.bola.z - oz - j.z;
+        const d = Math.hypot(dx, dz);
+        if (d > WARP_MAX) { dx *= WARP_MAX / d; dz *= WARP_MAX / d; }
+        const u = p.solto ? 1 : THREE.MathUtils.clamp((q.t - p.desde) / Math.max(0.05, p.em - p.desde), 0, 1);
+        const k = u * u * u * (u * (u * 6 - 15) + 10);
+        ax = dx * k; az = dz * k;
+      }
+    }
+    // Entra rápido (o preparo é curto) e devolve em ~0,3 s depois do toque.
+    const r = 1 - Math.exp(-dt * (ax || az ? 18 : 9));
+    c.warp.x += (ax - c.warp.x) * r;
+    c.warp.z += (az - c.warp.z) * r;
+  }
+
+  /**
+   * VIRADAS: o giro do quadril do clipe ao longo do tempo (rad, desenrolado, relativo ao início), medido uma vez no clipe
+   * original (o redirecionado gira igual).
+   */
+  private yaws = new Map<Golpe, (t: number) => number>();
+  private yawDoClipe(g: Golpe): (t: number) => number {
+    let f = this.yaws.get(g);
+    if (f) return f;
+    const tr = this.clipes[g]?.tracks.find((k) => /Hips\.quaternion$/.test(k.name));
+    if (!tr) { f = () => 0; this.yaws.set(g, f); return f; }
+    const ip = tr.createInterpolant();
+    const dur = this.clipes[g]!.duration, n = Math.max(2, Math.round(dur * 30));
+    const q = new THREE.Quaternion(), v = new THREE.Vector3();
+    const ys: number[] = [];
+    let ant = 0, acc = 0;
+    for (let i = 0; i <= n; i++) {
+      const r = ip.evaluate((dur * i) / n);
+      v.set(0, 0, 1).applyQuaternion(q.set(r[0]!, r[1]!, r[2]!, r[3]!));
+      const y = Math.atan2(v.x, v.z);
+      // (ABSOLUTO: começa no rumo do quadril no 1º quadro — o clipe pode começar torto, e a raiz desconta isso também)
+      if (i) acc += difAng(y, ant); else acc = y;
+      ant = y;
+      ys.push(acc);
+    }
+    f = (t: number) => { const u = THREE.MathUtils.clamp(t / dur, 0, 1) * n, i = Math.floor(u); return ys[Math.min(n, i)]! + ((ys[Math.min(n, i + 1)]! - ys[Math.min(n, i)]!) * (u - i)); };
+    this.yaws.set(g, f);
+    return f;
+  }
+
+  /**
+   * §8 do PDF: "remover yaw global do esqueleto preservando articulação relativa do quadril e aplicar curva extraída ao
+   * visualRoot". Cada chave do quadril perde o giro em torno do eixo vertical; o clipe passa a pisar sempre de frente e
+   * quem gira é a raiz (pela curva medida antes). Sem isso, ao sair da mistura o quadril voltava 140–220° pelo caminho
+   * curto e o corpo girava ao contrário (a régua: pé patinando P95 42 cm no giro devagar).
+   */
+  private tirarGiro(g: Golpe): void {
+    const tr = this.clipes[g]?.tracks.find((k) => /Hips\.quaternion$/.test(k.name));
+    if (!tr) return;
+    const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < tr.values.length; i += 4) {
+      q.fromArray(tr.values, i);
+      v.set(0, 0, 1).applyQuaternion(q);
+      q.premultiply(qy.setFromAxisAngle(Y, -Math.atan2(v.x, v.z)));
+      q.toArray(tr.values, i);
+    }
+  }
+
+  /**
+   * §8 do PDF — VIRADAS E MUDANÇAS DE DIREÇÃO. Separa o rumo do corpo do clipe: quando o rumo que o jogo quer fica longe
+   * do corpo (a bola passou pra trás de quem está parado, quem corre inverte), toca o clipe de virada e a raiz desenhada
+   * desconta o giro do quadril — os pés pisam como no clipe e o corpo termina de frente pro rumo. Frenagem: quem
+   * corre e para de repente.
+   */
+  private talvezVirar(c: Corpo, j: QuadroDoPalco['jogadores'][number], e: Estado, q: QuadroDoPalco, vel: number, dt: number): void {
+    if (this.semViradas) return;
+    const { alvo } = rumoQuerido(j, q, e.ang);
+    const d = difAng(alvo, e.ang), ad = Math.abs(d);
+    const acel = dt > 0 ? (vel - c.vAntes) / dt : 0;
+    // A diferença tem que DURAR (0,15 s): o rumo querido pisca quando a bola cruza a frente de alguém.
+    c.querVirar = ad > 1.2 || (vel > 3.2 && ad > 0.75) ? (c.querVirar ?? 0) + dt : 0;
+    if (c.querVirar < 0.15 && !(acel < -9)) return;
+    let g: Golpe | null = null;
+    if (vel < 0.8) { if (ad > 2.3) g = d < 0 ? 'giro180' : 'giro180E'; else if (ad > 1.2) g = d < 0 ? 'giro90' : 'giro90E'; }
+    else if (vel > 2.4 && ad > 2.4) g = d < 0 ? 'virada180' : 'virada180E';
+    // (só o corte pra esquerda: o da direita, medido, patina 36 cm — P95 — contra 5 cm do outro; ver docs/MATCH-DIRECTOR-2.md)
+    else if (vel > 3.2 && ad > 0.75 && ad < 1.7 && d > 0 && !this.semCorteDireita) g = 'viradaCorrendoE';
+    else if (vel > 3.2 && ad > 0.75 && ad < 1.7 && d < 0 && this.comCorteDireita) g = 'viradaCorrendo';
+    // (frenagem de verdade: vinha a mais de 5 m/s e perde mais de 9 m/s² — o clipe para no lugar; disparada à toa, patinava)
+    if (!g && acel < -9 && c.vAntes > 5 && vel < 4.5 && ad < 0.6) g = 'freia';
+    if (!g || !c.clipes[g]) return;
+    // RODADA 4: só vira se a virada CABE — o que o ponto anda no tempo do clipe (na velocidade de agora) menos o que o
+    // clipe anda não pode passar do atraso máximo. Cortar a virada no meio (o ponto fugiu) fazia o pé saltar.
+    if (!this.semFreio) {
+      const def0 = CLIPES[g];
+      const dur = Math.min(c.clipes[g].duration, (def0.contato ?? 0) + (def0.max ?? 9));
+      const D = this.andarDoClipe(c, g)(dur);
+      const cs = Math.cos(e.ang), sn = Math.sin(e.ang);
+      const wx = D.x * cs + D.z * sn, wz = -D.x * sn + D.z * cs;
+      if (Math.hypot(j.vx * dur - wx, j.vz * dur - wz) > this.freioTeto * 0.8) { this.viradasRecusadas++; return; }
+    }
+    c.querVirar = 0;
+    // (entra em 0,2 s: com a entrada de 0,06 s dos toques, o pé saltava de lugar ao trocar a corrida pela virada)
+    this.golpe(c, g, undefined, 0.2);
+    const def = CLIPES[g];
+    const yaw = this.yawDoClipe(g);
+    const ini = c.golpe!.time;
+    const fim = Math.min(c.clipes[g].duration, (def.contato ?? 0) + (def.max ?? 9));
+    const y0 = yaw(ini);
+    // O corpo gira EXATAMENTE o que o clipe gira (os pés do clipe ficam plantados); o que faltar até o rumo querido, o ímã
+    // (virarCorpo) completa depois. Na frenagem, o corpo segue de frente.
+    const total = yaw(fim) - y0;
+    c.virada = { a0: e.ang, delta: g === 'freia' ? 0 : total, y0, total, fim, t0: c.tempo, dur: Math.max(0.2, fim - ini), x0: c.freio.x, z0: c.freio.z, ini };
+    this.viradas++;
+  }
+  /** Régua: viradas tocadas e o interruptor (SEM_VIRADAS=1 = como antes). */
+  viradas = 0;
+  /**
+   * 29/11 desligado (o corpo andava com o ponto e o clipe pisava no lugar: 35 cm de pé patinando na virada). RODADA 4
+   * (29/11) RELIGADO: o corpo desenhado anda o que o CLIPE anda (root motion do pé plantado, `andarDoClipe`), o atraso
+   * pro ponto é devolvido devagar, e a virada só sai se couber no atraso máximo. Pé na virada P95 35 → ~9 cm.
+   */
+  semViradas = false;
+  /** Régua: sem o freio de desenho da virada (o corpo anda com o ponto, como na Rodada 3). */
+  semFreio = false;
+  /**
+   * Rodada 4: o atraso máximo do corpo desenhado na virada (m) e a pressa de devolvê-lo (1/s). Varredura na régua
+   * (40 partidas): 1,6/3,5 → C5 11,8 cm; 0,6/1,5 → 12,2; 1,0/1,2 com "só vira se cabe" → 11,1 (sem viradas: 10,9).
+   */
+  freioTeto = 1.0;
+  freioVolta = 1.2;
+  /** Régua: o maior atraso de desenho visto (m) e as viradas cortadas no teto. */
+  freioMax = 0;
+  viradasCortadas = 0;
+  viradasRecusadas = 0;
+  /** Régua: o corte correndo pra direita (desligado) e a esquerda. */
+  comCorteDireita = false;
+  semCorteDireita = false;
+
+  /**
+   * RODADA 4 — quanto o clipe ANDA (m, no referencial do corpo no início, x = esquerda, z = frente), ao longo do tempo.
+   * Os clipes "no lugar" do Mixamo tiraram o deslocamento; ele volta pelo pé plantado: a cada amostra, o pé mais baixo
+   * fica parado no gramado e a raiz anda o contrário do que ele anda no corpo. O giro é o da curva do quadril (a raiz
+   * desenhada gira igual). Medido uma vez por porte e clipe.
+   */
+  private andares = new Map<string, (t: number) => { x: number; z: number }>();
+  private andarDoClipe(c: Corpo, g: Golpe): (t: number) => { x: number; z: number } {
+    const chave = `${c.tipo}|${g}`;
+    let f = this.andares.get(chave);
+    if (f) return f;
+    const clip = c.clipes[g];
+    const ossos: Record<string, THREE.Object3D> = {};
+    c.boneco.traverse((o) => { const m = /(LeftToeBase|RightToeBase)$/.exec(o.name); if (m && !ossos[m[1]!]) ossos[m[1]!] = o; });
+    if (!clip || !ossos.LeftToeBase || !ossos.RightToeBase) { f = () => ({ x: 0, z: 0 }); this.andares.set(chave, f); return f; }
+    const yaw = this.yawDoClipe(g);
+    const dur = clip.duration, n = Math.max(2, Math.round(dur * 60));
+    const m = new THREE.AnimationMixer(c.boneco);
+    const a = m.clipAction(clip);
+    a.play();
+    const rx = c.raiz.rotation.y, px = c.raiz.position.clone();
+    c.raiz.rotation.y = 0; c.raiz.position.set(0, 0, 0);
+    const v = new THREE.Vector3();
+    const pe = (t: number, nome: string) => {
+      c.raiz.updateMatrixWorld(true);
+      const l = c.raiz.worldToLocal(ossos[nome]!.getWorldPosition(v));
+      const th = yaw(t) - yaw(0), cs = Math.cos(th), sn = Math.sin(th);
+      return { x: l.x * cs + l.z * sn, z: -l.x * sn + l.z * cs, y: l.y };
+    };
+    const xs: number[] = [0], zs: number[] = [0];
+    let ant: Record<string, { x: number; z: number; y: number }> | null = null;
+    for (let i = 0; i <= n; i++) {
+      const t = (dur * i) / n;
+      m.setTime(t);
+      const agora = { LeftToeBase: pe(t, 'LeftToeBase'), RightToeBase: pe(t, 'RightToeBase') };
+      if (ant) {
+        const lado = agora.LeftToeBase.y < agora.RightToeBase.y ? 'LeftToeBase' : 'RightToeBase';
+        // só conta se o pé está mesmo no chão (ponta baixa) — no ar (salto, troca de pé), a raiz segue o passo anterior
+        const noChao = agora[lado].y < 0.08;
+        let dx = noChao ? -(agora[lado].x - ant[lado]!.x) : (xs.length > 1 ? xs[xs.length - 1]! - xs[xs.length - 2]! : 0);
+        let dz = noChao ? -(agora[lado].z - ant[lado]!.z) : (zs.length > 1 ? zs[zs.length - 1]! - zs[zs.length - 2]! : 0);
+        const lim = (9 * dur) / n, d = Math.hypot(dx, dz);
+        if (d > lim) { dx *= lim / d; dz *= lim / d; }
+        xs.push(xs[xs.length - 1]! + dx); zs.push(zs[zs.length - 1]! + dz);
+      }
+      ant = agora;
+    }
+    a.stop(); m.uncacheRoot(c.boneco);
+    c.raiz.rotation.y = rx; c.raiz.position.copy(px);
+    f = (t: number) => { const u = THREE.MathUtils.clamp(t / dur, 0, 1) * n, i = Math.floor(u), k = Math.min(n, i + 1), w = u - i; return { x: xs[i]! + (xs[k]! - xs[i]!) * w, z: zs[i]! + (zs[k]! - zs[i]!) * w }; };
+    this.andares.set(chave, f);
+    return f;
+  }
+  /** Régua: quantos gestos de comportamento entraram, por tipo. */
+  gestosVistos: Record<string, number> = {};
+  /** Rodada 4: em quantos segundos a bola chega na linha do goleiro (a do gol, se a régua pedir o jeito antigo). */
+  semChegaNoGoleiro = false;
+  private chegaNoGoleiro(xGoleiro: number, xBola: number, xGol: number, vx: number): number {
+    if (Math.abs(vx) <= 2) return 0.35;
+    const x = this.semChegaNoGoleiro ? xGol : xGoleiro;
+    return THREE.MathUtils.clamp((x - xBola) / vx, 0, 1.6);
+  }
+  /** Régua: sem o mergulho no tempo da bola (o goleiro voa na hora do chute, como antes). */
+  semMergulhoNaHora = false;
+  /** Régua: sem animation LOD (todos os corpos a cada quadro). */
+  semLod = true;   // desligado: a régua mostrou pé deslizando (correndo) ou ~1% de ganho (parado) — ver docs/MATCH-DIRECTOR-2.md
+  /** Quadros em que o esqueleto foi atualizado × pulados (o LOD). */
+  lodConta = { feitos: 0, pulados: 0 };
+
+  /** Régua: cada mergulho — o gesto e quanto a bola levou pra chegar (s). */
+  mergulhoVisto: { g: Golpe; chega: number }[] = [];
+  /** O mergulho do goleiro esperando a bola chegar (Rodada 3: o contato do clipe cai na chegada da bola, não no chute). */
+  private mergulhos = new Map<Corpo, { g: Golpe; em: number; xGol: number }>();
+  private bolaAnt: { x: number; z: number; h: number } | null = null;
+  private vBola = { x: 0, z: 0, h: 0 };
+
+  /** Rodada 3: COMPORTAMENTO — quem pede a bola, o zagueiro que organiza, quem reclama da falta. Só desenho. */
+  private comport = new Map<string, { g: Gesto; desde: number; ate: number }>();
+  private relogio = 0;
+  private marcarGesto(id: string, v: { g: Gesto; desde: number; ate: number }): void {
+    this.comport.set(id, v);
+    this.gestosVistos[v.g] = (this.gestosVistos[v.g] ?? 0) + 1;
+  }
+  private gestoAgora(id: string): Gesto | null {
+    const v = this.comport.get(id);
+    return v && v.desde <= this.relogio && v.ate > this.relogio ? v.g : null;
+  }
+  private atualizarComportamento(q: QuadroDoPalco, novos: NonNullable<QuadroDoPalco['gestos']>): void {
+    const t = this.relogio;
+    for (const [id, v] of this.comport) if (v.ate < t) this.comport.delete(id);
+    // Falta: quem fez protesta (depois do carrinho); o companheiro mais perto de quem caiu reclama da entrada.
+    for (const gs of novos) {
+      if (gs.g === 'falta') this.marcarGesto(gs.id, { g: 'reclama', desde: t + 1.3, ate: t + 3.4 });
+      if (gs.g === 'tombo') {
+        const vit = q.jogadores.find((p) => p.f.id === gs.id);
+        const perto = vit && q.jogadores.filter((p) => p.f.lado === vit.f.lado && p.f.id !== vit.f.id && p.f.slot !== 'gol')
+          .map((p) => ({ p, d: Math.hypot(p.x - vit.x, p.z - vit.z) })).filter((x) => x.d < 14).sort((a, b) => a.d - b.d)[0];
+        if (perto) this.marcarGesto(perto.p.f.id, { g: 'reclama', desde: t + 0.5, ate: t + 2.6 });
+      }
+    }
+    if (q.festa) return;
+    const ativos = [...this.comport.values()];
+    const dono = q.dono ? q.jogadores.find((p) => p.f.id === q.dono!.id) : null;
+    if (!dono) return;
+    // Pede a bola: o companheiro mais livre à frente (9–30 m de quem tem a bola, devagar), um por vez.
+    if (!ativos.some((v) => v.g === 'pedeBola')) {
+      let melhor: string | null = null, folgaMax = 5;
+      for (const p of q.jogadores) {
+        if (p.f.lado !== dono.f.lado || p.f.id === dono.f.id || p.f.slot === 'gol') continue;
+        const d = Math.hypot(p.x - dono.x, p.z - dono.z);
+        if (d < 9 || d > 30 || Math.hypot(p.vx, p.vz) > 4.5) continue;
+        if ((dono.f.lado === 'home' ? p.x - dono.x : dono.x - p.x) < -4) continue;
+        let folga = 99;
+        for (const o of q.jogadores) if (o.f.lado !== p.f.lado) folga = Math.min(folga, Math.hypot(o.x - p.x, o.z - p.z));
+        if (folga > folgaMax) { folgaMax = folga; melhor = p.f.id; }
+      }
+      // (nem todo livre pede: um em cada três janelas de 2 s, pelo sorteio dele — o mesmo a cada partida)
+      if (melhor && hash(`${melhor}|${Math.floor(t / 2)}`) % 3 === 0) this.marcarGesto(melhor, { g: 'pedeBola', desde: t, ate: t + 1.3 });
+    }
+    // O zagueiro organiza a linha quando o rival chega com a bola a 32 m do gol dele.
+    if (!ativos.some((v) => v.g === 'aponta')) {
+      const gx = dono.f.lado === 'home' ? C : 0;
+      if (Math.abs(gx - dono.x) < 32) {
+        const zag = q.jogadores.filter((p) => p.f.lado !== dono.f.lado && /^zag/i.test(p.f.slot) && Math.hypot(p.vx, p.vz) < 3)
+          .sort((a, b) => Math.hypot(a.x - dono.x, a.z - dono.z) - Math.hypot(b.x - dono.x, b.z - dono.z))[1];
+        if (zag && hash(`${zag.f.id}|${Math.floor(t / 3)}`) % 2 === 0) this.marcarGesto(zag.f.id, { g: 'aponta', desde: t, ate: t + 1.8 });
+      }
+    }
+  }
+
+  private alvoOlhar = new THREE.Vector3();
+  /** O último gesto do coreógrafo já tocado (pelo `seq`) e os jeitos já usados (um toque cada). */
+  private seqGesto = 0;
+  private toqueVisto = -1;
+  private jeitoUsado = new Set<string>();
+  private jeitoDe(q: QuadroDoPalco, id: string): 'lateral' | 'cobranca' | 'mao' | null {
+    const j = q.jeitos?.find((x) => x.id === id);
+    if (!j) return null;
+    const k = `${id}|${j.g}|${j.ate}`;
+    if (this.jeitoUsado.has(k)) return null;
+    this.jeitoUsado.add(k);
+    if (this.jeitoUsado.size > 60) this.jeitoUsado = new Set([...this.jeitoUsado].slice(-30));
+    return j.g;
   }
 
   /**
@@ -448,21 +1237,35 @@ export class Mixamo3D {
   atualizar(q: QuadroDoPalco, dt: number, foco?: { id: string | null; x: number; z: number }): void {
     if (!this.pronto) return;
     const bola = q.bola;
+    this.relogio += dt;
+    // A velocidade da bola no desenho (o mergulho do goleiro mede quando ela chega).
+    if (this.bolaAnt && dt > 0) { const r = Math.min(1, dt * 20); this.vBola.x += ((bola.x - this.bolaAnt.x) / dt - this.vBola.x) * r; this.vBola.z += ((bola.z - this.bolaAnt.z) / dt - this.vBola.z) * r; this.vBola.h += (((bola.h ?? 0) - this.bolaAnt.h) / dt - this.vBola.h) * r; }
+    this.bolaAnt = { x: bola.x, z: bola.z, h: bola.h ?? 0 };
 
     // 1) Quem recebe corpo animado: os n mais perto do que a câmera mostra (com folga pra não trocar à toa).
     // O destacado e o dono da bola vêm primeiro.
     const fx = foco ? foco.x + C / 2 : bola.x, fz = foco ? foco.z + L / 2 : bola.z;
+    // S5 — QUEM VAI TOCAR GANHA O CORPO ANTES: o próximo da agenda (1,2 s), a mira e quem recebe entram na frente,
+    // junto do destacado e do dono (25% dos toques eram de quem ganhava o corpo < 0,5 s antes — a troca aparecia e
+    // não dava tempo de preparar o gesto).
+    const vem = new Set<string>();
+    for (const ag of q.agenda ?? []) if (q.t === undefined || ag.em - q.t < 1.2) vem.add(ag.id);
+    if (q.mira) vem.add(q.mira.id);
+    if (q.recebe) vem.add(q.recebe.id);
     const dist = q.jogadores.map((j) => ({
       j,
-      d: j.f.id === foco?.id || j.f.id === q.dono?.id ? -1 : Math.min(Math.hypot(j.x - fx, j.z - fz), Math.hypot(j.x - bola.x, j.z - bola.z) + 4),
+      d: j.f.id === foco?.id || j.f.id === q.dono?.id ? -2 : vem.has(j.f.id) ? -1 : Math.min(Math.hypot(j.x - fx, j.z - fz), Math.hypot(j.x - bola.x, j.z - bola.z) + 4),
     })).sort((a, b) => a.d - b.d);
     const rank = new Map(dist.map((v, i) => [v.j.f.id, i]));
     for (const c of this.corpos) {
-      if (c.dono && (rank.get(c.dono) ?? 99) >= this.n + 3) { c.dono = null; c.raiz.visible = false; }
+      if (c.dono && (rank.get(c.dono) ?? 99) >= Math.min(this.n, this.limite) + 3) { c.dono = null; c.raiz.visible = false; }
     }
     const comCorpo = new Set(this.corpos.map((c) => c.dono).filter(Boolean) as string[]);
-    for (const { j, d } of dist.slice(0, this.n + 2)) {
+    let novosVestidos = 0;
+    for (const { j, d } of dist.slice(0, Math.min(this.n, this.limite) + (this.limite < this.n ? 0 : 2))) {
       if (comCorpo.has(j.f.id)) continue;
+      // vestir alguém pela 1ª vez sobe texturas: no máximo um por quadro (o destacado, o dono e quem vai tocar não esperam)
+      if (d >= 0 && novosVestidos > 0) break;
       const e = this.estado(j.f.id, j.f.lado, j.f.slot === 'gol');
       let livre = this.corpoLivre(j.f, e);
       if (!livre && d < 0) {
@@ -472,7 +1275,11 @@ export class Mixamo3D {
         if (vitima) { comCorpo.delete(vitima.dono!); vitima.dono = null; vitima.raiz.visible = false; livre = this.corpoLivre(j.f, e); }
       }
       if (!livre) continue;
-      livre.golpe?.stop(); livre.golpe = null;
+      livre.golpe?.stop(); livre.golpe = null; livre.golpeNome = null; livre.preparo = null; livre.warp.x = livre.warp.z = 0; livre.pes.Left.on = livre.pes.Right.on = false; livre.pes.Left.peso = livre.pes.Right.peso = 0;
+      livre.olhar.vivo = false; livre.incl = 0; livre.vAntes = 0;
+      livre.fase = this.leve?.fase(j.f.id) ?? livre.fase;   // a passada continua de onde o corpo leve estava
+      livre.virada = null; livre.freio.x = livre.freio.z = 0; livre.lodAcc = 0; this.mergulhos.delete(livre);
+      if (livre.tipo !== 'xbot' && !livre.vestidos.has(j.f.id)) novosVestidos++;
       this.vestir(livre, j.f, e, j.apagado);
       comCorpo.add(j.f.id);
     }
@@ -480,9 +1287,17 @@ export class Mixamo3D {
     // 2) A bola saiu do pé de alguém? Um quadro depois, a direção dela diz o que foi.
     const donoAgora = q.dono ? q.jogadores.find((j) => j.f.id === q.dono!.id) : null;
     if (this.donoAntes && this.donoAntes.id !== donoAgora?.f.id) this.soltura = { ...this.donoAntes, espera: 0 };
+    // O toque novo diz QUEM bateu (o chute da fila sai do pé de quem chegou na bola, que pode não ser o dono de antes).
+    // (quem tocou NESTE quadro: solta o golpe que estava preparado e segurando no contato)
+    const toqueAgora = q.toque && q.toque.seq !== this.toqueVisto ? q.toque.id : null;
+    if (q.toque && q.toque.seq !== this.toqueVisto) {
+      this.toqueVisto = q.toque.seq;
+      const quem = q.toque.id ? q.jogadores.find((j) => j.f.id === q.toque!.id) : null;
+      if (quem && Math.hypot(quem.x - q.toque.x, quem.z - q.toque.z) < 3) this.soltura = { id: quem.f.id, lado: quem.f.lado, x: q.toque.x, z: q.toque.z, h: this.soltura?.h ?? bola.h, espera: 0 };
+    }
     this.donoAntes = donoAgora ? { id: donoAgora.f.id, lado: donoAgora.f.lado, x: bola.x, z: bola.z, h: bola.h } : null;
-    let gatilho: { id: string; g: Golpe } | null = null;
-    let goleiroVoa: { lado: 'home' | 'away'; zAlvo: number; xAlvo: number } | null = null;
+    let gatilho: { id: string; g: Golpe; dir: number | null } | null = null;
+    let goleiroVoa: { lado: 'home' | 'away'; zAlvo: number; xAlvo: number; dist: number } | null = null;
     if (this.soltura) {
       const s = this.soltura;
       const dx = bola.x - s.x, dz = bola.z - s.z;
@@ -491,12 +1306,32 @@ export class Mixamo3D {
         const rumo = (gx - s.x) * dx > 0;
         const zNoGol = Math.abs(dx) > 0.01 ? s.z + (dz * (gx - s.x)) / dx : s.z;
         const chute = rumo && Math.abs(gx - s.x) < 34 && Math.abs(zNoGol - L / 2) < 6;
-        const g: Golpe = s.h > 1.1 ? 'cabeceio' : chute ? 'chute' : 'passe';
-        gatilho = { id: s.id, g };
-        if (chute) goleiroVoa = { lado: s.lado === 'home' ? 'away' : 'home', zAlvo: zNoGol, xAlvo: gx };
+        // O jeito do toque (Fase A): lateral com a mão, cobrança de pênalti/falta, goleiro com a bola na mão ou no
+        // chão, chute em velocidade. Sem jeito marcado: cabeceio (bola alta), chute (rumo ao gol) ou passe.
+        const quem = q.jogadores.find((p) => p.f.id === s.id);
+        const longe = Math.hypot(dx, dz) > 0.05 ? Math.hypot((q.recebe?.x ?? bola.x) - s.x, (q.recebe?.z ?? bola.z) - s.z) : 0;
+        const jeito = this.jeitoDe(q, s.id);
+        const corre = quem ? Math.hypot(quem.vx, quem.vz) : 0;
+        const g: Golpe = jeito === 'lateral' ? 'lateral'
+          : jeito === 'cobranca' ? 'cobranca'
+          : jeito === 'mao' ? (longe > 32 ? 'chutao' : 'maoGoleiro')
+          // Acima da cabeça (~1,75 m) só alcança saltando: o cabeceio com salto (se veio no pacote).
+          // Bola no alto, rumo ao gol, de costas pro gol: a bicicleta (Rodada 3).
+          : s.h > 1.45 && chute && Math.abs(difAng(this.estados.get(s.id)?.ang ?? 0, Math.atan2(gx - s.x, L / 2 - s.z))) > 2.0 ? 'bicicleta'
+          : s.h > 1.75 ? 'cabeceioAlto'
+          : s.h > 1.1 ? 'cabeceio'
+          : quem?.f.slot === 'gol' && !chute ? (longe < 22 ? 'rolaGoleiro' : 'chute')
+          : chute ? (corre > 4 ? 'chuteCorrendo' : 'chute') : longe > 28 && corre > 2.5 ? 'lancamento' : this.qualPasse(this.estados.get(s.id), quem);
+        gatilho = { id: s.id, g, dir: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : null };
+        if (chute) goleiroVoa = { lado: s.lado === 'home' ? 'away' : 'home', zAlvo: zNoGol, xAlvo: gx, dist: Math.abs(gx - s.x) };
         this.soltura = null;
       }
     }
+
+    // 2b) Os gestos novos do coreógrafo (desarme, falta, tombo, domínio): cada um toca uma vez, em quem tem corpo animado.
+    const novos = (q.gestos ?? []).filter((g) => g.seq > this.seqGesto);
+    if (novos.length) this.seqGesto = novos[novos.length - 1]!.seq;
+    this.atualizarComportamento(q, novos);
 
     // 3) Cada corpo: orientação, mistura de locomoção, golpes.
     for (const c of this.corpos) {
@@ -509,71 +1344,273 @@ export class Mixamo3D {
       if (c.tipo !== 'xbot') this.luzDoAtleta(c, j.apagado);
       c.tempo += dt;
       const vel = Math.hypot(j.vx, j.vz);
-      const comBola = q.dono?.id === j.f.id;
-      // Rápido ou com a bola: olha pra onde corre. Devagar: olha pra bola.
-      let alvo = e.ang;
-      if (comBola || vel > 3.4) { if (vel > 0.3) alvo = Math.atan2(j.vx, j.vz); }
-      else if (Math.hypot(bola.x - j.x, bola.z - j.z) > 0.8) alvo = Math.atan2(bola.x - j.x, bola.z - j.z);
-      let d = alvo - e.ang;
-      while (d > Math.PI) d -= Math.PI * 2;
-      while (d < -Math.PI) d += Math.PI * 2;
-      e.ang += d * Math.min(1, dt * 7);
+      // O ÍMÃ (corpo.ts): quem vai chutar vira pro alvo, o goleiro nunca dá as costas pra bola, quem recebe
+      // fica de frente pra ela, perto do lance todo mundo olha pro lance.
+      // S2: no fim do toque (0,35 s depois do contato) o corpo fica de frente pra onde a bola foi — o ímã puxava
+      // quem passa pra trás correndo de volta pra corrida em 0,1 s (o passe saía de costas).
+      const seguindoToque = c.golpe && c.golpeNome && DE_BOLA.has(c.golpeNome) && c.golpe.time >= (CLIPES[c.golpeNome].contato ?? 0) && c.golpe.time < (CLIPES[c.golpeNome].contato ?? 0) + 0.35 && !c.preparo;
+      if (!seguindoToque && !c.virada) e.ang = virarCorpo(e.ang, j, q, dt);
 
-      if (gatilho && gatilho.id === j.f.id) this.golpe(c, gatilho.g);
+      for (const gs of novos) {
+        if (gs.id !== j.f.id) continue;
+        // O domínio não atropela um golpe em curso (chute/cabeceio de primeira) nem o jogador no chão.
+        if ((gs.g === 'dominio' || gs.g === 'coxa' || gs.g === 'peito') && c.golpe) continue;
+        // NINGUÉM VAI AO CHÃO COM A BOLA (bateria 27/11, 22' e 59'): quem fica com ela (o desarme limpo) ou já vai
+        // tocá-la (a mira é dele) rouba EM PÉ — o carrinho e o tombo são de quem perde a bola.
+        const comBola = q.dono?.id === j.f.id || q.mira?.id === j.f.id;
+        if (comBola && (gs.g === 'tombo' || gs.g === 'falta')) continue;
+        this.golpe(c, comBola && gs.g === 'desarme' ? 'dominio' : CLIPE_DO_GESTO[gs.g](e.sorte));
+      }
+      // No chão: levanta quando acaba o tempo — ou já, se o jogo o chamou (correndo pra algum lugar).
+      // Com pressa (o jogo o chamou), o levantar rápido; no tempo dele, metade do elenco levanta devagar (levanta2).
+      if (c.golpeNome === 'tombo' && c.golpe) {
+        if (vel > 2.5 && c.tempo > c.golpeAte - NO_CHAO_S + 0.2) this.golpe(c, 'levanta');
+        else if (c.tempo > c.golpeAte - 0.15) this.golpe(c, e.sorte % 2 ? 'levanta2' : 'levanta');
+      }
+      // Quem levanta devagar e é chamado pelo jogo corta pro fim do levantar (não fica 2 s sentado com o lance andando).
+      if (c.golpeNome === 'levanta2' && c.golpe && vel > 2.5 && c.tempo - c.golpeDesde < 1.2) this.golpe(c, 'levanta');
+
+      // MATCH DIRECTOR 2.0 (E1): o gesto começa ANTES da bola sair. A agenda do coreógrafo diz quem toca, quando e
+      // pra onde; o clipe entra no ponto que faz o contato cair na hora do toque e, se a bola ainda não saiu (o pé
+      // chegando, a fila do chute), SEGURA no contato até o `toque` — nunca adianta a bola. Desiste após SEGURA_MAX.
+      // S2: a bola saiu do pé dele NESTE quadro — o corpo vira com ela já (antes esperava o 3D ver a bola andar).
+      if (toqueAgora === j.f.id && q.toque?.x1 !== undefined && q.toque.z1 !== undefined && Math.hypot(q.toque.x1 - j.x, q.toque.z1 - j.z) > 1) {
+        e.ang = corpoNoChute(e.ang, Math.atan2(q.toque.x1 - j.x, q.toque.z1 - j.z));
+      }
+      this.prepararOuSegurar(c, j, e, q, dt, toqueAgora);
+
+      if (gatilho && gatilho.id === j.f.id) {
+        // A bola saiu do pé: o golpe sai de frente pra onde ela foi (ninguém chuta pra trás).
+        if (gatilho.dir !== null) e.ang = corpoNoChute(e.ang, gatilho.dir);
+        // Já preparado e solto no toque: o clipe segue do contato (recomeçar jogaria fora a preparação). Outro gesto
+        // (o cabeceio que virou cabeceio com salto, o passe que virou lateral): troca.
+        const p = c.preparo;
+        // (o lateral, a cobrança e a bola na mão do goleiro preparados SEGUEM: a marca do jeito pode ter vencido na saída)
+        const segue = p?.solto && c.golpe && c.golpeNome === p.g && (mesmoGesto(p.g, gatilho.g) || DE_JEITO.has(p.g));
+        if (!segue) this.golpe(c, gatilho.g);
+        c.preparo = null;
+      }
       if (goleiroVoa && e.goleiro && e.lado === goleiroVoa.lado) {
         // Voo pro lado da bola, no referencial do goleiro (+X do corpo = esquerda dele).
         const lx = (goleiroVoa.xAlvo - j.x) * Math.cos(e.ang) - (goleiroVoa.zAlvo - j.z) * Math.sin(e.ang);
-        this.golpe(c, Math.abs(goleiroVoa.zAlvo - j.z) < 1.2 ? 'pega' : lx > 0 ? 'defesaEsq' : 'defesaDir');
+        const lateral = Math.abs(goleiroVoa.zAlvo - j.z);
+        // RODADA 3 — O MERGULHO NA HORA DA BOLA: o contato do clipe (mão na bola) cai quando a bola CHEGA ao gol, não no
+        // chute. Antes o goleiro saía voando no quadro do chute e já estava no meio do voo — parecia adivinhar.
+        // RODADA 4: a bola chega no GOLEIRO (na linha dele, não na do gol — ele está 2–6 m à frente) e a conta se refaz a
+        // cada quadro enquanto o mergulho espera (no quadro do chute a velocidade da bola ainda vem subindo do zero: o
+        // contato caía com a bola já na rede).
+        const vx = this.vBola.x;
+        const chega = this.chegaNoGoleiro(j.x, bola.x, goleiroVoa.xAlvo, vx);
+        const zChega = Math.abs(vx) > 2 ? bola.z + this.vBola.z * chega : goleiroVoa.zAlvo;
+        const lateralAgora = this.semChegaNoGoleiro ? lateral : Math.abs(zChega - j.z);
+        const hChega = Math.max(0, (bola.h ?? 0) + this.vBola.h * chega - 4.9 * chega * chega);
+        const g0: Golpe = lateralAgora < 1.2 ? (hChega > 1.9 ? 'gkPegaAlto' : goleiroVoa.dist < 9 ? 'gkBloqueio' : 'pega')
+          : hChega > 2.3 && lateralAgora > 2 ? 'gkErra' : lx > 0 ? 'defesaEsq' : 'defesaDir';
+        const g: Golpe = c.clipes[g0] ? g0 : SUBSTITUTO[g0] ?? g0;
+        const contato = CLIPES[g].contato ?? 0;
+        this.mergulhoVisto.push({ g, chega });
+        if (this.semMergulhoNaHora || chega <= 0) this.golpe(c, g);
+        else if (chega >= contato) { this.mergulhos.set(c, { g, em: c.tempo + chega - contato, xGol: goleiroVoa.xAlvo }); }
+        else this.golpe(c, g, contato - chega);
       }
-      if (c.golpe && c.tempo > c.golpeAte - 0.15) { c.golpe.fadeOut(0.15); c.golpe = null; }
+      const mg = this.mergulhos.get(c);
+      // (refaz a conta com a velocidade de agora da bola)
+      if (mg && !this.semChegaNoGoleiro && Math.abs(this.vBola.x) > 2) mg.em = c.tempo + this.chegaNoGoleiro(j.x, bola.x, mg.xGol, this.vBola.x) - (CLIPES[mg.g].contato ?? 0);
+      if (mg && c.tempo >= mg.em) {
+        this.mergulhos.delete(c);
+        // (atrasado: entra já no ponto que põe o contato na chegada da bola)
+        if (e.goleiro) this.golpe(c, mg.g, Math.max(0, Math.min(CLIPES[mg.g].contato ?? 0, c.tempo - mg.em)));
+      }
+      if (c.golpe && c.tempo > c.golpeAte - 0.15) {
+        if (c.virada) { c.viradaAte = c.tempo + VIRADA_PAUSA; c.virada = null; }
+        c.golpe.fadeOut(0.15); c.golpe = null; c.golpeNome = null;
+      }
+      // §8: a virada (quem não está com a bola nem com gesto em curso; o goleiro tem o passo lateral dele).
+      if (!c.golpe && !e.goleiro && q.dono?.id !== j.f.id && !q.festa && (c.viradaAte ?? 0) <= c.tempo && !this.mergulhos.has(c) && !vem.has(j.f.id) && Math.hypot(bola.x - j.x, bola.z - j.z) > 5) this.talvezVirar(c, j, e, q, vel, dt);
+
+      // RODADA 4 — O FREIO: durante a virada o corpo desenhado anda o que o clipe anda (não o ponto); fora dela, devolve
+      // o atraso devagar. A velocidade de desenho (vxD, vzD) é a que a passada usa.
+      let vxD = j.vx, vzD = j.vz;
+      if (!this.semFreio && c.virada && c.golpe && c.golpeNome && VIRADAS.has(c.golpeNome)) {
+        const v = c.virada;
+        // O ponto arrancou no meio do giro no lugar (o jogo o chamou): a virada sai antes de o atraso crescer.
+        if (c.golpeNome.startsWith('giro') && vel > 2.2 && c.tempo - v.t0 > 0.1) {
+          c.golpe.fadeOut(0.25); c.golpe = null; c.golpeNome = null; c.viradaAte = c.tempo + VIRADA_PAUSA; c.virada = null;
+          this.viradasCortadas++;
+        }
+      }
+      if (!this.semFreio && c.virada && c.golpe && c.golpeNome && VIRADAS.has(c.golpeNome)) {
+        // ROOT MOTION DO PÉ PLANTADO: o corpo desenhado anda o que o clipe anda (medido no pé que está no chão), não o
+        // que o ponto anda. O freio é a diferença entre os dois — começa no atraso que já havia.
+        const v = c.virada;
+        const anda = this.andarDoClipe(c, c.golpeNome);
+        const d = anda(c.golpe.time), d0 = anda(v.ini);
+        const lx = d.x - d0.x, lz = d.z - d0.z, cs = Math.cos(v.a0), sn = Math.sin(v.a0);
+        const wx = lx * cs + lz * sn, wz = -lx * sn + lz * cs;
+        // posição desenhada = (ponto no início + atraso no início) + o que o clipe andou; o ponto agora = j
+        const fxAnt = c.freio.x, fzAnt = c.freio.z;
+        v.px ??= j.x; v.pz ??= j.z;
+        c.freio.x = v.px + v.x0 + wx - j.x; c.freio.z = v.pz + v.z0 + wz - j.z;
+        if (dt > 0) { vxD = j.vx + (c.freio.x - fxAnt) / dt; vzD = j.vz + (c.freio.z - fzAnt) / dt; }
+        const f = Math.hypot(c.freio.x, c.freio.z);
+        if (f > this.freioTeto) {
+          c.freio.x *= this.freioTeto / f; c.freio.z *= this.freioTeto / f;
+          // passou do teto: a virada acaba aqui (o corpo precisa ir atrás do ponto)
+          c.golpe?.fadeOut(0.2); c.golpe = null; c.golpeNome = null; c.viradaAte = c.tempo + VIRADA_PAUSA; c.virada = null;
+          this.viradasCortadas++;
+        }
+        this.freioMax = Math.max(this.freioMax, Math.min(f, this.freioTeto));
+      } else if (c.freio.x || c.freio.z) {
+        const r = Math.exp(-dt * this.freioVolta);
+        const nx = c.freio.x * r, nz = c.freio.z * r;
+        if (dt > 0) { vxD = j.vx + (nx - c.freio.x) / dt; vzD = j.vz + (nz - c.freio.z) / dt; }
+        c.freio.x = Math.abs(nx) < 1e-3 ? 0 : nx; c.freio.z = Math.abs(nz) < 1e-3 ? 0 : nz;
+      }
+      const velD = Math.hypot(vxD, vzD);
+
+      // §12 ANIMATION LOD: longe do lance (fora dos 5 primeiros do foco, sem gesto, sem toque à vista) e QUASE PARADO
+      // (≤ 1,2 m/s), o esqueleto anda a 30 Hz (15 Hz parado de vez); a raiz anda todo quadro. A régua mostrou que
+      // congelar o esqueleto de quem corre faz o pé deslizar (P95 47 cm a 15 Hz): quem corre anima sempre.
+      const ordem = rank.get(j.f.id) ?? 99;
+      // (nem logo depois de um gesto: a saída dele ainda está misturando com a corrida)
+      const lodHz = this.semLod || c.golpe || c.tempo < c.golpeAte + 0.25 || vem.has(j.f.id) || ordem < 5 || q.festa || vel > 1.2 ? 0 : vel > 0.5 || ordem < 8 ? 30 : 15;
+      c.lodAcc = (c.lodAcc ?? 0) + dt;
+      if (lodHz && c.lodAcc < 1 / lodHz) {
+        c.raiz.position.set(j.x - C / 2 + c.warp.x + c.freio.x, 0, j.z - L / 2 + c.warp.z + c.freio.z);
+        c.raiz.rotation.y = e.ang;
+        c.raiz.visible = true;
+        this.lodConta.pulados++;
+        continue;
+      }
+      const dtA = c.lodAcc;
+      c.lodAcc = 0;
+      this.lodConta.feitos++;
 
       // Mistura de locomoção no referencial do corpo.
       const fx = Math.sin(e.ang), fz = Math.cos(e.ang);
-      const frente = j.vx * fx + j.vz * fz;
-      const esquerda = j.vx * fz - j.vz * fx;
-      const mov = Math.min(1, vel / 0.9);
+      const frente = vxD * fx + vzD * fz;
+      const esquerda = vxD * fz - vzD * fx;
+      const mov = Math.min(1, velD / 0.9);
       const soma = Math.abs(frente) + Math.abs(esquerda) || 1;
       // Parado: postura normal, de goleiro, ou — com gol em festa — comemora (time do autor) / lamenta (o outro).
       const quieto = 1 - mov;
       const festa = q.festa ?? null;
-      const humor: Loco = festa ? (festa.lado === e.lado ? 'comemora' : 'lamenta') : e.goleiro ? 'goleiroParado' : 'parado';
-      // Para a frente: trote até ~3,6 m/s, arrancada a partir de ~5,4 m/s.
-      const sprint = THREE.MathUtils.smoothstep(vel, 3.6, 5.4);
+      // Goleiro com falta armada contra o gol dele: organiza a barreira (gesticula) em vez de ficar parado.
+      const organiza = e.goleiro && q.cobranca?.tipo === 'falta' && q.cobranca.lado !== e.lado;
+      // Comemoração: uma por jogador (pelo sorteio dele), entre as que vieram no pacote — varia sem sortear na hora.
+      const comemoracoes = COMEMORACOES.filter((k) => c.loco[k]);
+      const minhaFesta: Loco = comemoracoes[e.sorte % comemoracoes.length] ?? 'comemora';
+      // Rodada 3: no gol, quem marcou comemora; um em três dos companheiros aplaude; do outro lado, metade lamenta e metade
+      // mostra a frustração. Fora do gol, o comportamento (pedir bola, apontar, reclamar) quando parado.
+      const gesto = this.gestoAgora(j.f.id);
+      const humor: Loco = festa
+        ? (festa.lado === e.lado ? (j.f.id !== festa.id && e.sorte % 3 === 0 && c.loco.aplaude ? 'aplaude' : minhaFesta) : (e.sorte % 2 && c.loco.frustra ? 'frustra' : 'lamenta'))
+        : gesto && c.loco[gesto] ? gesto : organiza ? 'goleiroOrganiza' : e.goleiro ? 'goleiroParado' : 'parado';
+      // Para a frente: trote até ~3,6 m/s, corrida a partir de ~5,4 m/s, sprint (se o clipe existir) de ~6,6 m/s.
+      const sprint = THREE.MathUtils.smoothstep(velD, 3.6, 5.4);
       const praFrente = (mov * Math.max(0, frente)) / soma;
-      const w: Record<Loco, number> = {
-        parado: humor === 'parado' ? quieto : 0,
-        goleiroParado: humor === 'goleiroParado' ? quieto : 0,
-        comemora: humor === 'comemora' ? quieto : 0,
-        lamenta: humor === 'lamenta' ? quieto : 0,
-        corrida: praFrente * sprint,
-        frente: praFrente * (1 - sprint),
-        costas: (mov * Math.max(0, -frente)) / soma,
-        esquerda: (mov * Math.max(0, esquerda)) / soma,
-        direita: (mov * Math.max(0, -esquerda)) / soma,
-      };
-      const emGolpe = c.golpe ? 1 - Math.min(1, Math.max(0, (c.tempo - (c.golpeAte - 0.15)) / 0.15)) : 0;
+      const w = Object.fromEntries(LOCOS.map((k) => [k, 0])) as Record<Loco, number>;
+      w[humor] = quieto;
+      w.corrida = praFrente * sprint;
+      w.frente = praFrente * (1 - sprint);
+      // Devagar (até ~2,4 m/s): o trote de passada curta, em vez do jog forward em câmera lenta (ele só cai
+      // até 0,55× = 1,4 m/s; abaixo disso o pé patinava).
+      if (c.loco.trote) { const t2 = 1 - THREE.MathUtils.smoothstep(velD, 1.6, 2.5); w.trote = w.frente * t2; w.frente *= 1 - t2; }
+      w.costas = (mov * Math.max(0, -frente)) / soma;
+      w.esquerda = (mov * Math.max(0, esquerda)) / soma;
+      w.direita = (mov * Math.max(0, -esquerda)) / soma;
+      // Goleiro de lado: o passo lateral de goleiro (base baixa, braços prontos) no lugar do trote de lado.
+      if (e.goleiro && c.loco.gkLadoE && c.loco.gkLadoD) { w.gkLadoE = w.esquerda; w.gkLadoD = w.direita; w.esquerda = w.direita = 0; }
+      if (c.loco.sprint) { const s2 = THREE.MathUtils.smoothstep(velD, 6.6, 8.2); w.sprint = w.corrida * s2; w.corrida *= 1 - s2; }
+      // Quem conduz a bola corre com o clipe de condução (se existir): passada curta, bola no pé.
+      if (c.loco.conduz && q.dono?.id === j.f.id && !e.goleiro) { w.conduz = w.trote + w.frente + w.corrida + w.sprint; w.trote = w.frente = w.corrida = w.sprint = 0; }
+      // A locomoção sai no ritmo em que o golpe ENTRA (fade-in) e volta quando ele sai. Antes ela sumia no
+      // 1º quadro, com o golpe ainda de peso ~0: o resto da mistura era a pose de repouso — o corpo abria os
+      // braços em T por ~60 ms no começo de todo gesto (achado na Fase D, 28/11).
+      const entrou = c.golpe ? Math.min(1, (c.tempo - c.golpeDesde) / Math.max(1e-3, c.golpeFade)) : 0;
+      const emGolpe = c.golpe ? entrou * (1 - Math.min(1, Math.max(0, (c.tempo - (c.golpeAte - 0.15)) / 0.15))) : 0;
+      // S3 — UMA PASSADA SÓ: os clipes de corrida (trote, jog, corrida, sprint, de lado, de costas, condução) andam
+      // numa fase comum, alinhados pela pisada do pé esquerdo de cada um. Antes cada um corria no seu ritmo e a
+      // mistura somava pés em lugares diferentes — o pé deslizava no gramado.
+      let somaW = 0, somaF = 0;
       for (const k of LOCOS) {
         const a = c.loco[k];
+        const v = CLIPES[k].v;
+        if (!a || !v) continue;
+        const m = this.marcha(c, k);
+        if (w[k] > 1e-3 && m) { somaW += w[k]; somaF += w[k] * (THREE.MathUtils.clamp(velD / v, 0.55, 2.6) / m.ciclo); }
+      }
+      if (somaW > 1e-3) c.fase = (c.fase + (dtA * somaF) / somaW) % 1;
+      for (const k of LOCOS) {
+        const a = c.loco[k];
+        if (!a) continue;
         a.setEffectiveWeight(w[k] * (1 - emGolpe));
         const v = CLIPES[k].v;
-        if (v) a.setEffectiveTimeScale(THREE.MathUtils.clamp(vel / v, 0.55, 2.6));
+        const m = v ? this.marcha(c, k) : null;
+        if (m) { a.paused = true; a.time = (m.inicio + c.fase * m.ciclo) % a.getClip().duration; }
+        else if (v) a.setEffectiveTimeScale(THREE.MathUtils.clamp(velD / v, 0.55, 2.6));
       }
-      animarSemAcumular(c.boneco, c.mixer, dt);   // (nunca mixer.update direto: ver postura.ts)
-      c.raiz.position.set(j.x - C / 2, 0, j.z - L / 2);
-      c.raiz.rotation.y = e.ang;
+      // MEIO CORPO: em movimento, o humor (festa, lamento, goleiro organizando) vai só pro tronco, por cima da corrida.
+      const troncoDe: Tronco | null = festa ? (festa.lado === e.lado ? 'comemora' : 'lamenta') : gesto && c.tronco[gesto] ? gesto : organiza ? 'goleiroOrganiza' : null;
+      for (const k of TRONCOS) {
+        const a = c.tronco[k];
+        if (!a) continue;
+        const f = k === troncoDe ? mov * (k === 'lamenta' ? 0.6 : 0.85) * (1 - emGolpe) : 0;   // (gestos também: braço pedindo a bola correndo)
+        a.setEffectiveWeight(pesoDaFracao(f) * (f > 0 ? 1 : 0));
+      }
+      animarSemAcumular(c.boneco, c.mixer, dtA);   // (nunca mixer.update direto: ver postura.ts)
+      this.warpDoContato(c, j, q, e.ang, dt);
+      c.raiz.position.set(j.x - C / 2 + c.warp.x + c.freio.x, 0, j.z - L / 2 + c.warp.z + c.freio.z);
+      // §8: na virada, o corpo vai do rumo antigo ao novo no ritmo do giro do quadril do clipe, e a raiz desconta esse giro.
+      let yawDesenho = e.ang;
+      if (c.virada && c.golpe && c.golpeNome && VIRADAS.has(c.golpeNome)) {
+        const v = c.virada;
+        const y = this.yawDoClipe(c.golpeNome)(c.golpe.time) - v.y0;
+        const p = Math.abs(v.total) > 0.2 ? THREE.MathUtils.clamp(y / v.total, 0, 1) : 1;
+        // (o clipe já não gira o quadril — tirarGiro —: o corpo é a raiz, no ritmo do giro medido)
+        e.ang = v.a0 + v.delta * p;
+        yawDesenho = e.ang;
+      }
+      c.raiz.rotation.y = yawDesenho;
       c.raiz.visible = true;
       relaxarMaos(c.boneco);
+      // ARRANCADA: o tronco vai pra frente na aceleração e no sprint (o clipe de corrida é um só).
+      if (dtA > 0) {
+        const acel = (vel - c.vAntes) / dtA;
+        c.vAntes = vel;
+        // Com o clipe de sprint, a inclinação de velocidade sai na medida em que ele entra (ele já vem inclinado);
+        // a da aceleração fica (arrancar e frear).
+        const semSprint = c.loco.sprint ? 1 - THREE.MathUtils.smoothstep(vel, 6.6, 8.2) : 1;
+        const alvoIncl = 0.13 * THREE.MathUtils.smoothstep(vel, 5.2, 9) * semSprint + THREE.MathUtils.clamp(acel * 0.018, -0.06, 0.1) * mov;
+        c.incl += (alvoIncl * (1 - emGolpe) - c.incl) * Math.min(1, dtA * 5);
+      }
+      inclinarTronco(c.boneco, c.incl);
       if (c.rosto) {
         // Rosto: grita no gol do time, abaixa a cabeça no do rival, força na arrancada, foco no resto.
-        const em: Emocao = humor === 'comemora' ? 'grito' : humor === 'lamenta' ? 'triste' : vel > 3.6 || c.golpe ? 'esforco' : 'foco';
+        const em: Emocao = COMEMORACOES.includes(humor) ? 'grito' : humor === 'lamenta' ? 'triste' : vel > 3.6 || c.golpe ? 'esforco' : 'foco';
         c.rosto.emocao = em;
-        c.rosto.atualizar(dt);
+        c.rosto.atualizar(dtA);
         // O "offensive idle" olha pro chão: parado, a cabeça sobe pro lance.
-        if (w.parado > 0.5 && !c.golpe) { posturaDeAtleta(c.boneco, w.parado); bracosDeAtleta(c.boneco, 0.9 * w.parado); nivelarCabeca(c.boneco, 0.06, w.parado); }
+        if (w.parado > 0.5 && !c.golpe) { posturaDeAtleta(c.boneco, w.parado); bracosDeAtleta(c.boneco, 0.9 * w.parado); }
       }
+      if (c.tipo !== 'xbot') provedorDigital()?.quadro(c.boneco, j.f.id, c.tempo);
+      // CABEÇA OLHA A BOLA (fecha o ímã do corpo.ts). Não na festa/lamento (a cabeça é do clipe), nem no chão,
+      // no voo do goleiro ou no levantar; no meio de um chute/passe, só metade (o clipe já olha pra bola).
+      const noChao = c.golpeNome === 'tombo' || c.golpeNome === 'levanta' || c.golpeNome === 'levanta2' || c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir' || c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2';
+      const forcaOlhar = festa || noChao ? 0 : c.golpe ? 0.5 : 1;
+      this.alvoOlhar.set(bola.x - C / 2, (bola.h ?? 0) + 0.11, bola.z - L / 2);
+      olharPara(c.boneco, this.alvoOlhar, c.olhar, dtA, forcaOlhar);
+      if (forcaOlhar === 0 && c.rosto && w.parado > 0.5 && !c.golpe) nivelarCabeca(c.boneco, 0.06, w.parado);
+      // S3: por último, os pés no chão (o golpe solta: chute, carrinho, queda têm o pé no ar de propósito)
+      this.travarPes(c, dtA, (!c.golpe || VIRADAS.has(c.golpeNome!)) && !this.semPes, velD);
+      if (e.goleiro) this.maoNaBolaDoGoleiro(c, bola, dtA);
     }
 
     this.animados.clear();
     for (const c of this.corpos) if (c.dono) this.animados.add(c.dono);
+    if (!this.leve) return;
+    for (const c of this.corpos) if (c.dono) this.leve.guardarFase(c.dono, c.fase);
+    for (const j of q.jogadores) if (!this.animados.has(j.f.id)) { const e = this.estado(j.f.id, j.f.lado, j.f.slot === 'gol'); e.ang = virarCorpo(e.ang, j, q, dt); }
+    this.leve.atualizar(q, dt, this.animados, (j) => this.estado(j.f.id, j.f.lado, j.f.slot === 'gol').ang, foco);
   }
 }

@@ -51,6 +51,7 @@ for (const [n, e] of partidas.entries()) {
   const sumidos = new Map<unknown, { k: string; desde: number; avisado?: boolean }>();
   let posicionadosDesde = -1, filaDesde = -1, paradaDesde = -1, ultimaBola = { x: 0, z: 0 };
   let seqDaFila = -1;
+  let vooVisto: unknown = null, vooDoDetector: unknown = null;
   const passo = () => {
     const antes = co.dono?.f.id ?? null;
     co.passo();
@@ -74,15 +75,27 @@ for (const [n, e] of partidas.entries()) {
       if (paradaDesde < 0) paradaDesde = co.t; else if (co.t - paradaDesde > 10) { achados.push(`${minuto}': bola parada no lugar há 10 s (dono=${co.dono?.f.nome ?? '-'}, voo=${!!co.voo}, fila=${co.fila.length}, prox=${(co.proxToque - co.t).toFixed(1)}, reinício=${(co.reinicioAte - co.t).toFixed(1)}, posse=${co.posse})`); paradaDesde = co.t + 1e9; }
     } else paradaDesde = -1;
     ultimaBola = { x: b.x, z: b.z };
-    // Escanteio: na hora da cobrança (no tempo do CAMPO) o cobrador tem que estar na bola.
-    while (cobrancas.length && co.t >= cobrancas[0]!.em) {
+    // Escanteio: na hora da cobrança — quando a bola SAI da bandeirinha (26/11: o lance pode esperar a bola
+    // chegar no começo, então a hora certa é a do campo, não a do cronograma) — o cobrador tem que estar nela.
+    const v = co.voo;
+    if (v && v !== vooVisto) {
+      vooVisto = v;
+      if (process.env.DEBUG_VOO && co.t > Number(process.env.DEBUG_VOO) && co.t < Number(process.env.DEBUG_VOO) + 6) console.log(`  [voo t=${co.t.toFixed(1)}] ${v.x0.toFixed(1)},${v.z0.toFixed(1)} → ${v.x1.toFixed(1)},${v.z1.toFixed(1)} alt=${v.altura} dur=${v.dur.toFixed(2)} para=${v.para?.f.id ?? '-'}`);
+      // A cobrança é a bola ALTA saindo da bandeirinha (a ponte de um lance novo também pode sair dali, rasteira).
+      const daBandeirinha = Math.abs(v.z0 - 34) > 30 && (v.x0 < 3 || v.x0 > 102) && v.altura >= 2.5;
+      if (daBandeirinha && cobrancas.length) {
+        const k = cobrancas.shift()!;
+        // O cobrador pode ter sido o titular trocado no 12' (o corpo continua; a ficha é a do reserva).
+        const c = co.corpos.find((x) => x.f.id === (emCampo && k.de === sai ? entra : k.de));
+        const d = c ? Math.hypot(c.x - v.x0, c.z - v.z0) : Infinity;
+        if (process.env.DEBUG_ESC && c) console.log(`[esc ${k.minuto}'] cobrador ${k.de} em (${c.x.toFixed(1)},${c.z.toFixed(1)}) bola=(${v.x0.toFixed(1)},${v.z0.toFixed(1)}) d=${d.toFixed(1)} t=${co.t.toFixed(1)} em=${k.em.toFixed(1)}`);
+        if (d > 2.5) achados.push(`${k.minuto}': escanteio SEM cobrador (cobrador a ${d.toFixed(1)} m; bola em ${v.x0.toFixed(0)},${v.z0.toFixed(0)})`);
+      }
+    }
+    // A cobrança que nunca saiu da bandeirinha (5 s depois da hora do cronograma).
+    while (cobrancas.length && co.t > cobrancas[0]!.em + 5) {
       const k = cobrancas.shift()!;
-      // O cobrador pode ter sido o titular trocado no 12' (o corpo continua; a ficha é a do reserva).
-      const c = co.corpos.find((x) => x.f.id === (emCampo && k.de === sai ? entra : k.de));
-      const d = c ? Math.hypot(c.x - co.bola.x, c.z - co.bola.z) : Infinity;
-      const cantoOk = Math.abs(co.bola.z - 34) > 30 && (co.bola.x < 3 || co.bola.x > 102);
-      if (process.env.DEBUG_ESC && c) console.log(`[esc ${k.minuto}'] cobrador ${k.de} em (${c.x.toFixed(1)},${c.z.toFixed(1)}) alvo=${c.alvo ? `(${c.alvo.x.toFixed(1)},${c.alvo.z.toFixed(1)})` : '-'} vmax=${c.vmax.toFixed(1)} bola=(${co.bola.x.toFixed(1)},${co.bola.z.toFixed(1)}) d=${d.toFixed(1)} posicionado=${co.posicionados.has(c)} fila=${co.fila.length} festa=${!!co.festa} escala=${co.escalaDoTempo().toFixed(2)} t=${co.t.toFixed(1)} em=${k.em.toFixed(1)}`);
-      if (d > 2.5 || !cantoOk) achados.push(`${k.minuto}': escanteio SEM cobrador (cobrador a ${d.toFixed(1)} m; bola em ${co.bola.x.toFixed(0)},${co.bola.z.toFixed(0)})`);
+      achados.push(`${k.minuto}': escanteio que nunca foi cobrado`);
     }
     // NaN congela o campo pra sempre (a bola some, o passe nunca chega).
     if (!naoNumero && (!Number.isFinite(co.bola.x + co.bola.z) || co.corpos.some((c) => !Number.isFinite(c.x + c.z)) || !Number.isFinite(co.escalaDoTempo()))) { naoNumero = true; achados.push(`${minuto}': NaN no campo (bola ${co.bola.x}, ${co.bola.z}; escala ${co.escalaDoTempo()})`); }
@@ -106,7 +119,9 @@ for (const [n, e] of partidas.entries()) {
       else if (co.t - a.desde > (foraDoCampo ? 3 : 5) && !a.avisado) { a.avisado = true; achados.push(`${minuto}': ${c.f.nome} (${c.f.slot}) SUMIDO — ${foraDoCampo ? `fora do campo em ${c.x.toFixed(1)},${c.z.toFixed(1)}` : `empilhado com ${colado!.f.nome} (${colado!.f.slot}) em ${c.x.toFixed(1)},${c.z.toFixed(1)}`}; alvo=${c.alvo ? `${c.alvo.x.toFixed(1)},${c.alvo.z.toFixed(1)}` : '-'} posicionado=${co.posicionados.has(c)}`); }
     }
     // Passe que nunca chega.
-    if (co.voo) { if (vooDesde < 0) vooDesde = co.t; else if (co.t - vooDesde > 6) { achados.push(`${minuto}': bola no ar há 6 s`); vooDesde = co.t + 1e9; } } else vooDesde = -1;
+    // (o MESMO voo — uma sequência de toques de primeira, um atrás do outro, não é passe preso)
+    if (co.voo && co.voo !== vooDoDetector) { vooDoDetector = co.voo; vooDesde = -1; }
+    if (co.voo) { if (vooDesde < 0) vooDesde = co.t; else if (co.t - vooDesde > 6) { const v = co.voo; achados.push(`${minuto}': bola no ar há 6 s (voo ${v.x0.toFixed(0)},${v.z0.toFixed(0)}→${v.x1.toFixed(0)},${v.z1.toFixed(0)} t=${v.t.toFixed(1)}/${v.dur.toFixed(1)} alt=${v.altura} para=${v.para?.f.id ?? '-'} fixo=${!!v.fixo} lento=${co.escalaDoTempo()})`); vooDesde = co.t + 1e9; } } else vooDesde = -1;
   };
   // Tempo de RELÓGIO (como o palco): a câmera lenta do chute faz o campo andar menos
   // que o relógio da Rápida — o próximo minuto chega com a jogada ainda em campo.

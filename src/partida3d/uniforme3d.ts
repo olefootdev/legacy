@@ -9,6 +9,7 @@
  * número, meião com listras, chuteira com detalhe, luvas do goleiro, trama do tecido.
  * Só dois canvases pequenos por jogador (frente e costas).
  */
+import { CORPO_COMPRADO, IRIS_NA_TEXTURA, PASTA_CORPO, ehPeca } from '@/player-lab/character/corpoBase';
 import * as THREE from 'three';
 
 export interface Uniforme {
@@ -64,12 +65,12 @@ export interface Uniforme {
 export const CORES_OLHOS = ['castanho', 'castanho_claro', 'mel', 'verde', 'azul', 'cinza'] as const;
 export type CorOlhos = (typeof CORES_OLHOS)[number];
 
-interface Marcos {
+export interface Marcos {
   pescocoY: number; ombroX: number; ombroY: number; axilaY: number; narizY: number; narizZ: number; barraY: number; punhoX: number;
   cosY: number; ganchoY: number; barraCalcaoY: number; meiaoTopoY: number; vFundo: number; vIncl: number; frentePescocoZ: number; luvaX: number;
 }
 
-function marcosDe(cena: THREE.Object3D): Marcos {
+export function marcosDe(cena: THREE.Object3D): Marcos {
   const m: Marcos = { pescocoY: 1.54, ombroX: 0.2, ombroY: 1.43, axilaY: 1.33, narizY: 0, narizZ: 0, barraY: 0.91, punhoX: 0.37, cosY: 1.06, ganchoY: 0.88,
     barraCalcaoY: 0.71, meiaoTopoY: 0.45, vFundo: 1.44, vIncl: 1.25, frentePescocoZ: 0.0, luvaX: 0 };
   cena.traverse((o) => {
@@ -97,7 +98,7 @@ function canvas(w: number, h: number, pinta: (g: CanvasRenderingContext2D) => vo
 }
 
 /** Número esportivo: preenchido na cor do detalhe, com contorno fino escuro. */
-function numeroCom(g: CanvasRenderingContext2D, txt: string, x: number, y: number, px: number, cor: string, contorno: string) {
+export function numeroCom(g: CanvasRenderingContext2D, txt: string, x: number, y: number, px: number, cor: string, contorno: string) {
   g.font = `900 ${px}px "Oswald", "Archivo Narrow", "Arial Narrow", Inter, system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineJoin = 'round';
@@ -195,7 +196,7 @@ float distSeg(vec2 p, vec2 a, vec2 b) {
 }`;
 
 /** Só no dev: `?semtecido=1` desliga relevo e brilho do tecido (pra comparar custo e visual). */
-const COM_TECIDO = !(import.meta.env.DEV && typeof location !== 'undefined' && location.search.includes('semtecido=1'));
+const COM_TECIDO = !(import.meta.env?.DEV && typeof location !== 'undefined' && location.search.includes('semtecido=1'));
 
 /** `tinge`: depois do corpo, multiplica pela cor do material (o palco escurece quem está fora do lance). */
 function prepara(m: THREE.MeshStandardMaterial, uniforms: Record<string, THREE.IUniform>, decl: string, corpo: string, tinge = true, sombra = true, contorno = '') {
@@ -599,8 +600,8 @@ function texturaDeCabelo(pasta: string, corte: string, base: THREE.Texture | nul
 const IRIS_JOHN: Record<CorOlhos, string> = { castanho: '#4a2c16', castanho_claro: '#75491f', mel: '#8a6426', verde: '#5a6b45', azul: '#56728c', cinza: '#6c767c' };
 
 /** Rosto do JOHN sem barba (uma textura só, 106 KB): a outra ponta da mistura dos níveis de barba. */
-function texturaLisaDoJohn(): THREE.Texture {
-  const url = '/partida3d/comprado/cabeca_lisa.jpg';
+export function texturaLisaDoJohn(): THREE.Texture {
+  const url = `${PASTA_CORPO}cabeca_lisa.jpg`;
   let t = texturas.get(url);
   if (!t) {
     t = new THREE.TextureLoader().load(url);
@@ -661,10 +662,13 @@ export function soltarAtleta(cena: THREE.Object3D): void {
   });
 }
 
+const temPecaLivre = (cena: THREE.Object3D): boolean => { let r = false; cena.traverse((o) => { if (/^livre_/.test(String(o.userData.matOriginal ?? ((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? ''))) r = true; }); return r; };
+
 /** Aplica o uniforme e acerta pele/olhos/cabelo (cada atleta com materiais próprios). */
 export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
   const mc = marcosDe(cena);
-  const corte = u.cabelo ?? cortePadrao(cena);
+  // (o corpo livre não traz este corte: o arquivo dele vem marcado AGPL3; quem o usava veste o curto)
+  const pedido = u.cabelo ?? cortePadrao(cena), corte = !CORPO_COMPRADO && pedido === 'culturalibre_hair_02' && temPecaLivre(cena) ? 'short01' : pedido;
   const pasta = u.pastaTexturas ?? '/partida3d/atletas/texturas/';
   cena.traverse((o) => {
     const malha = o as THREE.Mesh;
@@ -685,13 +689,13 @@ export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
     if (nome.startsWith('chuteira')) { malha.material = materialDaChuteira(mat, u); return; }
     if (nome.startsWith('luva')) { malha.material = materialDaLuva(mat, u, mc); return; }
     const m = mat.clone();
-    if (nome.startsWith('comprado_')) {
+    if (ehPeca(nome)) {
       // PADRÃO JOHN (corpo comprado, convertido): pele, cabelo e barba vêm numa textura só. O tom de pele
       // multiplica só o que é pele (o branco do olho e o dente ficam); o que é escuro (cabelo, barba,
       // sobrancelha) recebe a cor do cabelo do jogador. Chuteira: a cor do time multiplica a textura.
-      if (nome.startsWith('comprado_chuteira')) { m.color.set(u.chuteira ?? '#121316'); m.roughness = 0.45; malha.material = m; return; }
+      if (ehPeca(nome, 'chuteira')) { m.color.set(u.chuteira ?? '#121316'); m.roughness = 0.45; malha.material = m; return; }
       const tom = u.tomPele ? new THREE.Color(u.tomPele) : null;
-      const naCabeca = nome.startsWith('comprado_cabeca');
+      const naCabeca = ehPeca(nome, 'cabeca');
       const pelo = u.corCabelo && naCabeca ? new THREE.Color(u.corCabelo) : null;
       // BARBA: a pintura dele É a barba cheia. Os outros níveis misturam essa pintura com o rosto liso
       // (comprado/cabeca_lisa.jpg, de scripts/atleta3d/barba_john.py), por região da textura da cabeça.
@@ -745,7 +749,7 @@ export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
       cJ *= 1.0 - 0.62 * fxJ * fyJ * (1.0 - smoothstep(0.16, 0.42, lJ));
     }
     // olhos (centros da íris na pintura; raio ~6 px)
-    float rJ = min(distance(pJ, vec2(462.9, 551.9)), distance(pJ, vec2(551.6, 551.9)));
+    float rJ = min(distance(pJ, vec2(${IRIS_NA_TEXTURA.e.map((x) => x.toFixed(1)).join()})), distance(pJ, vec2(${IRIS_NA_TEXTURA.d.map((x) => x.toFixed(1)).join()}))) * ${(6 / IRIS_NA_TEXTURA.raio).toFixed(4)};
     olhoJ = 1.0 - smoothstep(9.0, 13.0, rJ);
     if (uRostoJ.x > 0.5) {
       float lI = dot(cJ, vec3(0.299, 0.587, 0.114));
@@ -760,7 +764,8 @@ export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
   // (no olho nem o tom de pele nem a cor do cabelo entram: a íris clara virava marrom e a pupila, loira)
   cJ = mix(cJ, cJ * uTom, smoothstep(0.10, 0.28, satJ) * smoothstep(0.02, 0.10, lumJ) * (1.0 - olhoJ));
   cJ = mix(cJ, uPelo * (0.5 + 9.0 * lumJ), (1.0 - smoothstep(0.035, 0.11, lumJ)) * uTemPelo * (1.0 - olhoJ));
-  diffuseColor.rgb = cJ;
+  // × diffuse: o escurecido de quem está fora do lance (apagarAtleta) vale pra pele também — sem isso o braço ficava aceso
+  diffuseColor.rgb = cJ * diffuse;
   #endif`);
         };
       }

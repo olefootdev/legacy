@@ -14,7 +14,7 @@
  * Tudo aqui nunca lança.
  */
 
-export type EventoDeSom = 'chute' | 'gol' | 'trave' | 'defesa' | 'roubada' | 'apito' | 'passe' | 'alerta';
+export type EventoDeSom = 'chute' | 'gol' | 'trave' | 'defesa' | 'roubada' | 'apito' | 'passe' | 'alerta' | 'resposta';
 
 interface Motor {
   ctx: AudioContext;
@@ -179,6 +179,7 @@ export function tocar(e: EventoDeSom): void {
   else if (e === 'trave') vibrar([40, 30, 40]);
   else if (e === 'roubada') vibrar([25]);
   else if (e === 'alerta') vibrar([80, 60, 80]);
+  else if (e === 'resposta') vibrar([30, 20, 60]);
   if (!ligado || !motor) return;
   switch (e) {
     case 'chute': batida(true); break;
@@ -189,5 +190,6 @@ export function tocar(e: EventoDeSom): void {
     case 'apito': apito(true); break;
     case 'roubada': break;
     case 'alerta': alerta(); break;
+    case 'resposta': batida(true); explosao = Math.max(explosao, 0.5); break;
   }
 }

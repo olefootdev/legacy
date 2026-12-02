@@ -24,6 +24,7 @@ import { classifyTransition } from '../src/match/quickBeatDirector';
 import { msParaMostrar } from '../src/partidaViva/cronograma';
 import { comprimirEventos } from '../src/partidaViva/compressao';
 import { ESPERA_ANTES_MS, GIZ_MS, REPLAY_MS } from '../src/partidaViva/filme';
+import { chaveDoMomento, escolherMomentos3D } from '../src/partida3d/momentos3d';
 import { escolhaAutomatica } from '../src/match/placarAoVivo';
 import type { MatchPlan, MatchPlanEvent } from '../src/match/quickPlanTypes';
 
@@ -59,8 +60,11 @@ const planos = process.env.SEM_COMPRESSAO ? crus : crus.map((p) => ({ ...p, even
 const golDoFilme = (cad: MatchPlanEvent['cadeia'], vel = 1) => msParaMostrar(cad) / vel + ESPERA_ANTES_MS + REPLAY_MS + GIZ_MS;
 
 function tempoDaPartida(p: Pick<MatchPlan, 'events' | 'momentum_curve'>, f: Perfil, vel = 1): number {
-  // Velocidade (1× / 2×): divide o relógio e a encenação no campo, como `velVivo` no aparelho; decisões e replay não.
-  const mostrar = (cad: MatchPlanEvent['cadeia']) => msParaMostrar(cad) / vel;
+  // Relógio único (01/12, relogio.ts): a velocidade divide o minuto, a leitura e a encenação; lance em 3D, decisão e replay são 1×.
+  const { extras, obrigatorios } = escolherMomentos3D(p.events);
+  const em3d = new Set([...extras, ...obrigatorios]);
+  const velDe = (e: MatchPlanEvent) => (em3d.has(chaveDoMomento(e)) ? 1 : vel);
+  const segura = (e: MatchPlanEvent, piso: number) => Math.max(piso, msParaMostrar(e.cadeia)) / velDe(e);
   let t = ENTRADA_MS + f.intervalo;
   let prev: MatchPlanEvent['kind'] | undefined;
   const ev = [...p.events].sort((a, b) => a.minute - b.minute);
@@ -68,22 +72,22 @@ function tempoDaPartida(p: Pick<MatchPlan, 'events' | 'momentum_curve'>, f: Perf
     const lead = classifyTransition({ event: e, momentumHome: p.momentum_curve[Math.max(0, e.minute - 1)] ?? 50, prevKind: prev });
     prev = e.kind;
     const ehGol = e.kind === 'goal_home' || e.kind === 'goal_away';
-    if (lead) t += !ehGol && lead.reactions.length === 3 ? Math.min(f.reacao, LEADIN_REACT_MS) : LEADIN_MS;
+    if (lead) t += !ehGol && lead.reactions.length === 3 ? Math.min(f.reacao, LEADIN_REACT_MS) : LEADIN_MS / velDe(e);
     if (ehGol && e.decisivo) {
       t += Math.min(f.decisao, PRAZO_DECISIVO_MS);
-      t += e.decisivo.opcoes[escolhaAutomatica(e.decisivo)] ? golDoFilme(e.cadeia, vel) : 1100;
+      t += e.decisivo.opcoes[escolhaAutomatica(e.decisivo)] ? golDoFilme(e.cadeia) : 1100 / vel;
     } else if (ehGol) {
-      t += golDoFilme(e.cadeia, vel);
+      t += golDoFilme(e.cadeia);
     } else if (e.kind === 'penalty_home') {
       const pen = e.penalti;
-      t += f.decisao + Math.max(HOLD_MS.big, mostrar(e.cadeia));
+      t += f.decisao + segura(e, HOLD_MS.big);
       t += pen?.por_batedor?.[pen.batedor ?? ''] ? ESPERA_ANTES_MS + REPLAY_MS + GIZ_MS : 900;
     } else if (e.kind === 'penalty_away') {
-      t += Math.max(HOLD_MS.big, mostrar(e.cadeia)) + (e.penalti?.gol ? ESPERA_ANTES_MS + REPLAY_MS + GIZ_MS : 900);
+      t += segura(e, HOLD_MS.big) + (e.penalti?.gol ? ESPERA_ANTES_MS + REPLAY_MS + GIZ_MS : 900);
     } else if (e.kind === 'red_home' || e.kind === 'injury_home') {
       t += f.troca;
     } else {
-      t += Math.max(HOLD_MS[e.weight_tier], mostrar(e.cadeia));
+      t += segura(e, HOLD_MS[e.weight_tier]);
     }
   }
   const acrescimos = acrescimoDaEtapa(ev, 1) + acrescimoDaEtapa(ev, 2, 2);
@@ -96,7 +100,7 @@ const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs
 const fmt = (ms: number) => { const seg = Math.round(ms / 1000); return `${Math.floor(seg / 60)}min${String(seg % 60).padStart(2, '0')}s`; };
 console.log(`\n⏱️  ${planos.length} partidas do motor novo no modo Lances (velocidade 1×)\n`);
 let falhou = false;
-for (const vel of [1, 2]) {
+for (const vel of [1, 2, 4]) {
   console.log(`  velocidade ${vel}×`);
   for (const f of PERFIS) {
     const ts = planos.map((p) => tempoDaPartida(p, f, vel));

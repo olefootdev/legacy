@@ -98,6 +98,7 @@
     "test:auxiliar-duelo": "tsx scripts/test-auxiliar-duelo.ts",
     "test:partida-viva": "tsx scripts/test-partida-viva.ts",
     "test:camera-3d": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-camera3d.json 40 && tsx scripts/medir-camera-3d.mts /tmp/olefoot-camera3d.json && ENTRADA=dentro tsx scripts/medir-camera-3d.mts /tmp/olefoot-camera3d.json",
+    "regua:corpo-3d": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-corpo3d.json 40 && tsx scripts/medir-corpo-3d.mts /tmp/olefoot-corpo3d.json",
     "estudo:sem-bola": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-sembola.json 40 && tsx scripts/medir-sem-bola.mts /tmp/olefoot-sembola.json",
     "estudo:jogo-2d": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-jogo2d.json 40 && tsx scripts/medir-jogo-2d.mts /tmp/olefoot-jogo2d.json",
     "test:estresse-partida-viva": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-estresse.json && tsx scripts/estresse-partida-viva.ts /tmp/olefoot-estresse.json && HOLD=0.6 tsx scripts/estresse-partida-viva.ts /tmp/olefoot-estresse.json",
@@ -151,7 +152,12 @@
     "test:claim-expansao": "node scripts/valida-claim-expansao.mjs",
     "test:squad-market": "node scripts/valida-squad-market.mjs",
     "empacotar:mixamo": "tsx scripts/empacotar-mixamo.mts",
-    "test:momentos-3d": "tsx scripts/test-momentos-3d.ts"
+    "test:espetaculo": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-camera3d.json 40 && tsx scripts/medir-espetaculo.mts /tmp/olefoot-camera3d.json",
+    "test:relogio": "tsx scripts/test-relogio.ts",
+    "test:leitura": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-camera3d.json 40 && tsx scripts/medir-leitura.mts /tmp/olefoot-camera3d.json",
+    "regua:adrenalina": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-camera3d.json 40 && tsx scripts/medir-adrenalina.mts /tmp/olefoot-camera3d.json",
+    "test:momentos-3d": "tsx scripts/test-momentos-3d.ts",
+    "regua:partida": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-regua.json 30 && tsx scripts/regua-partida.ts /tmp/olefoot-regua.json"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

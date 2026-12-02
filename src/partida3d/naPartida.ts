@@ -12,8 +12,10 @@
  */
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
 import type { QuadroDoPalco } from '@/partidaViva/coreografo';
-import { Palco3D, type CoresDoTime } from './palco3d';
-import { chaveDoMomento } from './momentos3d';
+import { Palco3D, type CoresDoTime, type ResumoDoMomento } from './palco3d';
+import { futurosDaDecisao, lerEspaco, lerLinha, type Futuro } from '@/partidaViva/leitura';
+import { COR_DO_FUTURO } from './leitura3d';
+import { VigiaDaCabine, chaveDoMomento } from './momentos3d';
 
 /** Cores dos dois times no 3D: a casa veste a camisa do clube; o visitante, a cor que contrasta. */
 export function coresDoConfronto(camisa?: { primaria: string; calcao: string }): { home: CoresDoTime; away: CoresDoTime } {
@@ -25,7 +27,7 @@ export function coresDoConfronto(camisa?: { primaria: string; calcao: string }):
 }
 
 export interface EstadoDoFilme2D {
-  fase: 'espera' | 'replay' | 'giz' | 'semCadeia' | 'paralelo'; progresso: number; lado: 'home' | 'away';
+  fase: 'espera' | 'replay' | 'giz' | 'semCadeia' | 'paralelo' | 'card'; progresso: number; lado: 'home' | 'away';
   /** Onde a bola está (z, 0–68) quando o replay troca a beira do campo pela câmera de trás do gol. */
   zDaBeira?: number;
 }
@@ -43,6 +45,12 @@ export interface QuadroDoMomento {
   golEntrou: boolean;
   /** O coreógrafo não tem nada encenando (fila vazia, bola parada no pé). */
   calmo: boolean;
+  /** O duelo da partida escolhido pelo manager. */
+  duelo?: { nosso: string; deles: string } | null;
+  /** Minuto do caos (0–1). */
+  caos?: number;
+  /** Mapa de tensão da partida (0–100): o mesmo do som e da janela de ouro. */
+  tensao?: number;
 }
 
 /**
@@ -79,11 +87,47 @@ export function descartarPalco3d(): void {
   adiantado = null;
 }
 
+/**
+ * S6 (Match Director 2.0) — O MEDIDOR: `?medir=1` na URL (fica lembrado; `?medir=0` desliga) mostra no canto do 3D
+ * o nível de qualidade, o tempo de quadro (P95 do momento) e, no fim de cada momento, o resumo dele. Os últimos 20
+ * resumos ficam em localStorage `olefoot:3d:medidas` (pra o fundador mandar o número do celular).
+ */
+function medidorLigado(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const p = new URLSearchParams(window.location.search).get('medir');
+    if (p === '1' || p === '0') localStorage.setItem('olefoot:3d:medir', p);
+    return (p ?? localStorage.getItem('olefoot:3d:medir')) === '1';
+  } catch { return false; }
+}
+function guardarResumo(r: ResumoDoMomento): void {
+  try {
+    const k = 'olefoot:3d:medidas';
+    const lista = JSON.parse(localStorage.getItem(k) ?? '[]') as unknown[];
+    lista.push({ ...r, em: new Date().toISOString(), aparelho: navigator.userAgent.slice(0, 120) });
+    localStorage.setItem(k, JSON.stringify(lista.slice(-20)));
+  } catch { /* sem storage: fica só no console */ }
+}
+
 export class Momentos3DNaPartida {
   private palco: Palco3D;
   private camada: HTMLDivElement;
+  private painel: HTMLDivElement | null = null;
+  private painelDesde = 0;
   private ativo = false;
+  /** A cabine no jogo corrido (o botão Cabine/Campo). */
+  cabine = false;
+  /** O aparelho não aguentou a cabine: quem montou volta pro campo e avisa. */
+  /** Tocou na etiqueta de uma opção, no campo. */
+  aoEscolher: ((id: string) => void) | null = null;
+  aoNaoAguentar: (() => void) | null = null;
+  private vigia = new VigiaDaCabine();
+  private ultimoQuadro: QuadroDoPalco | null = null;
+  private sairJa = false;
+  private etiquetas: HTMLDivElement[] = [];
+  private medidor: ResizeObserver | null = null;
   private calmoHa = 0;
+  private sobraHa = 0;
   private decisaoVista: string | null = null;
   private golAberto = false;
   /** Lances/gols já mostrados (o quadro do 2D ainda os carrega uns instantes depois do fim). */
@@ -103,11 +147,34 @@ export class Momentos3DNaPartida {
       descartarPalco3d();
       this.palco = new Palco3D(this.camada, cores, 10);
     }
+    for (let i = 0; i < 5; i++) {
+      const e = document.createElement('div');
+      Object.assign(e.style, { position: 'absolute', left: '0', top: '0', padding: '1px 6px', font: '700 11px/1.35 Inter, system-ui, sans-serif', whiteSpace: 'nowrap', display: 'none', willChange: 'transform' });
+      // na decisão a etiqueta é o botão da opção (no celular o trilho só mostra a primeira sem rolar)
+      e.addEventListener('pointerdown', (ev) => { const id = e.dataset.opcao; if (id) { ev.stopPropagation(); ev.preventDefault(); this.aoEscolher?.(id); } });
+      this.camada.appendChild(e);
+      this.etiquetas.push(e);
+    }
+    // O campo muda de tamanho depois de montado (trilhos, barras do navegador): o desenho acompanha.
+    if (typeof ResizeObserver !== 'undefined') { this.medidor = new ResizeObserver(() => this.palco.redimensionar()); this.medidor.observe(this.camada); }
     daPartida = this.palco;
     this.palco.diretor.externo = true;
+    this.palco.diretor.cardNoGol = true;
+    if (medidorLigado()) {
+      this.painel = document.createElement('div');
+      Object.assign(this.painel.style, {
+        position: 'absolute', left: '8px', top: '8px', zIndex: '3', pointerEvents: 'none', padding: '6px 8px', borderRadius: '6px',
+        background: 'rgba(0,0,0,0.62)', color: '#fff', font: '11px/1.35 ui-monospace, Menlo, monospace', whiteSpace: 'pre',
+      });
+      host.appendChild(this.painel);
+    }
   }
 
+  private mostrarMedida(texto: string): void { if (this.painel) this.painel.textContent = texto; }
+
   get emCena(): boolean { return this.ativo; }
+  /** O 3D está mostrando um MOMENTO (a cabine no jogo corrido é 3D, mas não é momento). */
+  get emMomento(): boolean { return this.ativo && (!this.cabine || this.golAberto); }
 
   /**
    * O 3D só entra com os atletas prontos: entrar antes mostrava o lance com o corpo leve (boneco de blocos).
@@ -126,6 +193,8 @@ export class Momentos3DNaPartida {
     const u = f.ultimo;
     if (f.filme?.fase === 'giz' || f.filme?.fase === 'paralelo') return false;
     if (f.filme) return true;
+    // A prancheta é desenho do campo 2D; com a cabine aberta, o resto do jogo é 3D.
+    if (this.cabine) return !u?.pausado;
     if (u?.decisao?.tipo === 'decisivo' || u?.decisao?.tipo === 'penalti') return !this.encerrados.has(u.decisao.chave);
     if (u?.gol && !this.encerrados.has(u.gol.chave)) return true;
     if (u?.lance && (this.extras.has(chaveDoMomento(u.lance)) || u.lance.decisivo || u.lance.penalti)) return !this.encerrados.has(chaveDoMomento(u.lance));
@@ -135,11 +204,90 @@ export class Momentos3DNaPartida {
   private entrar(comGol: boolean): void {
     this.ativo = true;
     this.calmoHa = 0;
+    this.sobraHa = 0;
     this.palco.diretor.reiniciar(comGol);
     this.palco.redimensionar();
-    this.camada.style.visibility = 'visible';
+    this.palco.iniciarMomento();
+    // 'inherit', nunca 'visible': no intervalo e nos pênaltis o palco inteiro fica escondido, e 'visible' furava isso (a
+    // cabine cobria o painel do intervalo).
+    this.camada.style.visibility = 'inherit';
     this.camada.style.opacity = '1';
   }
+
+  /** Cabine: o lance acabou, mas o 3D fica — fecha só o roteiro do gol/decisão. */
+  private virarPagina(u: QuadroAoVivo | null): void {
+    if (u?.gol) this.encerrados.add(u.gol.chave);
+    if (u?.decisao) this.encerrados.add(u.decisao.chave);
+    this.golAberto = false;
+    this.palco.diretor.fimDoGol();
+  }
+
+  /** Nomes por cima do campo: quem está com a bola, quem recebe e as fitas do lance (o 2D mostra isso nas fichas). */
+  private etiquetar(q: QuadroDoPalco, filme: boolean): void {
+    let n = 0;
+    const postas: { x: number; y: number }[] = [];
+    const por = (x: number, h: number, z: number, texto: string, forte: boolean, peso: string) => {
+      const e = this.etiquetas[n];
+      const p = e && texto ? this.palco.naTela(x, h, z) : null;
+      if (!e || !p) return;
+      n++;
+      // duas etiquetas no mesmo lugar: a segunda sobe
+      for (const o of postas) if (Math.abs(o.x - p.x) < 74 && Math.abs(o.y - p.y) < 19) p.y = o.y - 20;
+      postas.push(p);
+      if (e.textContent !== texto) e.textContent = texto;
+      e.style.display = 'block';
+      e.style.background = forte ? 'var(--color-rua, #f2e61e)' : 'rgba(8,10,14,0.78)';
+      e.style.color = forte ? '#101010' : '#f4f1ea';
+      e.style.fontSize = peso;
+      e.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+    };
+    if (!filme && !this.palco.diretor.emDecisao()) {
+      const d = q.dono ? q.jogadores.find((j) => j.f.id === q.dono!.id) : null;
+      if (d) por(d.x, 2.7, d.z, d.f.nome, d.f.lado === 'home', '12px');
+      const r = q.recebe && q.recebe.id !== q.dono?.id ? q.jogadores.find((j) => j.f.id === q.recebe!.id) : null;
+      if (r) por(r.x, 2.7, r.z, r.f.nome, false, '11px');
+      for (const f of q.fitas.slice(-2)) if (f.texto !== d?.f.nome && f.texto !== r?.f.nome) por(f.x, 4.6, f.z, f.texto, f.forte, '13px');
+    } else if (!filme) {
+      for (const f of q.fitas.slice(0, 3)) por(f.x, 2.9, f.z, f.texto, f.forte, '12px');
+    }
+    for (const e of this.etiquetas) if (e.dataset.opcao) { delete e.dataset.opcao; e.removeAttribute('role'); Object.assign(e.style, { pointerEvents: 'none', cursor: '', padding: '1px 6px' }); }
+    for (let i = n; i < this.etiquetas.length; i++) this.etiquetas[i]!.style.display = 'none';
+  }
+
+  /** As opções da decisão na ponta de cada caminho (a cor liga a etiqueta à fita). */
+  private etiquetarFuturos(fs: Futuro[], opcoes: readonly { id: string; rotulo: string }[]): void {
+    const postas: { x: number; y: number }[] = [];
+    this.etiquetas.forEach((e, i) => {
+      const x = fs[i], p = x ? this.palco.naTela(x.fim.x, 1.9 + x.alto, x.fim.z, true) : null;
+      if (!x || !p) { e.style.display = 'none'; return; }
+      // (na defesa os três caminhos terminam no mesmo rival: as etiquetas empilham em vez de se cobrir)
+      p.x = Math.max(60, Math.min(this.camada.clientWidth - 60, p.x));
+      for (let k = 0; k < 3; k++) for (const o of postas) if (Math.abs(o.x - p.x) < 118 && Math.abs(o.y - p.y) < 44) p.y = o.y - 46;
+      p.y = Math.max(this.camada.clientHeight * 0.11 + 50, p.y);   // (abaixo da faixa de cinema, que cobriria o toque)
+      postas.push({ x: p.x, y: p.y });
+      const texto = `${i + 1} ${opcoes.find((o) => o.id === x.id)?.rotulo ?? x.id}`;
+      if (e.textContent !== texto) e.textContent = texto;
+      e.style.display = 'block'; e.style.background = COR_DO_FUTURO[i] ?? '#f4f1ea'; e.style.color = '#101010'; e.style.fontSize = '13px';
+      e.style.pointerEvents = 'auto'; e.style.cursor = 'pointer'; e.style.padding = '14px 13px'; e.dataset.opcao = x.id; e.setAttribute('role', 'button');
+      e.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+    });
+  }
+
+  /** O jogador da ponta do dedo (px da camada), com a cabine na tela. */
+  jogadorEm(x: number, y: number, lado?: 'home' | 'away', raio = 26): string | null {
+    let melhor: string | null = null, md = raio;
+    for (const j of this.ultimoQuadro?.jogadores ?? []) {
+      if (lado && j.f.lado !== lado) continue;
+      const p = this.palco.naTela(j.x, 0.95, j.z);
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < md) { md = d; melhor = j.f.id; }
+    }
+    return melhor;
+  }
+
+  /** Desliga a cabine: o 3D sai na hora se nada do momento o pede. */
+  definirCabine(sim: boolean): void { this.sairJa = this.cabine && !sim; this.cabine = sim; this.vigia.zerar(); }
 
   private sair(u: QuadroAoVivo | null): void {
     if (u?.gol) this.encerrados.add(u.gol.chave);
@@ -149,6 +297,12 @@ export class Momentos3DNaPartida {
     this.golAberto = false;
     this.decisaoVista = null;
     this.palco.diretor.fimDoGol();
+    const r = this.palco.fimDoMomento();
+    if (r) {
+      if (import.meta.env.DEV || this.painel) console.info('[3d] momento:', JSON.stringify(r));
+      guardarResumo(r);
+      this.mostrarMedida(`MOMENTO 3D\nP50 ${r.p50ms} ms · P95 ${r.p95ms} ms\n${r.fps} fps · nível ${r.nivel}${r.desceu ? ` (desceu ${r.desceu}×)` : ''}\npr ${r.pixelRatio} · ${r.largura}×${r.altura}`);
+    }
     this.camada.style.opacity = '0';
     window.setTimeout(() => { if (!this.ativo) this.camada.style.visibility = 'hidden'; }, 400);
   }
@@ -159,6 +313,10 @@ export class Momentos3DNaPartida {
     if (quer && !this.ativo) this.entrar(!!f.ultimo?.gol);
     if (!this.ativo) return false;
     const d = this.palco.diretor;
+    // Cabine no celular: 5 corpos completos (quem toca na bola tem prioridade), o resto é o corpo leve.
+    if (this.palco.mixamo) this.palco.mixamo.limite = this.cabine && this.palco.celular ? 5 : Infinity;
+    d.tensaoDeFora = f.tensao ?? null;
+    d.caos = f.caos ?? 0;
 
     // Decisão do manager: o craque no centro, a câmera gira (as opções seguem no trilho).
     const dec = f.ultimo?.decisao;
@@ -168,18 +326,54 @@ export class Momentos3DNaPartida {
     if (f.golEntrou) { this.golAberto = true; d.golEntrou(f.q, f.ultimo?.gol?.actorId); }
     d.replayExterno = f.filme?.fase === 'replay' ? { progresso: f.filme.progresso, lado: f.filme.lado, zDaBeira: f.filme.zDaBeira } : null;
 
+    // LEITURA: espaço e linha só no jogo corrido da cabine; os futuros, em toda decisão em 3D.
+    const jogando = this.cabine && !f.filme && !f.q.festa && !dec;
+    if (import.meta.env.DEV && dec?.tipo === 'decisivo') { const n = f.q.jogadores.find((j) => j.f.id === dec.duelo?.nosso.id); (window as unknown as { __dec?: string }).__dec = `${dec.chave} duelo ${!!dec.duelo} achou ${!!n} dist ${n ? Math.hypot(n.x - f.q.bola.x, n.z - f.q.bola.z).toFixed(0) : '-'} filme ${f.filme?.fase ?? '-'}`; }
+    const futuros: Futuro[] = dec?.tipo === 'decisivo' && dec.duelo && !f.filme && Math.hypot(...((): [number, number] => { const n = f.q.jogadores.find((j) => j.f.id === dec.duelo!.nosso.id); return n ? [n.x - f.q.bola.x, n.z - f.q.bola.z] : [0, 0]; })()) < 16
+      ? futurosDaDecisao(f.q, dec.duelo, dec.opcoes.map((o) => o.id)) : [];
+    this.palco.leituraDoQuadro = {
+      linha: jogando && (f.tensao ?? 0) > 12 ? lerLinha(f.q) : null,
+      espaco: jogando ? lerEspaco(f.q) : [],
+      futuros,
+      duelo: jogando && f.duelo ? f.q.jogadores.filter((j) => j.f.id === f.duelo!.nosso || j.f.id === f.duelo!.deles).map((j) => ({ x: j.x, z: j.z, nosso: j.f.id === f.duelo!.nosso })) : [],
+    };
     this.palco.desenhar(f.q, f.real, f.tJogo, f.dtJogo);
+    this.ultimoQuadro = f.q;
+    if (futuros.length) this.etiquetarFuturos(futuros, dec!.opcoes);
+    else if (this.cabine) this.etiquetar(f.q, !!f.filme || !!f.q.festa); else if (this.etiquetas.some((e) => e.style.display !== 'none')) for (const e of this.etiquetas) e.style.display = 'none';
+    if (this.cabine && this.vigia.quadro(f.real * 1000, this.palco.acabamento.nivel === 'baixo')) { this.vigia.zerar(); this.aoNaoAguentar?.(); }
+    // Cabine: o gol terminou (o 2D já seguiu o jogo) — a câmera volta pra cabine.
+    if (this.cabine && this.golAberto && !f.filme && !f.ultimo?.gol && !f.q.festa) this.virarPagina(f.ultimo);
+    if (this.painel && performance.now() - this.painelDesde > 500) {
+      this.painelDesde = performance.now();
+      const m = this.palco.medidas();
+      this.mostrarMedida(`3D AO VIVO\n${m.fps.toFixed(0)} fps · P95 ${this.palco.p95DoMomento.toFixed(1)} ms\nnível ${m.nivel} · pr ${m.pixelRatio}\n${m.drawCalls} draws · ${(m.triangulos / 1000).toFixed(0)}k tri`);
+    }
 
     // Sai quando o lance acabou (nada pedindo 3D e o campo calmo por 1,2 s) ou o giz começou.
     if (f.filme?.fase === 'giz' || f.filme?.fase === 'paralelo') { this.sair(f.ultimo); return false; }
+    // Saiu da cabine no botão (ou abriu a prancheta): na hora, sem esperar a jogada acalmar.
+    if (!quer && (this.sairJa || (this.cabine && f.ultimo?.pausado))) { this.sairJa = false; this.sair(f.ultimo); return false; }
+    this.sairJa = false;
+    // (01/12: o "calmo" quase nunca vem no jogo corrido — sempre há passe agendado —, e o 3D ficava na tela por dezenas
+    // de minutos depois do lance. Agora ele tem prazo: 1,2 s de calma ou 2,2 s do fim do lance, com a bola no pé.)
     if (!quer && f.calmo) this.calmoHa += f.real; else this.calmoHa = 0;
-    if (this.calmoHa > 1.2) { this.sair(f.ultimo); return false; }
+    this.sobraHa = quer ? 0 : this.sobraHa + f.real;
+    if (this.calmoHa > 1.2 || (this.sobraHa > 2.2 && !f.q.festa && (f.q.dono || this.sobraHa > 4))) { this.sair(f.ultimo); return false; }
     return true;
   }
+
+  /** CARD DO GOL: o manager voltou pra partida (sem replay) — o 3D sai já, o 2D mostra a bola no centro. */
+  encerrarGol(u: QuadroAoVivo | null): void { if (!this.ativo) return; if (this.cabine) this.virarPagina(u); else this.sair(u); }
+
+  /** A cabine pode abrir? (os corpos já carregaram) */
+  get pronto(): boolean { return this.palco.prontoPraCena; }
 
   redimensionar(): void { this.palco.redimensionar(); }
 
   destruir(): void {
+    this.medidor?.disconnect();
+    this.painel?.remove();
     if (daPartida === this.palco) daPartida = null;
     this.palco.destruir();
     this.camada.remove();

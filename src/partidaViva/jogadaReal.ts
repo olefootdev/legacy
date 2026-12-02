@@ -17,9 +17,10 @@
  * quadros nos mesmos passos.
  */
 import type { AcaoDaJogada, JogadaDoPlano } from '@/match/quickPlanTypes';
-import { C, L, lim, type Corpo } from './fisica';
+import { BOLA_PERTO, C, L, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
 import { lateral, tiroDeMeta } from './jogoAmbiente';
+import { armarFalta, jeitoDaFalta } from './bolaParada';
 import { L as T } from '@/i18n/L';
 
 import { PREPARO_DO_REINICIO, SO_EM_LANCE, espacoDaAcao, fatorDoMinuto } from './ritmo';
@@ -66,21 +67,43 @@ const ladoDe = (j: JogadaDoPlano): 'home' | 'away' => (j.lado === 'h' ? 'home' :
  * A posse do minuto chegou. Cancela o que sobrou da anterior e toca esta.
  * Lance do plano em cena ou bola parada montada: a posse muda em silêncio.
  */
-export function tocarJogada(co: Coreografo, j: JogadaDoPlano): void {
+export function tocarJogada(co: Coreografo, j: JogadaDoPlano, adiada = false, faltaCobrada = false): void {
   const lado = ladoDe(j);
   // Quanto dura um minuto na tela agora (média das chegadas): é o orçamento da jogada.
   // O relógio agora varia com a jogada (ritmo.ts): mede-se o minuto-BASE (o que passou ÷ o fator da jogada anterior).
-  if (co.jogadaChegouEm >= 0) {
+  if (adiada) { /* a posse que esperou a cena: o relógio já foi medido quando ela chegou */ } else if (co.jogadaChegouEm >= 0) {
     const passou = lim((co.t - co.jogadaChegouEm) / co.fatorDaJogada, 0.5, 4);
     co.minutoNaTela = co.minutoNaTela < 0 ? passou : co.minutoNaTela * 0.6 + passou * 0.4;
   }
   co.jogadaChegouEm = co.t;
   co.fatorDaJogada = fatorDoMinuto(j);
+  // A FALTA da posse anterior ainda está sendo armada (todos indo pro lugar): esta posse espera a cobrança sair —
+  // senão o minuto seguinte atropelava a bola parada no meio (27/11: a barreira nunca se formava).
+  if (co.cobranca?.tipo === 'falta' && co.t < co.reinicioAte && !co.posicionados.size && !co.festa) {
+    co.jogadaPendente = j;
+    co.depois(co.reinicioAte - co.t + 0.15, () => { if (co.jogadaPendente === j) tocarJogada(co, j, true); });
+    return;
+  }
+  co.jogadaPendente = null;
   co.jogadaSeq++;
   for (const c of co.jogadaAlvos) c.alvo = null;
   co.jogadaAlvos.clear();
-  if (co.t < co.encenandoAte || co.posicionados.size || co.festa) { co.posse = lado; return; }
+  if (co.t < co.encenandoAte || co.posicionados.size || co.festa) {
+    co.posse = lado;
+    // CRONOLOGIA (26/11): a posse não some quando o lance anterior ainda está em cena — ela ESPERA a cena acabar
+    // e é contada logo depois (comprimida no que sobrar do minuto). Sumida, a bola ficava lá atrás e o lance
+    // seguinte tinha de atravessar o campo inteiro pra começar.
+    const falta = co.encenandoAte - co.t;
+    if (!adiada && !co.festa && Number.isFinite(falta) && falta > 0 && falta < 4) {
+      const seq = co.jogadaSeq;
+      co.depois(falta + 0.05, () => { if (seq === co.jogadaSeq && !co.posicionados.size && !co.festa) tocarJogada(co, j, true); });
+    }
+    return;
+  }
 
+  // (só agora: a posse que espera o lance em cena não apaga a mira dos toques do lance)
+  co.mirasAgendadas = [];
+  co.passesAgendados = [];
   const seq = co.jogadaSeq;
   const vale = () => seq === co.jogadaSeq;
   const por = (id: string | null | undefined) => (id ? co.corpos.find((c) => c.f.id === id) ?? null : null);
@@ -90,12 +113,13 @@ export function tocarJogada(co: Coreografo, j: JogadaDoPlano): void {
   let t0 = co.voo ? Math.max(0, co.voo.dur - co.voo.t) : 0;
   const prep = PREPARO[j.inicio] ?? 0;
   const primeira = j.acoes.find((a) => !SO_EM_LANCE.has(a.t));
-  if (prep && primeira && co.reinicioAte <= co.t) {
+  if (prep && primeira && co.reinicioAte <= co.t && !faltaCobrada) {
     co.voo = null;
+    // A falta para o jogo até todos estarem no lugar; a posse segue DEPOIS da cobrança (tocarJogada de novo).
+    if (j.inicio === 'falta') { faltaMarcada(co, lado, por(primeira.de), primeira, vale, () => tocarJogada(co, j, true, true)); co.posse = lado; return; }
     if (j.inicio === 'lateral') lateral(co, lado, true);
     else if (j.inicio === 'tiro_meta') tiroDeMeta(co, lado, true);
     else if (j.inicio === 'impedimento') impedimentoMarcado(co, lado, primeira, vale);
-    else if (j.inicio === 'falta') faltaMarcada(co, lado, por(primeira.de), vale);
     t0 = Math.max(t0, co.reinicioAte - co.t);
   }
   co.posse = lado;
@@ -116,12 +140,14 @@ export function tocarJogada(co: Coreografo, j: JogadaDoPlano): void {
     const de = por(abre.de);
     if (de && co.dono && co.dono !== de && co.dono.f.lado === de.f.lado) {
       const dur = duracaoDaAcao({ ...abre, x: de.x, z: de.z }, onde);
+      co.mirasAgendadas.push({ em: co.t + t, de: co.dono, para: de, x: de.x, z: de.z });
       co.depois(t, () => { if (vale() && !co.voo) { co.passar(de, dur, 0.3); co.sons.push('passe'); } });
       t += dur;
     } else if (de && (!co.dono || co.dono.f.lado !== de.f.lado)) {
       // A bola estava solta ou com o rival: quem age primeiro vai buscá-la.
       seguir(co, de, onde);
-      co.depois(t + 0.5, () => { if (vale()) { co.dono = de; co.voo = null; } });
+      // Fica com ela quando CHEGA nela (antes, ganhava a bola a 20 m e ela rolava sozinha até ele).
+      co.depois(t + 0.5, () => { if (vale() && !co.voo && Math.hypot(de.x - co.bola.x, de.z - co.bola.z) <= BOLA_PERTO) co.dono = de; });
       t += 0.6;
     }
   }
@@ -153,6 +179,8 @@ export function tocarJogada(co: Coreografo, j: JogadaDoPlano): void {
       const e = ac.e;
       co.depois(Math.max(0, t - 3), () => { if (vale()) co.marcarEspaco(para, e, co.t + Math.min(3, t) + dur + 0.2); });
     }
+    // O corpo de quem vai tocar vira pro alvo antes da bola sair (corpo.ts: a "mira" do próximo passe).
+    if (VOA.has(ac.t)) co.mirasAgendadas.push({ em: co.t + t, de, para: ac.t === 'passe' && !falhou ? para : null, x: ac.x, z: ac.z });
     co.depois(t, () => { if (vale()) executar(co, ac, de, para, ponto, dur, falhou, vale, comb); });
     t += dur;
     onde = ponto;
@@ -177,10 +205,9 @@ function ate(dx: number, dz: number, max: number): { x: number; z: number } {
 function tocarPara(co: Coreografo, de: Corpo, recebe: Corpo, teto: number): number {
   const dist = Math.hypot(recebe.x - co.bola.x, recebe.z - co.bola.z);
   const dur = lim(dist / 22, 0.3, teto);
-  if (co.dono !== de && !co.voo) co.dono = de;
   co.ultimoPassador = de;
-  co.voo = { x0: co.bola.x, z0: co.bola.z, x1: recebe.x, z1: recebe.z, t: 0, dur, altura: dist > 26 ? 1.3 : 0.3, para: recebe };
-  co.dono = null;
+  // Sai do pé de quem passa (se a bola ainda vem chegando nele, espera chegar — coreografo.lancar).
+  co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: recebe.x, z1: recebe.z, t: 0, dur, altura: dist > 26 ? 1.3 : 0.3, para: recebe }, de);
   co.sons.push('passe');
   return dur;
 }
@@ -213,7 +240,12 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
         const ladrao = co.maisPerto(rival, alvo.x, alvo.z, true);
         if (!ladrao) break;
         seguir(co, ladrao, alvo);
-        const d = tocarPara(co, de, ladrao, dur * 0.9);
+        // A bola sai NA DIREÇÃO de quem ia receber (o corpo de quem toca já está virado pra ele) e o rival corta no caminho.
+        const dist = Math.hypot(alvo.x - co.bola.x, alvo.z - co.bola.z);
+        const d = lim(dist / 22, 0.3, dur * 0.9);
+        co.ultimoPassador = de;
+        co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: alvo.x, z1: alvo.z, t: 0, dur: d, altura: dist > 26 ? 1.3 : 0.3, para: ladrao, fixo: true }, de);
+        co.sons.push('passe');
         depois(d, () => { co.posse = ladrao.f.lado; });
         break;
       }
@@ -228,6 +260,7 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       // TRIANGULAÇÃO: longe demais pra um toque só — o terceiro homem aparece no meio, recebe e solta de primeira.
       seguir(co, meio, { x: (de.x + para.x) / 2 + (meio.x - (de.x + para.x) / 2) * 0.5, z: (de.z + para.z) / 2 + (meio.z - (de.z + para.z) / 2) * 0.5 });
       const d1 = tocarPara(co, de, meio, dur * 0.4);
+      co.mirasAgendadas.push({ em: co.t + d1 + 0.1, de: meio, para, x: para.x, z: para.z });
       depois(d1 + 0.1, () => { if (co.dono === meio || !co.voo) tocarPara(co, meio, para, dur * 0.4); });
       break;
     }
@@ -236,12 +269,10 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       // Bola longa: vai ao PONTO (o do plano) e quem recebe ataca o ponto. Falhou: o rival mais perto dali corta.
       const recebe = falhou ? co.maisPerto(rival, ponto.x, ponto.z, true) : para;
       if (recebe) seguir(co, recebe, ponto);
-      if (co.dono !== de && !co.voo) co.dono = de;
       co.ultimoPassador = de;
       const dist = Math.hypot(ponto.x - co.bola.x, ponto.z - co.bola.z);
       const voa = lim(dist / 24, 0.45, dur);
-      co.voo = { x0: co.bola.x, z0: co.bola.z, x1: ponto.x, z1: ponto.z, t: 0, dur: voa, altura: ac.t === 'cruzamento' ? 2.4 : 1.8, para: recebe, fixo: !recebe || ac.t === 'cruzamento' };
-      co.dono = null;
+      co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ponto.x, z1: ponto.z, t: 0, dur: voa, altura: ac.t === 'cruzamento' ? 2.4 : 1.8, para: recebe, fixo: !recebe || ac.t === 'cruzamento' }, de);
       if (ac.t === 'lancamento' && (de.f.classe === 'regista' || de.f.classe === 'maestro')) co.arcos.push({ x0: co.bola.x, z0: co.bola.z, x1: ponto.x, z1: ponto.z, em: co.t });
       co.sons.push('passe');
       if (falhou && recebe) depois(voa, () => { co.posse = recebe.f.lado; });
@@ -274,6 +305,7 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       // Antes do fim da ação (o passo arredonda até 0,1 s): a próxima ação não pode ser atropelada.
       depois(Math.min(dur, 0.6) * 0.65, () => {
         co.voo = null; co.dono = de; co.posse = de.f.lado;
+        co.gesto(de, 'desarme');
         co.sons.push('roubada');
       });
       break;
@@ -283,9 +315,9 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       if (para) seguir(co, de, { x: para.x, z: para.z });
       depois(Math.min(dur, 0.6) * 0.65, () => {
         co.sons.push('apito');
+        co.gesto(de, 'falta'); co.gesto(para, 'tombo');
         co.fita(T('FALTA', 'FOUL'), 0, 0, 1.4, false, para ?? de);
-        co.voo = null; co.dono = null;
-        co.bola = { x: ponto.x, z: ponto.z, h: 0 };
+        co.levarBola(ponto, 12);
       });
       break;
     }
@@ -304,17 +336,52 @@ function impedimentoMarcado(co: Coreografo, lado: 'home' | 'away', primeira: Aca
   co.voo = null; co.dono = null;
   co.reinicioAte = co.t + (PREPARO.impedimento ?? 1.2);
   if (cobrador) {
-    seguir(co, cobrador, { x: co.bola.x, z: co.bola.z });
+    co.cobradorNaBola(cobrador, { x: co.bola.x, z: co.bola.z }, 0.95, lado);
+    co.jogadaAlvos.add(cobrador);
     co.depois(1.0, () => { if (vale()) { co.dono = cobrador; co.posse = lado; } });
   }
 }
 
-/** Falta (fora da área de perigo) marcada: a bola parada onde foi, quem cobra chega nela. */
-function faltaMarcada(co: Coreografo, lado: 'home' | 'away', cobrador: Corpo | null, vale: () => boolean): void {
+/**
+ * FALTA MARCADA NA POSSE (fundador 27/11: "é obrigatório que seja parado o jogo, posicionado os jogadores e que
+ * continue assim que estiverem bem posicionados"). A bola para onde foi a falta; o time lê a falta pela 1ª ação
+ * do plano (cruzamento = bola na área; o resto = reinício curto) e todo mundo se posiciona (bolaParada.ts). A
+ * cobrança sai quando o último chega no lugar — no mínimo 1 s, no máximo 2 s.
+ */
+function faltaMarcada(co: Coreografo, lado: 'home' | 'away', cobrador: Corpo | null, primeira: AcaoDaJogada, vale: () => boolean, segue: () => void): void {
   co.voo = null; co.dono = null;
-  co.reinicioAte = co.t + (PREPARO.falta ?? 0.9);
-  const quem = cobrador ?? co.maisPerto(lado, co.bola.x, co.bola.z, true);
-  if (!quem) return;
-  seguir(co, quem, { x: co.bola.x - (lado === 'home' ? 1 : -1), z: co.bola.z });
-  co.depois(0.75, () => { if (vale()) { co.dono = quem; co.posse = lado; } });
+  const bola = { x: co.bola.x, z: co.bola.z };
+  const quem = cobrador ?? co.maisPerto(lado, bola.x, bola.z, true);
+  if (!quem) { segue(); return; }
+  const jeito = primeira.t === 'cruzamento' && jeitoDaFalta(lado, bola) !== 'curta' ? 'cruzada' : 'curta';
+  co.montandoBolaParada = true;
+  let postos: Corpo[];
+  try {
+    postos = armarFalta(co, lado, bola, quem, jeito, { x: primeira.x, z: primeira.z }, FALTA_MAX * 0.8);
+  } finally { co.montandoBolaParada = false; }
+  // Não trava o jogo (posicionados seguram tudo): quem se posicionou fica no alvo até a cobrança.
+  for (const c of postos) { co.posicionados.delete(c); co.jogadaAlvos.add(c); }
+  const desde = co.t;
+  co.reinicioAte = co.t + FALTA_MAX;
+  const confere = () => {
+    if (!vale()) { co.cobranca = null; return; }
+    // Continua QUANDO TODOS ESTÃO NO LUGAR (quem defende a 9 m, cada um no seu ponto) — no máximo FALTA_MAX.
+    // (P1 27/11: passou do prazo com alguém de quem defende ainda a menos de 8 m da bola — saindo do raio: até 1 s a mais)
+    const dentro = co.t - desde < FALTA_MAX + 1.0 - 1e-6 && co.corpos.some((c) => c.f.lado !== lado && c.f.slot !== 'gol' && !co.expulsos.has(c) && Math.hypot(c.x - co.bola.x, c.z - co.bola.z) < 8);
+    if ((co.t - desde < FALTA_MAX - 1e-6 && !co.faltaPronta()) || dentro) { if (dentro) co.reinicioAte = Math.max(co.reinicioAte, co.t + 0.2); co.depois(0.1, confere); return; }
+    co.cobranca = null;
+    co.reinicioAte = co.t;
+    for (const c of postos) if (c !== quem) { c.alvo = null; co.passoNormal(c); }
+    co.posse = lado;
+    // Curta: o cobrador está na bola. Cruzada: ele vem da corrida (o cruzamento espera o pé — coreografo.lancar).
+    if (jeito === 'curta' && Math.hypot(quem.x - co.bola.x, quem.z - co.bola.z) <= 2.5) co.dono = quem;
+    else quem.alvo = { x: co.bola.x, z: co.bola.z };
+    co.sons.push('apito');
+    segue();
+  };
+  co.depois(FALTA_MIN, confere);
 }
+
+/** A falta da posse: no mínimo 0,9 s parada (o apito, todos no lugar), no máximo 2,2 s. */
+const FALTA_MIN = 0.9;
+const FALTA_MAX = 2.2;

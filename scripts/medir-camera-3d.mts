@@ -35,11 +35,16 @@ function naTela(pose: { pos: THREE.Vector3; olhar: THREE.Vector3; fov: number },
   return { dentro: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1, sx: v.x, sy: v.y, dist };
 }
 
+let cortesTotal = 0, cortesNoContato = 0;
+/** Rodada 4: quanto dura cada plano entre dois cortes (s) e o tranco da câmera (aceleração da posição, m/s²) por quadro. */
+const duracaoPlano: number[] = [];
+const tranco: number[] = [];
 let gols = 0, golsSemBolaNoChute = 0, golsDeCima = 0, golsDeLonge = 0, golsAutorFora = 0, golsLadoErrado = 0;
 let quadrosChute = 0, quadrosChuteFora = 0, quadrosFesta = 0, quadrosFestaFora = 0;
 let golsVoando = 0, golsGolErrado = 0, quadrosJogada = 0, quadrosJogadaFora = 0;
 let quadrosReplay = 0, quadrosReplayFora = 0, golsReplayVoa = 0, golsReplaySemBola = 0;
 const saltosReplay: number[] = [];
+let quadrosAoVivo = 0, quadrosAtrasLonge = 0;
 const planoNoGol = new Map<Plano, number>();
 const distNoGol: number[] = [];
 const saltos: number[] = [];
@@ -68,7 +73,7 @@ for (const [n, e] of partidas.entries()) {
     if (!ev.kind.startsWith('goal_') || !ev.cadeia?.acoes.length) continue;
     const minuto = ev.minute;
     // Um minuto de jogo corrido antes (o campo chega no gol vindo de algum lugar).
-    entregarQuadro(co, quadro(minuto, {}), []);
+    entregarQuadro(co, quadro(minuto, { fase: 'leadin', aVista: process.env.SEM_AVISTA ? null : { chave: `av-${n}-${ev.minute}`, lado: ev.actor_side, cadeia: ev.cadeia, gol: true, autorId: ev.actor_id } }), []);
     let acumulado = 0;
     const rodar = (segReais: number, aoQuadro?: (golEntrou: boolean) => void) => {
       for (let i = 0; i < Math.round(segReais * FPS); i++) {
@@ -85,6 +90,9 @@ for (const [n, e] of partidas.entries()) {
     gols++;
     // Até a bola entrar: guarda os quadros pra olhar o último 1,2 s (o chute).
     const antes: { fora: boolean; plano: Plano; dist: number }[] = [];
+    let seqToque = co.quadro(0).toque?.seq ?? 0;
+    const toquesEm: number[] = [], cortesEm: number[] = [];
+    let velCam: THREE.Vector3 | null = null;
     let entrouEm = -1, tela = { dentro: true, sx: 0, sy: 0, dist: 0 }, planoAqui: Plano = d.plano, posAntes: THREE.Vector3 | null = null, planoAntes: Plano | null = null, maiorSalto = 0, ondeSaltou = '', bolaAntesQ: { x: number; z: number } | null = null, nAtras = 0, nAtrasLonge = 0;
     rodar(12, (entrou) => {
       if (entrouEm >= 0) return;
@@ -97,14 +105,25 @@ for (const [n, e] of partidas.entries()) {
       // Câmera VOANDO: andou muito num quadro sem ter trocado de plano (corte seco é troca de plano; o mergulho desce de propósito).
       const bolaSaltou = bolaAntesQ ? Math.hypot(q.bola.x - bolaAntesQ.x, q.bola.z - bolaAntesQ.z) > 12 : false;
       bolaAntesQ = { x: q.bola.x, z: q.bola.z };
+      if (posAntes && velCam && !entrou && !bolaSaltou && planoAntes === d.plano && d.plano !== 'mergulho') { const vn = pose.pos.clone().sub(posAntes).multiplyScalar(30); tranco.push(vn.distanceTo(velCam) * 30); }
+      velCam = posAntes && planoAntes === d.plano ? pose.pos.clone().sub(posAntes).multiplyScalar(30) : null;
       if (posAntes && !entrou && !bolaSaltou && planoAntes === d.plano && d.plano !== 'mergulho') { const sl = pose.pos.distanceTo(posAntes); if (sl > maiorSalto) { maiorSalto = sl; ondeSaltou = `${d.plano}, bola em ${q.bola.x.toFixed(0)},${q.bola.z.toFixed(0)}, dono ${q.dono?.id ?? '-'}`; } }
+      // S5 (Match Director): corte de plano a menos de 0,2 s de um toque na bola (o olho perde o contato).
+      if (q.toque && q.toque.seq !== seqToque) { seqToque = q.toque.seq; toquesEm.push(co.t); }
+      if (planoAntes && planoAntes !== d.plano && d.plano !== 'mergulho' && planoAntes !== 'mergulho' && !entrou) cortesEm.push(co.t); // (mergulho → transmissão não é corte: a câmera desce)
       posAntes = pose.pos.clone(); planoAntes = d.plano;
       // Atrás do gol ERRADO: a câmera de trás do gol com a jogada do outro lado do campo.
-      if (d.plano === 'atrasDoGol' && !entrou) { nAtras++; if (t.dist > 62) nAtrasLonge++; }
+      // (30/11: a câmera recuou pra baixo da cobertura; os 62 m continuam contados do fosso, onde ela ficava — o que se mede é a
+      //  bola longe do GOL filmado, não a distância da câmera)
+      if (d.plano === 'atrasDoGol' && !entrou) { nAtras++; const sg = d.ladoDoGol === 'home' ? 1 : -1; if (Math.hypot(sg * 61.5 - (q.bola.x - 52.5), 7, 0.7 * (q.bola.z - 34)) > 62) nAtrasLonge++; }
+      // P1 27/11: atrás do gol com a bola a mais de 35 m dele, fora do chute (a bola não está voando pro gol).
+      if (!entrou) { quadrosAoVivo++; if (d.plano === 'atrasDoGol' && !co.voo?.chute && (d.ladoDoGol === 'home' ? 105 - q.bola.x : q.bola.x) > 35) quadrosAtrasLonge++; }
       if (entrou) { entrouEm = antes.length; tela = t; planoAqui = planoAntesDoGol; return; }
       antes.push({ fora: !t.dentro, plano: d.plano, dist: t.dist });
       if (process.env.CHUTE && gols === Number(process.env.CHUTE)) console.log(`t=${co.t.toFixed(2)} ${d.plano} bola=(${q.bola.x.toFixed(1)},${q.bola.z.toFixed(1)}) dono=${q.dono?.id ?? '-'} cinema=${q.cinema} voo=${!!co.voo}`);
     });
+    for (let i = 1; i < cortesEm.length; i++) duracaoPlano.push(cortesEm[i]! - cortesEm[i - 1]!);
+    for (const tc of cortesEm) { cortesTotal++; if (toquesEm.some((tt) => Math.abs(tt - tc) <= 0.2)) cortesNoContato++; }
     if (entrouEm < 0) { ruins.push(`partida ${n} ${minuto}': a bola nunca entrou`); continue; }
     const chute = antes.slice(-Math.round(1.2 * FPS));
     const planoDoChute = chute[chute.length - 1]?.plano ?? planoAqui;
@@ -182,8 +201,12 @@ console.log(`bola fora do quadro no chute           ${golsSemBolaNoChute} gols (
 console.log(`imagem do gol do lado errado           ${golsLadoErrado} gols (${pct(golsLadoErrado, gols)})`);
 console.log(`autor fora do quadro na comemoração    ${golsAutorFora} gols (${pct(golsAutorFora, gols)}) — ${pct(quadrosFestaFora, quadrosFesta)} dos quadros`);
 console.log(`jogada inteira: bola fora do quadro    ${pct(quadrosJogadaFora, quadrosJogada)} dos quadros`);
+{ const ds = [...duracaoPlano].sort((a, b) => a - b), tr = [...tranco].sort((a, b) => a - b); const q = (a: number[], p: number) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))]! : 0;
+  console.log(`R4 plano entre cortes: P10 ${q(ds, 0.1).toFixed(2)} s · P50 ${q(ds, 0.5).toFixed(2)} s · < 1,2 s: ${ds.filter((x) => x < 1.2).length} de ${ds.length} · tranco da câmera P50 ${q(tr, 0.5).toFixed(1)} · P95 ${q(tr, 0.95).toFixed(1)} · P99 ${q(tr, 0.99).toFixed(1)} m/s²`); }
+console.log(`corte de plano a ≤ 0,2 s de um toque ${cortesNoContato} de ${cortesTotal} cortes na jogada (Match Director S5)`);
 console.log(`câmera voando pelo campo na jogada     ${golsVoando} gols (${pct(golsVoando, gols)}) — pior ${Math.max(0, ...saltos).toFixed(1)} m num quadro`);
 console.log(`câmera atrás do gol errado             ${golsGolErrado} gols (${pct(golsGolErrado, gols)})`);
+console.log(`atrás do gol com a bola a 35+ m dele   ${pct(quadrosAtrasLonge, quadrosAoVivo)} dos quadros da jogada (fora o chute)`);
 console.log(`replay: bola fora do quadro            ${golsReplaySemBola} gols (${pct(golsReplaySemBola, gols)}) — ${pct(quadrosReplayFora, quadrosReplay)} dos quadros`);
 console.log(`replay: câmera voando pelo campo       ${golsReplayVoa} gols (${pct(golsReplayVoa, gols)}) — pior ${Math.max(0, ...saltosReplay).toFixed(1)} m num quadro`);
 if (ruins.length) console.log('\n' + ruins.slice(0, process.env.VER ? 200 : 8).join('\n'));
