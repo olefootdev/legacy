@@ -36,6 +36,7 @@ export function uniformeDoDna(d: PlayerDNA): Uniforme {
   return {
     camisa: u.camisa, camisa2: u.camisa2 ?? u.camisa, camisa3: u.camisa3, padrao: u.padrao, calcao: u.calcao, calcao2: u.calcao2, meiao: u.meiao,
     detalhe: u.detalhe, contorno: u.contorno, chuteira: u.chuteira, chuteira2: u.chuteira2, luva: u.luva, numero: u.numero, nome: u.nome, sigla: u.sigla, patrocinador: u.patrocinador, gola: u.gola, capitao: u.capitao, peleAlta: true,
+    tecido: u.tecido, estampa: u.estampa, corEstampa: u.corEstampa, estampaForca: u.estampaForca, estampaCalcao: u.estampaCalcao,
     ...visualDoDna(d),
     listrasMeiao: [u.calcao, u.calcao],
     pele: a.pele,

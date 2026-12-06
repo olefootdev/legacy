@@ -1,4 +1,5 @@
 /** Painéis de propriedades do Player Lab. Todo controle aqui muda o DNA — e o DNA muda a geometria. */
+import { ESTAMPAS, TECIDOS } from '@/partida3d/tecidoCatalogo';
 import { useEffect, useState } from 'react';
 import { CONTROLES_ROSTO, GRUPOS_ROSTO, energiaDoRosto, ENERGIA_MAX, rostoPlausivel } from '../face-engine/controles';
 import { PRESETS_ROSTO, type CategoriaRosto } from '../face-engine/presets';
@@ -175,6 +176,29 @@ export function PainelUniforme({ dna, mudar }: { dna: PlayerDNA; mudar: Mudar })
           <Cor rotulo="Número, frisos e gola" valor={u.detalhe} opcional onChange={(v) => un({ detalhe: v })} />
           <Cor rotulo="Contorno do número" valor={u.contorno} opcional onChange={(v) => un({ contorno: v })} />
         </div>
+      </Secao>
+      <Secao titulo="Tecido">
+        <Grade colunas={2}>
+          <Opcao ativo={!u.tecido} sub="trama calculada" onClick={() => un({ tecido: undefined })}>Clássico</Opcao>
+          {TECIDOS.map((t) => <Opcao key={t.id} ativo={u.tecido === t.id} sub={t.sub} onClick={() => un({ tecido: t.id })}>{t.nome}</Opcao>)}
+        </Grade>
+        <p className="mt-2 text-[11px] leading-snug text-fio">O tecido aparece de perto (câmera “Tecido”). Na distância de jogo (câmera “Jogo”) a camisa fica igual, sem custo. Com tecido, o calção vai de microfibra.</p>
+      </Secao>
+      <Secao titulo="Estampa">
+        <Grade colunas={3}>
+          <Opcao ativo={!u.estampa} onClick={() => un({ estampa: undefined })}>Sem estampa</Opcao>
+          {ESTAMPAS.map((e) => <Opcao key={e.id} ativo={u.estampa === e.id} onClick={() => un({ estampa: e.id })}>{e.nome}</Opcao>)}
+        </Grade>
+        {u.estampa && (
+          <div className="mt-2">
+            <Cor rotulo="Cor da estampa (vazio = tom da camisa)" valor={u.corEstampa} opcional onChange={(v) => un({ corEstampa: v })} />
+            <Deslizador rotulo="Força" valor={u.estampaForca ?? 1} min={0} max={1} neutro={1} onChange={(v) => un({ estampaForca: Math.round(v * 100) / 100 })} formato={(v) => `${Math.round(v * 100)}%`} />
+            <div className="mt-2"><Grade colunas={2}>
+              <Opcao ativo={u.estampaCalcao !== false} onClick={() => un({ estampaCalcao: undefined })}>Camisa e calção</Opcao>
+              <Opcao ativo={u.estampaCalcao === false} onClick={() => un({ estampaCalcao: false })}>Só camisa</Opcao>
+            </Grade></div>
+          </div>
+        )}
       </Secao>
       <Secao titulo="Identificação">
         <div className="grid grid-cols-2 gap-2">

@@ -512,13 +512,13 @@ export class Mixamo3D {
     if (dna) Object.assign(visual, visualDoDna(dna));
     if (e.goleiro) {
       const g = e.lado === 'home' ? '#f2c230' : '#3fbf6a';
-      return { camisa: g, camisa2: g, calcao: '#1b1b1b', calcao2: g, meiao: g, listrasMeiao: ['#1b1b1b', '#1b1b1b'], detalhe: '#1b1b1b', contorno: '#f4f1ea', luva: '#f2f2f2', chuteira: '#1b1b1b', chuteira2: g, ...visual };
+      return { camisa: g, camisa2: g, calcao: '#1b1b1b', calcao2: g, meiao: g, listrasMeiao: ['#1b1b1b', '#1b1b1b'], detalhe: '#1b1b1b', contorno: '#f4f1ea', luva: '#f2f2f2', chuteira: '#1b1b1b', chuteira2: g, tecido: 'dryfit', ...visual };
     }
     const claro = luminancia(t.camisa) > 0.6;
     const det = claro ? (luminancia(t.calcao) < 0.5 ? t.calcao : '#1a1d24') : '#f4f1ea';
     return {
       camisa: t.camisa, camisa2: t.camisa, padrao: 'liso', calcao: t.calcao, calcao2: t.camisa, meiao: t.camisa, listrasMeiao: [t.calcao, t.calcao],
-      detalhe: det, contorno: claro ? '#f4f1ea' : '#1a1d24', chuteira: (s >>> 20) % 2 ? '#f4f4f2' : '#16181d', chuteira2: det, ...visual,
+      detalhe: det, contorno: claro ? '#f4f1ea' : '#1a1d24', chuteira: (s >>> 20) % 2 ? '#f4f4f2' : '#16181d', chuteira2: det, tecido: 'dryfit', ...visual,
     };
   }
 

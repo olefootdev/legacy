@@ -11,6 +11,7 @@
  */
 import { CORPO_COMPRADO, IRIS_NA_TEXTURA, PASTA_CORPO, ehPeca } from '@/player-lab/character/corpoBase';
 import * as THREE from 'three';
+import { DETALHE_TEXELS, ESTAMPA_ALTURA, GLSL_ESTAMPA, GLSL_TECIDO, LADRILHO, texturaDeEstampa, texturaDeTecido, tomDaEstampa, type EstampaId, type TecidoId } from './tecido3d';
 
 export interface Uniforme {
   /** Cor principal (no estilo 'paineis', o painel do meio). */
@@ -20,6 +21,16 @@ export interface Uniforme {
   /** Lado esquerdo do jogador (e manga esquerda); padrão = camisa2. */
   camisa3?: string;
   padrao?: 'liso' | 'listras' | 'faixa' | 'paineis';
+  /** Tecido da camisa (textura de pano, aparece no close). Com tecido, o calção vai de microfibra. Sem nada = a trama calculada de antes. */
+  tecido?: TecidoId;
+  /** Estampa sublimada (máscara em tons de cinza, tecido3d.ts). */
+  estampa?: EstampaId;
+  /** Cor da estampa; sem nada = um tom da própria cor da camisa. */
+  corEstampa?: string;
+  /** Força da estampa, 0–1 (padrão 1). */
+  estampaForca?: number;
+  /** A estampa também no calção (padrão: sim). */
+  estampaCalcao?: boolean;
   calcao: string;
   /** Faixa lateral do calção. */
   calcao2?: string;
@@ -205,7 +216,7 @@ function prepara(m: THREE.MeshStandardMaterial, uniforms: Record<string, THREE.I
   const chave = decl + corpo + contorno;
   m.customProgramCacheKey = () => chave;
   // Texturas feitas só pra este material (número, nome): `soltarAtleta` libera junto com ele.
-  m.userData.proprias = Object.values(uniforms).map((u) => u.value).filter((v): v is THREE.CanvasTexture => v instanceof THREE.CanvasTexture);
+  m.userData.proprias = Object.values(uniforms).map((u) => u.value).filter((v): v is THREE.CanvasTexture => v instanceof THREE.CanvasTexture && !v.userData.compartilhada);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VARY_V).replace('#include <begin_vertex>', VARY_SET);
@@ -236,19 +247,11 @@ function prepara(m: THREE.MeshStandardMaterial, uniforms: Record<string, THREE.I
   };
 }
 
-function materialDaCamisa(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Marcos): THREE.MeshStandardMaterial {
-  const m = base.clone();
-  m.side = THREE.DoubleSide; m.color.set('#ffffff'); m.roughness = 0.62; m.metalness = 0; m.alphaToCoverage = true;
-  const det = u.detalhe ?? '#d4b06a', cont = u.contorno ?? '#1a1d24';
-  prepara(m, {
-    uCor1: { value: new THREE.Color(u.camisa) }, uCorD: { value: new THREE.Color(u.camisa2 ?? u.camisa) },
-    uCorE: { value: new THREE.Color(u.camisa3 ?? u.camisa2 ?? u.camisa) }, uDet: { value: new THREE.Color(det) },
-    uPadrao: { value: u.padrao === 'listras' ? 1 : u.padrao === 'faixa' ? 2 : u.padrao === 'paineis' ? 3 : 0 },
-    uCostas: { value: texCostas(u, det, cont) }, uFrente: { value: texFrente(u, det, cont) },
-    uPescoco: { value: mc.pescocoY }, uOmbro: { value: new THREE.Vector3(mc.ombroX, mc.ombroY, mc.axilaY) }, uBarra: { value: mc.barraY },
-    uPunho: { value: mc.punhoX }, uV: { value: new THREE.Vector3(mc.vFundo, mc.vIncl, mc.frentePescocoZ) },
-    uGola: { value: u.gola === 'redonda' ? 1 : 0 }, uCap: { value: u.capitao ? 1 : 0 },
-  }, 'uniform vec3 uCor1, uCorD, uCorE, uDet, uOmbro, uV; uniform int uPadrao; uniform sampler2D uCostas, uFrente; uniform float uPescoco, uBarra, uPunho, uGola, uCap;', `
+// ── Shader da camisa e do calção ─────────────────────────────────────────────────────────
+// O texto é FIXO; tecido e estampa (tecido3d.ts) entram em pontos marcados só quando pedidos.
+// Sem eles a fonte sai idêntica à de antes (o teste confere pelo hash).
+const DECL_CAMISA = 'uniform vec3 uCor1, uCorD, uCorE, uDet, uOmbro, uV; uniform int uPadrao; uniform sampler2D uCostas, uFrente; uniform float uPescoco, uBarra, uPunho, uGola, uCap;';
+const CORPO_CAMISA = `
   float ax = abs(vRep.x);
   bool frente = vRep.z > uV.z - 0.004;
   vec3 lado = vRep.x > 0.0 ? uCorE : uCorD;
@@ -352,19 +355,9 @@ function materialDaCamisa(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Mar
   // borda da gola suavizada pelo antialias (cobertura); sem antialias, recorte simples
   float aGola = 1.0 - smoothstep(-0.006 - fwidth(dGola), -0.006 + fwidth(dGola), dGola);
   if (aGola < 0.03) discard;
-  diffuseColor.a = aGola;`, true, true, 'vec3(0.22)');
-  return m;
-}
-
-function materialDoCalcao(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Marcos): THREE.MeshStandardMaterial {
-  const m = base.clone();
-  m.side = THREE.DoubleSide; m.color.set('#ffffff'); m.roughness = 0.6;
-  const det = u.detalhe ?? '#d4b06a', cont = u.contorno ?? '#1a1d24';
-  const num = canvas(128, 128, (g) => numeroCom(g, String(u.numero ?? 10), 64, 66, 96, det, cont));
-  prepara(m, {
-    uCor: { value: new THREE.Color(u.calcao) }, uCor2: { value: new THREE.Color(u.calcao2 ?? u.camisa2 ?? u.calcao) }, uDet: { value: new THREE.Color(det) },
-    uNum: { value: num }, uBarraC: { value: mc.barraCalcaoY }, uGancho: { value: mc.ganchoY }, uMarca: { value: texMarca(det) },
-  }, 'uniform vec3 uCor, uCor2, uDet; uniform sampler2D uNum, uMarca; uniform float uBarraC, uGancho;', `
+  diffuseColor.a = aGola;`;
+const DECL_CALCAO = 'uniform vec3 uCor, uCor2, uDet; uniform sampler2D uNum, uMarca; uniform float uBarraC, uGancho;';
+const CORPO_CALCAO = `
   vec3 cor = uCor;
   float ouro = 0.0; float estampa = 0.0;
   // Painel do lado de fora de cada perna.
@@ -405,7 +398,79 @@ function materialDoCalcao(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Mar
   gAltura = mh * 0.00025 * some + estampa * 0.0005 + leque * 0.0012 + quad * 0.0012 + perna * 0.0012 - bainha * 0.0005;
   cor *= 1.0 + 0.012 * clamp(leque + quad + perna, -1.0, 1.0);
   gRug = 0.08 * (0.5 - mh) * some;
-  diffuseColor.rgb = cor * (1.0 - 0.04 * (1.0 - mh) * some);`, true, true, 'vec3(0.22)');
+  diffuseColor.rgb = cor * (1.0 - 0.04 * (1.0 - mh) * some);`;
+
+const troca = (txt: string, de: string, por: string) => { if (!txt.includes(de)) throw new Error(`shader do uniforme: trecho sumiu (${de.slice(0, 40)}…)`); return txt.replace(de, por); };
+/** Tecido de verdade no close: a textura toma o lugar da trama calculada e soma relevo, aspereza e o escuro dos furinhos. */
+const TECIDO_NO_PANO = (txt: string, mh: string, fim: string) => troca(troca(txt, mh, `${mh}
+  vec3 tx = tecidoEm(vRep, vNRep);
+  some *= 1.0 - tx.z;`), fim, `
+  gAltura += tx.x * 0.0007 * tx.z * (1.0 - estampa);
+  gRug += tx.y * 0.45 * tx.z * (1.0 - estampa);
+  cor *= 1.0 + 0.14 * tx.x * tx.z * (1.0 - estampa);${fim}`);
+
+export function shaderDaCamisa(o: { tecido?: boolean; estampa?: boolean } = {}): { decl: string; corpo: string } {
+  let corpo = CORPO_CAMISA;
+  if (o.estampa) corpo = troca(corpo, '  // Gola V (frente)', '  cor = corComEstampa(cor, estampaEm(vRep, vNRep));\n  // Gola V (frente)');
+  if (o.tecido) corpo = TECIDO_NO_PANO(corpo, 'float mh = malhaDe(vRep, 1500.0, some);', '\n  diffuseColor.rgb = cor * (1.0 - 0.05');
+  return { decl: DECL_CAMISA + (o.tecido ? GLSL_TECIDO : '') + (o.estampa ? GLSL_ESTAMPA : ''), corpo };
+}
+
+export function shaderDoCalcao(o: { tecido?: boolean; estampa?: boolean } = {}): { decl: string; corpo: string } {
+  let corpo = CORPO_CALCAO;
+  // a estampa vem antes do painel lateral e da barra: a faixa fica por cima
+  if (o.estampa) corpo = troca(corpo, '  vec3 cor = uCor;\n', '  vec3 cor = uCor;\n  cor = corComEstampa(cor, estampaEm(vRep, vNRep));\n');
+  if (o.tecido) corpo = TECIDO_NO_PANO(corpo, 'float mh = malhaDe(vRep, 2100.0, some);', '\n  diffuseColor.rgb = cor * (1.0 - 0.04');
+  return { decl: DECL_CALCAO + (o.tecido ? GLSL_TECIDO : '') + (o.estampa ? GLSL_ESTAMPA : ''), corpo };
+}
+
+/** Uniforms de tecido/estampa (vazio quando não pedidos). */
+function unifsDoPano(u: Uniforme, tecido: TecidoId | undefined, estampa: boolean, baseY: number, forca = 1): Record<string, THREE.IUniform> {
+  const r: Record<string, THREE.IUniform> = {};
+  if (tecido) {
+    r.uTecido = { value: texturaDeTecido(u.pastaTexturas ?? '/partida3d/atletas/texturas/', tecido) };
+    r.uTecK = { value: 1 / LADRILHO[tecido] }; r.uTecFino = { value: DETALHE_TEXELS[tecido] };
+  }
+  if (estampa && u.estampa) {
+    const t = tomDaEstampa(u.camisa, u.corEstampa);
+    r.uEstampa = { value: texturaDeEstampa(u.estampa) };
+    r.uCorEst = { value: t.cor }; r.uEstTonal = { value: t.tonal ? 1 : 0 };
+    r.uEstampaP = { value: new THREE.Vector3(baseY, ESTAMPA_ALTURA, Math.min(1, Math.max(0, u.estampaForca ?? 1)) * forca) };
+  }
+  return r;
+}
+
+function materialDaCamisa(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Marcos): THREE.MeshStandardMaterial {
+  const m = base.clone();
+  m.side = THREE.DoubleSide; m.color.set('#ffffff'); m.roughness = 0.62; m.metalness = 0; m.alphaToCoverage = true;
+  const det = u.detalhe ?? '#d4b06a', cont = u.contorno ?? '#1a1d24';
+  const shCamisa = shaderDaCamisa({ tecido: !!u.tecido, estampa: !!u.estampa });
+  prepara(m, {
+    ...unifsDoPano(u, u.tecido, true, mc.barraY),
+    uCor1: { value: new THREE.Color(u.camisa) }, uCorD: { value: new THREE.Color(u.camisa2 ?? u.camisa) },
+    uCorE: { value: new THREE.Color(u.camisa3 ?? u.camisa2 ?? u.camisa) }, uDet: { value: new THREE.Color(det) },
+    uPadrao: { value: u.padrao === 'listras' ? 1 : u.padrao === 'faixa' ? 2 : u.padrao === 'paineis' ? 3 : 0 },
+    uCostas: { value: texCostas(u, det, cont) }, uFrente: { value: texFrente(u, det, cont) },
+    uPescoco: { value: mc.pescocoY }, uOmbro: { value: new THREE.Vector3(mc.ombroX, mc.ombroY, mc.axilaY) }, uBarra: { value: mc.barraY },
+    uPunho: { value: mc.punhoX }, uV: { value: new THREE.Vector3(mc.vFundo, mc.vIncl, mc.frentePescocoZ) },
+    uGola: { value: u.gola === 'redonda' ? 1 : 0 }, uCap: { value: u.capitao ? 1 : 0 },
+  }, shCamisa.decl, shCamisa.corpo, true, true, 'vec3(0.22)');
+  return m;
+}
+
+function materialDoCalcao(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Marcos): THREE.MeshStandardMaterial {
+  const m = base.clone();
+  m.side = THREE.DoubleSide; m.color.set('#ffffff'); m.roughness = 0.6;
+  const det = u.detalhe ?? '#d4b06a', cont = u.contorno ?? '#1a1d24';
+  const num = canvas(128, 128, (g) => numeroCom(g, String(u.numero ?? 10), 64, 66, 96, det, cont));
+  // calção: microfibra sempre que o uniforme pede tecido; estampa junto, a não ser que peça pra tirar
+  const tecCalcao = u.tecido ? 'microfibra' as const : undefined, estCalcao = !!u.estampa && u.estampaCalcao !== false;
+  const shCalcao = shaderDoCalcao({ tecido: !!tecCalcao, estampa: estCalcao });
+  prepara(m, {
+    ...unifsDoPano(u, tecCalcao, estCalcao, mc.barraCalcaoY, 0.5),
+    uCor: { value: new THREE.Color(u.calcao) }, uCor2: { value: new THREE.Color(u.calcao2 ?? u.camisa2 ?? u.calcao) }, uDet: { value: new THREE.Color(det) },
+    uNum: { value: num }, uBarraC: { value: mc.barraCalcaoY }, uGancho: { value: mc.ganchoY }, uMarca: { value: texMarca(det) },
+  }, shCalcao.decl, shCalcao.corpo, true, true, 'vec3(0.22)');
   return m;
 }
 

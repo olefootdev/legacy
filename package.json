@@ -158,7 +158,8 @@
     "regua:adrenalina": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-camera3d.json 40 && tsx scripts/medir-adrenalina.mts /tmp/olefoot-camera3d.json",
     "test:momentos-3d": "tsx scripts/test-momentos-3d.ts",
     "regua:partida": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-regua.json 30 && tsx scripts/regua-partida.ts /tmp/olefoot-regua.json",
-    "deploy:servidor": "cd server && ../node_modules/.bin/wrangler deploy -c wrangler.jsonc"
+    "deploy:servidor": "cd server && ../node_modules/.bin/wrangler deploy -c wrangler.jsonc",
+    "vitrine:build": "tsx scripts/vitrine-build.mts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

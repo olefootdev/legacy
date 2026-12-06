@@ -10,6 +10,7 @@
  */
 import { CONTROLES_ROSTO } from '../face-engine/controles';
 import type { CorOlhos } from '@/partida3d/uniforme3d';
+import { ehEstampa, ehTecido, type EstampaId, type TecidoId } from '@/partida3d/tecidoCatalogo';
 
 export type { CorOlhos };
 /** As seis íris (a mesma lista do shader; aqui sem three, pros testes de terminal). */
@@ -97,6 +98,16 @@ export interface UniformeDna {
   gola?: 'v' | 'redonda';
   /** Braçadeira de capitão. */
   capitao?: boolean;
+  /** Tecido da camisa (o calção vai de microfibra); sem valor = a trama calculada de antes. */
+  tecido?: TecidoId;
+  /** Estampa sublimada; sem valor = sem estampa. */
+  estampa?: EstampaId;
+  /** Cor da estampa; sem valor = tom da própria camisa. */
+  corEstampa?: string;
+  /** 0–1 (sem valor = 1). */
+  estampaForca?: number;
+  /** false = estampa só na camisa. */
+  estampaCalcao?: boolean;
 }
 
 export interface QcDna {
@@ -147,7 +158,7 @@ export function dnaPadrao(playerId: string, seed = 1): PlayerDNA {
     face: { preset: 'base', morphs: {} },
     body: { base: 'medio', preset: 'atletico', altura: ALTURA_DO_PORTE.medio, ombros: 0, torax: 0, cintura: 0, quadril: 0, bracosComprimento: 0, bracosEspessura: 0, pernasComprimento: 0, coxas: 0, panturrilhas: 0, musculo: 0 },
     appearance: { pele: 'young_caucasian_male', cabelo: 'short02', corCabelo: '#22180f', estiloBarba: 'rala', barba: 0.4 },
-    uniform: { camisa: '#f2e61e', padrao: 'liso', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', contorno: '#eee9df', chuteira: '#16181d', chuteira2: '#f2e61e', luva: '#f2f2f2', numero: 10, nome: 'ATLETA', sigla: 'OLE' },
+    uniform: { camisa: '#f2e61e', padrao: 'liso', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', contorno: '#eee9df', chuteira: '#16181d', chuteira2: '#f2e61e', luva: '#f2f2f2', numero: 10, nome: 'ATLETA', sigla: 'OLE', tecido: 'dryfit' },
     status: 'draft', qc: { animTestadas: [] }, versao: 1, criadoEm: agora, atualizadoEm: agora,
   };
 }
@@ -193,6 +204,14 @@ export function validarDna(bruto: unknown): ResultadoValidacao {
     numero: Math.round(lim(u.numero, 1, 99, 10)), nome: texto(u.nome, 11, 'ATLETA').toUpperCase(), sigla: texto(u.sigla, 4) || undefined, patrocinador: texto(u.patrocinador, 10) || undefined,
     gola: u.gola === 'redonda' ? 'redonda' : undefined, capitao: u.capitao === true ? true : undefined,
   };
+  // tecido e estampa (06/12): sem os campos, o uniforme fica exatamente como era (nenhuma chave nova aparece)
+  if (u.tecido !== undefined) { if (ehTecido(u.tecido)) d.uniform.tecido = u.tecido; else avisos.push(`tecido desconhecido: ${String(u.tecido)}`); }
+  if (u.estampa !== undefined) { if (ehEstampa(u.estampa)) d.uniform.estampa = u.estampa; else avisos.push(`estampa desconhecida: ${String(u.estampa)}`); }
+  if (d.uniform.estampa) {
+    const ce = corOpc(u.corEstampa); if (ce) d.uniform.corEstampa = ce;
+    if (u.estampaForca !== undefined) d.uniform.estampaForca = Math.round(lim(u.estampaForca, 0, 1, 1) * 100) / 100;
+    if (u.estampaCalcao === false) d.uniform.estampaCalcao = false;
+  }
   d.status = um(e.status, STATUS, 'draft');
   d.notas = texto(e.notas, 2000) || undefined;
   const q = (e.qc ?? {}) as Record<string, any>;
