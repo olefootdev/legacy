@@ -108,7 +108,7 @@ const corpo = {
   away_team: { strength: input.awayStrength, lineup: input.awayLineup, dna: input.fantasma!.dna },
   fantasma: true, analise_identidade: 150,
 };
-const py = spawnSync('python3', ['smartfield/match_simulator.py'], { input: JSON.stringify(corpo), encoding: 'utf8', timeout: 30_000 });
+const py = spawnSync(process.env.PYTHON_BIN ?? 'python3', ['smartfield/match_simulator.py'], { input: JSON.stringify(corpo), encoding: 'utf8', timeout: 30_000 });
 if (py.status !== 0) {
   checa('python rodou', false, py.stderr.slice(0, 300));
 } else {

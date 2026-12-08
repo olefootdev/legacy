@@ -1,3 +1,4 @@
+if (process.env.SEM_GIROS_EPIC) (globalThis as { SEM_GIROS_EPIC?: string }).SEM_GIROS_EPIC = process.env.SEM_GIROS_EPIC;
 /**
  * RÉGUA DO CORPO 3D — Match Director 2.0, E0 (28/11). docs/MATCH-DIRECTOR-2.md
  *
@@ -44,10 +45,13 @@ const C = 105, L = 68;
 const scene = new THREE.Scene();
 const cores = { home: { camisa: '#e9e4d8', calcao: '#c8102e' }, away: { camisa: '#1f4fbf', calcao: '#ffffff' } };
 const mix = new Mixamo3D(scene, cores, 10, false);
+// GASP_V=0.9: escala a velocidade dos clipes da Epic (procurar a `v` que não patina)
+if (process.env.GASP_V) { const { CLIPES } = await import('../src/partida3d/clipesMixamo'); for (const d of Object.values(CLIPES)) if (d.unreal && d.v) d.v *= Number(process.env.GASP_V); }
 await mix.carregar('http://local/partida3d/jogador.glb');
 // SEM_PREPARO=1: o animador como era antes do Match Director (o golpe só começa depois da bola sair) — pra comparar.
 if (process.env.SEM_PES) mix.semPes = true;
 if (process.env.SEM_PIVO) mix.semPivo = true;
+if (process.env.SEM_PASSO_LIMITE) mix.semPassoNoLimite = true;
 // Rodada 3 (29/11): viradas (§8), mergulho na hora da bola, animation LOD (§12).
 // Rodada 4: viradas LIGADAS com o freio de desenho (SEM_VIRADAS=1 = Rodada 3; SEM_FREIO=1 = viradas sem freio).
 if (process.env.SEM_VIRADAS) mix.semViradas = true;
@@ -59,6 +63,8 @@ if (process.env.FREIO_MAX) mix.freioTeto = Number(process.env.FREIO_MAX);
 if (process.env.FREIO_VOLTA) mix.freioVolta = Number(process.env.FREIO_VOLTA);
 if (process.env.SEM_MERGULHO) mix.semMergulhoNaHora = true;
 if (process.env.SEM_LOD) mix.semLod = true;
+if (process.env.SEM_GASP) mix.semGasp = true;
+if (process.env.SEM_GASP_ANDAR) mix.semGaspAndar = true;   // GASP (06/12): a mistura antiga do Mixamo, pra comparar
 const msAtualizar: number[] = [];
 const deslizeVirada: number[] = [];
 const porVirada: Record<string, number[]> = {};
@@ -75,7 +81,9 @@ const OSSOS_DO_GOLPE: Record<string, string[]> = {
   cabeceio: ['Head'], cabeceioAlto: ['Head'], lateral: ['LeftHand', 'RightHand'], maoGoleiro: ['LeftHand', 'RightHand'],
 };
 const PES = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
-const GOLPES_DE_BOLA = new Set(['passe', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'lateral', 'maoGoleiro', 'chutao', 'rolaGoleiro']);
+// Os golpes de bola são os do animador (`DE_BOLA`): a cópia daqui não tinha passe2, lançamento e bicicleta, e o toque
+// com eles contava como "sem golpe" (Etapa 6: 20 de 29 dos "sem golpe" eram isso).
+const GOLPES_DE_BOLA: ReadonlySet<string> = (await import('../src/partida3d/mixamo3d')).DE_BOLA;
 const v = new THREE.Vector3();
 const bolaMundo = (b: { x: number; z: number; h: number }) => new THREE.Vector3(b.x - C / 2, b.h + 0.11, b.z - L / 2);
 const distOsso = (c: CorpoVisto, nomes: string[], p: THREE.Vector3) => {
@@ -103,6 +111,7 @@ const fantGol: number[] = [];
 const tiposGol: Record<string, number> = {};
 let tocouPerto = 0, viradosPerto = 0, corpoTarde = 0;
 const ganhouCorpo = new Map<string, number>();
+const semGolpePor: Record<string, number> = {};
 let toques = 0, toquesComCorpo = 0, virados = 0, semGolpe = 0, pesoMin = Infinity, quadrosPesoBaixo = 0, quadrosCorpo = 0;
 const piores: string[] = [];
 
@@ -141,7 +150,7 @@ for (const [n, e] of partidas.entries()) {
     const agora = () => co.t - DT + acumulado;
     // Toques (a bola saiu do pé de quem tem corpo) e CONTATOS (o clipe passou pelo segundo do contato): no fim do gol,
     // cada toque casa com o contato mais perto do mesmo jogador (±0,6 s). Assim a régua vale com e sem preparo.
-    const vistos: { id: string; t: number; x: number; z: number; dir?: number; perto: boolean }[] = [];
+    const vistos: { id: string; t: number; x: number; z: number; dir?: number; perto: boolean; d?: number; g?: string | null; tipo?: string }[] = [];
     const contatos: { id: string; t: number; g: string; dist: number; preparo: number }[] = [];
     const emCurso = new Map<CorpoVisto, { g: string; contato: number; inicio: number; cruzou: boolean }>();
     mix.aoGolpe = (i) => {
@@ -185,14 +194,15 @@ for (const [n, e] of partidas.entries()) {
               tiposGol[tg] = (tiposGol[tg] ?? 0) + 1;
             }
           }
-          vistos.push({ id: c.dono!, t: agora(), x: q.toque.x, z: q.toque.z, perto: dj <= 2 });
+          { const vo0 = (co as unknown as { voo: { ponte?: boolean; chute?: boolean; para?: unknown; rola?: boolean; altura?: number } | null }).voo; vistos.push({ id: c.dono!, t: agora(), x: q.toque.x, z: q.toque.z, perto: dj <= 2, d: dj, g: c.golpeNome ?? null, tipo: vo0?.chute ? 'chute' : vo0?.ponte ? 'ponte' : vo0?.para ? 'passe' : vo0?.rola ? 'rola' : 'outro' }); }
           if (dj > 2) {
             const vo = (co as unknown as { voo: { ponte?: boolean; chute?: boolean; para?: unknown } | null }).voo;
             const tipo = vo?.chute ? 'chute' : vo?.ponte ? 'ponte' : vo?.para ? 'passe' : 'outro';
             fantasmas.push({ d: dj, tipo });
             if (process.env.VER4 && dj > 4) {
               const cx = co as unknown as { pousouEm: number; pousouPara: { f: { id: string } } | null; dono: { f: { id: string } } | null };
-              console.log(`FANT ${tipo} d=${dj.toFixed(1)} quem=${c.dono} pousouPara=${cx.pousouPara?.f.id ?? '-'} haPousou=${(co.t - cx.pousouEm).toFixed(2)} vel=${Math.hypot(jq.vx, jq.vz).toFixed(1)} tipoJ=${(jq.f as { slot?: string }).slot}`);
+              const cg = co as unknown as { gravando: boolean; lanceDeGol: boolean; encenandoAte: number }; const viz = q.jogadores.filter((x) => x.f.lado === jq.f.lado).map((x) => Math.hypot(x.x - q.toque!.x, x.z - q.toque!.z)).sort((p, r) => p - r)[0] ?? 0;
+              console.log(`FANT grav=${cg.gravando} gol=${cg.lanceDeGol} enc=${co.t < cg.encenandoAte} noGol=${noGol} vizinho=${viz.toFixed(1)} ${tipo} d=${dj.toFixed(1)} quem=${c.dono} pousouPara=${cx.pousouPara?.f.id ?? '-'} haPousou=${(co.t - cx.pousouEm).toFixed(2)} vel=${Math.hypot(jq.vx, jq.vz).toFixed(1)} tipoJ=${(jq.f as { slot?: string }).slot}`);
             }
           }
           peNaSaida.push(distOsso(c, PES, bolaMundo({ x: q.toque.x, z: q.toque.z, h: q.bola.h })));
@@ -259,7 +269,8 @@ for (const [n, e] of partidas.entries()) {
             // (o corpo trocou de dono ou houve corte: o pé "salta" metros num quadro — não é patinar; descarta o apoio)
             const passo = ap ? Math.hypot(v.x - ap.x, v.z - ap.z) : 0;
             if (ap && (passo > 0.35 || donoAntes.get(c) !== c.dono)) { apoio.set(k, null); saltos++; }
-            else if (ap) { ap.soma += passo; ap.x = v.x; ap.z = v.z; ap.n++; ap.v += vj; ap.g = Math.max(ap.g, giro); if (c.freio && Math.hypot(c.freio.x, c.freio.z) > 0.05) ap.f = true; }
+            else if (ap) {
+              ap.soma += passo; ap.x = v.x; ap.z = v.z; ap.n++; ap.v += vj; ap.g = Math.max(ap.g, giro); if (c.freio && Math.hypot(c.freio.x, c.freio.z) > 0.05) ap.f = true; }
             else apoio.set(k, { x: v.x, z: v.z, soma: 0, n: 1, v: vj, g: giro });
           } else if (ap && k.startsWith('V|')) { deslizeVirada.push(ap.soma); (porVirada[c.golpeNome ?? '?'] ??= []).push(ap.soma); apoio.set(k, null); }
           else if (ap) {
@@ -291,7 +302,7 @@ for (const [n, e] of partidas.entries()) {
     for (const v0 of vistos) {
       let melhor: (typeof contatos)[number] | null = null;
       for (const k of contatos) if (k.id === v0.id && Math.abs(k.t - v0.t) <= 0.6 && (!melhor || Math.abs(k.t - v0.t) < Math.abs(melhor.t - v0.t))) melhor = k;
-      if (!melhor) { semGolpe++; if (process.env.VER) piores.push(`partida ${n} ${ev.minute}' toque de ${v0.id} aos ${v0.t.toFixed(2)} sem contato no 3D (golpes do jogador: ${contatos.filter((k) => k.id === v0.id).map((k) => `${k.g}@${k.t.toFixed(2)}`).join(', ') || 'nenhum'})`); continue; }
+      if (!melhor) { semGolpe++; const mot = (v0.d ?? 0) > 3 ? 'longe' : v0.g ? `ocupado:${v0.g}` : `livre:${v0.tipo}`; semGolpePor[mot] = (semGolpePor[mot] ?? 0) + 1; if (process.env.VER) piores.push(`partida ${n} ${ev.minute}' toque de ${v0.id} aos ${v0.t.toFixed(2)} [${mot} d=${(v0.d ?? 0).toFixed(1)}] sem contato no 3D (golpes do jogador: ${contatos.filter((k) => k.id === v0.id).map((k) => `${k.g}@${k.t.toFixed(2)}`).join(', ') || 'nenhum'})`); continue; }
       contatos.splice(contatos.indexOf(melhor), 1);
       atraso.push(melhor.t - v0.t);
       peNoContato.push(melhor.dist);
@@ -322,7 +333,7 @@ console.log(`C2b osso na bola no CONTATO     P50 ${f2(pct(peNoContato, 0.5))} m 
 console.log(`    preparados (≥ 0,1 s)         P50 ${f2(pct(contatoPreparado, 0.5))} m · P75 ${f2(pct(contatoPreparado, 0.75))} m (${contatoPreparado.length}) · sem preparo P50 ${f2(pct(contatoSemPreparo, 0.5))} m (${contatoSemPreparo.length})`);
 console.log(`C3 corpo a > 90° da bola        ${((virados / Math.max(1, toquesComCorpo)) * 100).toFixed(1)}% · com quem toca a ≤ 2 m da bola: ${((viradosPerto / Math.max(1, tocouPerto)) * 100).toFixed(1)}% de ${tocouPerto}`);
 console.log(`C4 contato do clipe − saída     P5 ${(pct(atraso, 0.05) * 1000).toFixed(0)} ms · P50 ${(pct(atraso, 0.5) * 1000).toFixed(0)} ms · P95 ${(pct(atraso, 0.95) * 1000).toFixed(0)} ms (− = o clipe tocou antes da bola sair)`);
-console.log(`   toques sem golpe no 3D       ${semGolpe} (${((semGolpe / Math.max(1, toquesComCorpo)) * 100).toFixed(1)}%)`);
+console.log(`   toques sem golpe no 3D       ${semGolpe} (${((semGolpe / Math.max(1, toquesComCorpo)) * 100).toFixed(1)}%) · por motivo ${JSON.stringify(semGolpePor)}`);
 console.log(`C5 pé patinando por apoio       P50 ${(pct(deslize, 0.5) * 100).toFixed(1)} cm · P95 ${(pct(deslize, 0.95) * 100).toFixed(1)} cm (${deslize.length} apoios, duração mediana ${f2(pct(duracaoApoio, 0.5))} s; ${saltos} descartados por salto/troca de dono)`);
 console.log(`    por velocidade (P50 cm · n): < 1 m/s ${(pct(porVel[0]!, 0.5) * 100).toFixed(1)} · ${porVel[0]!.length} | 1–3 ${(pct(porVel[1]!, 0.5) * 100).toFixed(1)} · ${porVel[1]!.length} | 3–6 ${(pct(porVel[2]!, 0.5) * 100).toFixed(1)} · ${porVel[2]!.length} | > 6 ${(pct(porVel[3]!, 0.5) * 100).toFixed(1)} · ${porVel[3]!.length}`);
 const g3 = (a: number[]) => `P50 ${(pct(a, 0.5) * 100).toFixed(1)} · P95 ${(pct(a, 0.95) * 100).toFixed(1)} · ${a.length}`;

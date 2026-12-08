@@ -149,8 +149,10 @@ const EarningsPreview = import.meta.env.DEV ? lazy(() => import('./pages/dev/Ear
 // MOMENTOS 3D — Fase 0 (docs/PARTIDA-3D-PLANO.md): prova do palco 3D no celular.
 const Lab3d = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3d')) : () => null;
 const Lab3dPartida = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dPartida')) : () => null;
-const Lab3dAtleta = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dAtleta')) : () => null;
+const PartidaInteira = import.meta.env.DEV ? lazy(() => import('./pages/dev/PartidaInteira')) : () => null;
+const NoiteDeFinal = import.meta.env.DEV ? lazy(() => import('./pages/dev/NoiteDeFinal')) : () => null;
 const Lab3dDigital = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dDigital')) : () => null;
+const LabUika = import.meta.env.DEV ? lazy(() => import('./pages/dev/LabUika')) : () => null;
 // Player Lab: fábrica de atletas 3D (ferramenta interna — painel admin; no dev abre direto em /dev/player-lab).
 const PlayerLab = lazy(() => import('./player-lab/PlayerLab'));
 const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })));
@@ -823,6 +825,22 @@ as a nice MVP. Let's Play Together! ⚽
                 }
               />
               <Route
+                path="/dev/partida-inteira"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <PartidaInteira />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/noite"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <NoiteDeFinal />
+                  </Suspense>
+                }
+              />
+              <Route
                 path="/dev/3d-partida"
                 element={
                   <Suspense fallback={<RouteFallback />}>
@@ -847,10 +865,10 @@ as a nice MVP. Let's Play Together! ⚽
                 }
               />
               <Route
-                path="/dev/atleta"
+                path="/dev/uika"
                 element={
                   <Suspense fallback={<RouteFallback />}>
-                    <Lab3dAtleta />
+                    <LabUika />
                   </Suspense>
                 }
               />

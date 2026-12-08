@@ -42,6 +42,7 @@ export function rumoQuerido(j: Jogador, q: QuadroDoPalco, atual: number): { alvo
   const praBola = db > 0.4 ? rumo(b.x - j.x, b.z - j.z) : atual;
   const correndo = vel > 0.3 ? rumo(j.vx, j.vz) : atual;
   const id = j.f.id;
+  if (q.cerimonia) return { alvo: vel > 0.25 ? correndo : praBola, k: 5 };
   if (q.festa) return { alvo: vel > 3.4 ? correndo : praBola, k: 7 };
   // (a mira; sem ela, o próximo toque dele na AGENDA do Match Director — a ponte e a fila também avisam)
   const ag = !q.mira || q.mira.id !== id ? q.agenda?.find((a) => a.id === id && q.t !== undefined && a.em - q.t < 0.7) : undefined;

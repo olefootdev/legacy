@@ -28,6 +28,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from match_simulator import simulate  # noqa: E402
 from test_cadeia_lances import POS, conferir_cadeias, entrada  # noqa: E402
+from motor_posses import minuto_inteiro_ligado  # noqa: E402
 
 INTERVALOS = {
     "gols_por_jogo": (2.4, 3.0),
@@ -50,6 +51,17 @@ INTERVALOS = {
     # Fase 1b: com a classe, o jogador faz MAIS a ação dela (o menor aumento entre 4 classes, em %).
     "classe_vira_comportamento": (10.0, 400.0),
 }
+
+# Etapa 3 (06/12): com o minuto inteiro (OLEFOOT_MINUTO=inteiro), as faixas acompanham a bancada com fonte
+# (server/smartfield/bancada.py; aprovado pelo fundador em 06/12): gols 2,555–3,123 (open-football),
+# faltas 18–28, e o gol nasce de uma jogada (3+ ações) — a cadeia do lance é a posse inteira.
+if minuto_inteiro_ligado({}):
+    INTERVALOS.update({
+        "gols_por_jogo": (2.555, 3.123),
+        "faltas_por_jogo": (18.0, 28.0),
+        # 2,2× mais posses → 2,3× mais CPU; teto 2,5× o de antes (fundador, 06/12: "Sim, 2,5× e padrão").
+        "p95_ms": (0.0, 100.0),
+    })
 
 
 def time_por_ovr(r: random.Random, lado: str, ovr: int):

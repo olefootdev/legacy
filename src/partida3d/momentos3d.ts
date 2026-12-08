@@ -97,9 +97,34 @@ export class VigiaDaCabine {
   zerar(): void { this.ruins = 0; this.janela = []; this.soma = 0; }
 }
 
+const minutoDaChave = (k: string) => Number(k.split('|', 1)[0]);
+
 /**
- * Momentos 3D ligados neste aparelho? `VITE_MOMENTOS_3D=1` liga pra todos; `?3d=1`
- * / `?3d=0` na URL liga/desliga e fica lembrado. Sem WebGL 2, nunca.
+ * OS MOMENTOS DA PARTIDA INTEIRA (Etapa 1, 06/12). Os extras eram escolhidos uma vez, no plano do 1º tempo; depois do
+ * replan do intervalo ou de um comando (`from_minute`), os lances novos nunca viravam 3D. `extras` é o MESMO Set a vida
+ * toda (o palco guarda a referência): `emendar` troca só do minuto `desde` em diante — o que já passou fica como foi
+ * escolhido, e a conta de 3 a 5 momentos é refeita sobre a partida emendada (passado + futuro novo).
+ */
+export class MomentosDaPartida {
+  readonly extras = new Set<string>();
+  private eventos: MatchPlanEvent[];
+  constructor(events: readonly MatchPlanEvent[]) {
+    this.eventos = [...events];
+    for (const k of escolherMomentos3D(this.eventos).extras) this.extras.add(k);
+  }
+  emendar(novos: readonly MatchPlanEvent[], desde: number): void {
+    this.eventos = [...this.eventos.filter((e) => e.minute < desde), ...novos.filter((e) => e.minute >= desde)];
+    const passado = [...this.extras].filter((k) => minutoDaChave(k) < desde);
+    this.extras.clear();
+    for (const k of passado) this.extras.add(k);
+    for (const k of escolherMomentos3D(this.eventos).extras) if (minutoDaChave(k) >= desde) this.extras.add(k);
+  }
+}
+
+/**
+ * Momentos 3D ligados neste aparelho? LIGADOS POR PADRÃO desde 06/12 (Etapa 1 do docs/match-engine/ROADMAP.md, ⚑1):
+ * nenhum `.env` ligava a chave e o 3D — o grande investimento — nunca entrava na partida. `VITE_MOMENTOS_3D=0`
+ * desliga pra todos; `?3d=1` / `?3d=0` na URL liga/desliga e fica lembrado. Sem WebGL 2, nunca.
  */
 export function momentos3dLigados(): boolean {
   if (typeof window === 'undefined') return false;
@@ -109,7 +134,7 @@ export function momentos3dLigados(): boolean {
     if (pedido === '1' || pedido === '0') localStorage.setItem('olefoot:3d', pedido);
     else pedido = localStorage.getItem('olefoot:3d');
   } catch { /* sem storage: vale só a env */ }
-  const ligado = pedido === '1' || (pedido !== '0' && import.meta.env.VITE_MOMENTOS_3D === '1');
+  const ligado = pedido === '1' || (pedido !== '0' && import.meta.env.VITE_MOMENTOS_3D !== '0');
   if (!ligado) return false;
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
 }

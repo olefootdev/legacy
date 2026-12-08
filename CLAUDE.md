@@ -30,6 +30,8 @@ npm run test:arena          # Fase 4: assumir o lance (Python + conta + filme da
 npm run test:plano-salvo    # Fase 4: o adversário ausente joga pelo plano salvo (1.000 partidas)
 npm run estudo:gol-com-comando  # critério do plano: % dos gols com comando ativo (meta 35–50%)
 npm run estudo:tempo-de-tela    # critério do plano: tempo de tela da partida no modo Lances (meta ≤ 4 min)
+npm run estudo:diretor          # Etapa 5 — o diretor (src/partidaViva/diretor.ts): Relâmpago ~3 min e Estendido ~5 min (±15%), todo gol visto, 1+ lance de cada time, 0 cortes secos (50 partidas por modo)
+npm run regua:continuidade      # fio entre posses e lances no 2D, pisca de papel, cortes; MODO=relampago|estendido toca como o aparelho com o diretor (só os lances encenados, o relógio espera o pré-roll)
 npm run estudo:jogo-2d          # o que o campo 2D mostra entre os lances: bolas tocadas, tamanho do passe, tabelas (RITMO=fixo = relógio antigo)
 npm run estudo:sem-bola         # o jogo sem a bola: opções de passe, marcação, cobertura, linha (semBola.ts)
 npm run test:camera-3d          # câmera do gol no 3D: bola no quadro no chute, na comemoração e no replay (40 partidas)
@@ -37,12 +39,20 @@ npm run test:espetaculo       # a festa junta o time, os rivais voltam andando, 
 npm run test:leitura          # a leitura da cabine é verdade? espaço aceso = mais solto, linha rompida = mais perigo, futuros não entregam o desfecho, duelo com ponto
 npm run regua:adrenalina       # câmera de longe: cabeça ≤ 12 px, bola ≥ 99% no quadro, zoom do perigo × da calma, janelas de ouro por partida (SEM=1 / PERTO=1 comparam)
 npm run regua:corpo-3d          # Match Director 2.0 (docs/MATCH-DIRECTOR-2.md): corpo 3D nos toques — preparo, contato na hora, pé na bola, pé patinando (SEM_PREPARO=1 = antes)
+npm run regua:goleiro          # goleiro nos gols: a bola nunca atravessa o corpo dele (G1 = 0%), e ele reage (06/12: 21%→0% furados, 81%→27% parado)
 npm run test:relogio        # relógio único: minuto e campo no mesmo tempo em 1×/2×/4×; lance 3D e decisão sempre 1×
 npm run test:voz                # comando de voz (protótipo): a frase vira o comando certo
 npm run test:player-lab         # Player Lab: DNA, migração, semente, fábrica de 50 atletas sem clones, ZIP (docs/PLAYER-LAB.md)
+npm run test:uniforme           # uniforme: shader antigo idêntico (hash), tecido/estampa montam, DNA, cores da estampa, caimento atlético sem a coxa furar
 python3 server/smartfield/estudo_espaco.py --n 400   # decisão com espaço: o passe procura a célula mais livre (sem ver × vendo)
+npm run estudo:tecnico      # Etapa 7 — técnico do adversário (tecnico.py): reage, histerese 0, faz sentido, pesa, não vira atalho
+npm run estudo:psicologia   # Etapa 7 — nervos no começo, confiança de quem marcou, equilíbrio ±2 pp (2.000; com 600 é ruído)
+npm run estudo:skills       # Etapa 7 — skill no duelo (skills.py): dispara 5–60 por partida, mexe só em quem tem, sem atalho
+npm run estudo:posicao      # Etapa 7 — fora de posição (posicao.py): na posição dele nada muda, outra linha custa mais que outro lado
+npm run estudo:niveis       # Etapa 8 — instantânea × completa: mesmo placar, plano 174 → 2 KB, tempo (meta < 5 ms não sai cortando peças)
+npm run test:so-placar      # Etapa 8 — SÓ PLACAR (soPlacar.ts) = curva do motor (niveis_curva.json, --curva regrava), fio por partida, liga inteira; mede o runMatchMinute e a fórmula da Liga Global
 npm run estudo:comandos     # nenhum comando vira atalho + cada comando mexe no jogo pro lado que promete (rodar com 1.000; 300 é ruído de ±4 pp)
-npm run regua:partida       # RÉGUA DA PARTIDA (26/11): continuidade (saltos da bola/jogadores), BOLA FANTASMA (G1–G3, 27/11), CORPO/GOLEIRO/FALTA (H1–H4, F1, 27/11 — corpo.ts), posse encadeada, consequência dos eventos, comando do manager, tempo de tela — nota 0–10
+npm run regua:partida       # RÉGUA DA PARTIDA (26/11): continuidade (saltos da bola/jogadores), BOLA FANTASMA (G1–G3, 27/11), CORPO/GOLEIRO/FALTA (H1–H4, F1, 27/11 — corpo.ts), posse encadeada, consequência dos eventos, comando do manager, tempo de tela (o do diretor: Relâmpago ≤ 4 min) — nota 0–10
 npm run test:custodia       # custódia exata (placar/gols/finalizações = planos + escolhas)
 npm run estudo:fase0        # equilíbrio antes × depois (1.000 partidas; N=200 pra rápido)
 # (test:spirit-machine, test:awareness e test:analytics já falham na base — 09/10)
@@ -69,7 +79,7 @@ python smartfield/smartfield_debug.py --snapshot
 
 | Layer | Location | Role |
 |---|---|---|
-| Quick truth (production) | `server/smartfield/match_simulator.py` → **`motor_posses.py`** (default) via `POST /api/match/quick-plan` | Deterministic per-seed match plan (events, xG, momentum, analyst beats, chains; dice per minute `seed|minuto`). **Motor de Posses (Fase 1)**: one possession per minute, 3×3 grid, occupation by formation, attribute duels, personal cards, expelled off the map; same MatchPlan output. `motor: "minutos"` or `OLEFOOT_MOTOR=minutos` = old minute engine (`simulate_minutos`). Replayed by `src/match/QuickPlanPlayer.tsx` |
+| Quick truth (production) | `server/smartfield/match_simulator.py` → **`motor_posses.py`** (default) via `POST /api/match/quick-plan` | Deterministic per-seed match plan (events, xG, momentum, analyst beats, chains; dice per minute `seed|minuto`). **Motor de Posses (Fase 1)**: 1–3 possessions per minute with game-time `t0/t1` (Etapa 3, default since 06/12; `minuto: "posse"` or `OLEFOOT_MINUTO=posse` = the old one possession per minute), 3×3 grid, occupation by formation, attribute duels, personal cards, expelled off the map; same MatchPlan output. `motor: "minutos"` or `OLEFOOT_MOTOR=minutos` = old minute engine (`simulate_minutos`). Replayed by `src/match/QuickPlanPlayer.tsx` |
 | **Uma verdade só (Fase 0)** | `server/src/lib/partida/placar.ts` (shared by client and custody) | Every goal is a `decisivo` with outcomes per option, penalties come with outcomes per taker (`decisivo.py`). The client only **chooses**; the score is `golDoLance(lance, escolhas)`; the server recomputes it exactly (`custodia.ts`). Style/formation/analyst/reaction/sub/shout/order/legend only reach the result via `from_minute` replans. |
 | Background truth | `src/engine/runMatchMinute.ts` → `src/gamespirit/GameSpirit.ts` | Minute-by-minute resolution for `auto` (league catch-up, CPU matches) |
 | Engine types | `src/engine/types.ts` | `PitchPlayerState`, `MatchEventEntry`, `MatchMode` |

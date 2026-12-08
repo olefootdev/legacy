@@ -17,6 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { CoresDoTime } from './atletas3d';
 import type { QuadroDoPalco } from '@/partidaViva/coreografo';
 import { Torcida3D, type LugarDaBandeira, type LugarDoTorcedor } from './torcida3d';
+import { montarEntorno, type Entorno } from './entorno3d';
 
 const C = 105;
 const L = 68;
@@ -85,6 +86,11 @@ export class Estadio3D {
   private matPlacas: THREE.MeshBasicMaterial;
   private tempo = 0;
   readonly torcedores: number;
+  /** Fachada, cantos, cidade, túnel e a fita de LED (entorno3d.ts). */
+  readonly entorno: Entorno;
+  /** A fita de LED entre os anéis (rola "OLEFOOT"; no gol, "GOOOL"). */
+  private matFita!: THREE.MeshBasicMaterial;
+  private fitaNormal!: THREE.CanvasTexture;
 
   constructor(private scene: THREE.Scene, private o: OpcoesDoEstadio) {
     const p = perfil();
@@ -123,7 +129,8 @@ export class Estadio3D {
         .translate((p.fundo + frenteTeto) / 2, alturaTeto, 0)
         .applyMatrix4(matrizDoLado(l)),
     ));
-    scene.add(new THREE.Mesh(lajes, new THREE.MeshLambertMaterial({ color: 0x1d222c, emissive: 0x0b0e14 })));
+    // (Onda 3: chapa clara — de cima, na chegada, a laje escura parecia um buraco preto tapando a tela)
+    scene.add(new THREE.Mesh(lajes, new THREE.MeshLambertMaterial({ color: 0x6b7484, emissive: 0x161b24 })));
     // Pilares de trás (sustentam a laje).
     const pilares: THREE.BufferGeometry[] = [];
     for (const l of LADOS) for (let w = -l.comp / 2; w <= l.comp / 2; w += 12) {
@@ -189,7 +196,8 @@ export class Estadio3D {
     this.matPlacas = new THREE.MeshBasicMaterial({ map: this.placasNormais, color: new THREE.Color(1.35, 1.35, 1.35) });
     const placas: THREE.BufferGeometry[] = [];
     for (const [cx, cz, comp, rot] of [
-      [0, -(L / 2 + PLACAS), C + 6, 0], [0, L / 2 + PLACAS, C + 6, Math.PI],
+      // (a placa do lado das câmeras abre no meio: é por ali que os times saem do túnel)
+      [-(C + 6) / 4 - 1.75, -(L / 2 + PLACAS), (C + 6) / 2 - 3.5, 0], [(C + 6) / 4 + 1.75, -(L / 2 + PLACAS), (C + 6) / 2 - 3.5, 0], [0, L / 2 + PLACAS, C + 6, Math.PI],
       [C / 2 + PLACAS, -20, 24, -Math.PI / 2], [C / 2 + PLACAS, 20, 24, -Math.PI / 2],
       [-(C / 2 + PLACAS), -20, 24, Math.PI / 2], [-(C / 2 + PLACAS), 20, 24, Math.PI / 2],
     ] as const) {
@@ -215,9 +223,32 @@ export class Estadio3D {
     }
     scene.add(new THREE.Mesh(mergeGeometries(bancos), new THREE.MeshLambertMaterial({ color: 0x8da0b8, transparent: true, opacity: 0.85 })));
 
+    // ── Fita de LED entre os anéis (parapeito do anel de cima, virada pro campo) ──
+    this.fitaNormal = textura(2048, 64, (g) => {
+      g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 2048, 64);
+      g.font = '900 40px Inter, system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center';
+      for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? home.camisa : '#d8b25a'; g.fillText(i % 2 ? nomes.home.toUpperCase() : 'OLEFOOT', i * 2048 / 6 + 2048 / 12, 34); }
+    });
+    this.fitaNormal.wrapS = THREE.RepeatWrapping;
+    this.fitaNormal.repeat.set(2, 1);
+    this.matFita = new THREE.MeshBasicMaterial({ map: this.fitaNormal, color: new THREE.Color(1.5, 1.5, 1.5) });
+    const vFita = p.camarote.v0 + 3.4 + 0.45;
+    const fitas = mergeGeometries(LADOS.map((l) =>
+      new THREE.PlaneGeometry(l.comp - 2, 0.85).rotateY(-Math.PI / 2).translate(p.camarote.u - 1.02, vFita, 0).applyMatrix4(matrizDoLado(l)),
+    ));
+    scene.add(new THREE.Mesh(fitas, this.matFita));
+
+    // ── Fachada, cantos, cobertura dos cantos, cidade e túnel ─────────────
+    this.entorno = montarEntorno(scene, { fundo: p.fundo, topo: p.topo, alturaTeto, frenteTeto, recuo: RECUO, cores: o.cores });
+
     // ── Torcida ───────────────────────────────────────────────────────────
     this.torcedores = this.montarTorcida(p.fileiras, o.lotacao ?? 0.72);
   }
+
+  /** Cerimônia: o mosaico da norte sobe/desce. */
+  tifo(on: boolean): void { this.torcida.tifo(on); }
+  /** Cerimônia: a torcida de pé cantando, cachecóis esticados. */
+  hino(on: boolean): void { this.torcida.hino(on); }
 
   private montarTorcida(fileiras: Fileira[], lotacao: number): number {
     const { home, away } = this.o.cores;
@@ -231,15 +262,18 @@ export class Estadio3D {
     const v = new THREE.Vector3();
     for (const l of LADOS) {
       const n = Math.floor(l.comp / 0.9);
-      for (const f of fileiras) for (let i = 0; i < n; i++) {
-        if (rnd() > lotacao) continue;
+      fileiras.forEach((f, fi) => { for (let i = 0; i < n; i++) {
+        // (no mosaico da norte a arquibancada está cheia: o desenho não pode ter buraco)
+        const noTifoAntes = l.nome === 'norte' && fi < 18 && Math.abs(-l.comp / 2 + 0.6 + i * 0.9) < 46;   // (o anel de baixo inteiro)
+        if (rnd() > (noTifoAntes ? 0.97 : lotacao)) continue;
         const w = -l.comp / 2 + 0.6 + i * 0.9 + (rnd() - 0.5) * 0.2;
         noMundo(l, f.u + (rnd() - 0.5) * 0.15, f.v, w, v);
         const visitante = l.nome === 'oeste' && Math.abs(w) < 16;
         const cor = new THREE.Color(visitante ? fora[Math.floor(rnd() * fora.length)]! : casa[Math.floor(rnd() * casa.length)]!).multiplyScalar(0.75 + rnd() * 0.3);
         const pele = new THREE.Color(PELES[Math.floor(rnd() * PELES.length)]!);
-        lugares.push({ x: v.x, y: v.y, z: v.z, torce: visitante ? -1 : 1, cor, pele, fase: rnd(), escala: 0.88 + rnd() * 0.2 });
-      }
+        const tifo: [number, number] | undefined = noTifoAntes ? [(w + 46) / 92, 1 - fi / 17] : undefined;
+        lugares.push({ x: v.x, y: v.y, z: v.z, torce: visitante ? -1 : 1, cor, pele, fase: rnd(), escala: 0.88 + rnd() * 0.2, tifo });
+      } });
     }
     // Bandeiras na frente do anel de baixo: 7 da casa espalhadas, 2 no gomo visitante.
     // O BANCO (reservas e comissão): reage com a torcida do time dele — levanta no perigo, pula no gol.
@@ -264,6 +298,11 @@ export class Estadio3D {
     this.tempo += dt;
     const festa = vivo?.festa?.lado ?? null;
     this.torcida.atualizar(dt, vivo, tensao);
+    this.entorno.atualizar(dt, festa);
+    // a fita de LED: rola; no gol vira "GOOOL" piscando
+    const texFita = festa !== null && Math.floor(this.tempo * 3) % 2 === 0 ? this.placasGol : this.fitaNormal;
+    if (this.matFita.map !== texFita) { this.matFita.map = texFita; this.matFita.needsUpdate = true; }
+    this.fitaNormal.offset.x = (this.fitaNormal.offset.x + dt * 0.03) % 1;
     // Placas: rolam devagar; no gol, "GOOOL" piscando e correndo rápido.
     const gol = festa !== null;
     const tex = gol && Math.floor(this.tempo * 3) % 2 === 0 ? this.placasGol : gol ? this.placasNormais : this.placasNormais;

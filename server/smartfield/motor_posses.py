@@ -27,9 +27,12 @@ O que NÃO muda em relação ao motor por minutos (match_simulator.py):
 A CADEIA do lance é a posse de verdade (não é desenhada depois do resultado).
 Calibração: todas as constantes em CAL; a bateria é test_motor_posses.py.
 """
+from __future__ import annotations
+
 
 import hashlib
 import math
+import os
 import random
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -37,10 +40,17 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import idioma
 from analyst_beats import BEAT_MINUTES_FULL, BEAT_MINUTES_SECOND_HALF, build_beat, build_decision_modifiers
 from cadeia_lances import nomear_skills
-from comandos_ao_vivo import aplicar_ordens, dna_no_minuto, limpar_comandos, marcacoes
+from comandos_ao_vivo import (BLOCO_DO_ESTILO, OCUPA_DA_ORDEM_ATQ, OCUPA_DA_ORDEM_DEF, aplicar_ordens, dna_no_minuto,
+                              estilo_no_minuto, limpar_comandos, marcacoes, ordens_no_minuto)
+from fase_do_time import em_transicao, fase_com_bola, fase_sem_bola
 from prova_de_causa import comparar, sem_a_causa
 from decisivo import momento_decisivo, penalti_da_casa, penalti_de_fora
 from plano_salvo import PlanoDoAusente, limpar_plano
+from tecnico import Tecnico
+import psicologia
+from skills import Skills
+import posicao
+from niveis import enxuto
 from matchup_matrix import ATTACK_CHANNELS, channel_reason, compute_matchup_matrix
 from narrative_weighter import classify_event_weight, detect_narrative_arc
 from xg_model import shot_outcome_weights
@@ -60,12 +70,13 @@ CAL: Dict[str, float] = {
     # ganho ou perdido; o passe interceptado sob pressão também (o bote atrasado).
     "falta_base": 0.40, "falta_fair": 0.22, "falta_duelo_perdido": 0.7, "falta_no_passe": 0.20,
     "amarelo_base": 0.07, "amarelo_fair": 0.16, "amarelo_terco": 0.05, "amarelo_drible": 0.08,
-    "vermelho_direto": 0.010, "penalti_na_area": 0.04,
+    # (06/12: 0,010 + 0,02·fair dava 0,52 vermelho por jogo — 3× o futebol de verdade, 0,12–0,2; o 2º amarelo fica)
+    "vermelho_direto": 0.004, "vermelho_fair": 0.008, "pendurado_amarelo": 0.45, "penalti_na_area": 0.04,
     # chute × goleiro (§2.5)
     "xg_centro": 0.168, "xg_corredor": 0.08, "xg_meio": 0.035, "xg_cabeceio": 0.11, "xg_falta_direta": 0.06,
     "xg_pressao": 0.45, "xg_goleiro": 0.25, "xg_livre": 1.25,
     # mando de campo: confiança, um empurrão nos duelos e no xG (calibrado pra 42–48% no confronto igual)
-    "mando_confianca": 2.0, "mando_peso": 0.06, "mando_duelo": 4.0, "mando_xg": 0.14,
+    "mando_confianca": 2.0, "mando_peso": 0.06, "mando_duelo": 4.0, "mando_xg": 0.12,
     # fadiga (§2.6)
     # lesão (25/11): chance por minuto com a bola — base + o quanto do time está cansado; uma por plano
     "lesao_base": 0.0022, "lesao_cansaco": 0.0090,
@@ -90,8 +101,121 @@ CAL: Dict[str, float] = {
     "espaco_passe": 1.6, "espaco_diagonal": 0.25, "espaco_conducao": 0.20, "espaco_chute": 0.15, "espaco_receptor": 0.5,
     # a recompensa de achar o espaço: o passe pra faixa aberta passa mais (pontos no duelo por desvio) e
     # o chute de quem recebeu com superioridade na faixa vale mais (fração do xG por desvio).
-    "espaco_duelo": 2.5, "espaco_xg": 0.05,
+    "espaco_duelo": 2.5, "posse_circula": 40.0, "espaco_xg": 0.05,
+    # 06/12 — comandos com efeito próprio: o contra-ataque ganha a transição (duelo pra frente logo depois do
+    # roubo); o bloco baixo (fechar, contra-ataque) concede chute pior dentro da área.
+    "contra_transicao": 6.0, "bloco_baixo_xg": 0.95,
+    # ETAPA 3 (06/12) — o minuto com tempo: a cobrança do escanteio/falta alçada em si (a espera vai em BOLA_PARADA_S).
+    # Só vale com a chave (desligada, a bola parada que abre a posse "gasta" 25 s, como antes).
+    "cobranca_s": 6.0,
+    # segundos de jogo do passe e do toque de apoio (o tempo da bola + o domínio de quem recebe)
+    "s_passe": 4.0, "s_apoio": 2.0,
+    "urg_escala": 1.0, "forca_circula": 0.0,
 }
+
+# ── ETAPA 3 — O MINUTO COM TEMPO (docs/match-engine/ROADMAP.md, ⚑2) ─────────────────────────────────────────────
+# Chave LIGADA POR PADRÃO (06/12). Desliga com OLEFOOT_MINUTO=posse (ambiente) ou `entrada["minuto"] == "posse"`: o motor de antes.
+# Bola parada depois da posse, em segundos de jogo, pelo reinício que vem (ROADMAP §3.1): tiro de meta 20, lateral 10,
+# falta 25, escanteio 30, impedimento 15; perda/roubada e a mesma bola seguindo, 0. O gol come o resto do minuto.
+BOLA_PARADA_S: Dict[str, float] = {"tiro_meta": 20.0, "lateral": 10.0, "falta": 25.0, "escanteio": 30.0, "impedimento": 15.0,
+                                   "roubada": 0.0, "normal": 0.0, "saida": 60.0}
+MAX_POSSES_NO_MINUTO = 3  # 1 a 3 posses por minuto
+MIN_POSSE_S = 8.0  # sobrando menos que isso no minuto, a próxima posse fica pro minuto seguinte
+
+
+# 3.3 — RECALIBRAÇÃO (só com a chave). Com 2–3 posses por minuto, cada posse tinha o "perigo" calibrado pra UMA por
+# minuto: 44 chutes, 43 faltas, 5,6 gols e 0,8 vermelho por jogo (bancada 200, 06/12). Real: ~200 posses por jogo e
+# ~12% delas com chute. Os valores abaixo substituem os do CAL na partida com a chave; calibrados em 06/12 pela bancada.
+CAL_MINUTO: Dict[str, float] = {
+    # faltas e cartões: ~metade por posse (eram 43 faltas, 6,8 amarelos e 0,8 vermelho por jogo)
+    "falta_base": 0.25, "falta_fair": 0.12, "falta_no_passe": 0.10, "amarelo_base": 0.10,
+    "vermelho_direto": 0.003, "vermelho_fair": 0.006, "pendurado_amarelo": 0.30,
+    # a posse mais longa e com mais toque: o passe e o toque de lado erram mais (passes certos ≤ 88%), o time roda
+    # mais a bola (mais apoio, até 8 por posse, 9 ações) e chuta menos de primeira (eram 44 chutes por jogo)
+    "base_passe": 0.79, "base_apoio": 0.86, "w_apoio": 1.9, "max_apoios": 8, "max_acoes": 9,
+    "w_chute": 0.15, "w_chute_centro": 0.40, "w_drible": 0.15, "base_conducao": 0.88,
+    # mais cruzamento (a bola na área, os escanteios do desvio: eram 7,9 por jogo)
+    "w_cruzamento": 0.45,
+    # o toque de lado leva 2,9 s (bola + domínio): bola rolando 55–58 min [OPTA]
+    "s_apoio": 2.9,
+    # mando de campo e urgência valem por posse: com 2–3 posses por minuto, o mando dava 54% de vitória da casa
+    # (e 53–55% de posse da casa no confronto igual), e a urgência de quem perde empatava jogo demais
+    "mando_duelo": 2.0, "mando_xg": 0.16, "urg_escala": 0.5,
+    # O DUELO PESA MENOS POR POSSE: com 2,4× mais posses (mais "sorteios" por jogo) a vantagem de atributo se acumula
+    # e o time 10 pontos pior só vencia 5–9% (era 17,6%; intervalo travado 15–25%). 0,38 → 0,18 devolve ~16%.
+    # BRAIN-GAME (08/12): o jogo novo tem mais duelos de progressão por posse (menos toque de lado parado) — 0,18 → 0,15.
+    "duelo_ganho": 0.15,
+    # (testado 06/12: `forca_circula` — o mais forte segura a bola no toque de lado — levava a posse do melhor com 20+
+    # de força a 57%, mas derrubava o time 10 pontos pior pra 6% de vitórias; fica em 0, a posse por força é a Etapa 7)
+    # lances de atmosfera (construção, contra-ataque) por posse: com 2–3 posses por minuto eram 18 e 14 por jogo
+    # (hoje 8 e 2): o mesmo tanto de lance na tela, não o dobro
+    "p_buildup": 0.13, "p_counter": 0.11,
+}
+
+
+# ── BRAIN-GAME (08/12) — a calibração do cérebro novo (docs/match-engine/BRAIN-GAME-PLANO.md; régua: regua_cerebro.py) ──
+
+BG: Dict[str, float] = {
+    # B2 — xG do lugar: fator sobre o modelo de distância + ângulo (os multiplicadores de finalização, pressão e goleiro
+    # continuam por cima). Cabeçada e falta direta têm o seu.
+    "xg_k": 1.7, "xg_cabeca_k": 1.8, "xg_falta_k": 0.55,
+    # o chute é uma DECISÃO pelo valor do lugar: peso = base + k·xG que o jogador enxerga dali
+    "chute_base": 5.45, "chute_k": 1.03, "q_k": 1.3, "chute_longe_fin": 80, "chute_longe_bonus": 0.25,
+    # 08/12 — de longe o time chega mais perto antes de bater (1 em 4 chutes saía de > 25 m; no futebol ~1 em 10)
+    "chute_longe_d": 24.0, "chute_longe_pen": 0.6, "chute_perto_d": 18.0, "chute_perto_bonus": 0.5,
+    # passe: quanto mais longo, mais erra (por metro acima de 18 m; quem passa bem erra menos)
+    "passe_dist": 0.016,
+    # B3 — temperatura da escolha pela decisão (tático + mentalidade): o frio escolhe a melhor, o ruim erra mais
+    "temp_a": 1.3, "temp_b": 0.6,
+    # opções novas: enfiada (bola nas costas da linha), inversão, passe pra trás da linha de fundo
+    "w_enfiada": -0.35, "base_enfiada": 0.40, "w_inversao": -0.25, "base_inversao": 0.70, "w_atras": 0.55, "base_atras": 0.74,
+    # B4 — saída do goleiro: curta (zagueiro/lateral), volante, longa no pivô (duelo aéreo + segunda bola)
+    "gk_curta": 1.0, "gk_volante": 0.45, "gk_longa": 0.75, "gk_temp": 0.5,
+    "base_gk_curta": 0.985, "base_gk_volante": 0.88, "base_aereo": 0.42, "base_segunda": 0.25,
+    # B5 — pressão: chance do bote por ação no terço do atacante (0 = a saída dele, a pressão alta)
+    "bote_t0": 0.05, "bote_t1": 0.09, "bote_t2": 0.11, "base_bote": 0.37, "bote_falta": 0.45, "carrinho": 0.17,
+    "contrapressao": 1.4, "press_k": 1.2,
+    # pênalti: falta dentro da área
+    "penalti_na_area": 0.30,
+    # passe pela zona (atrás seguro, na frente apertado) e pela pressão do rival; parte das bolas perdidas que é interceptação
+    "passe_t": (0.06, 0.03, 0.0), "passe_press_k": 0.03, "intercepta": 0.27,
+    # no terço final o toque de lado perde valor: a jogada procura o gol (antes o apoio ganhava de tudo, 70% das escolhas a 22–35 m)
+    "apoio_t2": -1.3, "apoio_t1": -0.35, "passe_de_tras": 0.13, "teto_atras": 0.99, "lanc_k": -0.06, "bote_gatilho": 0.06, "forcado_k": 1.5, "bote_attr": 0.5, "mando_xg": 0.30, "mando_chute": 0.25, "chute_1o_toque": 2.6, "solidez_k": 1.2, "bote_espirra": 0.35, "conducao_livre": 0.08, "conducao_t2": 0.30, "falta_na_area": 0.5, "falta_k": 0.88,
+    # 08/12 — estilos sem atalho (estudo_comandos): força das sequências do estilo e da pressão do estilo
+    "estilo_k": 0.25, "press_estilo": 1.15, "solidez_neg": 0, "contrapressao_base": 1.25, "atk_exposto": 0.35, "posse_protege": 0.12, "press_exposto": 0.30, "marca_peso": 1.05, "marca_ausente": 0.3, "contra_k": 1.0, "contra_bloco": 0.5, "contra_press": 0.2,
+    # 08/12 (2ª rodada, depois do chute de longe): 4 comandos passaram do teto de +6 pp — marcar o 10 1,25/0,4 → 1,05/0,3;
+    # o contra-ataque fecha a área pela metade do "fechar" e pressiona menos (0,35 → 0,2: roubada no meio virava transição)
+}
+
+
+def _cal_da_partida(ligado: bool) -> Dict[str, float]:
+    return {**CAL, **CAL_MINUTO} if ligado and CAL_MINUTO else CAL
+
+
+def _desfechos_minuto_inteiro(xg: float) -> Dict[str, float]:
+    """Desfecho do chute com a chave (Etapa 3.3). O `shot_outcome_weights` de sempre dá no alvo 0,25 + 0,7·xG: com o xG
+    médio de verdade (~0,11) são 33%, e o real é 45–50% [PL]. Aqui a defesa do goleiro pesa mais (o gol continua = xG):
+    xG 0,11 → 46% no alvo; e o chute travado (bloqueio) fica perto dos ~17–19% medidos na Premier League (o bloqueio dá escanteio)."""
+    goal = xg
+    save = max(0.10, CAL_DESFECHO["save"] - 0.2 * xg)
+    block = max(0.05, CAL_DESFECHO["block"] - 0.15 * xg)
+    wide = max(0.06, CAL_DESFECHO["wide"] - 0.4 * xg)
+    miss_far = max(0.02, 1.0 - (goal + save + block + wide))
+    tot = goal + save + block + wide + miss_far
+    return {"goal": goal / tot, "save": save / tot, "block": block / tot, "wide": wide / tot, "miss_far": miss_far / tot}
+
+
+CAL_DESFECHO: Dict[str, float] = {"save": 0.38, "block": 0.19, "wide": 0.24}  # calibrado em 06/12 pela bancada
+
+
+def minuto_inteiro_ligado(input_data: Dict[str, Any]) -> bool:
+    """A chave da Etapa 3, LIGADA POR PADRÃO desde 06/12 (fundador: "Sim, 2,5× e padrão"; ⚑2, a bancada ficou verde).
+    O motor de antes (uma posse por minuto) volta com `minuto: "posse"` no pedido ou OLEFOOT_MINUTO=posse no servidor."""
+    if input_data.get("minuto") == "posse":
+        return False
+    if input_data.get("minuto") == "inteiro":
+        return True
+    return os.environ.get("OLEFOOT_MINUTO", "").strip().lower() != "posse"
 
 C, L = 105.0, 68.0
 # O espaço NORMAL de cada passe — (terço de onde sai, quanto avança, vai pro meio?) → (média, desvio) —,
@@ -131,8 +255,9 @@ def _sig(x: float) -> float:
 
 
 def _celula_base(p: Jogador) -> Celula:
-    pos = str(p.get("pos", "")).upper()
-    return CASA_DA_POS.get(pos) or CASA_DO_ROLE.get(p.get("role", "mid"), (1, 1))
+    # (Etapa 7: ele ocupa o LUGAR da escalação, `pos_slot`, quando o aparelho manda — posicao.py)
+    pos = str(p.get("pos_slot") or p.get("pos", "")).upper()
+    return CASA_DA_POS.get(pos) or CASA_DA_POS.get(str(p.get("pos", "")).upper()) or CASA_DO_ROLE.get(p.get("role", "mid"), (1, 1))
 
 
 def _efetivo(p: Jogador, k: str, padrao: int = 60) -> float:
@@ -140,7 +265,12 @@ def _efetivo(p: Jogador, k: str, padrao: int = 60) -> float:
     v = p.get(k)
     if v is None:
         v = padrao
-    return v * p.get("_fx", 1.0)
+    # (Etapa 7: o nervosismo do começo é erro de EXECUÇÃO — `_nv`, psicologia.py — e não mexe em marcar nem correr)
+    # (Etapa 7: e o fora de posição — `_op`, posicao.py: ×0,967 na mesma linha, ×0,90 noutra)
+    return v * p.get("_fx", 1.0) * p.get("_op", 1.0) * (p.get("_nv", 1.0) if k in _EXECUCAO else 1.0)
+
+
+_EXECUCAO = frozenset(("passe", "drible", "finalizacao", "cabeceio", "bola_parada"))
 
 
 def fator_do_minuto(p: Jogador) -> None:
@@ -280,12 +410,26 @@ def _pick(rng: random.Random, itens: List[Tuple[Jogador, float]], expo: float = 
     return itens[-1][0]
 
 
-def _duelo(rng: random.Random, base: float, a: float, d: float, mando: float = 0.0) -> bool:
-    """`mando` > 0: a casa ataca (soma ao nosso); < 0: a casa defende (soma ao deles)."""
+def _duelo(rng: random.Random, base: float, a: float, d: float, mando: float = 0.0, teto: float = 0.97) -> bool:
+    """`mando` > 0: a casa ataca (soma ao nosso); < 0: a casa defende (soma ao deles). `teto`: a chance máxima (o toque
+    curto atrás, sem pressão, passa de 97%: BRAIN-GAME B4)."""
     a += max(0.0, mando)
     d += max(0.0, -mando)
     p = base + CAL["duelo_ganho"] * _sig(((a - d) / 100.0) / CAL["duelo_escala"]) - CAL["duelo_ganho"] / 2.0
-    return rng.random() < max(0.03, min(0.97, p))
+    return rng.random() < max(0.03, min(teto, p))
+
+
+def _duelo_com(cal: Dict[str, float]):
+    """O duelo com a calibração da partida. Com o CAL de sempre, o próprio `_duelo` (o motor de antes, byte a byte)."""
+    if cal is CAL:
+        return _duelo
+
+    def duelo(rng: random.Random, base: float, a: float, d: float, mando: float = 0.0, teto: float = 0.97) -> bool:
+        a += max(0.0, mando)
+        d += max(0.0, -mando)
+        p = base + cal["duelo_ganho"] * _sig(((a - d) / 100.0) / cal["duelo_escala"]) - cal["duelo_ganho"] / 2.0
+        return rng.random() < max(0.03, min(teto, p))
+    return duelo
 
 
 # A faixa de cada célula da grade (em fração do campo): o ponto de uma ação fica DENTRO da célula dela.
@@ -320,6 +464,10 @@ def _pontuar(acs: List[Dict[str, Any]], geo: "_Lado", rng_c: random.Random, ant_
             prof, zr = 1.0, a["zr"] if a["zr"] is not None else (0.0 if rng_c.random() < 0.5 else 1.0)
         elif a["t"] == "escanteio":
             prof, zr = 0.91, 0.45 + rng_c.random() * 0.1
+        elif a.get("exato") and a["prof"] is not None and a["zr"] is not None:
+            # BRAIN-GAME B1 (08/12): o ponto que o MOTOR decidiu (a bola tem lugar dentro do terço) — sem sorteio
+            prof, zr = a["prof"], a["zr"]
+            ant = (prof, zr)
         else:
             j1, j2 = rng_c.random() - 0.5, rng_c.random() - 0.5
             explicito = a["prof"] is not None or a["zr"] is not None
@@ -339,6 +487,9 @@ def _pontuar(acs: List[Dict[str, Any]], geo: "_Lado", rng_c: random.Random, ant_
                 ant = (prof, zr)
         x, z = geo.ponto(prof, zr)
         pontos[id(a)] = (x, z)
+        if a.get("oprof") is not None:
+            # B6: de onde o chute saiu (o 2D/3D põe o chutador ali; a régua mede a distância)
+            pontos[-id(a)] = geo.ponto(a["oprof"], a["ozr"])
         ultimo = (x, z)
     return ultimo
 
@@ -347,9 +498,72 @@ def _saida(acs: List[Dict[str, Any]], pontos: Dict[int, Tuple[float, float]]) ->
     saida: List[Dict[str, Any]] = []
     for a in acs:
         x, z = pontos[id(a)]
+        o = pontos.get(-id(a))
         saida.append({"t": a["t"], "de": a["de"]["id"], "para": a["para"]["id"] if a["para"] else None, "x": x, "z": z,
-                      **({} if a["ok"] else {"ok": 0}), **({"e": a["e"]} if a.get("e") else {})})
+                      **({} if a["ok"] else {"ok": 0}), **({"e": a["e"]} if a.get("e") else {}),
+                      # B6: como a bola foi roubada (desarme em pé, carrinho, interceptação, sobra) e de onde o chute saiu
+                      **({"c": a["c"]} if a.get("c") else {}), **({"ox": o[0], "oz": o[1]} if o else {}),
+                      # B6: na ação perdida, QUEM tirou a bola (o campo não inventa mais o "mais perto") e como
+                      **({"r": a["r"]["id"]} if a.get("r") else {})})
     return saida
+
+
+# ── BRAIN-GAME (08/12, docs/match-engine/BRAIN-GAME-PLANO.md) ─────────────────────────────────────────────────────
+# B1: a bola tem LUGAR (profundidade e largura, no referencial de quem ataca: prof 0 = o próprio gol, 1 = o gol
+# deles), e a grade 3×3 é a camada tática (ocupação, formação). O terço final se divide em entrada (25–35 m do gol),
+# meia-lua (16,5–25 m) e área. B2: o xG é da distância e do ângulo do ponto do chute.
+AREA_PROF = 1.0 - 16.5 / C     # 0,843
+MEIA_LUA_PROF = 1.0 - 25.0 / C  # 0,762
+AREA_MEIA_LARG = 20.16 / L      # metade da largura da área, em fração da largura (0,296)
+
+
+def _cel(bp: Tuple[float, float]) -> Celula:
+    prof, zr = bp
+    return (0 if prof < 0.37 else 1 if prof < 0.66 else 2, 0 if zr < 0.335 else 1 if zr < 0.665 else 2)
+
+
+def _na_area(bp: Tuple[float, float]) -> bool:
+    return bp[0] >= AREA_PROF and abs(bp[1] - 0.5) <= AREA_MEIA_LARG
+
+
+def _dist_ang(bp: Tuple[float, float]) -> Tuple[float, float]:
+    """Distância ao centro do gol (m) e o ângulo que a boca do gol (7,32 m) faz visto dali (rad)."""
+    dx = max(0.3, (1.0 - bp[0]) * C)
+    dz = (bp[1] - 0.5) * L
+    ang = math.atan2(7.32 * dx, dx * dx + dz * dz - 3.66 * 3.66)
+    if ang < 0:
+        ang += math.pi
+    return math.hypot(dx, dz), ang
+
+
+def xg_geo(bp: Tuple[float, float], cabeca: bool = False) -> float:
+    """xG só pelo lugar (o modelo público de distância + ângulo): marca do pênalti ~0,14, meia-lua ~0,05, 25 m ~0,02,
+    área pequena ~0,33. A cabeça vale ~60% do pé (StatsBomb: cabeçada na área ~0,10)."""
+    d, a = _dist_ang(bp)
+    xg = 1.0 / (1.0 + math.exp(-(-1.5 + 1.34 * a - 0.11 * d)))
+    return min(0.38, xg * 0.6) if cabeca else xg
+
+
+def _faixa_prof(t: int) -> Tuple[float, float]:
+    return {0: (0.04, 0.365), 1: (0.375, 0.655), 2: (0.665, 0.965)}[t]
+
+
+def _faixa_z(c: int) -> Tuple[float, float]:
+    return {0: (0.03, 0.33), 1: (0.34, 0.66), 2: (0.67, 0.97)}[c]
+
+
+def _ponto_em(rng: random.Random, cel: Celula, de: Tuple[float, float], avanco: Tuple[float, float], abre: float = 0.12) -> Tuple[float, float]:
+    """Um ponto dentro da célula `cel`, perto de `de`: anda `avanco` (fração do campo) pra frente e abre até `abre`
+    pro lado (o passe tem tamanho de passe: 8–20 m, não o centro de uma célula de 35 m)."""
+    (p0, p1), (z0, z1) = _faixa_prof(cel[0]), _faixa_z(cel[1])
+    prof = de[0] + avanco[0] + rng.random() * (avanco[1] - avanco[0])
+    prof = max(p0, min(p1, prof))
+    if not (z0 <= de[1] <= z1):
+        zr = z0 + 0.15 * (z1 - z0) + rng.random() * 0.7 * (z1 - z0)
+    else:
+        zr = de[1] + (rng.random() - 0.5) * 2 * abre
+    zr = max(z0, min(z1, zr))
+    return (round(prof, 4), round(zr, 4))
 
 
 def _quem_fica(a: Dict[str, Any]) -> Optional[str]:
@@ -386,7 +600,11 @@ class _Lado:
 
 def simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     """O plano. Com `prova_de_causa` num replan de comando/decisão, também a PROVA:
-    as próximas 10 posses com e sem a causa, com os mesmos dados (prova_de_causa.py)."""
+    as próximas 10 posses com e sem a causa, com os mesmos dados (prova_de_causa.py).
+    Etapa 8: `nivel: "instantanea"` = o mesmo motor sem cadeia e sem prova, devolvendo só o que a rodada guarda
+    (niveis.enxuto). O placar é o da completa na mesma semente."""
+    if input_data.get("nivel") == "instantanea":
+        return enxuto(_simular({**input_data, "sem_cadeia": True, "prova_de_causa": None}))
     plano = _simular(input_data)
     causa = input_data.get("prova_de_causa")
     if isinstance(causa, dict) and plano.get("mode") == "from_minute" and not input_data.get("sem_cadeia"):
@@ -421,6 +639,46 @@ def _evento_do_plano_salvo(minute: int, regra: Dict[str, Any], dele: int, outro:
             "text": texto, "plano_salvo": {k: regra[k] for k in ("depois", "quando", "estilo", "grito") if k in regra}}
 
 
+def _evento_do_tecnico(minute: int, c: Dict[str, Any], dele: int, outro: int) -> Dict[str, Any]:
+    """A narração do técnico deles mexendo no time (Etapa 7 — tecnico.py)."""
+    from plano_salvo import situacao
+    i = 1 if idioma.en() else 0
+    acao = (_ACAO_DO_ESTILO.get(c.get("estilo", "")) or _ACAO_DO_GRITO.get(c["tipo"]) or ("mexe no time", "makes a change"))[i]
+    sit = _SITUACAO[situacao(dele, outro)][i]
+    texto = f"O técnico deles ({sit}) {acao}." if i == 0 else f"Their manager ({sit}) {acao}."
+    return {"minute": minute, "kind": "narrative", "actor_side": "away", "xg": 0, "weight_tier": "minor", "zone": "mid",
+            "text": texto, "tecnico": {k: c[k] for k in ("tipo", "estilo", "postura") if k in c}}
+
+
+def tecnico_ligado(input_data: Dict[str, Any]) -> bool:
+    """Etapa 7: o técnico do adversário (tecnico.py) é o padrão; `tecnico_fora: false` ou OLEFOOT_TECNICO=0 desliga."""
+    if input_data.get("tecnico_fora") is False:
+        return False
+    return os.environ.get("OLEFOOT_TECNICO", "1") != "0"
+
+
+def skills_ligadas(input_data: Dict[str, Any]) -> bool:
+    """Etapa 7: a skill no duelo (skills.py) é o padrão; `skills_no_duelo: false` ou OLEFOOT_SKILLS=0 desliga."""
+    if input_data.get("skills_no_duelo") is False:
+        return False
+    return os.environ.get("OLEFOOT_SKILLS", "1") != "0"
+
+
+def psicologia_ligada(input_data: Dict[str, Any]) -> bool:
+    """Etapa 7: a cabeça do jogador (psicologia.py) é o padrão; `psicologia: false` ou OLEFOOT_PSICOLOGIA=0 desliga."""
+    if input_data.get("psicologia") is False:
+        return False
+    return os.environ.get("OLEFOOT_PSICOLOGIA", "1") != "0"
+
+
+def posicao_ligada(input_data: Dict[str, Any]) -> bool:
+    """Etapa 7: cobrar o fora de posição (posicao.py) é o padrão; `fora_de_posicao: false` ou OLEFOOT_POSICAO=0 desliga
+    (ele continua no lugar da escalação, só não rende menos)."""
+    if input_data.get("fora_de_posicao") is False:
+        return False
+    return os.environ.get("OLEFOOT_POSICAO", "1") != "0"
+
+
 def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     # Importa aqui pra não criar ciclo (match_simulator despacha pra cá).
     from match_simulator import event_text, fadiga_ate_o_replan, normalize_banco, normalize_lineup, read_dna, dz, team_strength
@@ -438,10 +696,19 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     except (TypeError, ValueError):
         from_minute = 2
     sem_cadeia = bool(input_data.get("sem_cadeia"))
+    minuto_inteiro = minuto_inteiro_ligado(input_data)
+    # A calibração da partida: com o minuto inteiro, a recalibrada (Etapa 3.3); desligada, o CAL de sempre (o MESMO objeto).
+    CAL = _cal_da_partida(minuto_inteiro)
+    _duelo = _duelo_com(CAL)  # noqa: F811 — o duelo lê a mesma calibração
     # Fase 4 — LENDA COMO AGENTE: id → contagem das escolhas do atleta (decisivo.py).
     agentes = input_data.get("agentes") if isinstance(input_data.get("agentes"), dict) else None
     # Fase 4 — o adversário AUSENTE joga pelo plano salvo (plano_salvo.py): regras por situação.
     plano_fora = PlanoDoAusente(limpar_plano(input_data.get("plano_fora")))
+    # Etapa 7 — sem plano salvo, o adversário tem um TÉCNICO que lê o placar (tecnico.py: postura contínua, histerese).
+    tecnico_fora = Tecnico(from_minute if mode == "from_minute" else 46 if mode == "second_half" else 0) if not plano_fora.regras and tecnico_ligado(input_data) else None
+    psico = psicologia_ligada(input_data)
+    skills_da_partida = Skills(f"{seed}|{mode}|{from_minute if mode == 'from_minute' else 0}") if skills_ligadas(input_data) else None
+    comandos_fora = lambda: plano_fora.comandos if plano_fora.regras else (tecnico_fora.comandos if tecnico_fora else [])  # noqa: E731
 
     home_team = input_data.get("home_team", {})
     away_team = input_data.get("away_team", {})
@@ -450,9 +717,12 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     home_banco = normalize_banco(home_team)
     lineups = {"home": home_lineup, "away": away_lineup}
     classes = input_data.get("classes") if isinstance(input_data.get("classes"), dict) else {}
+    cobra_posicao = posicao_ligada(input_data)
     for p in home_lineup + away_lineup + home_banco:
         c = classes.get(p["id"])
         p["classe"] = c if c in CLASSES_CONHECIDAS else None
+        if cobra_posicao:
+            posicao.aplicar(p)
     home_base = int(home_team.get("strength", 70))
     away_base = int(away_team.get("strength", 70))
     is_derby = bool(input_data.get("is_derby", False))
@@ -528,9 +798,14 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     jogadas_brutas: List[Dict[str, Any]] = []
     folego: List[List[Any]] = []
     pressure = {"home": max(0.0, momentum_home - 50.0) * 1.1, "away": max(0.0, 50.0 - momentum_home) * 1.1}
-    momentum_shock = 0.0
+    # (Etapa 7: no replan o choque continua — o estado traz o que sobrou dele, placar.ts `ContaDaPartida.choque`)
+    try:
+        momentum_shock = max(-40.0, min(40.0, float(first_half.get("choque", 0.0)))) if mode in ("second_half", "from_minute") else 0.0
+    except (TypeError, ValueError):
+        momentum_shock = 0.0
     id_stats = {s: {"recoveries": 0, "high_recoveries": 0, "shots": 0, "xg": 0.0, "fouls": 0, "chances_created": 0} for s in ("home", "away")}
     posses = {"home": 0, "away": 0, "acoes": 0, "passes_com_escolha": 0, "passes_no_espaco": 0}
+    posse_s = {"home": 0.0, "away": 0.0}  # Etapa 3: segundos com a bola (a posse de verdade é tempo, não contagem)
     scorer_counts: Dict[str, Dict[str, Any]] = {}
 
     def strength_eff(side: str) -> float:
@@ -555,8 +830,14 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     proximo: Dict[str, Any] = {"lado": "home" if diff >= 0 else "away", "cell": (1, 1), "tipo": "saida", "roubou": False, "origem": [], "vitima": None, "recuperador": None, "zr": None}
 
     # ── a posse ──────────────────────────────────────────────────────────────
+    # ETAPA 3 (06/12) — o atraso que a bola parada do fim de um minuto empurra pro começo do seguinte (s de jogo).
+    atraso = 0.0
     for minute in range(start_minute, 91):
-        rng = _rng(f"{seed}|{minute}")
+        # O dado do minuto (`seed|minuto`) é o da 1ª posse e de tudo que é DO MINUTO (lesão, analista): as posses extras
+        # têm dado próprio (`seed|minuto|k`), e por isso a 1ª posse e o minuto não mudam de sorteio se a 2ª mudar.
+        rng_minuto = _rng(f"{seed}|{minute}")
+        rng = rng_minuto
+        ev_do_minuto = len(events)
         if comandos:
             home_dna = dna_no_minuto(home_dna_base, comandos, minute)
             dnas["home"] = home_dna
@@ -566,414 +847,407 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 events.append(_evento_do_plano_salvo(minute, regra, away_score, home_score))
             if plano_fora.comandos:
                 dnas["away"] = dna_no_minuto(away_dna, plano_fora.comandos, minute)
-        lado = proximo["lado"]
-        outro = "away" if lado == "home" else "home"
-        meu = lineups[lado]
-        deles = lineups[outro]
-        dna_a = dnas[lado]
-        dna_d = dnas[outro]
-        int_a = intensities[lado]
-        int_d = intensities[outro]
-        posses[lado] += 1
-        casa = lado == "home"
+        elif tecnico_fora:
+            diff_fora = max(-1.0, min(1.0, (strength_eff("away") - strength_eff("home")) / 25.0))
+            for c in tecnico_fora.no_minuto(minute, away_score, home_score, diff_fora, (sent_off["away"], sent_off["home"])):
+                events.append(_evento_do_tecnico(minute, c, away_score, home_score))
+            if tecnico_fora.comandos:
+                dnas["away"] = dna_no_minuto(away_dna, tecnico_fora.comandos, minute)
+        # ETAPA 3 — O MINUTO COM TEMPO: o minuto tem 60 s de jogo. A posse gasta os segundos das ações; depois dela,
+        # a bola parada (`BOLA_PARADA_S`). Sobrando ≥ `MIN_POSSE_S` no minuto, outra posse joga no MESMO minuto (até 3).
+        # Desligada a chave: uma posse por minuto, o motor de antes byte a byte.
+        relogio = min(atraso, 60.0 - MIN_POSSE_S) if minuto_inteiro else 0.0
+        atraso = 0.0
+        do_minuto: List[Dict[str, Any]] = []  # o que cada posse deixa pro que é do minuto (fôlego, fluxo, momento)
+        for k_posse in range(MAX_POSSES_NO_MINUTO if minuto_inteiro else 1):
+            if k_posse > 0:
+                rng = _rng(f"{seed}|{minute}|{k_posse}")
+            ev_da_posse = len(events)
+            lado = proximo["lado"]
+            outro = "away" if lado == "home" else "home"
+            meu = lineups[lado]
+            deles = lineups[outro]
+            dna_a = dnas[lado]
+            dna_d = dnas[outro]
+            int_a = intensities[lado]
+            int_d = intensities[outro]
+            posses[lado] += 1
+            casa = lado == "home"
+            # 06/12 — o estilo e as ordens vigentes mexem na OCUPAÇÃO (ver comandos_ao_vivo.BLOCO_DO_ESTILO).
+            estilo_de = {"home": estilo_no_minuto(comandos, minute) if comandos else None,
+                         "away": estilo_no_minuto(comandos_fora(), minute) if comandos_fora() else None}
+            ordens_casa = ordens_no_minuto(comandos, minute) if comandos else {}
+            bloco_def = BLOCO_DO_ESTILO.get(estilo_de[outro] or "")
 
-        # Ocupação da posse: ataque de quem tem a bola, defesa de quem não tem.
-        ajuste_of = 0.12 * dz(dna_a, "vertical") + 0.08 * dz(dna_a, "pressao") - 0.10 * dz(dna_a, "solidez")
-        ajuste_def = 0.15 * dz(dna_d, "pressao") - 0.15 * dz(dna_d, "solidez") + (0.05 if int_d == "offensive" else -0.05 if int_d == "defensive" else 0.0)
-        for p in meu:
-            fator_do_minuto(p)
-        for p in deles:
-            fator_do_minuto(p)
-        of_est = _ocupacao_estatica(meu, "of", ajuste_of, cache_ocupacao, lado)
-        def_est = _ocupacao_estatica(deles, "def", ajuste_def, cache_ocupacao, outro)
-        exposicao = DEF_EXPOSURE.get(int_d, 1.0)
-        fora_a, fora_d = fora[lado], fora[outro]
-        # Por célula do ATACANTE: os defensores (já espelhados, com cansaço, cartão e exposição),
-        # a pressão e a linha de passe — uma vez por minuto.
-        of_tab: Dict[Celula, List[Tuple[Jogador, float]]] = {}
-        def_atk: Dict[Celula, List[Tuple[Jogador, float]]] = {}
-        pressao_cel: Dict[Celula, float] = {}
-        linha_cel: Dict[Celula, float] = {}
-        espaco_cel: Dict[Celula, float] = {}
-        # FASE 3 — "marcar o 10": quem recebeu a ordem é o ocupante PRIORITÁRIO das células
-        # onde o alvo joga (todo duelo do alvo passa a ser contra ele).
-        marca: Dict[Celula, List[Jogador]] = {}
-        marcados: Set[str] = set()
-        if comandos and lado == "away":
-            por_id_casa = {p["id"]: p for p in home_lineup if p["id"] not in fora["home"]}
-            por_id_fora = {p["id"]: p for p in away_lineup if p["id"] not in fora["away"]}
-            for jid, aid in marcacoes(comandos, minute).items():
-                marcador, alvo_m = por_id_casa.get(jid), por_id_fora.get(aid)
-                if not marcador or not alvo_m or marcador.get("role") == "gk":
-                    continue
-                marcados.add(aid)
-                for cell_a, w_a in _espalhar(alvo_m, "of", round(ajuste_of, 2)):
-                    if w_a >= 0.2:
-                        marca.setdefault(cell_a, []).append(marcador)
-        for t in range(3):
-            for c in range(3):
-                cell = (t, c)
-                of_tab[cell] = [(p, w * p["_wf"]) for p, w in of_est[cell] if p["id"] not in fora_a]
-                ds = [(p, w * p["_wf"] * exposicao * (0.85 if amarelos.get(p["id"], 0) >= 1 else 1.0)) for p, w in def_est[_espelho(cell)] if p["id"] not in fora_d]
-                for mk in marca.get(cell, []):
-                    ds = [(p, w) for p, w in ds if p is not mk] + [(mk, 1.6 * mk["_wf"] * exposicao)]
-                def_atk[cell] = ds
-                tot = 0.0
-                soma = 0.0
-                for p, w in ds:
-                    tot += w
-                    soma += w * (0.6 * p["marcacao"] + 0.4 * p["tatico"]) * p["_fx"]
-                pressao_cel[cell] = min(1.8, tot)
-                # ESPAÇO: quanto do peso na célula é NOSSO (superioridade numérica). A pressão satura em 1,8
-                # quase no campo todo; a razão ataque/defesa é que separa a faixa aberta da fechada.
-                nosso = sum(w for _, w in of_tab[cell])
-                espaco_cel[cell] = nosso / (nosso + tot) if (nosso + tot) > 0 else 0.5
-                linha_cel[cell] = (soma / tot + (6.0 if tot > 1.2 else 0.0)) if tot > 0 else 35.0
+            # Ocupação da posse: ataque de quem tem a bola, defesa de quem não tem.
+            ajuste_of = 0.12 * dz(dna_a, "vertical") + 0.08 * dz(dna_a, "pressao") - 0.10 * dz(dna_a, "solidez")
+            ajuste_def = 0.15 * dz(dna_d, "pressao") - 0.15 * dz(dna_d, "solidez") + (0.05 if int_d == "offensive" else -0.05 if int_d == "defensive" else 0.0)
+            # O fator do cansaço é DO MINUTO (Etapa 3): a 2ª e a 3ª posse jogam com o mesmo fator da 1ª.
+            if k_posse == 0:
+                for p in meu:
+                    fator_do_minuto(p)
+                for p in deles:
+                    fator_do_minuto(p)
+                # Etapa 7 — o nervosismo do começo, que passa (psicologia.py): tira uma fração da EXECUÇÃO (`_efetivo`).
+                # E a moral do incentivo (o grito ativo do lado levanta a execução dele).
+                if psico:
+                    for s, grupo in ((lado, meu), (outro, deles)):
+                        mo = psicologia.moral(comandos if s == "home" else comandos_fora(), minute)
+                        for p in grupo:
+                            p["_nv"] = (1.0 - psicologia.nervos(p, minute, is_derby) if minute <= 60 else 1.0) * mo
+            of_est = _ocupacao_estatica(meu, "of", ajuste_of, cache_ocupacao, lado)
+            def_est = _ocupacao_estatica(deles, "def", ajuste_def, cache_ocupacao, outro)
+            exposicao = DEF_EXPOSURE.get(int_d, 1.0)
+            fora_a, fora_d = fora[lado], fora[outro]
+            # Por célula do ATACANTE: os defensores (já espelhados, com cansaço, cartão e exposição),
+            # a pressão e a linha de passe — uma vez por minuto.
+            of_tab: Dict[Celula, List[Tuple[Jogador, float]]] = {}
+            def_atk: Dict[Celula, List[Tuple[Jogador, float]]] = {}
+            pressao_cel: Dict[Celula, float] = {}
+            linha_cel: Dict[Celula, float] = {}
+            espaco_cel: Dict[Celula, float] = {}
+            # FASE 3 — "marcar o 10": quem recebeu a ordem é o ocupante PRIORITÁRIO das células
+            # onde o alvo joga (todo duelo do alvo passa a ser contra ele).
+            marca: Dict[Celula, List[Jogador]] = {}
+            marcados: Set[str] = set()
+            if comandos and lado == "away":
+                por_id_casa = {p["id"]: p for p in home_lineup if p["id"] not in fora["home"]}
+                por_id_fora = {p["id"]: p for p in away_lineup if p["id"] not in fora["away"]}
+                for jid, aid in marcacoes(comandos, minute).items():
+                    marcador, alvo_m = por_id_casa.get(jid), por_id_fora.get(aid)
+                    if not marcador or not alvo_m or marcador.get("role") == "gk":
+                        continue
+                    marcados.add(aid)
+                    for cell_a, w_a in _espalhar(alvo_m, "of", round(ajuste_of, 2)):
+                        if w_a >= 0.2:
+                            marca.setdefault(cell_a, []).append(marcador)
+            marcadores_set = {mk["id"] for lst in marca.values() for mk in lst}
+            for t in range(3):
+                for c in range(3):
+                    cell = (t, c)
+                    of_tab[cell] = [(p, w * p["_wf"]) for p, w in of_est[cell] if p["id"] not in fora_a]
+                    ds = [(p, w * p["_wf"] * exposicao * (0.85 if amarelos.get(p["id"], 0) >= 1 else 1.0)) for p, w in def_est[_espelho(cell)] if p["id"] not in fora_d]
+                    if ordens_casa:
+                        if casa:
+                            of_tab[cell] = [(p, w * OCUPA_DA_ORDEM_ATQ.get(ordens_casa.get(p["id"], ""), (1.0, 1.0, 1.0))[t]) for p, w in of_tab[cell]]
+                        else:
+                            ds = [(p, w * OCUPA_DA_ORDEM_DEF.get(ordens_casa.get(p["id"], ""), (1.0, 1.0, 1.0))[t]) for p, w in ds]
+                    if bloco_def:
+                        ds = [(p, w * bloco_def[t]) for p, w in ds]
+                    # 08/12 — quem marca o 10 SAI DA ZONA dele: onde o alvo não está, ele vale menos (o custo da ordem)
+                    if marcadores_set:
+                        aqui = marca.get(cell, [])
+                        ds = [(p, w * BG["marca_ausente"]) if (p["id"] in marcadores_set and p not in aqui) else (p, w) for p, w in ds]
+                    for mk in marca.get(cell, []):
+                        ds = [(p, w) for p, w in ds if p is not mk] + [(mk, BG["marca_peso"] * mk["_wf"] * exposicao)]
+                    def_atk[cell] = ds
+                    tot = 0.0
+                    soma = 0.0
+                    for p, w in ds:
+                        tot += w
+                        soma += w * (0.6 * p["marcacao"] + 0.4 * p["tatico"]) * p["_fx"]
+                    pressao_cel[cell] = min(1.8, tot)
+                    # ESPAÇO: quanto do peso na célula é NOSSO (superioridade numérica). A pressão satura em 1,8
+                    # quase no campo todo; a razão ataque/defesa é que separa a faixa aberta da fechada.
+                    nosso = sum(w for _, w in of_tab[cell])
+                    espaco_cel[cell] = nosso / (nosso + tot) if (nosso + tot) > 0 else 0.5
+                    linha_cel[cell] = (soma / tot + (6.0 if tot > 1.2 else 0.0)) if tot > 0 else 35.0
 
-        def defensores_em(cell: Celula) -> List[Tuple[Jogador, float]]:
-            return def_atk[cell]
+            def defensores_em(cell: Celula) -> List[Tuple[Jogador, float]]:
+                return def_atk[cell]
 
-        def pressao_em(cell: Celula) -> float:
-            return pressao_cel[cell]
+            def pressao_em(cell: Celula) -> float:
+                return pressao_cel[cell]
 
-        def linha_de_passe(cell: Celula) -> float:
-            return linha_cel[cell]
+            def linha_de_passe(cell: Celula) -> float:
+                return linha_cel[cell]
 
-        def marcador_em(cell: Celula) -> Optional[Jogador]:
-            return _pick(rng, def_atk[cell])
+            def marcador_em(cell: Celula) -> Optional[Jogador]:
+                return _pick(rng, def_atk[cell])
 
-        def receptor_em(cell: Celula, excluir: str) -> Optional[Jogador]:
-            # Marcado de perto, o colega procura menos (a linha de passe dele está fechada).
-            # E quem se desmarca melhor (lê o jogo e tem perna pra sair do marcador) aparece mais pra bola.
-            kr = CAL["espaco_receptor"]
-            cands = [(p, w * (0.45 if p["id"] in marcados else 1.0)
-                      * max(0.4, 1.0 + kr * ((0.6 * p["tatico"] + 0.4 * p["velocidade"]) * p["_fx"] - 60.0) / 100.0))
-                     for p, w in of_tab[cell] if p["id"] != excluir]
-            return _pick(rng, cands, 1.5)
+            def receptor_em(cell: Celula, excluir: str) -> Optional[Jogador]:
+                # Marcado de perto, o colega procura menos (a linha de passe dele está fechada).
+                # E quem se desmarca melhor (lê o jogo e tem perna pra sair do marcador) aparece mais pra bola.
+                kr = CAL["espaco_receptor"]
+                cands = [(p, w * (0.45 if p["id"] in marcados else 1.0)
+                          * max(0.4, 1.0 + kr * ((0.6 * p["tatico"] + 0.4 * p["velocidade"]) * p["_fx"] - 60.0) / 100.0))
+                         for p, w in of_tab[cell] if p["id"] != excluir]
+                return _pick(rng, cands, 1.5)
 
-        def espaco_em(cell: Celula) -> float:
-            """0 = célula fechada pela marcação, 1 = só nossa (superioridade numérica na faixa)."""
-            return espaco_cel[cell]
+            def espaco_em(cell: Celula) -> float:
+                """0 = célula fechada pela marcação, 1 = só nossa (superioridade numérica na faixa)."""
+                return espaco_cel[cell]
 
-        def sobra(alvo: Celula, de_t: int) -> float:
-            """Espaço da célula-alvo acima (+) ou abaixo (−) do normal daquele passe, em desvios (limitado a ±2,5)."""
-            ref, dp = ESPACO_NORMAL.get((de_t, alvo[0] - de_t, 1 if alvo[1] == 1 else 0), (0.5, 0.04))
-            return max(-2.5, min(2.5, (espaco_cel[alvo] - ref) / dp))
+            def sobra(alvo: Celula, de_t: int) -> float:
+                """Espaço da célula-alvo acima (+) ou abaixo (−) do normal daquele passe, em desvios (limitado a ±2,5)."""
+                ref, dp = ESPACO_NORMAL.get((de_t, alvo[0] - de_t, 1 if alvo[1] == 1 else 0), (0.5, 0.04))
+                return max(-2.5, min(2.5, (espaco_cel[alvo] - ref) / dp))
 
-        def tem_quem_receba(cell: Celula, excluir: str) -> bool:
-            return any(p["id"] != excluir for p, _ in of_tab[cell])
+            def tem_quem_receba(cell: Celula, excluir: str) -> bool:
+                return any(p["id"] != excluir for p, _ in of_tab[cell])
 
-        def alvo_do_passe(de: Jogador, t: int, c: int) -> Celula:
-            """Pra onde vai o passe: a mesma vontade de antes (frente, mais com DNA vertical; senão o lado),
-            mas pesada pelo ESPAÇO de cada célula — e só entra célula com alguém pra receber."""
-            pf = 0.55 + 0.3 * dz(dna_a, "vertical") if t < 2 else 0.0
-            cands: List[Tuple[Celula, float]] = []
-            if t < 2:
-                diag = [(t + 1, c2) for c2 in (c - 1, c + 1) if 0 <= c2 <= 2]
-                cands.append(((t + 1, c), pf * (1.0 - CAL["espaco_diagonal"])))
-                cands.extend((d, pf * CAL["espaco_diagonal"] / len(diag)) for d in diag)
-            lados = [(t, c2) for c2 in (0, 1, 2) if c2 != c]
-            cands.extend((l, (1.0 - pf) / len(lados)) for l in lados)
-            visao = CAL["espaco_passe"] * (0.8 + 0.4 * _efetivo(de, "tatico") / 100.0)
-            vivos = [(a, max(0.0, w) * math.exp(visao * sobra(a, t))) for a, w in cands if tem_quem_receba(a, de["id"])]
-            r = rng.random() * sum(w for _, w in vivos)
-            if not vivos:
-                return (t, c)
-            escolhido = vivos[-1][0]
-            acc = 0.0
-            for a, w in vivos:
-                acc += w
-                if acc >= r:
-                    escolhido = a
-                    break
-            if len(vivos) >= 2:
-                posses["passes_com_escolha"] += 1
-                if sobra(escolhido, t) >= max(sobra(a, t) for a, _ in vivos) - 1e-9:
-                    posses["passes_no_espaco"] += 1
-            return escolhido
+            def alvo_do_passe(de: Jogador, t: int, c: int) -> Celula:
+                """Pra onde vai o passe: a mesma vontade de antes (frente, mais com DNA vertical; senão o lado),
+                mas pesada pelo ESPAÇO de cada célula — e só entra célula com alguém pra receber."""
+                pf = 0.55 + 0.3 * dz(dna_a, "vertical") if t < 2 else 0.0
+                cands: List[Tuple[Celula, float]] = []
+                if t < 2:
+                    diag = [(t + 1, c2) for c2 in (c - 1, c + 1) if 0 <= c2 <= 2]
+                    cands.append(((t + 1, c), pf * (1.0 - CAL["espaco_diagonal"])))
+                    cands.extend((d, pf * CAL["espaco_diagonal"] / len(diag)) for d in diag)
+                lados = [(t, c2) for c2 in (0, 1, 2) if c2 != c]
+                cands.extend((l, (1.0 - pf) / len(lados)) for l in lados)
+                visao = CAL["espaco_passe"] * (0.8 + 0.4 * _efetivo(de, "tatico") / 100.0)
+                vivos = [(a, max(0.0, w) * math.exp(visao * sobra(a, t))) for a, w in cands if tem_quem_receba(a, de["id"])]
+                r = rng.random() * sum(w for _, w in vivos)
+                if not vivos:
+                    return (t, c)
+                escolhido = vivos[-1][0]
+                acc = 0.0
+                for a, w in vivos:
+                    acc += w
+                    if acc >= r:
+                        escolhido = a
+                        break
+                if len(vivos) >= 2:
+                    posses["passes_com_escolha"] += 1
+                    if sobra(escolhido, t) >= max(sobra(a, t) for a, _ in vivos) - 1e-9:
+                        posses["passes_no_espaco"] += 1
+                return escolhido
 
-        def goleiro(side: str) -> Optional[Jogador]:
-            return next((p for p in lineups[side] if p.get("role") == "gk" and p["id"] not in fora[side]), None)
+            def goleiro(side: str) -> Optional[Jogador]:
+                return next((p for p in lineups[side] if p.get("role") == "gk" and p["id"] not in fora[side]), None)
 
-        gk_deles = goleiro(outro)
-        gk_attr = _goleiro_attr(gk_deles)
-        mando = CAL["mando_duelo"] if casa else -CAL["mando_duelo"]
+            gk_deles = goleiro(outro)
+            gk_attr = _goleiro_attr(gk_deles)
+            # (Etapa 7: o momento pós-gol entra no duelo como o mando — psicologia.bonus_do_choque, a favor da casa)
+            mando_casa = CAL["mando_duelo"] + (psicologia.bonus_do_choque(momentum_shock) if psico else 0.0)
+            mando = mando_casa if casa else -mando_casa
+            # Etapa 7 — a skill no duelo (skills.py): +3 a quem a tem, se dispara (dado próprio, não o do minuto).
+            def sk(p: Optional[Jogador], tipo: str, terco: int) -> float:
+                return skills_da_partida.bonus(p, tipo, minute, posses["acoes"], terco) if skills_da_partida else 0.0
+            # Etapa 3.3 (só com a chave): o time mais forte segura a bola no toque de lado — pontos de duelo por ponto de
+            # força de diferença. Sem isso a posse do melhor com 20+ de força ficava em 51% (bancada).
+            circula_forca = CAL["forca_circula"] * (strength_eff(lado) - strength_eff(outro)) if CAL["forca_circula"] else 0.0
 
-        # estado da posse
-        cell: Celula = tuple(proximo["cell"])  # type: ignore[assignment]
-        acoes: List[Dict[str, Any]] = []
-        cartoes_do_minuto: List[Dict[str, Any]] = []
-        roubou = bool(proximo["roubou"])
-        tipo_inicio = proximo["tipo"]
-        livre = False
-        passes = 0
-        veio_de: Optional[str] = None  # quem deu o último toque de apoio
-        apoios = 0  # toques de apoio nesta posse (teto: CAL["max_apoios"])
-        gk_tocou = False  # o goleiro já entrou na construção desta posse (uma vez só: sem pingue-pongue com ele)
-        trocas = 0  # toques de apoio seguidos (2 = a defesa mexeu: bônus no próximo duelo pra frente)
-        segundos = 0.0
-        fim: Optional[str] = None
-        fim_info: Dict[str, Any] = {}
-        terco_max = cell[0]
+            # estado da posse
+            cell: Celula = tuple(proximo["cell"])  # type: ignore[assignment]
+            # B1 — onde a bola está (prof, zr no referencial de quem ataca). Sem lugar herdado, o centro da célula.
+            bp: Tuple[float, float] = tuple(proximo.get("bp") or (PROF[cell[0]], ZREL[cell[1]]))  # type: ignore[assignment]
+            cell = _cel(bp) if proximo.get("bp") and proximo.get("tipo") != "escanteio" else cell
+            cell_inicio = cell
+            acoes: List[Dict[str, Any]] = []
+            cartoes_do_minuto: List[Dict[str, Any]] = []
+            roubou = bool(proximo["roubou"])
+            tipo_inicio = proximo["tipo"]
+            livre = False
+            passes = 0
+            veio_de: Optional[str] = None  # quem deu o último toque de apoio
+            apoios = 0  # toques de apoio nesta posse (teto: CAL["max_apoios"])
+            gk_tocou = False  # o goleiro já entrou na construção desta posse (uma vez só: sem pingue-pongue com ele)
+            trocas = 0  # toques de apoio seguidos (2 = a defesa mexeu: bônus no próximo duelo pra frente)
+            segundos = 0.0
+            fim: Optional[str] = None
+            fim_info: Dict[str, Any] = {}
+            terco_max = cell[0]
 
-        def p_falta_de(marc: Optional[Jogador]) -> float:
-            if marc is None:
-                return 0.0
-            # DNA de quem defende (e o grito "cobrar", que baixa a disciplina): indisciplina derruba mais, pressão alta também.
-            dna_mult = max(0.3, 1 - dz(dna_d, "disciplina") * 1.2 + dz(dna_d, "pressao") * 0.4)
-            return (CAL["falta_base"] + CAL["falta_fair"] * (100 - marc["fair_play"]) / 100.0) * dna_mult * derby_mult
+            def p_falta_de(marc: Optional[Jogador]) -> float:
+                if marc is None:
+                    return 0.0
+                # DNA de quem defende (e o grito "cobrar", que baixa a disciplina): indisciplina derruba mais, pressão alta também.
+                dna_mult = max(0.3, 1 - dz(dna_d, "disciplina") * 1.2 + dz(dna_d, "pressao") * 0.15)
+                return (CAL["falta_base"] + CAL["falta_fair"] * (100 - marc["fair_play"]) / 100.0) * dna_mult * derby_mult * BG["falta_k"]
 
-        def cansa(p: Optional[Jogador], quanto: float) -> None:
-            if p is not None:
-                p["fatigue"] = min(100.0, float(p.get("fatigue", 0.0)) + quanto)
+            def cansa(p: Optional[Jogador], quanto: float) -> None:
+                if p is not None:
+                    p["fatigue"] = min(100.0, float(p.get("fatigue", 0.0)) + quanto)
 
-        def registrar(t: str, de: Jogador, para: Optional[Jogador], onde: Celula, ok: bool = True, prof: Optional[float] = None, zr: Optional[float] = None, e: int = 0) -> None:
-            acoes.append({"t": t, "de": de, "para": para, "cell": onde, "ok": ok, "prof": prof, "zr": zr, "e": e})
+            def registrar(t: str, de: Jogador, para: Optional[Jogador], onde: Celula, ok: bool = True, prof: Optional[float] = None, zr: Optional[float] = None, e: int = 0,
+                          bp_: Optional[Tuple[float, float]] = None, c: Optional[str] = None) -> None:
+                a = {"t": t, "de": de, "para": para, "cell": onde, "ok": ok, "prof": prof, "zr": zr, "e": e}
+                if bp_ is not None:  # B1: o ponto exato que o motor decidiu
+                    a.update({"prof": bp_[0], "zr": bp_[1], "exato": True})
+                if c:
+                    a["c"] = c
+                acoes.append(a)
 
-        def brecha(alvo: Celula, de_t: int) -> int:
-            """O espaço que o motor viu, pro campo desenhar: 1 = quem recebe está solto, −1 = marcado em cima."""
-            sb = sobra(alvo, de_t)
-            return 1 if sb >= 0.4 else (-1 if sb <= -0.4 else 0)
+            def brecha(alvo: Celula, de_t: int) -> int:
+                """O espaço que o motor viu, pro campo desenhar: 1 = quem recebe está solto, −1 = marcado em cima."""
+                sb = sobra(alvo, de_t)
+                return 1 if sb >= 0.4 else (-1 if sb <= -0.4 else 0)
 
-        # Portador inicial: quem roubou (a cadeia do contra-ataque começa no desarme
-        # de verdade), o goleiro no tiro de meta, ou o ocupante da célula.
-        portador: Optional[Jogador] = None
-        if tipo_inicio == "roubada" and proximo.get("recuperador") and proximo.get("vitima"):
-            rec, vit = proximo["recuperador"], proximo["vitima"]
-            if rec["id"] not in fora[lado] and vit["id"] not in fora[outro] and rec.get("role") != "gk":
-                registrar("desarme", rec, vit, cell)
-                portador = rec
-        segue = proximo.get("com") if tipo_inicio == "normal" else None
-        if portador is None and segue is not None and segue["id"] not in fora[lado]:
-            portador = segue
-        if portador is None:
-            portador = _pick(rng, of_tab[cell], 1.5) or _pick(rng, [(p, 1.0) for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"]) or meu[0]
-        if tipo_inicio == "tiro_meta":
-            gk_meu = goleiro(lado)
-            if gk_meu:
-                portador = gk_meu
+            # Portador inicial: quem roubou (a cadeia do contra-ataque começa no desarme
+            # de verdade), o goleiro no tiro de meta, ou o ocupante da célula.
+            portador: Optional[Jogador] = None
+            # (Etapa 7: quem perdeu a bola que começa esta posse — se ela virar gol, a confiança dele cai)
+            vitima_da_posse = proximo.get("vitima") if tipo_inicio == "roubada" else None
+            if tipo_inicio == "roubada" and proximo.get("recuperador") and proximo.get("vitima"):
+                rec, vit = proximo["recuperador"], proximo["vitima"]
+                if rec["id"] not in fora[lado] and vit["id"] not in fora[outro] and rec.get("role") != "gk":
+                    registrar("desarme", rec, vit, cell, bp_=bp, c=proximo.get("como") or "desarme")
+                    portador = rec
+            segue = proximo.get("com") if tipo_inicio == "normal" else None
+            if portador is None and segue is not None and segue["id"] not in fora[lado]:
+                portador = segue
+            if portador is None:
+                portador = _pick(rng, of_tab[cell], 1.5) or _pick(rng, [(p, 1.0) for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"]) or meu[0]
+            if tipo_inicio == "tiro_meta":
+                gk_meu = goleiro(lado)
+                if gk_meu:
+                    portador = gk_meu
 
-        urg = 0.0
-        if minute >= 65:
-            gd = (home_score - away_score) if casa else (away_score - home_score)
-            if gd < 0:
-                urg = 0.35 * ((minute - 65) / 25.0) * min(2, -gd) * (1 + (mentalidade(lado) - 60) / 160.0)
-            elif gd > 0:
-                urg = -0.18 * ((minute - 65) / 25.0)
+            urg = 0.0
+            if minute >= 65:
+                gd = (home_score - away_score) if casa else (away_score - home_score)
+                if gd < 0:
+                    urg = 0.35 * ((minute - 65) / 25.0) * min(2, -gd) * (1 + (mentalidade(lado) - 60) / 160.0)
+                elif gd > 0:
+                    urg = -0.18 * ((minute - 65) / 25.0)
+                urg *= CAL["urg_escala"]  # Etapa 3: a urgência vale por POSSE — com 2–3 por minuto ela empatava jogo demais
 
-        # ── bola parada herdada: escanteio / falta perto da área ────────────
-        def cabecear(cobrador: Jogador, origem_t: str, de_onde: Celula, canal: Optional[str]) -> None:
-            """Cruzamento/escanteio/falta alçada: a bola no ar, o melhor cabeceador × o zagueiro."""
-            nonlocal fim, livre
-            area = (2, 1)
-            cands = [(p, w * (0.5 + _efetivo(p, "cabeceio", 55) / 100.0)) for p, w in of_tab[area] if p["id"] != cobrador["id"]]
-            cabeca = _pick(rng, cands) or receptor_em(area, cobrador["id"]) or portador
-            zag = marcador_em(area)
-            d_fis = _efetivo(zag, "fisico") if zag else 40.0
-            d_mar = _efetivo(zag, "marcacao") if zag else 40.0
-            pe = cobrador.get("pe")
-            pe_bom = 4 if (pe == "left" and de_onde[1] == 0) or (pe == "right" and de_onde[1] == 2) else 0
-            # O cruzamento/escanteio termina na área (onde a bola cai), vindo do corredor.
-            zr_corredor = ZREL[de_onde[1]] if de_onde[1] != 1 else (0.17 if rng.random() < 0.5 else 0.83)
-            if origem_t == "escanteio" and acoes and acoes[-1]["t"] == "desvio" and acoes[-1]["zr"] is not None:
-                zr_corredor = 0.17 if acoes[-1]["zr"] < 0.5 else 0.83
-            registrar(origem_t, cobrador, cabeca, (2, de_onde[1]) if origem_t == "cruzamento" else area, True,
-                      0.88 + rng.random() * 0.05 if origem_t == "cruzamento" else 0.91,
-                      0.5 + (zr_corredor - 0.5) * (0.3 + rng.random() * 0.4) if origem_t == "cruzamento" else 0.45 + rng.random() * 0.1)
-            fim_info["zr_canto"] = 0.0 if zr_corredor < 0.5 else 1.0
-            chegou = _duelo(rng, CAL["base_cruzamento"], _efetivo(cobrador, "passe") + pe_bom + (4 if origem_t == "escanteio" else 0), d_fis, mando)
-            if not chegou:
-                # A zaga afasta: pra fora (escanteio, o desvio entra na próxima posse) ou alívio.
-                if rng.random() < 0.30:
-                    fim = "escanteio"
+            # ── bola parada herdada: escanteio / falta perto da área ────────────
+            def cabecear(cobrador: Jogador, origem_t: str, de_onde: Celula, canal: Optional[str]) -> None:
+                """Cruzamento/escanteio/falta alçada: a bola no ar, o melhor cabeceador × o zagueiro."""
+                nonlocal fim, livre, bp
+                area = (2, 1)
+                cands = [(p, w * (0.5 + _efetivo(p, "cabeceio", 55) / 100.0)) for p, w in of_tab[area] if p["id"] != cobrador["id"]]
+                cabeca = _pick(rng, cands) or receptor_em(area, cobrador["id"]) or portador
+                zag = marcador_em(area)
+                d_fis = _efetivo(zag, "fisico") if zag else 40.0
+                d_mar = _efetivo(zag, "marcacao") if zag else 40.0
+                pe = cobrador.get("pe")
+                pe_bom = 4 if (pe == "left" and de_onde[1] == 0) or (pe == "right" and de_onde[1] == 2) else 0
+                # O cruzamento/escanteio termina na área (onde a bola cai), vindo do corredor.
+                zr_corredor = ZREL[de_onde[1]] if de_onde[1] != 1 else (0.17 if rng.random() < 0.5 else 0.83)
+                if origem_t == "escanteio" and acoes and acoes[-1]["t"] == "desvio" and acoes[-1]["zr"] is not None:
+                    zr_corredor = 0.17 if acoes[-1]["zr"] < 0.5 else 0.83
+                # B1: onde a bola cai (a cabeça é ali) — entre a marca do pênalti e a pequena área
+                cai = ((0.88 + rng.random() * 0.06) if origem_t == "cruzamento" else 0.90 + rng.random() * 0.04,
+                       (0.5 + (zr_corredor - 0.5) * (0.15 + rng.random() * 0.35)) if origem_t == "cruzamento" else 0.42 + rng.random() * 0.16)
+                linha_de_fundo = 3 if origem_t == "cruzamento" and bp[0] >= 0.88 else 0  # B4: cruzar da linha de fundo é melhor
+                registrar(origem_t, cobrador, cabeca, (2, de_onde[1]) if origem_t == "cruzamento" else area, True, bp_=cai)
+                fim_info["zr_canto"] = 0.0 if zr_corredor < 0.5 else 1.0
+                chegou = _duelo(rng, CAL["base_cruzamento"], _efetivo(cobrador, "passe") + sk(cobrador, "cruzamento", 2) + pe_bom + linha_de_fundo + (4 if origem_t == "escanteio" else 0), d_fis, mando)
+                bp = cai
+                if not chegou:
+                    # A zaga afasta: pra fora (escanteio, o desvio entra na próxima posse) ou alívio.
+                    if rng.random() < 0.30:
+                        fim = "escanteio"
+                    else:
+                        fim = "perda"
+                    fim_info.update({"recuperador": zag, "cell": area, "bp": cai, "como": "recupera"})
+                    return
+                if _duelo(rng, CAL["base_cabeceio"], _efetivo(cabeca, "cabeceio", 55) + sk(cabeca, "cabeceio", 2), d_mar, mando):
+                    chutar(cabeca, "cabeceio", canal)
                 else:
-                    fim = "perda"
-                fim_info.update({"recuperador": zag, "cell": area})
-                return
-            if _duelo(rng, CAL["base_cabeceio"], _efetivo(cabeca, "cabeceio", 55), d_mar, mando):
-                chutar(cabeca, "cabeceio", canal)
-            else:
-                fim = "escanteio" if rng.random() < 0.35 else "perda"
-                fim_info.update({"recuperador": zag, "cell": area})
+                    fim = "escanteio" if rng.random() < 0.35 else "perda"
+                    fim_info.update({"recuperador": zag, "cell": area, "bp": cai, "como": "recupera"})
 
-        def chutar(quem: Jogador, como: str, canal_forcado: Optional[str] = None) -> None:
-            """Chute × goleiro: xG, desfecho e o evento."""
-            nonlocal fim, home_score, away_score, momentum_home, momentum_shock
-            onde = cell if como != "cabeceio" else (2, 1)
-            if como == "cabeceio":
-                xg = CAL["xg_cabeceio"]
-            elif como == "cobranca_falta":
-                xg = CAL["xg_falta_direta"] + max(0.0, _efetivo(quem, "bola_parada", 55) - 60) / 400.0
-            elif onde[0] == 2:
-                xg = CAL["xg_centro"] if onde[1] == 1 else CAL["xg_corredor"]
-            else:
-                xg = CAL["xg_meio"]
-            xg *= 0.55 + 0.9 * _efetivo(quem, "finalizacao") / 100.0 + 0.2 * _efetivo(quem, "confianca") / 100.0
-            xg *= 1.0 - CAL["xg_pressao"] * (pressao_em(onde) / 1.8) * (0.4 if como in ("cabeceio", "cobranca_falta") else 1.0)
-            xg *= 1.0 - CAL["xg_goleiro"] * (gk_attr - 60.0) / 40.0
-            xg *= 1.0 + 0.30 * dz(dna_a, "criatividade") + 0.15 * dz(dna_a, "posse") - 0.10 * dz(dna_a, "vertical")
-            # 26/11 — o comando interfere: time SÓLIDO (fechar, contra-ataque) concede chance pior; time que
-            # pressiona alto finaliza um pouco melhor (rouba perto do gol). Sem DNA, dz = 0: nada muda.
-            xg *= 1.0 - 0.45 * dz(dna_d, "solidez") + 0.20 * dz(dna_a, "pressao")
-            if livre:
-                xg *= CAL["xg_livre"]
-            if como == "chute":
-                xg *= 1.0 + CAL["espaco_xg"] * sobra(onde, onde[0])
-            xg *= 1.0 + max(0.0, urg) * 0.5
-            xg *= 1.0 + (derby_mult - 1.0) * 0.5
-            if casa:
-                xg *= 1.0 + CAL["mando_xg"]
-            # canal e leitura do analista (pesos por canal + fôlego global)
-            if canal_forcado:
-                canal = canal_forcado
-            elif acoes and acoes[-1]["t"] in ("cruzamento",):
-                canal = "corredor_esquerdo" if acoes[-1]["cell"][1] == 0 else "corredor_direito"
-            elif onde[1] != 1:
-                canal = "corredor_esquerdo" if onde[1] == 0 else "corredor_direito"
-            elif passes >= 3:
-                canal = "criacao"
-            else:
-                canal = "ataque_central"
-            if casa:
-                xg *= home_mult.get(canal, 1.0) * home_global
-            else:
-                xg *= away_mult.get(canal, 1.0) * away_global * away_suppress
-            xg = max(0.02, min(0.65, xg))
-            outcome_weights = shot_outcome_weights(xg)
-            roll = rng.random()
-            acc = 0.0
-            outcome = "wide"
-            for o, w in outcome_weights.items():
-                acc += w
-                if roll <= acc:
-                    outcome = o
-                    break
-            is_goal = outcome == "goal"
-            id_stats[lado]["shots"] += 1
-            id_stats[lado]["xg"] += xg
-            if is_goal:
-                base = "goal"
-            elif outcome == "save":
-                base = "save"
-            elif outcome == "block":
-                # O bloqueio é um chute (a cadeia acaba no chute); o escanteio que
-                # ele pode dar é a posse SEGUINTE (com a cobrança de verdade).
-                base = "chance" if xg > 0.22 else "shot"
-            elif outcome == "wide":
-                base = "chance" if xg > 0.30 else "shot"
-            else:
-                base = "shot"
-            if not is_goal and xg > 0.25 and rng.random() < 0.10:
-                base = "woodwork"
-            registrar("chute" if como != "cabeceio" else "cabeceio", quem, None, onde, is_goal, 1.0, 0.5)
-            if como == "cobranca_falta":
-                acoes[-1]["t"] = "cobranca_falta"
-            kind = f"{base}_{lado}"
-            tier = classify_event_weight(kind=kind, minute=minute, home_score=home_score, away_score=away_score, xg=xg)
-            zona = "att" if onde[0] == 2 else "mid"
-            edge = matrices[lado][canal]["edge"] if canal in matrices[lado] else 0.0
-            ev: Dict[str, Any] = {
-                "minute": minute, "kind": kind, "actor_id": quem["id"], "actor_name": quem["name"], "actor_side": lado,
-                "xg": round(xg, 3), "weight_tier": tier, "zone": zona, "channel": canal,
-                "reason": channel_reason(canal, edge, False),
-                "text": event_text(kind, quem["name"], zona, minute, xg, tier),
-            }
-            # Assistência: o último passe pro autor.
-            assist = next((a for a in reversed(acoes[:-1]) if a["t"] in ("passe", "lancamento", "cruzamento", "escanteio") and a["para"] is not None and a["para"]["id"] == quem["id"]), None)
-            if is_goal:
-                ev["decisivo"] = momento_decisivo(seed, minute, kind, quem, home_lineup, away_lineup, agentes)
-                if assist and assist["de"]["id"] != quem["id"]:
-                    ev["assist_id"] = assist["de"]["id"]
-                    ast = scorer_counts.setdefault(assist["de"]["id"], {"goals": 0, "assists": 0, "name": assist["de"]["name"]})
-                    ast["assists"] += 1
-                st = scorer_counts.setdefault(quem["id"], {"goals": 0, "assists": 0, "name": quem["name"]})
-                st["goals"] += 1
+            def chutar(quem: Jogador, como: str, canal_forcado: Optional[str] = None) -> None:
+                """Chute × goleiro: xG, desfecho e o evento."""
+                nonlocal fim, home_score, away_score, momentum_home, momentum_shock
+                onde = cell if como != "cabeceio" else (2, 1)
+                # B2 (08/12): o xG é do LUGAR do chute (distância + ângulo), não mais da célula de 35 m
+                if como == "cabeceio":
+                    xg = xg_geo(bp, cabeca=True) * BG["xg_cabeca_k"]
+                elif como == "cobranca_falta":
+                    xg = BG["xg_falta_k"] * xg_geo(bp) + max(0.0, _efetivo(quem, "bola_parada", 55) - 60) / 400.0
+                else:
+                    xg = xg_geo(bp) * BG["xg_k"]
+                xg *= 0.55 + 0.9 * _efetivo(quem, "finalizacao") / 100.0 + 0.2 * _efetivo(quem, "confianca") / 100.0
+                xg *= 1.0 - CAL["xg_pressao"] * (pressao_em(onde) / 1.8) * (0.4 if como in ("cabeceio", "cobranca_falta") else 1.0)
+                xg *= 1.0 - CAL["xg_goleiro"] * (gk_attr - 60.0) / 40.0
+                xg *= 1.0 + 0.30 * dz(dna_a, "criatividade") + 0.15 * dz(dna_a, "posse") - 0.10 * dz(dna_a, "vertical")
+                # 26/11 — o comando interfere: time SÓLIDO (fechar, contra-ataque) concede chance pior; time que
+                # pressiona alto finaliza um pouco melhor (rouba perto do gol). Sem DNA, dz = 0: nada muda.
+                xg *= 1.0 - 0.45 * dz(dna_d, "solidez") + 0.20 * dz(dna_a, "pressao")
+                if estilo_de[outro] in ("defend", "counter") and onde[0] == 2:
+                    # 08/12 — o contra-ataque fecha a área menos que o "fechar" (contra_bloco < 1 = metade do caminho)
+                    xg *= CAL["bloco_baixo_xg"] if estilo_de[outro] == "defend" else 1.0 - (1.0 - CAL["bloco_baixo_xg"]) * BG["contra_bloco"]  # 06/12: área cheia — o chute sai travado
+                # 08/12 — cada estilo paga: quem ATACA deixa as costas (o rival acha a chance mais limpa); quem tem a
+                # POSSE perde a bola já organizado (a chance do rival sai pior)
+                if estilo_de[outro] == "attack":
+                    xg *= 1.0 + BG["atk_exposto"]
+                elif estilo_de[outro] == "press":
+                    xg *= 1.0 + BG["press_exposto"]  # a linha alta deixa espaço nas costas
+                elif estilo_de[outro] == "possession":
+                    xg *= 1.0 - BG["posse_protege"]
+                if livre:
+                    xg *= CAL["xg_livre"]
+                if como == "chute":
+                    xg *= 1.0 + CAL["espaco_xg"] * sobra(onde, onde[0])
+                xg *= 1.0 + max(0.0, urg) * 0.5
+                xg *= 1.0 + (derby_mult - 1.0) * 0.5
                 if casa:
-                    home_score += 1
-                    momentum_home = min(95, momentum_home + 16)
-                    momentum_shock += 14
+                    xg *= 1.0 + CAL["mando_xg"] + BG["mando_xg"]
+                # canal e leitura do analista (pesos por canal + fôlego global)
+                if canal_forcado:
+                    canal = canal_forcado
+                elif acoes and acoes[-1]["t"] in ("cruzamento",):
+                    canal = "corredor_esquerdo" if acoes[-1]["cell"][1] == 0 else "corredor_direito"
+                elif onde[1] != 1:
+                    canal = "corredor_esquerdo" if onde[1] == 0 else "corredor_direito"
+                elif passes >= 3:
+                    canal = "criacao"
                 else:
-                    away_score += 1
-                    momentum_home = max(5, momentum_home - 16)
-                    momentum_shock -= 14
-                pressure[lado] *= 0.6
-                pressure[outro] *= 0.72
-                fim = "gol"
-            else:
-                if base in ("chance", "save", "woodwork"):
-                    pressure[lado] = min(100.0, pressure[lado] + 11)
-                elif base == "shot":
-                    pressure[lado] = min(100.0, pressure[lado] + 5)
-                if base == "save":
-                    fim = "defesa"
-                elif outcome == "block" and rng.random() < 0.5:
-                    fim = "escanteio"
+                    canal = "ataque_central"
+                if casa:
+                    xg *= home_mult.get(canal, 1.0) * home_global
+                else:
+                    xg *= away_mult.get(canal, 1.0) * away_global * away_suppress
+                xg = max(0.02, min(0.65, xg))
+                outcome_weights = _desfechos_minuto_inteiro(xg) if minuto_inteiro else shot_outcome_weights(xg)
+                roll = rng.random()
+                acc = 0.0
+                outcome = "wide"
+                for o, w in outcome_weights.items():
+                    acc += w
+                    if roll <= acc:
+                        outcome = o
+                        break
+                is_goal = outcome == "goal"
+                id_stats[lado]["shots"] += 1
+                id_stats[lado]["xg"] += xg
+                if is_goal:
+                    base = "goal"
+                elif outcome == "save":
+                    base = "save"
                 elif outcome == "block":
-                    fim = "perda"
-                    fim_info.update({"recuperador": marcador_em(onde), "cell": onde})
+                    # O bloqueio é um chute (a cadeia acaba no chute); o escanteio que
+                    # ele pode dar é a posse SEGUINTE (com a cobrança de verdade).
+                    base = "chance" if xg > 0.22 else "shot"
+                elif outcome == "wide":
+                    base = "chance" if xg > 0.30 else "shot"
                 else:
-                    fim = "fora"
-            ev["_acoes"] = list(acoes)
-            events.append(ev)
-
-        def falta_sofrida(vitima: Jogador, zag: Jogador, onde: Celula, drible_vencido: bool) -> None:
-            """O defensor derrubou: cartão pessoal, pênalti na área, ou bola parada."""
-            nonlocal fim, home_score, away_score, momentum_home, momentum_shock
-            id_stats[outro]["fouls"] += 1
-            terco_dele = onde[0] == 2  # terço de defesa DELE (nosso ataque)
-            p_amarelo = CAL["amarelo_base"] + CAL["amarelo_fair"] * (100 - zag["fair_play"]) / 100.0 \
-                + (CAL["amarelo_terco"] if terco_dele else 0.0) + (CAL["amarelo_drible"] if drible_vencido else 0.0)
-            p_amarelo *= max(0.3, 1 - dz(dna_d, "disciplina") * 0.8) * derby_mult
-            p_vermelho = (CAL["vermelho_direto"] + 0.02 * (100 - zag["fair_play"]) / 100.0) if terco_dele else 0.0
-            r = rng.random()
-            cartao: Optional[str] = None
-            if r < p_vermelho:
-                cartao = "red"
-            elif r < p_vermelho + p_amarelo:
-                cartao = "yellow"
-            if cartao:
-                segundo = cartao == "yellow" and amarelos.get(zag["id"], 0) >= 1
-                if cartao == "yellow":
-                    amarelos[zag["id"]] = amarelos.get(zag["id"], 0) + 1
-                    cards[outro] += 1
-                cadeia_cartao = [{"t": "conducao", "de": vitima, "para": None, "cell": onde, "ok": True, "prof": None, "zr": None},
-                                 {"t": "falta", "de": zag, "para": vitima, "cell": onde, "ok": False, "prof": None, "zr": None}]
-                # Os cartões entram DEPOIS dos lances do minuto (como no motor antigo): o
-                # vermelho não tem cadeia, e ninguém age em cadeia depois de expulso.
-                for k in ([cartao] if not segundo else ["yellow", "red"]):
-                    kind = f"{k}_{outro}"
-                    tier = classify_event_weight(kind, minute, home_score, away_score, 0.0)
-                    cartoes_do_minuto.append({
-                        "minute": minute, "kind": kind, "actor_id": zag["id"], "actor_name": zag["name"], "actor_side": outro,
-                        "xg": 0, "weight_tier": tier, "zone": "def" if terco_dele else "mid",
-                        "text": event_text(kind, zag["name"], "def", minute, 0, tier),
-                        **({"_acoes": cadeia_cartao, "_cartao": True} if k == "yellow" else {}),
-                    })
-                if cartao == "red" or segundo:
-                    fora[outro].add(zag["id"])
-                    sent_off[outro] += 1
-                    momentum_shock += 12 if outro == "away" else -12
-            # Pênalti ou bola parada.
-            if onde == (2, 1) and rng.random() < CAL["penalti_na_area"] * derby_mult:
-                batedor = max((p for p in meu if p["id"] not in fora[lado]), key=lambda p: p["finalizacao"])
-                if casa:
-                    penalti = penalti_da_casa(seed, minute, batedor, home_lineup + home_banco)
-                    gol = penalti["por_batedor"][batedor["id"]]
-                else:
-                    penalti = penalti_de_fora(seed, minute, batedor)
-                    gol = penalti["gol"]
-                kind = f"penalty_{lado}"
-                pen_xg = max(0.58, min(0.90, 0.76 + (batedor["mentalidade"] - 60) / 380.0))
-                acoes_pen = [{"t": "conducao", "de": vitima, "para": None, "cell": (2, 1), "ok": True, "prof": 0.86, "zr": None},
-                             {"t": "falta", "de": zag, "para": vitima, "cell": (2, 1), "ok": False, "prof": 0.87, "zr": None},
-                             {"t": "cobranca", "de": batedor, "para": None, "cell": (2, 1), "ok": gol, "prof": 1.0, "zr": 0.5}]
-                events.append({
-                    "minute": minute, "kind": kind, "actor_id": batedor["id"], "actor_name": batedor["name"], "actor_side": lado,
-                    "xg": pen_xg, "weight_tier": "epic", "zone": "att", "channel": "finalizacao_vs_gk",
-                    "reason": "penalty" if idioma.en() else "pênalti",
-                    "text": event_text(kind, batedor["name"], "att", minute, 0, "epic"), "penalti": penalti, "_acoes": acoes_pen,
-                })
-                if gol:
+                    base = "shot"
+                if not is_goal and xg > 0.25 and rng.random() < 0.10:
+                    base = "woodwork"
+                registrar("chute" if como != "cabeceio" else "cabeceio", quem, None, onde, is_goal, 1.0, 0.5)
+                acoes[-1]["oprof"], acoes[-1]["ozr"] = bp  # B6: de onde saiu
+                if como == "cobranca_falta":
+                    acoes[-1]["t"] = "cobranca_falta"
+                kind = f"{base}_{lado}"
+                tier = classify_event_weight(kind=kind, minute=minute, home_score=home_score, away_score=away_score, xg=xg)
+                zona = "att" if onde[0] == 2 else "mid"
+                edge = matrices[lado][canal]["edge"] if canal in matrices[lado] else 0.0
+                ev: Dict[str, Any] = {
+                    "minute": minute, "kind": kind, "actor_id": quem["id"], "actor_name": quem["name"], "actor_side": lado,
+                    "xg": round(xg, 3), "weight_tier": tier, "zone": zona, "channel": canal,
+                    "reason": channel_reason(canal, edge, False),
+                    "text": event_text(kind, quem["name"], zona, minute, xg, tier),
+                }
+                # Assistência: o último passe pro autor.
+                assist = next((a for a in reversed(acoes[:-1]) if a["t"] in ("passe", "lancamento", "cruzamento", "escanteio") and a["para"] is not None and a["para"]["id"] == quem["id"]), None)
+                if is_goal:
+                    ev["decisivo"] = momento_decisivo(seed, minute, kind, quem, home_lineup, away_lineup, agentes)
+                    if assist and assist["de"]["id"] != quem["id"]:
+                        ev["assist_id"] = assist["de"]["id"]
+                        ast = scorer_counts.setdefault(assist["de"]["id"], {"goals": 0, "assists": 0, "name": assist["de"]["name"]})
+                        ast["assists"] += 1
+                    st = scorer_counts.setdefault(quem["id"], {"goals": 0, "assists": 0, "name": quem["name"]})
+                    st["goals"] += 1
+                    if psico:
+                        psicologia.depois_do_gol(quem, vitima_da_posse)
                     if casa:
                         home_score += 1
                         momentum_home = min(95, momentum_home + 16)
@@ -984,399 +1258,902 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         momentum_shock -= 14
                     pressure[lado] *= 0.6
                     pressure[outro] *= 0.72
-                    st = scorer_counts.setdefault(batedor["id"], {"goals": 0, "assists": 0, "name": batedor["name"]})
-                    st["goals"] += 1
                     fim = "gol"
                 else:
-                    pressure[lado] *= 0.55
-                    fim = "defesa"
-                return
-            registrar("falta", zag, vitima, onde, False)
-            fim = "falta"
-            fim_info.update({"cell": onde})
-
-        # ── a bola parada que começa esta posse ──────────────────────────────
-        herdadas = 0  # ações da posse anterior repetidas como contexto do lance (não entram na jogada)
-        if tipo_inicio == "escanteio":
-            cobrador = max((p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"), key=lambda p: p.get("bola_parada", 55)) if meu else portador
-            # a jogada que deu o escanteio (da posse anterior) entra na cadeia
-            acoes.extend(proximo.get("origem") or [])
-            herdadas = len(acoes)
-            canto = tuple(proximo["cell"])
-            cell = (2, 1)
-            cabecear(cobrador, "escanteio", canto, "bola_parada")  # type: ignore[arg-type]
-            if acoes and acoes[-1]["t"] == "desvio":
-                pass
-            segundos = 25.0
-            terco_max = 2
-            posses["acoes"] += 2
-        elif tipo_inicio == "falta" and cell[0] == 2:
-            acoes.extend(proximo.get("origem") or [])
-            herdadas = len(acoes)
-            cobrador = max((p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"), key=lambda p: max(p.get("bola_parada", 55), p.get("finalizacao", 60) - 6)) if meu else portador
-            direta = cell[1] == 1 and max(_efetivo(cobrador, "bola_parada", 55), _efetivo(cobrador, "finalizacao")) >= 62 and rng.random() < 0.45
-            if direta:
-                chutar(cobrador, "cobranca_falta", "bola_parada")
-            else:
-                cabecear(cobrador, "cruzamento", cell, "bola_parada")
-            segundos = 25.0
-            terco_max = 2
-            posses["acoes"] += 2
-
-        # ── jogo corrido ──────────────────────────────────────────────────────
-        passo = 0
-        while fim is None and passo < int(CAL["max_acoes"]) and segundos < 55.0:
-            passo += 1
-            t, c = cell
-            P = pressao_em(cell)
-            fad = float(portador.get("fatigue", 0.0))
-            pesos: Dict[str, float] = {}
-            im = INTENSITY_MUL.get(int_a, 1.0)
-            pesos["passe"] = CAL["w_passe"] + _efetivo(portador, "passe") / 100.0 + 0.40 * dz(dna_a, "posse") - 0.30 * P
-            if t < 2:
-                pesos["conducao"] = CAL["w_conducao"] + _efetivo(portador, "velocidade") / 120.0 + 0.20 * dz(dna_a, "vertical")
-            if t >= 1 and P > 0.15:
-                pesos["drible"] = CAL["w_drible"] + 1.20 * _efetivo(portador, "drible") / 100.0 - 0.20 * fad / 100.0
-            if t <= 1:
-                pesos["lancamento"] = CAL["w_lancamento"] + _efetivo(portador, "passe") / 120.0 + 0.40 * dz(dna_a, "vertical")
-            if t == 2 and c != 1:
-                melhor_cabeca = max((_efetivo(p, "cabeceio", 55) for p, _ in of_tab[(2, 1)]), default=55.0)
-                pesos["cruzamento"] = (CAL["w_cruzamento"] + _efetivo(portador, "passe") / 100.0 + 0.05 * max(0.0, (melhor_cabeca - 60.0)) / 10.0) * im
-            if t == 2:
-                pesos["chute"] = (CAL["w_chute"] + _efetivo(portador, "finalizacao") / 100.0 + (CAL["w_chute_centro"] if c == 1 else 0.0)
-                                  + 0.30 * dz(dna_a, "vertical") + urg + (CAL["mando_peso"] if casa else 0.0)) * im
-                if roubou and passo == 1:
-                    pesos["chute"] *= 0.5
-            elif t == 1 and c == 1 and _efetivo(portador, "finalizacao") >= CAL["chute_mid_min_fin"]:
-                pesos["chute"] = (0.10 + (_efetivo(portador, "finalizacao") - CAL["chute_mid_min_fin"]) / 60.0) * im
-            if t > 0:
-                pesos["recuo"] = CAL["w_recuo"] + 0.40 * P + 0.20 * dz(dna_a, "solidez") - 0.20 * dz(dna_a, "vertical") + (0.2 if urg < 0 else 0.0)
-                if int_a == "defensive":
-                    pesos["recuo"] += 0.15
-            # GOLEIRO NA CONSTRUÇÃO (fundador 27/11): no próprio terço, apertado, a bola volta pro goleiro e a
-            # jogada recomeça dele. Com a bola, o goleiro só passa (curto ou longo) — não sai conduzindo.
-            if portador.get("role") == "gk":
-                pesos.pop("conducao", None)
-            elif t == 0 and not gk_tocou and goleiro(lado) is not None:
-                pesos["recuo_gk"] = CAL["w_recuo_gk"] + 0.60 * P + 0.25 * dz(dna_a, "posse") - 0.25 * dz(dna_a, "vertical") - max(0.0, urg)
-            # Jogo combinado: precisa de um companheiro na mesma faixa (a mesma célula).
-            tem_apoio = any(p["id"] != portador["id"] and p.get("role") != "gk" for p, _ in of_tab[cell])
-            if tem_apoio and portador.get("role") != "gk" and apoios < int(CAL["max_apoios"]):
-                pesos["apoio"] = CAL["w_apoio"] + _efetivo(portador, "passe") / 200.0 + 0.50 * dz(dna_a, "posse") + 0.25 * P - 0.30 * dz(dna_a, "vertical") - max(0.0, urg)
-                if P > 0.15:
-                    pesos["tabela"] = CAL["w_tabela"] + _efetivo(portador, "passe") / 160.0 + 0.30 * dz(dna_a, "posse") + 0.10 * dz(dna_a, "vertical")
-            # Decisão com espaço: o caminho aberto chama a condução; no último terço, apertado e com um
-            # companheiro mais livre na faixa ao lado, o passe a mais ganha do chute forçado.
-            if "conducao" in pesos:
-                pesos["conducao"] += CAL["espaco_conducao"] * sobra((t + 1, c), t)
-            if t == 2 and "chute" in pesos:
-                folga = max((sobra((2, c2), 2) for c2 in (0, 1, 2) if abs(c2 - c) == 1 and tem_quem_receba((2, c2), portador["id"])), default=-9.0) - sobra(cell, 2)
-                if folga > 1.0 and sobra(cell, 2) < 0 and not livre:
-                    olho = CAL["espaco_chute"] * min(2.5, folga - 1.0) * (0.5 + _efetivo(portador, "tatico") / 100.0)
-                    pesos["chute"] -= olho
-                    pesos["passe"] += olho
-            abriu = CAL["bonus_troca"] if trocas >= 2 else 0.0
-            # Classe do SMART-PROFILE: o jeito de jogar vira preferência na decisão (Fase 1b).
-            for k, extra in CLASSE_DECIDE.get(portador.get("classe") or "", {}).items():
-                if k in pesos:
-                    pesos[k] += extra
-            # softmax
-            chaves = list(pesos.keys())
-            exps = [math.exp(max(0.0, pesos[k]) / CAL["temperatura"]) for k in chaves]
-            r = rng.random() * sum(exps)
-            acc = 0.0
-            acao = chaves[-1]
-            for k, e in zip(chaves, exps):
-                acc += e
-                if acc >= r:
-                    acao = k
-                    break
-
-            cansa(portador, CAL["fad_agir"] * FAT_IM.get(int_a, 1.0))
-            posses["acoes"] += 1
-            if acao == "passe":
-                segundos += 4
-                passes += 1
-                # célula alvo: avança (mais com DNA vertical) ou roda pro lado — pesado pelo espaço que o portador vê
-                alvo = alvo_do_passe(portador, t, c)
-                receptor = receptor_em(alvo, portador["id"])
-                if receptor is None:
-                    alvo = (t, c)
-                    receptor = receptor_em(alvo, portador["id"])
-                if receptor is None:
-                    registrar("conducao", portador, None, cell)
-                    continue
-                marc = marcador_em(alvo)
-                if _duelo(rng, CAL["base_passe"], _efetivo(portador, "passe") + (abriu if alvo[0] > t else 0.0) + CAL["espaco_duelo"] * sobra(alvo, t), linha_de_passe(alvo), mando):
-                    registrar("passe", portador, receptor, alvo, e=brecha(alvo, t))
-                    portador, cell = receptor, alvo
-                    livre = False
-                elif marc and pressao_em(alvo) > 0.6 and rng.random() < CAL["falta_no_passe"]:
-                    registrar("passe", portador, receptor, alvo, False, e=brecha(alvo, t))
-                    cansa(marc, CAL["fad_marcar"])
-                    falta_sofrida(receptor, marc, alvo, False)
-                else:
-                    registrar("passe", portador, receptor, alvo, False, e=brecha(alvo, t))
-                    cansa(marc, CAL["fad_marcar"])
-                    fim = "perda"
-                    fim_info.update({"recuperador": marc, "vitima": portador, "cell": alvo})
-            elif acao == "conducao":
-                segundos += 6
-                alvo = (t + 1, c)
-                marc = marcador_em(alvo)
-                cansa(portador, CAL["fad_conduzir"] - CAL["fad_agir"])
-                cansa(marc, CAL["fad_marcar"])
-                d = _efetivo(marc, "velocidade") if marc else 40.0
-                p_falta = p_falta_de(marc)
-                if _duelo(rng, CAL["base_conducao"], _efetivo(portador, "velocidade") + abriu, d, mando):
-                    registrar("conducao", portador, None, alvo)
-                    cell = alvo
-                    if marc and rng.random() < p_falta:
-                        falta_sofrida(portador, marc, alvo, False)
-                elif marc and rng.random() < p_falta * CAL["falta_duelo_perdido"]:
-                    # O bote chegou atrasado: parou a jogada com falta.
-                    registrar("conducao", portador, None, alvo, False)
-                    falta_sofrida(portador, marc, alvo, False)
-                else:
-                    registrar("conducao", portador, None, alvo, False)
-                    fim = "perda"
-                    fim_info.update({"recuperador": marc, "vitima": portador, "cell": alvo})
-            elif acao == "drible":
-                segundos += 5
-                marc = marcador_em(cell)
-                cansa(portador, CAL["fad_conduzir"] - CAL["fad_agir"])
-                cansa(marc, CAL["fad_marcar"])
-                d = (_efetivo(marc, "marcacao") + _efetivo(marc, "fisico") / 4.0) if marc else 45.0
-                p_falta = p_falta_de(marc)
-                if _duelo(rng, CAL["base_drible"], _efetivo(portador, "drible") + _efetivo(portador, "velocidade") / 4.0, d, mando):
-                    alvo = (min(2, t + 1), c)
-                    registrar("drible", portador, marc, alvo if t < 2 else cell)
-                    if marc and rng.random() < p_falta:
-                        falta_sofrida(portador, marc, alvo if t < 2 else cell, True)
-                        continue
-                    if t == 2:
-                        livre = True
+                    if base in ("chance", "save", "woodwork"):
+                        pressure[lado] = min(100.0, pressure[lado] + 11)
+                    elif base == "shot":
+                        pressure[lado] = min(100.0, pressure[lado] + 5)
+                    if base == "save":
+                        fim = "defesa"
+                    elif outcome == "block" and rng.random() < 0.5:
+                        fim = "escanteio"
+                    elif outcome == "block":
+                        fim = "perda"
+                        fim_info.update({"recuperador": marcador_em(onde), "cell": onde})
                     else:
-                        cell = alvo
-                elif marc and rng.random() < p_falta * CAL["falta_duelo_perdido"]:
-                    registrar("drible", portador, marc, cell, False)
-                    falta_sofrida(portador, marc, cell, False)
-                else:
-                    registrar("drible", portador, marc, cell, False)
-                    fim = "perda"
-                    fim_info.update({"recuperador": marc, "vitima": portador, "cell": cell})
-            elif acao == "lancamento":
-                segundos += 6
-                inverter = t >= 1 and rng.random() < 0.35
-                alvo = (t, 2 - c) if (inverter and c != 1) else (min(2, t + 2), c if rng.random() < 0.6 else rng.choice([0, 1, 2]))
-                receptor = receptor_em(alvo, portador["id"])
-                if receptor is None:
-                    alvo = (min(2, t + 1), c)
-                    receptor = receptor_em(alvo, portador["id"])
-                if receptor is None:
-                    registrar("conducao", portador, None, cell)
-                    continue
-                marc = marcador_em(alvo)
-                d = (0.4 * _efetivo(marc, "marcacao") + 0.6 * _efetivo(marc, "tatico")) if marc else 35.0
-                if _duelo(rng, CAL["base_lancamento"], _efetivo(portador, "passe") + _efetivo(portador, "tatico") / 4.0 - 10.0, d, mando):
-                    registrar("lancamento", portador, receptor, alvo)
-                    portador, cell = receptor, alvo
-                    passes += 1
-                else:
-                    registrar("lancamento", portador, receptor, alvo, False)
-                    cansa(marc, CAL["fad_marcar"])
-                    fim = "perda"
-                    fim_info.update({"recuperador": marc, "vitima": portador, "cell": alvo})
-            elif acao == "cruzamento":
-                segundos += 5
-                cabecear(portador, "cruzamento", cell, None)
-                if fim is None:
-                    fim = "perda"
-            elif acao == "chute":
-                segundos += 3
-                chutar(portador, "chute")
-            elif acao == "apoio":
-                # Toque curto pro companheiro da mesma faixa: não avança, mas roda a bola e mexe a defesa.
-                # A troca de passes é o jogo ENTRE as decisões: não gasta uma das ações da posse (`passo`)
-                # e toma pouco tempo — quem decide o minuto continua sendo o passe pra frente, o drible, o chute.
-                segundos += 2
-                passes += 1
-                apoios += 1
-                passo -= 1
-                receptor = receptor_em(cell, portador["id"])
-                # Triangulação: se dá, a bola não volta pra quem acabou de tocar (procura o terceiro homem).
-                if receptor is not None and veio_de is not None and receptor["id"] == veio_de:
-                    outro_r = _pick(rng, [(p, w) for p, w in of_tab[cell] if p["id"] not in (portador["id"], veio_de) and p.get("role") != "gk"], 1.5)
-                    receptor = outro_r or receptor
-                if receptor is None or receptor.get("role") == "gk":
-                    registrar("conducao", portador, None, cell)
-                    continue
-                marc = marcador_em(cell)
-                if _duelo(rng, CAL["base_apoio"], _efetivo(portador, "passe"), 0.8 * linha_de_passe(cell), mando):
-                    registrar("passe", portador, receptor, cell, e=brecha(cell, t))
-                    veio_de = portador["id"]
-                    portador = receptor
-                    livre = False
-                    trocas += 1
-                    terco_max = max(terco_max, cell[0])
-                    continue  # (o `continue` preserva `trocas`: as outras ações zeram no fim do passo)
-                registrar("passe", portador, receptor, cell, False)
-                cansa(marc, CAL["fad_marcar"])
-                fim = "perda"
-                fim_info.update({"recuperador": marc, "vitima": portador, "cell": cell})
-            elif acao == "tabela":
-                # Um-dois: toca na parede e recebe na frente, por trás do marcador. No último terço, sai livre.
-                segundos += 5
-                posses["acoes"] += 1
-                parede = receptor_em(cell, portador["id"])
-                if parede is None or parede.get("role") == "gk":
-                    registrar("conducao", portador, None, cell)
-                    continue
-                marc = marcador_em(cell)
-                cansa(marc, CAL["fad_marcar"])
-                d = (0.6 * _efetivo(marc, "marcacao") + 0.4 * _efetivo(marc, "tatico")) if marc else 40.0
-                a_tab = (_efetivo(portador, "passe") + _efetivo(parede, "passe")) / 2.0 + _efetivo(portador, "tatico") / 4.0 - 8.0
-                a_tab = d + 0.6 * (a_tab - d) + abriu  # dois toques curtos: a diferença de qualidade pesa menos que num drible
-                registrar("passe", portador, parede, cell)
-                passes += 1
-                if _duelo(rng, CAL["base_tabela"], a_tab, d, mando):
-                    alvo = (min(2, t + 1), c)
-                    registrar("passe", parede, portador, alvo)
-                    passes += 1
-                    if t == 2:
-                        livre = True
+                        fim = "fora"
+                ev["_acoes"] = list(acoes)
+                events.append(ev)
+
+            def falta_sofrida(vitima: Jogador, zag: Jogador, onde: Celula, drible_vencido: bool, como: str = "desarme") -> None:
+                """O defensor derrubou: cartão pessoal, pênalti na área, ou bola parada."""
+                nonlocal fim, home_score, away_score, momentum_home, momentum_shock
+                id_stats[outro]["fouls"] += 1
+                terco_dele = onde[0] == 2  # terço de defesa DELE (nosso ataque)
+                p_amarelo = CAL["amarelo_base"] + CAL["amarelo_fair"] * (100 - zag["fair_play"]) / 100.0 \
+                    + (CAL["amarelo_terco"] if terco_dele else 0.0) + (CAL["amarelo_drible"] if drible_vencido else 0.0)
+                p_amarelo *= max(0.3, 1 - dz(dna_d, "disciplina") * 0.8) * derby_mult
+                # PENDURADO (06/12): quem já tem amarelo chega mais leve no lance (o 2º amarelo era quase metade dos vermelhos).
+                if amarelos.get(zag["id"], 0) >= 1:
+                    p_amarelo *= CAL["pendurado_amarelo"]
+                p_vermelho = (CAL["vermelho_direto"] + CAL["vermelho_fair"] * (100 - zag["fair_play"]) / 100.0) if terco_dele else 0.0
+                r = rng.random()
+                cartao: Optional[str] = None
+                if r < p_vermelho:
+                    cartao = "red"
+                elif r < p_vermelho + p_amarelo:
+                    cartao = "yellow"
+                if cartao:
+                    segundo = cartao == "yellow" and amarelos.get(zag["id"], 0) >= 1
+                    if cartao == "yellow":
+                        amarelos[zag["id"]] = amarelos.get(zag["id"], 0) + 1
+                        cards[outro] += 1
+                    cadeia_cartao = [{"t": "conducao", "de": vitima, "para": None, "cell": onde, "ok": True, "prof": None, "zr": None},
+                                     {"t": "falta", "de": zag, "para": vitima, "cell": onde, "ok": False, "prof": None, "zr": None}]
+                    # Os cartões entram DEPOIS dos lances do minuto (como no motor antigo): o
+                    # vermelho não tem cadeia, e ninguém age em cadeia depois de expulso.
+                    for k in ([cartao] if not segundo else ["yellow", "red"]):
+                        kind = f"{k}_{outro}"
+                        tier = classify_event_weight(kind, minute, home_score, away_score, 0.0)
+                        cartoes_do_minuto.append({
+                            "minute": minute, "kind": kind, "actor_id": zag["id"], "actor_name": zag["name"], "actor_side": outro,
+                            "xg": 0, "weight_tier": tier, "zone": "def" if terco_dele else "mid",
+                            "text": event_text(kind, zag["name"], "def", minute, 0, tier),
+                            **({"_acoes": cadeia_cartao, "_cartao": True} if k == "yellow" else {}),
+                        })
+                    if cartao == "red" or segundo:
+                        fora[outro].add(zag["id"])
+                        sent_off[outro] += 1
+                        momentum_shock += 12 if outro == "away" else -12
+                # Pênalti ou bola parada.
+                # B1: pênalti é falta DENTRO DA ÁREA (o lugar da bola), não "no terço central"
+                if _na_area(bp) and rng.random() < BG["penalti_na_area"] * derby_mult:
+                    batedor = max((p for p in meu if p["id"] not in fora[lado]), key=lambda p: p["finalizacao"])
+                    if casa:
+                        penalti = penalti_da_casa(seed, minute, batedor, home_lineup + home_banco)
+                        gol = penalti["por_batedor"][batedor["id"]]
                     else:
-                        cell = alvo
-                elif marc and rng.random() < p_falta_de(marc) * CAL["falta_duelo_perdido"]:
-                    # O marcador parou a tabela no corpo de quem ia receber.
-                    registrar("passe", parede, portador, cell, False)
-                    falta_sofrida(portador, marc, cell, False)
-                else:
-                    registrar("passe", parede, portador, cell, False)
-                    fim = "perda"
-                    fim_info.update({"recuperador": marc, "vitima": parede, "cell": cell})
-            elif acao == "recuo_gk":
-                # Toque pro goleiro (não gasta uma das ações da posse, como o apoio): a bola volta e ele sai jogando.
-                segundos += 3
-                passes += 1
-                passo -= 1
-                gk_tocou = True
-                gk = goleiro(lado)
-                registrar("passe", portador, gk, (0, 1), prof=0.09, zr=0.5)
-                veio_de = portador["id"]
-                portador, cell = gk, (0, 1)  # type: ignore[assignment]
-                livre = False
-            elif acao == "recuo":
-                segundos += 4
-                alvo = (t - 1, c if rng.random() < 0.5 else 1)
-                receptor = receptor_em(alvo, portador["id"])
-                if receptor is None:
-                    registrar("conducao", portador, None, cell)
-                    continue
-                registrar("passe", portador, receptor, alvo)
-                portador, cell = receptor, alvo
-                livre = False
-                passes += 1
-            trocas = 0
-            terco_max = max(terco_max, cell[0])
-            if fim is None and cell[0] == 2:
-                id_stats[lado]["chances_created"] += 0  # contado abaixo por evento
-        if fim is None:
-            fim = "continua"
+                        penalti = penalti_de_fora(seed, minute, batedor)
+                        gol = penalti["gol"]
+                    kind = f"penalty_{lado}"
+                    pen_xg = max(0.58, min(0.90, 0.76 + (batedor["mentalidade"] - 60) / 380.0))
+                    acoes_pen = [{"t": "conducao", "de": vitima, "para": None, "cell": (2, 1), "ok": True, "prof": 0.86, "zr": None},
+                                 {"t": "falta", "de": zag, "para": vitima, "cell": (2, 1), "ok": False, "prof": 0.87, "zr": None},
+                                 {"t": "cobranca", "de": batedor, "para": None, "cell": (2, 1), "ok": gol, "prof": 1.0, "zr": 0.5}]
+                    events.append({
+                        "minute": minute, "kind": kind, "actor_id": batedor["id"], "actor_name": batedor["name"], "actor_side": lado,
+                        "xg": pen_xg, "weight_tier": "epic", "zone": "att", "channel": "finalizacao_vs_gk",
+                        "reason": "penalty" if idioma.en() else "pênalti",
+                        "text": event_text(kind, batedor["name"], "att", minute, 0, "epic"), "penalti": penalti, "_acoes": acoes_pen,
+                    })
+                    if gol:
+                        if casa:
+                            home_score += 1
+                            momentum_home = min(95, momentum_home + 16)
+                            momentum_shock += 14
+                        else:
+                            away_score += 1
+                            momentum_home = max(5, momentum_home - 16)
+                            momentum_shock -= 14
+                        pressure[lado] *= 0.6
+                        pressure[outro] *= 0.72
+                        st = scorer_counts.setdefault(batedor["id"], {"goals": 0, "assists": 0, "name": batedor["name"]})
+                        st["goals"] += 1
+                        fim = "gol"
+                    else:
+                        pressure[lado] *= 0.55
+                        fim = "defesa"
+                    return
+                registrar("falta", zag, vitima, onde, False, bp_=bp, c=como)
+                fim = "falta"
+                fim_info.update({"cell": onde, "bp": bp})
 
-        # ── eventos de atmosfera: escanteio sem finalização, contra-ataque, construção ──
-        teve_evento = any(e["minute"] == minute and e["actor_side"] == lado and not e.get("_cartao") for e in events)
-        if not teve_evento and terco_max == 2 and fim not in ("gol", "defesa"):
-            contra = roubou and tipo_inicio == "roubada" and proximo["cell"][0] >= 1 and passo <= 3
-            if tipo_inicio == "escanteio" and any(a["t"] == "escanteio" for a in acoes):
-                base = "corner"
-            elif contra and rng.random() < CAL["p_counter"]:
-                base = "counter"
-            elif len(acoes) >= 3 and rng.random() < CAL["p_buildup"]:
-                base = "buildup"
-            else:
-                base = None
-            if base:
-                autor = portador
-                if base == "corner":
-                    cobranca = next(a for a in acoes if a["t"] == "escanteio")
-                    autor = cobranca["para"] or cobranca["de"]
-                else:
-                    for a in reversed(acoes):
-                        if a["t"] not in ("falta", "desvio"):
-                            autor = a["de"]
-                            break
-                canal = "bola_parada" if base == "corner" else ("corredor_esquerdo" if cell[1] == 0 else "corredor_direito" if cell[1] == 2 else ("criacao" if passes >= 3 else "ataque_central"))
-                kind = f"{base}_{lado}"
-                id_stats[lado]["chances_created"] += 1
-                tier = classify_event_weight(kind, minute, home_score, away_score, 0.0)
-                edge = matrices[lado][canal]["edge"]
-                events.append({
-                    "minute": minute, "kind": kind, "actor_id": autor["id"], "actor_name": autor["name"], "actor_side": lado,
-                    "xg": 0, "weight_tier": tier, "zone": "att", "channel": canal, "reason": channel_reason(canal, edge, False),
-                    "text": event_text(kind, autor["name"], "att", minute, 0, tier), "_acoes": list(acoes), "_corner_sem_cobranca": base == "corner",
-                })
-
-        events.extend(cartoes_do_minuto)
-
-        def em_campo(a: Dict[str, Any], lado_a: str) -> bool:
-            """A ação ainda vale na cadeia da próxima posse? (ninguém expulso em `de`/`para`)."""
-            outro_a = "away" if lado_a == "home" else "home"
-            lado_de = outro_a if a["t"] in ("falta", "desvio") else lado_a
-            lado_para = outro_a if a["t"] in ("drible", "desarme", "falta") else lado_a
-            if a["t"] == "falta":
-                lado_para = lado_a
-            if a["de"]["id"] in fora[lado_de]:
-                return False
-            return a["para"] is None or a["para"]["id"] not in fora[lado_para]
-
-        # ── a próxima posse ──────────────────────────────────────────────────
-        if fim == "gol":
-            proximo = {"lado": outro, "cell": (1, 1), "tipo": "saida", "roubou": False, "origem": [], "recuperador": None}
-        elif fim == "defesa":
-            proximo = {"lado": outro, "cell": (0, 1), "tipo": "tiro_meta", "roubou": False, "origem": [], "recuperador": None}
-        elif fim == "fora":
-            proximo = {"lado": outro, "cell": (0, 1), "tipo": "tiro_meta", "roubou": False, "origem": [], "recuperador": None}
-        elif fim == "escanteio":
-            # A jogada que deu o escanteio, só o que aconteceu perto da área (um passe lá
-            # atrás faria o time inteiro correr pra longe da bandeirinha antes da cobrança).
-            ultimas = [a for a in acoes if a["t"] in ("conducao", "cruzamento", "passe", "drible") and a["cell"][0] == 2 and em_campo(a, lado)][-2:]
+            # ── a bola parada que começa esta posse ──────────────────────────────
+            herdadas = 0  # ações da posse anterior repetidas como contexto do lance (não entram na jogada)
             if tipo_inicio == "escanteio":
-                ultimas = []  # escanteio em cima de escanteio: a bola saiu de novo, a cadeia começa no desvio
-            elif not ultimas:
-                quem_levou = next((a["de"] for a in reversed(acoes) if a["t"] not in ("falta", "desvio", "escanteio") and a["de"]["id"] not in fora[lado]), portador)
-                ultimas = [{"t": "conducao", "de": quem_levou, "para": None, "cell": (2, cell[1] if cell[0] == 2 else 1), "ok": True, "prof": 0.80, "zr": None}]
-            quem = fim_info.get("recuperador") or marcador_em(cell)
-            zr_canto = fim_info.get("zr_canto")
-            if zr_canto is None:
-                zr_canto = 0.0 if cell[1] == 0 else 1.0 if cell[1] == 2 else (0.0 if rng.random() < 0.5 else 1.0)
-            desvio = ([{"t": "desvio", "de": quem, "para": None, "cell": (2, 1), "ok": False, "prof": 1.0, "zr": zr_canto}]
-                      if quem and quem["id"] not in fora[outro] else [])
-            canto = (2, 0 if zr_canto < 0.5 else 2)
-            proximo = {"lado": lado, "cell": canto, "tipo": "escanteio", "roubou": False, "origem": ultimas + desvio, "recuperador": None}
-        elif fim == "falta":
-            origem = [a for a in acoes if a["t"] in ("conducao", "drible", "falta") and em_campo(a, lado)][-2:]
-            proximo = {"lado": lado, "cell": tuple(fim_info.get("cell", cell)), "tipo": "falta", "roubou": False, "origem": origem, "recuperador": None}
-        elif fim == "perda":
-            onde = tuple(fim_info.get("cell", cell))
-            rec = fim_info.get("recuperador")
-            ultima = acoes[-1] if acoes else None
-            errou_bola = ultima is not None and not ultima["ok"] and ultima["t"] in ("passe", "lancamento")
-            # FASE 2 — o reinício que aconteceu: o lançamento que pega o atacante adiantado
-            # é IMPEDIMENTO (falta pra defesa, lá atrás); a bola errada pela lateral é LATERAL.
-            if errou_bola and ultima["t"] == "lancamento" and onde[0] == 2 and rng.random() < CAL["p_impedimento"]:
-                proximo = {"lado": outro, "cell": (0, 2 - onde[1]), "tipo": "impedimento", "roubou": False, "origem": [], "recuperador": None}
-                fim = "impedimento"
-            elif errou_bola and onde[1] != 1 and rng.random() < CAL["p_lateral"]:
-                proximo = {"lado": outro, "cell": _espelho(onde), "tipo": "lateral", "roubou": False, "origem": [], "recuperador": None}
-                fim = "lateral"
-            else:
-                proximo = {"lado": outro, "cell": _espelho(onde), "tipo": "roubada", "roubou": True, "origem": [], "recuperador": rec, "vitima": fim_info.get("vitima")}
-                id_stats[outro]["recoveries"] += 1
-                if _espelho(onde)[0] >= 2:
-                    id_stats[outro]["high_recoveries"] += 1
-        else:  # continua: a mesma bola, nos mesmos pés, no minuto seguinte
-            proximo = {"lado": lado, "cell": cell, "tipo": "normal", "roubou": False, "origem": [], "recuperador": None, "com": portador}
+                cobrador = max((p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"), key=lambda p: p.get("bola_parada", 55)) if meu else portador
+                # a jogada que deu o escanteio (da posse anterior) entra na cadeia
+                acoes.extend(proximo.get("origem") or [])
+                herdadas = len(acoes)
+                canto = tuple(proximo["cell"])
+                cell = (2, 1)
+                cabecear(cobrador, "escanteio", canto, "bola_parada")  # type: ignore[arg-type]
+                if acoes and acoes[-1]["t"] == "desvio":
+                    pass
+                segundos = CAL["cobranca_s"] if minuto_inteiro else 25.0
+                terco_max = 2
+                posses["acoes"] += 2
+            elif tipo_inicio == "falta" and cell[0] == 2:
+                acoes.extend(proximo.get("origem") or [])
+                herdadas = len(acoes)
+                cobrador = max((p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"), key=lambda p: max(p.get("bola_parada", 55), p.get("finalizacao", 60) - 6)) if meu else portador
+                direta = cell[1] == 1 and max(_efetivo(cobrador, "bola_parada", 55), _efetivo(cobrador, "finalizacao")) >= 62 and rng.random() < 0.45
+                if direta:
+                    chutar(cobrador, "cobranca_falta", "bola_parada")
+                else:
+                    cabecear(cobrador, "cruzamento", cell, "bola_parada")
+                segundos = CAL["cobranca_s"] if minuto_inteiro else 25.0
+                terco_max = 2
+                posses["acoes"] += 2
+
+            # ── jogo corrido ──────────────────────────────────────────────────────
+            # BRAIN-GAME (08/12, docs/match-engine/BRAIN-GAME-PLANO.md): a bola tem lugar (B1) e cada opção vale pelo
+            # lugar onde deixa a bola (B2: xG do ponto); o portador escolhe com a cabeça dele (B3: temperatura pela
+            # decisão, visão pelo tático, ousadia pela mentalidade, a classe com contexto); o time sem a bola dá o bote
+            # com gatilhos (B5); o goleiro tem uma saída de bola própria (B4); o estilo vira sequência (B4).
+            passo = 0
+            escapou = 0.0  # passou do bote: a próxima ação ganha no duelo
+            ultimo_recuo = False  # a última bola voltou (passe pra trás): gatilho de pressão
+
+            def press_zona(t_: int) -> float:
+                """Chance do bote por ação, com o portador no terço t_ (do atacante; 0 = a saída dele = a pressão alta)."""
+                base = (BG["bote_t0"], BG["bote_t1"], BG["bote_t2"])[t_]
+                pz, so = dz(dna_d, "pressao"), dz(dna_d, "solidez")
+                est = estilo_de[outro]
+                if t_ <= 1:
+                    m = 1.0 + BG["press_k"] * pz - BG["solidez_k"] * (so if BG["solidez_neg"] else max(0.0, so))  # quem pressiona sobe; o bloco baixo não sai
+                    if est == "press":
+                        m *= BG["press_estilo"]
+                    elif est in ("defend", "counter"):
+                        m *= 0.35 if est == "defend" else BG["contra_press"]  # o contra-ataque espera no meio, não na área
+                else:
+                    m = 1.0 + 1.2 * so + 0.6 * pz  # no próprio terço todo mundo dá bote
+                    if est == "defend":
+                        m *= 1.3
+                if int_d == "offensive":
+                    m *= 1.15
+                elif int_d == "defensive":
+                    m *= 0.9 if t_ <= 1 else 1.1
+                return base * max(0.15, m)
+
+            def pressionador(cel: Celula) -> Optional[Jogador]:
+                """Quem dá o bote: o que está ali e chega (velocidade + marcação), não um sorteio da ocupação."""
+                cands = [(p, w * w * (0.4 + (0.5 * _efetivo(p, "velocidade") + 0.5 * _efetivo(p, "marcacao")) / 100.0)
+                          * (1.4 if p.get("classe") in ("volante_destruidor", "xerife", "box_to_box") else 1.0)) for p, w in def_atk[cel]]
+                return _pick(rng, cands, 1.0)
+
+            def como_rouba(marc: Optional[Jogador], tipo: str, onde_bp: Optional[Tuple[float, float]] = None) -> str:
+                """Como a bola trocou de dono, pro campo mostrar (B6): desarme em pé, carrinho, interceptação, sobra.
+                Sob pressão alta, o passe perdido é mais o erro forçado (a bola espirrada, o passe na fogueira) que a
+                interceptação limpa."""
+                if tipo in ("conducao", "drible"):
+                    atrasado = marc is not None and _efetivo(marc, "velocidade") < _efetivo(portador, "velocidade") - 6
+                    return "carrinho" if rng.random() < BG["carrinho"] + (0.18 if atrasado else 0.0) else "desarme"
+                if tipo in ("lancamento", "inversao"):
+                    return "recupera" if rng.random() < 0.6 else "intercepta"
+                if tipo == "passe":
+                    pi = BG["intercepta"]
+                    if onde_bp is not None:
+                        tz = _cel(onde_bp)[0]
+                        ap = press_zona(tz) / (BG["bote_t0"], BG["bote_t1"], BG["bote_t2"])[tz] - 1.0
+                        if ap > 0:
+                            pi /= 1.0 + BG["forcado_k"] * ap
+                    return "intercepta" if rng.random() < pi else "recupera"
+                return "intercepta" if rng.random() < BG["intercepta"] + 0.2 else "recupera"
+
+            def perdeu(marc: Optional[Jogador], vitima: Jogador, onde_c: Celula, onde_bp: Tuple[float, float], tipo: str) -> None:
+                nonlocal fim
+                fim = "perda"
+                fim_info.update({"recuperador": marc, "vitima": vitima, "cell": onde_c, "bp": onde_bp, "como": como_rouba(marc, tipo, onde_bp)})
+                if acoes and marc is not None and not acoes[-1]["ok"]:
+                    acoes[-1]["r"] = marc
+                    acoes[-1]["c"] = fim_info["como"]
+
+            def base_do_passe(base: float, de_bp: Tuple[float, float], para_bp: Tuple[float, float], quem: Jogador) -> float:
+                base += BG["passe_de_tras"] if de_bp[0] < 0.37 else 0.0
+                """O passe longo erra mais (por metro acima de 18 m); quem passa bem erra menos (B3). Atrás, sem pressão,
+                o passe é seguro; no terço final, apertado — e o rival que pressiona alto fecha as linhas de trás (B5)."""
+                metros = math.hypot((para_bp[0] - de_bp[0]) * C, (para_bp[1] - de_bp[1]) * L)
+                tz = _cel(para_bp)[0]
+                aperto = press_zona(tz) / (BG["bote_t0"], BG["bote_t1"], BG["bote_t2"])[tz] - 1.0
+                aperto *= BG["passe_press_k"] if aperto > 0 else 0.05  # o bloco baixo deixa tocar atrás
+                return (base + BG["passe_t"][tz] - aperto
+                        - BG["passe_dist"] * max(0.0, metros - 18.0) * max(0.3, 1.1 - 0.5 * _efetivo(quem, "passe") / 100.0))
+
+            def saida_do_goleiro() -> None:
+                """B4 — a saída de bola do goleiro: curta (zagueiro/lateral), no volante, ou longa no pivô (duelo aéreo e
+                segunda bola). Pelo estilo, pela pressão alta do rival e pelo pé do goleiro."""
+                nonlocal portador, cell, bp, segundos, passes, livre
+                gk = portador
+                press_alto = min(1.5, press_zona(0) / max(1e-6, BG["bote_t0"]) - 1.0)  # >0: o rival pressiona alto
+                gp = _efetivo(gk, "passe")
+                est = estilo_de[lado]
+                w = {"curta": BG["gk_curta"] + 1.6 * dz(dna_a, "posse") + (gp - 60.0) / 50.0 - 0.9 * max(0.0, press_alto)
+                     + (0.4 if gk.get("classe") == "goleiro_libero" else 0.0) + (0.3 if est == "possession" else 0.0),
+                     "volante": BG["gk_volante"] + 0.8 * dz(dna_a, "posse") - 0.5 * max(0.0, press_alto),
+                     "longa": BG["gk_longa"] + 2.2 * dz(dna_a, "vertical") - 1.0 * dz(dna_a, "posse") + 0.8 * max(0.0, press_alto)
+                     + (0.5 if est == "counter" else 0.0) - (0.3 if est == "possession" else 0.0)}
+                ks = list(w)
+                ex = [math.exp(w[k] / BG["gk_temp"]) for k in ks]
+                r = rng.random() * sum(ex)
+                escolha = ks[-1]
+                for k, e_ in zip(ks, ex):
+                    r -= e_
+                    if r <= 0:
+                        escolha = k
+                        break
+                if escolha == "curta":
+                    # o zagueiro abre na ponta da área, o lateral sobe: o goleiro toca pro lado com mais espaço
+                    opcoes = [(c2, math.exp(1.2 * sobra((0, c2), 0))) for c2 in (0, 1, 2)
+                              if any(p.get("role") == "def" for p, _ in of_tab[(0, c2)])]
+                    if not opcoes:
+                        escolha = "volante"
+                    else:
+                        r = rng.random() * sum(x for _, x in opcoes)
+                        c2 = opcoes[-1][0]
+                        for cc, x in opcoes:
+                            r -= x
+                            if r <= 0:
+                                c2 = cc
+                                break
+                        alvo = (0, c2)
+                        recs = [(p, w_ * (2.0 if p.get("role") == "def" else 0.6)) for p, w_ in of_tab[alvo] if p.get("role") != "gk"]
+                        rec = _pick(rng, recs, 1.0)
+                        if rec is None:
+                            escolha = "volante"
+                        else:
+                            ponto = (0.10 + rng.random() * 0.12, {0: 0.10, 1: 0.5 + (rng.random() - 0.5) * 0.4, 2: 0.90}[c2] + (rng.random() - 0.5) * 0.06)
+                            marc = marcador_em(alvo)
+                            segundos += CAL["s_passe"]
+                            passes += 1
+                            p_ok = BG["base_gk_curta"] - 0.10 * max(0.0, press_alto) + (gp - 60.0) / 1000.0
+                            if rng.random() < p_ok:
+                                registrar("passe", gk, rec, alvo, bp_=ponto, e=brecha(alvo, 0))
+                                portador, cell, bp = rec, alvo, ponto
+                            else:
+                                registrar("passe", gk, rec, alvo, False, bp_=ponto)
+                                perdeu(marc, gk, alvo, ponto, "passe")
+                            return
+                if escolha == "volante":
+                    alvo = (1, 1)
+                    rec = receptor_em(alvo, gk["id"])
+                    if rec is None:
+                        escolha = "longa"
+                    else:
+                        ponto = (0.38 + rng.random() * 0.08, 0.40 + rng.random() * 0.20)
+                        marc = marcador_em(alvo)
+                        segundos += CAL["s_passe"]
+                        passes += 1
+                        if _duelo(rng, base_do_passe(BG["base_gk_volante"] - 0.08 * max(0.0, press_alto), bp, ponto, gk), gp, linha_de_passe(alvo), mando):
+                            registrar("passe", gk, rec, alvo, bp_=ponto, e=brecha(alvo, 0))
+                            portador, cell, bp = rec, alvo, ponto
+                        else:
+                            registrar("passe", gk, rec, alvo, False, bp_=ponto)
+                            perdeu(marc, gk, alvo, ponto, "passe")
+                        return
+                # longa: no pivô, no terço do meio (não no ataque a 84 m) — o alvo é quem ganha pelo alto
+                c2 = 1 if rng.random() < 0.5 else (0 if rng.random() < 0.5 else 2)
+                alvo = (1, c2)
+                cands = [(p, w_ * (0.4 + (0.6 * _efetivo(p, "cabeceio", 55) + 0.4 * _efetivo(p, "fisico")) / 100.0) * (2.0 if p.get("classe") == "pivo" else 1.0))
+                         for p, w_ in of_tab[alvo] + of_tab[(2, c2)] if p.get("role") in ("attack", "mid")]
+                rec = _pick(rng, cands, 1.5) or receptor_em(alvo, gk["id"])
+                if rec is None:
+                    registrar("conducao", gk, None, cell, bp_=bp)
+                    return
+                ponto = (0.50 + rng.random() * 0.12, {0: 0.18, 1: 0.5, 2: 0.82}[c2] + (rng.random() - 0.5) * 0.14)
+                zag = marcador_em(alvo)
+                segundos += 6
+                passes += 1
+                a_ar = 0.6 * _efetivo(rec, "cabeceio", 55) + 0.4 * _efetivo(rec, "fisico") + (gp - 60.0) / 4.0
+                d_ar = (0.5 * _efetivo(zag, "cabeceio", 55) + 0.5 * _efetivo(zag, "fisico")) if zag else 40.0
+                if _duelo(rng, BG["base_aereo"], a_ar, d_ar, mando):
+                    registrar("lancamento", gk, rec, alvo, bp_=ponto)
+                    portador, cell, bp = rec, alvo, ponto
+                    return
+                # a segunda bola: quem chega primeiro na sobra (tático + velocidade dos meias)
+                nosso = _pick(rng, [(p, w_ * (_efetivo(p, "tatico") + _efetivo(p, "velocidade")) / 120.0) for p, w_ in of_tab[alvo] if p.get("role") != "gk" and p is not rec], 1.0)
+                if nosso is not None and _duelo(rng, BG["base_segunda"], 0.5 * _efetivo(nosso, "tatico") + 0.5 * _efetivo(nosso, "velocidade"),
+                                                (0.5 * _efetivo(zag, "tatico") + 0.5 * _efetivo(zag, "velocidade")) if zag else 45.0, mando):
+                    registrar("lancamento", gk, nosso, alvo, bp_=ponto, e=1)
+                    portador, cell, bp = nosso, alvo, ponto
+                    return
+                registrar("lancamento", gk, rec, alvo, False, bp_=ponto)
+                cansa(zag, CAL["fad_marcar"])
+                perdeu(zag, gk, alvo, ponto, "lancamento")
+
+            def bonus_da_classe(cl: str, pesos_: Dict[str, float], t_: int, c_: int, sobra_frente: float, q_: float) -> None:
+                """B3 — a classe vira jeito de jogar COM CONTEXTO (o regista inverte de trás com espaço; o ponta encara o 1×1
+                aberto no ataque; o matador chuta da área, não de longe)."""
+                def add(k: str, v: float) -> None:
+                    if k in pesos_:
+                        pesos_[k] += v
+                if cl == "regista":
+                    if t_ <= 1:
+                        add("lancamento", 0.45 if sobra_frente > -0.5 else 0.15)
+                        add("inversao", 0.55)
+                    add("passe", 0.10)
+                elif cl == "maestro":
+                    for k in ("passe", "apoio", "tabela"):
+                        add(k, 0.18)
+                    add("enfiada", 0.45)
+                    add("lancamento", 0.20)
+                elif cl == "velocista":
+                    add("conducao", 0.30 + (0.20 if sobra_frente > 0 else 0.0))
+                elif cl == "ponta_driblador":
+                    add("drible", 0.70 if (t_ == 2 and c_ != 1) else 0.35)
+                elif cl == "matador":
+                    add("chute", 0.55 if q_ >= 0.07 else -0.10)
+                elif cl == "meia_chegada":
+                    add("chute", 0.35 if t_ == 2 else 0.0)
+                    add("conducao", 0.15)
+                elif cl == "falso_9":
+                    add("passe", 0.20)
+                    add("tabela", 0.30)
+                    add("enfiada", 0.20)
+                elif cl == "pivo":
+                    add("tabela", 0.25)
+                    add("apoio", 0.15)
+                elif cl == "zagueiro_construtor":
+                    add("passe", 0.20)
+                    add("recuo", -0.10)
+                    add("apoio", 0.10)
+                    if t_ == 0:
+                        add("lancamento", 0.20)
+                elif cl == "lateral_apoiador":
+                    add("cruzamento", 0.40)
+                    add("conducao", 0.25 if c_ != 1 else 0.10)
+                elif cl == "box_to_box":
+                    add("conducao", 0.20)
+                    add("chute", 0.10 if t_ == 2 else 0.0)
+
+            while fim is None and passo < int(CAL["max_acoes"]) and relogio + segundos < 55.0:
+                passo += 1
+                cell = _cel(bp)
+                t, c = cell
+                P = pressao_em(cell)
+                fad = float(portador.get("fatigue", 0.0))
+                terco_max = max(terco_max, t)
+
+                # ── o goleiro com a bola: a saída de bola dele ──
+                if portador.get("role") == "gk":
+                    cansa(portador, CAL["fad_agir"] * FAT_IM.get(int_a, 1.0))
+                    posses["acoes"] += 1
+                    saida_do_goleiro()
+                    ultimo_recuo = False
+                    trocas = 0
+                    continue
+
+                # ── B5: o bote (o time sem a bola decide pressionar, com gatilhos) ──
+                gat = 1.0
+                if ultimo_recuo:
+                    gat *= 1.7  # a bola voltou: a linha sobe
+                if acoes and acoes[-1].get("e") == -1 and acoes[-1]["para"] is portador:
+                    gat *= 1.5  # recebeu marcado em cima
+                if bp[1] < 0.08 or bp[1] > 0.92:
+                    gat *= 1.4  # encostado na lateral
+                if t == 0 and portador.get("role") == "def" and _efetivo(portador, "passe") < 62:
+                    gat *= 1.3  # zagueiro que não sabe sair jogando
+                if roubou and passo <= 2:
+                    # CONTRAPRESSÃO: perdeu a bola agora; o time de pressão ataca a bola nos 5 s seguintes
+                    gat *= BG["contrapressao"] if (estilo_de[outro] == "press" or dz(dna_d, "pressao") > 0.12) else BG["contrapressao_base"]
+                p_bote = press_zona(t) * gat * (0.6 + 0.4 * min(1.8, P) / 1.8)
+                if rng.random() < p_bote:
+                    quem = pressionador(cell)
+                    if quem is not None:
+                        id_stats[outro]["botes"] = id_stats[outro].get("botes", 0) + 1
+                        cansa(quem, CAL["fad_marcar"])
+                        segundos += 2.0
+                        a_def = (0.55 * _efetivo(quem, "marcacao") + 0.30 * _efetivo(quem, "velocidade") + 0.15 * _efetivo(quem, "fisico")
+                                 + sk(quem, "desarme", 2 - t) + (3.0 if quem.get("classe") in ("xerife", "volante_destruidor") else 0.0))
+                        a_atq = 0.45 * _efetivo(portador, "drible") + 0.30 * _efetivo(portador, "confianca") + 0.25 * _efetivo(portador, "passe")
+                        a_def = a_atq + BG["bote_attr"] * (a_def - a_atq)  # o bote é mais posição e momento que atributo
+                        # o bote no gatilho (bola que voltou, recepção de costas, lateral, contrapressão) chega mais inteiro
+                        if _duelo(rng, BG["base_bote"] + (BG["bote_gatilho"] if gat >= 1.4 else 0.0), a_def, a_atq, -mando):
+                            registrar("conducao", portador, None, cell, False, bp_=bp)
+                            fim = "perda"
+                            atrasado = _efetivo(quem, "velocidade") < _efetivo(portador, "velocidade") - 6
+                            r_c = rng.random()
+                            # no campo dele, apertado, a bola muitas vezes espirra (toque ruim forçado) e sobra pra quem pressiona
+                            como_b = ("recupera" if t <= 1 and r_c < BG["bote_espirra"] else
+                                      "carrinho" if rng.random() < BG["carrinho"] + (0.18 if atrasado else 0.0) else "desarme")
+                            fim_info.update({"recuperador": quem, "vitima": portador, "cell": cell, "bp": bp, "como": como_b})
+                            acoes[-1]["r"], acoes[-1]["c"] = quem, como_b
+                            continue
+                        if rng.random() < p_falta_de(quem) * BG["bote_falta"]:
+                            registrar("conducao", portador, None, cell, bp_=bp)
+                            falta_sofrida(portador, quem, cell, False, "carrinho" if rng.random() < 0.45 else "desarme")
+                            continue
+                        escapou = 4.0  # passou do bote: a defesa saiu do lugar
+
+                # ── B2/B3: as opções e o valor de cada uma ──
+                pesos: Dict[str, float] = {}
+                im = INTENSITY_MUL.get(int_a, 1.0)
+                na_area = _na_area(bp)
+                q_aqui = xg_geo(bp) * BG["q_k"] * (0.85 + 0.5 * _efetivo(portador, "finalizacao") / 100.0)  # o que ele vê de chance dali
+                visao = max(0.2, min(1.3, (_efetivo(portador, "tatico") - 40.0) / 35.0))
+                ousadia = (_efetivo(portador, "mentalidade") - 60.0) / 40.0
+                sobra_frente = sobra((min(2, t + 1), c), t)
+                linha_fundo = bp[0] >= 0.88 and c != 1
+                tem_atacante = any(p.get("role") == "attack" and p["id"] != portador["id"] for cc in (0, 1, 2) for p, _ in of_tab[(2, cc)])
+                pesos["passe"] = CAL["w_passe"] + _efetivo(portador, "passe") / 100.0 + 0.40 * dz(dna_a, "posse") - 0.30 * P - (0.6 if na_area else 0.0)
+                if bp[0] < 0.93:
+                    # B1: a condução existe no terço final (antes, proibida — ninguém entrava na área)
+                    pesos["conducao"] = (CAL["w_conducao"] + _efetivo(portador, "velocidade") / 120.0 + 0.20 * dz(dna_a, "vertical")
+                                         + CAL["espaco_conducao"] * sobra_frente + (BG["conducao_t2"] if t == 2 and not na_area else 0.0) - (0.40 if na_area else 0.0))
+                if t >= 1 and P > 0.15:
+                    pesos["drible"] = CAL["w_drible"] + 1.20 * _efetivo(portador, "drible") / 100.0 - 0.20 * fad / 100.0 + 0.25 * ousadia
+                if t <= 1:
+                    pesos["lancamento"] = CAL["w_lancamento"] + _efetivo(portador, "passe") / 120.0 + 0.40 * dz(dna_a, "vertical")
+                if t >= 1 and bp[0] < AREA_PROF - 0.02 and tem_atacante:
+                    pesos["enfiada"] = BG["w_enfiada"] + 0.55 * visao + 0.25 * ousadia + 0.35 * dz(dna_a, "vertical") + 0.25 * max(0.0, sobra((2, 1), t))
+                if t >= 1 and c != 1:
+                    pesos["inversao"] = BG["w_inversao"] + 0.45 * visao + 0.55 * dz(dna_a, "posse") + 0.25 * max(0.0, -sobra(cell, t))
+                if t == 2 and c != 1:
+                    melhor_cabeca = max((_efetivo(p, "cabeceio", 55) for p, _ in of_tab[(2, 1)]), default=55.0)
+                    pesos["cruzamento"] = (CAL["w_cruzamento"] + _efetivo(portador, "passe") / 100.0 + 0.05 * max(0.0, (melhor_cabeca - 60.0)) / 10.0
+                                           + 2.5 * max(0.0, bp[0] - 0.78)) * im
+                if linha_fundo:
+                    pesos["atras"] = BG["w_atras"] + 0.5 * visao
+                if bp[0] >= 0.62:
+                    d_gol, _ = _dist_ang(bp)
+                    pesos["chute"] = (BG["chute_base"] + BG["chute_k"] * math.log(max(1e-3, q_aqui)) + urg + ((CAL["mando_peso"] + BG["mando_chute"]) if casa else 0.0) + (0.6 if livre else 0.0)) * im
+                    if _efetivo(portador, "finalizacao") >= BG["chute_longe_fin"] and 18.0 <= d_gol <= 28.0:
+                        pesos["chute"] += BG["chute_longe_bonus"]  # o chutador de longe (finalização de elite)
+                    if d_gol > BG["chute_longe_d"]:
+                        pesos["chute"] -= BG["chute_longe_pen"] * (d_gol - BG["chute_longe_d"]) / 6.0  # −0,6 a 30 m, −1,2 a 36 m
+                    elif d_gol <= BG["chute_perto_d"]:
+                        pesos["chute"] += BG["chute_perto_bonus"]  # chegou perto: bate
+                    if passo == 1 and tipo_inicio in ("roubada", "normal"):
+                        pesos["chute"] -= BG["chute_1o_toque"]  # quem acabou de roubar (ou segue a bola) ajeita antes de bater
+                if t > 0:
+                    pesos["recuo"] = CAL["w_recuo"] + 0.40 * P + 0.20 * dz(dna_a, "solidez") - 0.20 * dz(dna_a, "vertical") + (0.2 if urg < 0 else 0.0)
+                    if int_a == "defensive":
+                        pesos["recuo"] += 0.15
+                if t == 0 and not gk_tocou and goleiro(lado) is not None:
+                    pesos["recuo_gk"] = CAL["w_recuo_gk"] + 0.60 * P + 0.25 * dz(dna_a, "posse") - 0.25 * dz(dna_a, "vertical") - max(0.0, urg)
+                tem_apoio = any(p["id"] != portador["id"] and p.get("role") != "gk" for p, _ in of_tab[cell])
+                if tem_apoio and apoios < int(CAL["max_apoios"]):
+                    pesos["apoio"] = (CAL["w_apoio"] + _efetivo(portador, "passe") / 200.0 + 0.50 * dz(dna_a, "posse") + 0.25 * P
+                                      - 0.30 * dz(dna_a, "vertical") - max(0.0, urg) - (0.6 if na_area else 0.0) + (BG["apoio_t2"] if t == 2 else BG["apoio_t1"] if t == 1 else 0.0))
+                    if P > 0.15:
+                        pesos["tabela"] = CAL["w_tabela"] + _efetivo(portador, "passe") / 160.0 + 0.30 * dz(dna_a, "posse") + 0.10 * dz(dna_a, "vertical")
+                if t == 2 and "chute" in pesos:
+                    folga = max((sobra((2, c2), 2) for c2 in (0, 1, 2) if abs(c2 - c) == 1 and tem_quem_receba((2, c2), portador["id"])), default=-9.0) - sobra(cell, 2)
+                    if folga > 1.0 and sobra(cell, 2) < 0 and not livre:
+                        olho = CAL["espaco_chute"] * min(2.5, folga - 1.0) * (0.5 + _efetivo(portador, "tatico") / 100.0)
+                        pesos["chute"] -= olho
+                        pesos["passe"] += olho
+                if urg > 0:
+                    for k, extra in (("cruzamento", 0.5), ("lancamento", 0.5), ("chute", 0.6), ("enfiada", 0.4), ("recuo", -0.6), ("recuo_gk", -0.6), ("apoio", -0.3)):
+                        if k in pesos:
+                            pesos[k] += extra * urg
+                elif urg < 0:
+                    for k, extra in (("drible", -2.0), ("lancamento", -1.6), ("enfiada", -1.2), ("apoio", 1.6), ("recuo", 1.2), ("cruzamento", -1.0)):
+                        if k in pesos:
+                            pesos[k] += extra * -urg
+                abriu = (CAL["bonus_troca"] if trocas >= 2 else 0.0) + escapou
+                escapou = 0.0
+                # B4 — o ESTILO vira sequência (o mesmo gerador de opções, com pesos e gatilhos diferentes)
+                est = estilo_de[lado]
+                ek = BG["estilo_k"]
+                transicao = em_transicao(roubou, passo)
+                if est == "possession" or dz(dna_a, "posse") > 0.15:
+                    for k, v in (("apoio", 0.30), ("inversao", 0.30), ("lancamento", -0.30), ("enfiada", -0.10)):
+                        if k in pesos:
+                            pesos[k] += v * ek
+                    if "chute" in pesos and q_aqui < 0.08:
+                        pesos["chute"] -= 0.40 * ek  # paciência: espera a chance boa
+                if transicao and (est == "counter" or dz(dna_a, "vertical") > 0.15):
+                    abriu += CAL["contra_transicao"] * ek * BG["contra_k"] if est == "counter" else 0.0
+                    for k, v in (("enfiada", 0.80), ("conducao", 0.60), ("lancamento", 0.40), ("apoio", -0.80), ("recuo", -0.80), ("recuo_gk", -0.80)):
+                        if k in pesos:
+                            pesos[k] += v * ek
+                if est == "attack":
+                    for k, v in (("cruzamento", 0.50), ("atras", 0.30)):
+                        if k in pesos:
+                            pesos[k] += v * ek
+                    if c != 1 and "conducao" in pesos:
+                        pesos["conducao"] += 0.30 * ek
+                if est == "defend":
+                    for k, v in (("recuo", 0.30), ("lancamento", 0.20)):
+                        if k in pesos:
+                            pesos[k] += v * ek
+                bonus_da_classe(portador.get("classe") or "", pesos, t, c, sobra_frente, q_aqui)
+                # softmax com a temperatura DELE (B3): decisão = tático + mentalidade. Peso negativo é chance quase nula
+                # (antes, `max(0, w)` dava a uma opção "proibida" a mesma chance de uma neutra).
+                decisao = 0.5 * _efetivo(portador, "tatico") + 0.5 * _efetivo(portador, "mentalidade")
+                temp = CAL["temperatura"] * max(0.7, min(1.2, BG["temp_a"] - BG["temp_b"] * decisao / 100.0))
+                chaves = list(pesos.keys())
+                exps = [math.exp(max(-12.0, min(12.0, pesos[k] / temp))) for k in chaves]
+                r = rng.random() * sum(exps)
+                acc = 0.0
+                acao = chaves[-1]
+                for k, e in zip(chaves, exps):
+                    acc += e
+                    if acc >= r:
+                        acao = k
+                        break
+
+                cansa(portador, CAL["fad_agir"] * FAT_IM.get(int_a, 1.0))
+                posses["acoes"] += 1
+                ultimo_recuo = False
+                if acao == "passe":
+                    segundos += CAL["s_passe"]
+                    passes += 1
+                    alvo = alvo_do_passe(portador, t, c)
+                    receptor = receptor_em(alvo, portador["id"])
+                    if receptor is None:
+                        alvo = (t, c)
+                        receptor = receptor_em(alvo, portador["id"])
+                    if receptor is None:
+                        registrar("conducao", portador, None, cell, bp_=bp)
+                        continue
+                    ponto = _ponto_em(rng, alvo, bp, (0.08, 0.18) if alvo[0] > t else (0.03, 0.11) if t == 2 else (-0.05, 0.05), 0.20)  # no terço final o passe procura a área
+                    if alvo[0] < t:
+                        ultimo_recuo = True
+                    marc = marcador_em(alvo)
+                    circula = CAL["posse_circula"] * dz(dna_a, "posse") + circula_forca if alvo[0] <= t else 0.0
+                    if _duelo(rng, base_do_passe(CAL["base_passe"], bp, ponto, portador), _efetivo(portador, "passe") + sk(portador, "passe", alvo[0]) + (abriu if alvo[0] > t else 0.0) + CAL["espaco_duelo"] * sobra(alvo, t) + circula, linha_de_passe(alvo) + sk(marc, "desarme", 2 - alvo[0]), mando, BG["teto_atras"] if t == 0 else 0.97):
+                        registrar("passe", portador, receptor, alvo, e=brecha(alvo, t), bp_=ponto)
+                        portador, bp = receptor, ponto
+                        livre = False
+                    elif marc and pressao_em(alvo) > 0.6 and rng.random() < CAL["falta_no_passe"]:
+                        registrar("passe", portador, receptor, alvo, False, e=brecha(alvo, t), bp_=ponto)
+                        cansa(marc, CAL["fad_marcar"])
+                        bp = ponto
+                        falta_sofrida(receptor, marc, alvo, False)
+                    else:
+                        registrar("passe", portador, receptor, alvo, False, e=brecha(alvo, t), bp_=ponto)
+                        cansa(marc, CAL["fad_marcar"])
+                        perdeu(marc, portador, alvo, ponto, "passe")
+                elif acao == "conducao":
+                    segundos += 5
+                    ponto = (min(0.93, bp[0] + 0.06 + rng.random() * 0.06),
+                             bp[1] + ((0.5 - bp[1]) * 0.25 if t == 2 and c == 1 else (rng.random() - 0.5) * 0.06))
+                    alvo = _cel(ponto)
+                    marc = marcador_em(alvo)
+                    cansa(portador, CAL["fad_conduzir"] - CAL["fad_agir"])
+                    cansa(marc, CAL["fad_marcar"])
+                    # B5: o marcador também marca (antes, condução era só velocidade × velocidade)
+                    d = (0.7 * _efetivo(marc, "velocidade") + 0.3 * _efetivo(marc, "marcacao")) if marc else 40.0
+                    p_falta = p_falta_de(marc) * (BG["falta_na_area"] if _na_area(ponto) else 1.0)  # na área o zagueiro segura o bote (o pênalti custa caro)
+                    if _duelo(rng, CAL["base_conducao"] + BG["conducao_livre"] * (1.0 - min(1.8, pressao_em(alvo)) / 1.8), _efetivo(portador, "velocidade") + abriu + sk(portador, "conducao", t), d + sk(marc, "desarme", 2 - t), mando):
+                        registrar("conducao", portador, None, alvo, bp_=ponto)
+                        bp = ponto
+                        if marc and rng.random() < p_falta:
+                            falta_sofrida(portador, marc, alvo, False, "carrinho" if rng.random() < 0.35 else "desarme")
+                    elif marc and rng.random() < p_falta * CAL["falta_duelo_perdido"]:
+                        registrar("conducao", portador, None, alvo, False, bp_=ponto)
+                        bp = ponto
+                        falta_sofrida(portador, marc, alvo, False, "carrinho" if rng.random() < 0.5 else "desarme")
+                    else:
+                        registrar("conducao", portador, None, alvo, False, bp_=ponto)
+                        perdeu(marc, portador, alvo, ponto, "conducao")
+                elif acao == "drible":
+                    segundos += 4
+                    marc = marcador_em(cell)
+                    cansa(portador, CAL["fad_conduzir"] - CAL["fad_agir"])
+                    cansa(marc, CAL["fad_marcar"])
+                    d = (_efetivo(marc, "marcacao") + _efetivo(marc, "fisico") / 4.0) if marc else 45.0
+                    p_falta = p_falta_de(marc) * (BG["falta_na_area"] if na_area else 1.0)
+                    ponto = (min(0.94, bp[0] + 0.03 + rng.random() * 0.05), bp[1] + ((0.5 - bp[1]) * 0.2 if t == 2 else (rng.random() - 0.5) * 0.08))
+                    if _duelo(rng, CAL["base_drible"], _efetivo(portador, "drible") + _efetivo(portador, "velocidade") / 4.0 + sk(portador, "drible", t), d + sk(marc, "desarme", 2 - t), mando):
+                        alvo = _cel(ponto)
+                        registrar("drible", portador, marc, alvo, bp_=ponto)
+                        bp = ponto
+                        if marc and rng.random() < p_falta:
+                            falta_sofrida(portador, marc, alvo, True, "carrinho" if rng.random() < 0.5 else "desarme")
+                            continue
+                        if t == 2:
+                            livre = True
+                    elif marc and rng.random() < p_falta * CAL["falta_duelo_perdido"]:
+                        registrar("drible", portador, marc, cell, False, bp_=bp)
+                        falta_sofrida(portador, marc, cell, False, "carrinho" if rng.random() < 0.5 else "desarme")
+                    else:
+                        registrar("drible", portador, marc, cell, False, bp_=bp)
+                        perdeu(marc, portador, cell, bp, "drible")
+                elif acao in ("lancamento", "inversao"):
+                    segundos += 6
+                    if acao == "inversao":
+                        alvo = (t, 2 - c)
+                        ponto = (max(_faixa_prof(t)[0], min(_faixa_prof(t)[1], bp[0] + (rng.random() - 0.3) * 0.08)), 0.12 if c == 2 else 0.88)
+                        base = BG["base_inversao"]
+                    else:
+                        alvo = (min(2, t + 2), c if rng.random() < 0.6 else rng.choice([0, 1, 2])) if t == 0 else (2, c if rng.random() < 0.6 else rng.choice([0, 1, 2]))
+                        ponto = _ponto_em(rng, alvo, bp, (0.25, 0.40), 0.25)
+                        base = base_do_passe(CAL["base_lancamento"] + BG["lanc_k"], bp, ponto, portador)
+                    receptor = receptor_em(alvo, portador["id"])
+                    if receptor is None:
+                        alvo = (min(2, t + 1), c)
+                        ponto = _ponto_em(rng, alvo, bp, (0.12, 0.25), 0.15)
+                        receptor = receptor_em(alvo, portador["id"])
+                    if receptor is None:
+                        registrar("conducao", portador, None, cell, bp_=bp)
+                        continue
+                    marc = marcador_em(alvo)
+                    d = (0.4 * _efetivo(marc, "marcacao") + 0.6 * _efetivo(marc, "tatico")) if marc else 35.0
+                    if _duelo(rng, base, _efetivo(portador, "passe") + _efetivo(portador, "tatico") / 4.0 - 10.0 + sk(portador, "lancamento", t), d, mando):
+                        registrar("lancamento", portador, receptor, alvo, bp_=ponto)
+                        portador, bp = receptor, ponto
+                        passes += 1
+                    else:
+                        registrar("lancamento", portador, receptor, alvo, False, bp_=ponto)
+                        cansa(marc, CAL["fad_marcar"])
+                        perdeu(marc, portador, alvo, ponto, acao)
+                elif acao == "enfiada":
+                    # A bola nas costas da linha: o atacante que ataca o espaço (velocidade) contra a linha (tático).
+                    segundos += 4
+                    passes += 1
+                    cands = [(p, w * (0.4 + _efetivo(p, "velocidade") / 100.0) * (1.8 if p.get("classe") == "velocista" else 1.0))
+                             for cc in (0, 1, 2) for p, w in of_tab[(2, cc)] if p.get("role") in ("attack", "mid") and p["id"] != portador["id"]]
+                    receptor = _pick(rng, cands, 1.5)
+                    if receptor is None:
+                        registrar("conducao", portador, None, cell, bp_=bp)
+                        continue
+                    ponto = (0.86 + rng.random() * 0.06, 0.36 + rng.random() * 0.28)
+                    alvo = _cel(ponto)
+                    marc = marcador_em(alvo)
+                    a_enf = 0.6 * _efetivo(portador, "passe") + 0.25 * _efetivo(portador, "tatico") + 0.15 * _efetivo(receptor, "velocidade") + sk(portador, "lancamento", t) + abriu
+                    d_enf = 0.6 * linha_de_passe((2, 1)) + 0.4 * ((0.5 * _efetivo(marc, "tatico") + 0.5 * _efetivo(marc, "velocidade")) if marc else 45.0)
+                    if _duelo(rng, BG["base_enfiada"] + 0.04 * max(0.0, sobra((2, 1), t)), a_enf, d_enf, mando):
+                        registrar("passe", portador, receptor, alvo, e=1, bp_=ponto)
+                        portador, bp = receptor, ponto
+                        livre = True  # rompeu a linha: cara a cara
+                    else:
+                        registrar("passe", portador, receptor, alvo, False, e=1, bp_=ponto)
+                        cansa(marc, CAL["fad_marcar"])
+                        perdeu(marc, portador, alvo, ponto, "passe")
+                        fim_info["como"] = acoes[-1]["c"] = "intercepta"
+                        if rng.random() < 0.30:
+                            fim_info["impedimento"] = True
+                elif acao == "atras":
+                    # Da linha de fundo, o passe pra trás na marca do pênalti: quem chega de frente chuta livre.
+                    segundos += 3
+                    passes += 1
+                    receptor = receptor_em((2, 1), portador["id"])
+                    if receptor is None:
+                        registrar("conducao", portador, None, cell, bp_=bp)
+                        continue
+                    ponto = (0.86 + rng.random() * 0.03, 0.42 + rng.random() * 0.16)
+                    marc = marcador_em((2, 1))
+                    if _duelo(rng, BG["base_atras"], _efetivo(portador, "passe") + 0.3 * _efetivo(portador, "tatico") - 18.0, 0.8 * linha_de_passe((2, 1)), mando):
+                        registrar("passe", portador, receptor, (2, 1), e=1, bp_=ponto)
+                        portador, bp = receptor, ponto
+                        livre = True
+                    else:
+                        registrar("passe", portador, receptor, (2, 1), False, bp_=ponto)
+                        perdeu(marc, portador, (2, 1), ponto, "passe")
+                elif acao == "cruzamento":
+                    segundos += 5
+                    cabecear(portador, "cruzamento", cell, None)
+                    if fim is None:
+                        fim = "perda"
+                elif acao == "chute":
+                    segundos += 3
+                    chutar(portador, "chute")
+                elif acao == "apoio":
+                    # Toque curto pro companheiro da mesma faixa: não avança, roda a bola e mexe a defesa.
+                    segundos += CAL["s_apoio"]
+                    passes += 1
+                    apoios += 1
+                    passo -= 1
+                    receptor = receptor_em(cell, portador["id"])
+                    if receptor is not None and veio_de is not None and receptor["id"] == veio_de:
+                        outro_r = _pick(rng, [(p, w) for p, w in of_tab[cell] if p["id"] not in (portador["id"], veio_de) and p.get("role") != "gk"], 1.5)
+                        receptor = outro_r or receptor
+                    if receptor is None or receptor.get("role") == "gk":
+                        registrar("conducao", portador, None, cell, bp_=bp)
+                        continue
+                    ponto = _ponto_em(rng, cell, bp, (-0.04, 0.05), 0.15)
+                    if math.hypot((ponto[0] - bp[0]) * C, (ponto[1] - bp[1]) * L) < 6.0:
+                        (z0, z1) = _faixa_z(c)
+                        ponto = (ponto[0], max(z0, min(z1, bp[1] + (0.12 if bp[1] < 0.5 else -0.12))))
+                    marc = marcador_em(cell)
+                    circula = CAL["posse_circula"] * dz(dna_a, "posse") + circula_forca
+                    if _duelo(rng, CAL["base_apoio"] + BG["passe_t"][t] + (BG["passe_de_tras"] if t == 0 else 0.0) - BG["passe_press_k"] * (press_zona(t) / (BG["bote_t0"], BG["bote_t1"], BG["bote_t2"])[t] - 1.0),
+                              _efetivo(portador, "passe") + circula, 0.8 * linha_de_passe(cell), mando, BG["teto_atras"] if t == 0 else 0.97):
+                        registrar("passe", portador, receptor, cell, e=brecha(cell, t), bp_=ponto)
+                        veio_de = portador["id"]
+                        portador, bp = receptor, ponto
+                        livre = False
+                        trocas += 1
+                        terco_max = max(terco_max, cell[0])
+                        continue  # (o `continue` preserva `trocas`)
+                    registrar("passe", portador, receptor, cell, False, bp_=ponto)
+                    cansa(marc, CAL["fad_marcar"])
+                    perdeu(marc, portador, cell, ponto, "apoio")
+                elif acao == "tabela":
+                    segundos += 5
+                    posses["acoes"] += 1
+                    parede = receptor_em(cell, portador["id"])
+                    if parede is None or parede.get("role") == "gk":
+                        registrar("conducao", portador, None, cell, bp_=bp)
+                        continue
+                    marc = marcador_em(cell)
+                    cansa(marc, CAL["fad_marcar"])
+                    d = (0.6 * _efetivo(marc, "marcacao") + 0.4 * _efetivo(marc, "tatico")) if marc else 40.0
+                    a_tab = (_efetivo(portador, "passe") + _efetivo(parede, "passe")) / 2.0 + _efetivo(portador, "tatico") / 4.0 - 8.0
+                    a_tab = d + 0.6 * (a_tab - d) + abriu
+                    parede_bp = _ponto_em(rng, cell, bp, (0.0, 0.05), 0.15)
+                    registrar("passe", portador, parede, cell, bp_=parede_bp)
+                    passes += 1
+                    volta = (min(0.93, bp[0] + 0.06 + rng.random() * 0.06), bp[1] + (rng.random() - 0.5) * 0.08)
+                    if _duelo(rng, CAL["base_tabela"], a_tab, d, mando):
+                        registrar("passe", parede, portador, _cel(volta), bp_=volta)
+                        passes += 1
+                        bp = volta
+                        if t == 2:
+                            livre = True
+                    elif marc and rng.random() < p_falta_de(marc) * CAL["falta_duelo_perdido"]:
+                        registrar("passe", parede, portador, cell, False, bp_=volta)
+                        falta_sofrida(portador, marc, cell, False)
+                    else:
+                        registrar("passe", parede, portador, cell, False, bp_=volta)
+                        perdeu(marc, parede, cell, volta, "tabela")
+                elif acao == "recuo_gk":
+                    segundos += 3
+                    passes += 1
+                    passo -= 1
+                    gk_tocou = True
+                    gk = goleiro(lado)
+                    ponto = (0.05 + rng.random() * 0.03, 0.44 + rng.random() * 0.12)
+                    registrar("passe", portador, gk, (0, 1), bp_=ponto)
+                    veio_de = portador["id"]
+                    portador, bp = gk, ponto  # type: ignore[assignment]
+                    livre = False
+                    ultimo_recuo = True
+                elif acao == "recuo":
+                    segundos += 4
+                    alvo = (t - 1, c if rng.random() < 0.5 else 1)
+                    receptor = receptor_em(alvo, portador["id"])
+                    if receptor is None:
+                        registrar("conducao", portador, None, cell, bp_=bp)
+                        continue
+                    p_hi = _faixa_prof(alvo[0])[1]
+                    ponto = _ponto_em(rng, alvo, (min(bp[0], p_hi), bp[1]), (-0.12, -0.02), 0.15)
+                    registrar("passe", portador, receptor, alvo, bp_=ponto)
+                    portador, bp = receptor, ponto
+                    livre = False
+                    passes += 1
+                    ultimo_recuo = True
+                trocas = 0
+                cell = _cel(bp)
+                terco_max = max(terco_max, cell[0])
+            if fim is None:
+                fim = "continua"
+
+            # ── eventos de atmosfera: escanteio sem finalização, contra-ataque, construção ──
+            # (com o minuto inteiro, só os eventos DESTA posse: a do rival no mesmo minuto não apaga a atmosfera desta)
+            teve_evento = any(e["minute"] == minute and e["actor_side"] == lado and not e.get("_cartao")
+                              for e in (events[ev_da_posse:] if minuto_inteiro else events))
+            if not teve_evento and terco_max == 2 and fim not in ("gol", "defesa"):
+                contra = roubou and tipo_inicio == "roubada" and proximo["cell"][0] >= 1 and passo <= 3
+                if tipo_inicio == "escanteio" and any(a["t"] == "escanteio" for a in acoes):
+                    base = "corner"
+                elif contra and rng.random() < CAL["p_counter"]:
+                    base = "counter"
+                elif len(acoes) >= 3 and rng.random() < CAL["p_buildup"]:
+                    base = "buildup"
+                else:
+                    base = None
+                if base:
+                    autor = portador
+                    if base == "corner":
+                        cobranca = next(a for a in acoes if a["t"] == "escanteio")
+                        autor = cobranca["para"] or cobranca["de"]
+                    else:
+                        for a in reversed(acoes):
+                            if a["t"] not in ("falta", "desvio"):
+                                autor = a["de"]
+                                break
+                    canal = "bola_parada" if base == "corner" else ("corredor_esquerdo" if cell[1] == 0 else "corredor_direito" if cell[1] == 2 else ("criacao" if passes >= 3 else "ataque_central"))
+                    kind = f"{base}_{lado}"
+                    id_stats[lado]["chances_created"] += 1
+                    tier = classify_event_weight(kind, minute, home_score, away_score, 0.0)
+                    edge = matrices[lado][canal]["edge"]
+                    events.append({
+                        "minute": minute, "kind": kind, "actor_id": autor["id"], "actor_name": autor["name"], "actor_side": lado,
+                        "xg": 0, "weight_tier": tier, "zone": "att", "channel": canal, "reason": channel_reason(canal, edge, False),
+                        "text": event_text(kind, autor["name"], "att", minute, 0, tier), "_acoes": list(acoes), "_corner_sem_cobranca": base == "corner",
+                    })
+
+            events.extend(cartoes_do_minuto)
+
+            def em_campo(a: Dict[str, Any], lado_a: str) -> bool:
+                """A ação ainda vale na cadeia da próxima posse? (ninguém expulso em `de`/`para`)."""
+                outro_a = "away" if lado_a == "home" else "home"
+                lado_de = outro_a if a["t"] in ("falta", "desvio") else lado_a
+                lado_para = outro_a if a["t"] in ("drible", "desarme", "falta") else lado_a
+                if a["t"] == "falta":
+                    lado_para = lado_a
+                if a["de"]["id"] in fora[lado_de]:
+                    return False
+                return a["para"] is None or a["para"]["id"] not in fora[lado_para]
+
+            # ── a próxima posse ──────────────────────────────────────────────────
+            if fim == "gol":
+                proximo = {"lado": outro, "cell": (1, 1), "tipo": "saida", "roubou": False, "origem": [], "recuperador": None, "bp": (0.5, 0.5)}
+            elif fim == "defesa":
+                proximo = {"lado": outro, "cell": (0, 1), "tipo": "tiro_meta", "roubou": False, "origem": [], "recuperador": None, "bp": (0.05, 0.5)}
+            elif fim == "fora":
+                proximo = {"lado": outro, "cell": (0, 1), "tipo": "tiro_meta", "roubou": False, "origem": [], "recuperador": None, "bp": (0.05, 0.5)}
+            elif fim == "escanteio":
+                # A jogada que deu o escanteio, só o que aconteceu perto da área (um passe lá
+                # atrás faria o time inteiro correr pra longe da bandeirinha antes da cobrança).
+                ultimas = [a for a in acoes if a["t"] in ("conducao", "cruzamento", "passe", "drible") and a["cell"][0] == 2 and em_campo(a, lado)][-2:]
+                if tipo_inicio == "escanteio":
+                    ultimas = []  # escanteio em cima de escanteio: a bola saiu de novo, a cadeia começa no desvio
+                elif not ultimas:
+                    quem_levou = next((a["de"] for a in reversed(acoes) if a["t"] not in ("falta", "desvio", "escanteio") and a["de"]["id"] not in fora[lado]), portador)
+                    ultimas = [{"t": "conducao", "de": quem_levou, "para": None, "cell": (2, cell[1] if cell[0] == 2 else 1), "ok": True, "prof": 0.80, "zr": None}]
+                quem = fim_info.get("recuperador") or marcador_em(cell)
+                zr_canto = fim_info.get("zr_canto")
+                if zr_canto is None:
+                    zr_canto = 0.0 if cell[1] == 0 else 1.0 if cell[1] == 2 else (0.0 if rng.random() < 0.5 else 1.0)
+                desvio = ([{"t": "desvio", "de": quem, "para": None, "cell": (2, 1), "ok": False, "prof": 1.0, "zr": zr_canto}]
+                          if quem and quem["id"] not in fora[outro] else [])
+                canto = (2, 0 if zr_canto < 0.5 else 2)
+                proximo = {"lado": lado, "cell": canto, "tipo": "escanteio", "roubou": False, "origem": ultimas + desvio, "recuperador": None}
+            elif fim == "falta":
+                origem = [a for a in acoes if a["t"] in ("conducao", "drible", "falta") and em_campo(a, lado)][-2:]
+                fbp = fim_info.get("bp") or bp
+                proximo = {"lado": lado, "cell": _cel(fbp), "tipo": "falta", "roubou": False, "origem": origem, "recuperador": None, "bp": fbp}
+            elif fim == "perda":
+                onde = tuple(fim_info.get("cell", cell))
+                pbp = fim_info.get("bp") or bp
+                ebp = (round(1.0 - pbp[0], 4), round(1.0 - pbp[1], 4))  # B1: o lugar da bola, no campo de quem roubou
+                onde = _cel(pbp)
+                rec = fim_info.get("recuperador")
+                ultima = acoes[-1] if acoes else None
+                errou_bola = ultima is not None and not ultima["ok"] and ultima["t"] in ("passe", "lancamento")
+                # FASE 2 — o reinício que aconteceu: o lançamento que pega o atacante adiantado
+                # é IMPEDIMENTO (falta pra defesa, lá atrás); a bola errada pela lateral é LATERAL.
+                if fim_info.get("impedimento") or (errou_bola and ultima["t"] == "lancamento" and onde[0] == 2 and rng.random() < CAL["p_impedimento"]):
+                    ibp = (0.15, ebp[1])
+                    proximo = {"lado": outro, "cell": _cel(ibp), "tipo": "impedimento", "roubou": False, "origem": [], "recuperador": None, "bp": ibp}
+                    fim = "impedimento"
+                elif errou_bola and onde[1] != 1 and rng.random() < CAL["p_lateral"]:
+                    lbp = (ebp[0], 0.02 if ebp[1] < 0.5 else 0.98)
+                    proximo = {"lado": outro, "cell": _cel(lbp), "tipo": "lateral", "roubou": False, "origem": [], "recuperador": None, "bp": lbp}
+                    fim = "lateral"
+                else:
+                    proximo = {"lado": outro, "cell": _cel(ebp), "tipo": "roubada", "roubou": True, "origem": [], "recuperador": rec, "vitima": fim_info.get("vitima"),
+                               "bp": ebp, "como": fim_info.get("como") or "desarme"}
+                    id_stats[outro]["recoveries"] += 1
+                    if ebp[0] >= 0.62:  # roubada no terço de ataque (os 40 m finais)
+                        id_stats[outro]["high_recoveries"] += 1
+            else:  # continua: a mesma bola, nos mesmos pés, no minuto seguinte
+                proximo = {"lado": lado, "cell": _cel(bp), "tipo": "normal", "roubou": False, "origem": [], "recuperador": None, "com": portador, "bp": bp}
+
+            # FASE 2 — a posse inteira, pro campo encenar o que aconteceu de verdade. Etapa 3: com o minuto inteiro,
+            # `k` (a posse no minuto) e `t0`/`t1` (segundos de jogo, absolutos) — o campo toca as posses na hora delas.
+            bruta: Dict[str, Any] = {"m": minute, "k": k_posse, "lado": lado, "acoes": acoes[herdadas:], "origem": acoes[:herdadas], "fim": fim,
+                                     "inicio": tipo_inicio, "portador": portador, "cell": cell, "reinicio": proximo["tipo"],
+                                     # Etapa 2: a fase de cada time no começo da posse (quem ataca, quem defende) — o campo lê
+                                     "fase": [fase_com_bola(cell_inicio[0], roubou, 1), fase_sem_bola(roubou, 1, estilo_de[outro], dna_d, int_d)]}
+            if minuto_inteiro:
+                bruta["t0"] = round((minute - 1) * 60.0 + relogio, 1)
+                bruta["t1"] = round((minute - 1) * 60.0 + relogio + segundos, 1)
+                posse_s[lado] += segundos
+                for e in events[ev_da_posse:]:
+                    e["_k"] = k_posse
+            jogadas_brutas.append(bruta)
+            do_minuto.append({"lado": lado, "outro": outro, "dna_a": dna_a, "dna_d": dna_d, "int_a": int_a, "casa": casa,
+                              "terco_max": terco_max, "roubou": roubou, "segundos": segundos,
+                              "carregou": (acoes[0]["de"] if acoes else portador)["id"]})
+            if not minuto_inteiro:
+                break
+            # O relógio do minuto: a posse e a bola parada que vem depois dela. O gol come o resto do minuto (comemoração
+            # e saída); a bola parada que passa do minuto empurra o começo do seguinte (`atraso`).
+            if fim == "gol":
+                break
+            relogio += segundos + BOLA_PARADA_S.get(proximo["tipo"], 0.0)
+            if relogio >= 60.0:
+                atraso = relogio - 60.0
+                break
+            if 60.0 - relogio < MIN_POSSE_S:
+                break
 
         # LESÃO (Fase 1b): rara, só a casa (o adversário não tem banco), mais provável
         # em quem está cansado — e o lesionado SAI DO MAPA: o time joga com um a menos
@@ -1385,9 +2162,11 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         # mais), e cada uma para o jogo. Agora a chance cresce com o cansaço do time e só há UMA por plano.
         linha = [p for p in home_lineup if p["id"] not in fora["home"] and p.get("role") != "gk"]
         cansados = [p for p in linha if p["fatigue"] > 55]
+        rng = rng_minuto  # a lesão e o analista sorteiam no dado do minuto, depois da 1ª posse (como sempre)
         sorteio_lesao = rng.random()  # sorteado todo minuto (mantém a sequência dos dados)
         p_lesao = CAL["lesao_base"] + CAL["lesao_cansaco"] * (len(cansados) / max(1, len(linha)))
-        if sorteio_lesao < p_lesao and lado == "home" and linha and not lesao_no_plano:
+        casa_com_bola = any(d["lado"] == "home" for d in do_minuto)
+        if sorteio_lesao < p_lesao and casa_com_bola and linha and not lesao_no_plano:
             lesao_no_plano = True
             inj_actor = rng.choice(cansados or linha)
             fora["home"].add(inj_actor["id"])
@@ -1412,28 +2191,43 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 if p["id"] in fora[side]:
                     continue
                 p["fatigue"] = min(100.0, p["fatigue"] + taxa)
-        if dz(dna_d, "pressao") > 0.05:
-            for p in deles:
-                if p.get("role") in ("mid", "attack") and p["id"] not in fora[outro]:
-                    p["fatigue"] = min(100.0, p["fatigue"] + CAL["fad_pressao_alta"])
+        # (uma vez por minuto pra cada time que defendeu nele: 2 posses sem a bola não cobram a pressão 2 vezes)
+        cobrou: Set[str] = set()
+        for d in do_minuto:
+            if d["outro"] in cobrou:
+                continue
+            cobrou.add(d["outro"])
+            if dz(d["dna_d"], "pressao") > 0.05:
+                for p in lineups[d["outro"]]:
+                    if p.get("role") in ("mid", "attack") and p["id"] not in fora[d["outro"]]:
+                        p["fatigue"] = min(100.0, p["fatigue"] + CAL["fad_pressao_alta"])
 
-        # Fluxo do minuto: quem teve a bola, em que terço, se roubou, quem carregou.
-        fluxo.append([minute, "h" if lado == "home" else "a", ("def", "mid", "att")[terco_max], 1 if roubou else 0, (acoes[0]["de"] if acoes else portador)["id"]])
-        # FASE 2 — a posse inteira deste minuto, pro campo encenar o que aconteceu de verdade.
-        jogadas_brutas.append({"m": minute, "lado": lado, "acoes": acoes[herdadas:], "origem": acoes[:herdadas], "fim": fim, "inicio": tipo_inicio,
-                               "portador": portador, "cell": cell, "reinicio": proximo["tipo"]})
+        # Fluxo do minuto: quem teve a bola, em que terço, se roubou, quem carregou. Com o minuto inteiro, a posse
+        # mais longa do minuto (o fluxo é um por minuto; as posses estão em `jogadas`).
+        dono = max(do_minuto, key=lambda d: d["segundos"]) if len(do_minuto) > 1 else do_minuto[0]
+        fluxo.append([minute, "h" if dono["lado"] == "home" else "a", ("def", "mid", "att")[dono["terco_max"]], 1 if dono["roubou"] else 0, dono["carregou"]])
+        if minuto_inteiro:
+            for e in events[ev_do_minuto:]:
+                e.setdefault("_k", len(do_minuto) - 1 if e["kind"] == "injury_home" else 0)
         if minute % 5 == 0 or minute == 90:
             folego.append([minute, {p["id"]: int(round(p["fatigue"])) for p in home_lineup + away_lineup}])
 
         # ── pressão e momento (mesma mecânica do motor antigo) ──────────────
         pressure["home"] *= 0.90
         pressure["away"] *= 0.90
-        side_imul = INTENSITY_MUL.get(int_a, 1.0) * (1 + dz(dna_a, "intensidade") * 0.4 + dz(dna_a, "vertical") * 0.2)
-        build = 8.5 if terco_max == 2 else 2.6 if terco_max == 1 else 0.0
-        if build > 0:
-            edge_a = home_atk_edge if casa else away_atk_edge
-            glob = home_global if casa else away_global * away_suppress
-            pressure[lado] = min(100.0, pressure[lado] + build * side_imul * (1 + edge_a * 0.8) * (1 + (strength_eff(lado) - 70) / 130) * glob)
+        # (o momento é DO MINUTO: cada time que atacou nele soma uma vez, pelo terço mais alto a que chegou)
+        atacou: Dict[str, Dict[str, Any]] = {}
+        for d in do_minuto:
+            if d["lado"] not in atacou or d["terco_max"] > atacou[d["lado"]]["terco_max"]:
+                atacou[d["lado"]] = d
+        for d in atacou.values():
+            lado_m, casa_m, dna_m = d["lado"], d["casa"], d["dna_a"]
+            side_imul = INTENSITY_MUL.get(d["int_a"], 1.0) * (1 + dz(dna_m, "intensidade") * 0.4 + dz(dna_m, "vertical") * 0.2)
+            build = 8.5 if d["terco_max"] == 2 else 2.6 if d["terco_max"] == 1 else 0.0
+            if build > 0:
+                edge_a = home_atk_edge if casa_m else away_atk_edge
+                glob = home_global if casa_m else away_global * away_suppress
+                pressure[lado_m] = min(100.0, pressure[lado_m] + build * side_imul * (1 + edge_a * 0.8) * (1 + (strength_eff(lado_m) - 70) / 130) * glob)
         momentum_shock *= 0.90
         man_down_bias = (sent_off["away"] - sent_off["home"]) * 13.0
         if minute >= 60:
@@ -1459,21 +2253,23 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     # de meta e impedimento recomeçam do lugar da regra. A cadeia do lance e a posse do minuto usam os
     # MESMOS pontos — o campo não sorteia o lance de novo.
     pontos: Dict[int, Tuple[float, float]] = {}
-    antes_da_posse: Dict[int, Optional[Tuple[float, float]]] = {}
-    posse_do_minuto: Dict[int, List[Dict[str, Any]]] = {}
+    # (Etapa 3: a posse é (minuto, k) — com a chave desligada, k = 0 sempre e as chaves dão no mesmo)
+    antes_da_posse: Dict[Tuple[int, int], Optional[Tuple[float, float]]] = {}
+    posse_do_minuto: Dict[Tuple[int, int], List[Dict[str, Any]]] = {}
     if not sem_cadeia:
         ant_abs: Optional[Tuple[float, float]] = None
         for j in jogadas_brutas:
             if j["inicio"] in ("saida", "tiro_meta", "impedimento"):
                 ant_abs = None
-            antes_da_posse[j["m"]] = ant_abs
+            mk = (j["m"], j["k"])
+            antes_da_posse[mk] = ant_abs
             seq = list(j.get("origem") or []) + list(j["acoes"])
-            posse_do_minuto[j["m"]] = seq
-            ant_abs = _pontuar(seq, _Lado(j["lado"]), _rng(f"{seed}|jogada|{j['m']}"), ant_abs, pontos)
+            posse_do_minuto[mk] = seq
+            ant_abs = _pontuar(seq, _Lado(j["lado"]), _rng(f"{seed}|jogada|{j['m']}" + (f"|{j['k']}" if j["k"] else "")), ant_abs, pontos)
             if not seq and j.get("portador") is not None:
                 ant_abs = _Lado(j["lado"]).ponto(PROF[j["cell"][0]], ZREL[j["cell"][1]])
 
-    def do_jogo(a: Dict[str, Any], minuto: int) -> None:
+    def do_jogo(a: Dict[str, Any], minuto: Tuple[int, int]) -> None:
         """Ação montada à parte (cadeia de cartão, pênalti): o ponto da MESMA ação na posse do minuto."""
         if id(a) in pontos:
             return
@@ -1489,9 +2285,13 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         cartao = ev.pop("_cartao", False)
         corner_sem = ev.pop("_corner_sem_cobranca", False)
         ev.pop("_roubada_anexada", None)
+        k_ev = ev.pop("_k", 0)
+        if minuto_inteiro:
+            ev["k"] = k_ev  # Etapa 3: a posse do minuto em que o lance aconteceu (jogadas[].k)
         if sem_cadeia or acs is None:
             continue
-        rng_c = _rng(f"{seed}|cadeia|{ev['minute']}|{ev['kind']}")
+        mk_ev = (ev["minute"], k_ev)
+        rng_c = _rng(f"{seed}|cadeia|{ev['minute']}|{ev['kind']}" + (f"|{k_ev}" if k_ev else ""))
         lado_ev = ev["actor_side"]
         outro_ev = "away" if lado_ev == "home" else "home"
         geo = _Lado(outro_ev if cartao else lado_ev)
@@ -1499,16 +2299,20 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         finaliza = base in ("goal", "shot", "chance", "save", "woodwork", "penalty")
         completas = list(acs)
         # Comprimento: as últimas ações antes da finalização (gol = 3–6 ações).
-        if finaliza and len(acs) > 6:
+        # ETAPA 3.2 — O LANCE NASCE DA BOLA: com o minuto inteiro, a cadeia é a posse INTEIRA e começa onde a posse
+        # anterior deixou a bola (o campo já a comprime na tela — compressao.ts —, sem tirar a bola do lugar).
+        if minuto_inteiro:
+            pass
+        elif finaliza and len(acs) > 6:
             acs = acs[-6:]
         elif len(acs) > 7:
             acs = acs[-7:]
         if not acs:
             continue
         for a in completas:
-            do_jogo(a, ev["minute"])
+            do_jogo(a, mk_ev)
         # O que sobrou sem ponto (pênalti, cartão fora da posse) continua de onde a bola estava.
-        ant_ev = antes_da_posse.get(ev["minute"])
+        ant_ev = antes_da_posse.get(mk_ev)
         _pontuar(completas, geo, rng_c, ant_ev, pontos)
         saida = _saida(acs, pontos)
         if corner_sem and saida[-1]["t"] != "escanteio":
@@ -1537,9 +2341,12 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     if not sem_cadeia:
         for j in jogadas_brutas:
             geo = _Lado(j["lado"])
-            acs = j["acoes"][-8:]
+            # (Etapa 3: com o minuto inteiro a posse vai inteira — cortar o começo tirava a bola de onde ela estava)
+            acs = j["acoes"] if minuto_inteiro else j["acoes"][-8:]
             item: Dict[str, Any] = {"m": j["m"], "lado": "h" if j["lado"] == "home" else "a", "inicio": j["inicio"],
-                                    "acoes": _saida(acs, pontos), "fim": j["fim"], "reinicio": j["reinicio"]}
+                                    "acoes": _saida(acs, pontos), "fim": j["fim"], "reinicio": j["reinicio"], "fase": j["fase"]}
+            if minuto_inteiro:
+                item.update({"k": j["k"], "t0": j["t0"], "t1": j["t1"]})
             if not acs:
                 x, z = geo.ponto(PROF[j["cell"][0]], ZREL[j["cell"][1]])
                 item["portador"] = {"id": j["portador"]["id"], "x": x, "z": z}
@@ -1555,6 +2362,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     arc = detect_narrative_arc(home_score=home_score, away_score=away_score, momentum_curve=momentum_curve, events=events)
     total_poss = posses["home"] + posses["away"]
     possession_home_pct = round(100.0 * posses["home"] / total_poss, 1) if total_poss else 50.0
+    if minuto_inteiro and posse_s["home"] + posse_s["away"] > 0:
+        # Com o minuto inteiro há posses de 2 s e de 50 s: a posse do jogo é o TEMPO com a bola (como a Opta mede).
+        possession_home_pct = round(100.0 * posse_s["home"] / (posse_s["home"] + posse_s["away"]), 1)
 
     return {
         "version": "1.1",
@@ -1592,6 +2402,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         "posses": dict(posses),
         "dna_applied": {"home": home_dna_base, "away": away_dna},
         "comandos_aplicados": len(comandos),
+        "skills_disparadas": dict(skills_da_partida.disparos) if skills_da_partida else None,
+        "tecnico_fora": {"comandos": tecnico_fora.comandos, "leituras": tecnico_fora.leituras} if tecnico_fora else None,
         "generated_at_ms": int(time.time() * 1000),
         "duration_ms": int((time.time() - started) * 1000),
     }

@@ -82,6 +82,13 @@ export default defineConfig(() => {
           '**/dist/**',
           '**/coverage/**',
           '**/playwright-report/**',
+          // O motor Python, a bancada, os documentos e os scripts não entram no navegador: sem isto, salvar um .py
+          // recarregava a página e jogava fora a partida em andamento (06/12, Etapa 0). `server/src` segue observado
+          // (o placar é compartilhado com o cliente).
+          '**/*.py',
+          '**/*.md',
+          '**/server/smartfield/**',
+          '**/scripts/**',
         ],
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

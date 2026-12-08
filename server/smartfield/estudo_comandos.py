@@ -43,7 +43,23 @@ def estado_em(eventos, curva, inicio_curva, minuto):
         # Fase 3: o expulso não volta no replan; quem tem amarelo, o 2º é vermelho.
         "expulsos": [e["actor_id"] for e in eventos if e["kind"].startswith("red_") and e["minute"] < minuto],
         "amarelados": [e["actor_id"] for e in eventos if e["kind"].startswith("yellow_") and e["minute"] < minuto],
+        "choque": choque_em(eventos, minuto),
     }
+
+
+def choque_em(eventos, minuto):
+    """O momento pós-gol que entra no minuto (placar.ts, `ContaDaPartida.choque`): ±14 no gol, ±12 na expulsão, ×0,90/min."""
+    from test_plano_salvo import gol_do_motor
+    v = 0.0
+    for e in eventos:
+        if e["minute"] >= minuto:
+            continue
+        casa = e["kind"].endswith("_home")
+        if gol_do_motor(e):
+            v += (14 if casa else -14) * 0.9 ** (minuto - e["minute"])
+        elif e["kind"].startswith("red_"):
+            v += (-12 if casa else 12) * 0.9 ** (minuto - e["minute"])
+    return v
 
 
 def jogar(inp, politica):

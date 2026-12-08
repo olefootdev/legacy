@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 import { CORPO_COMPRADO, PASTA_CORPO, ehPeca } from '../character/corpoBase';
 
-const PASTA = `${PASTA_CORPO}digital/`;
+let PASTA = `${PASTA_CORPO}digital/`;
+/** Outra pasta pros rostos (a vitrine solta lê por caminho relativo). */
+export function pastaDosRostos(p: string): void { PASTA = p; }
 interface Cabelo { tipo: 'lamina' | 'dread'; cor: number[]; /** Cor da mecha tingida: os vértices dela têm tom 2,5. */ mecha?: number[]; p: number[]; n: number[]; u: number[]; c: number[]; i: number[]; faixa: { p: number[]; n: number[]; i: number[] } }
 export interface RostoDigital { forma: Float32Array; normal: Float32Array; rosto: THREE.Texture; cabelo: Cabelo; tom: number[]; olhos: number[][]; palp: number[]; /** Na partida só o dread faz sombra: a da mecha curta cai em cima da da cabeça. */ sombraDoCabelo: boolean }
 
@@ -70,13 +72,34 @@ function texturaDeFio(): THREE.DataTexture {
 function materialDoCabelo(c: Cabelo): THREE.MeshStandardMaterial {
   const lam = c.tipo === 'lamina', k = lam ? 1.9 : 2.2;
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(c.cor[0]! * k, c.cor[1]! * k, c.cor[2]! * k), map: lam ? texturaDeFio() : texturaDeTranca(), roughness: lam ? 0.88 : 0.95, envMapIntensity: 0.3, side: lam ? THREE.DoubleSide : THREE.FrontSide, alphaTest: lam ? 0.3 : 0, alphaToCoverage: lam });
-  m.customProgramCacheKey = () => `cabelo-digital-${c.tipo}`;
+  m.customProgramCacheKey = () => `cabelo-digital-2-${c.tipo}`;
   const uMecha = { value: new THREE.Color(...((c.mecha ?? [0, 0, 0]) as [number, number, number])) };
+  // Caixa do cabelo (espaço da cabeça): o degradê raspa as laterais de baixo e a nuca.
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < c.p.length; i += 3) { x0 = Math.min(x0, c.p[i]!); x1 = Math.max(x1, c.p[i]!); y0 = Math.min(y0, c.p[i + 1]!); y1 = Math.max(y1, c.p[i + 1]!); }
+  const uCaixa = { value: new THREE.Vector4((x0 + x1) / 2, Math.max(1e-3, (x1 - x0) / 2), y0, Math.max(1e-3, y1 - y0)) };
+  const fade = lam && c.mecha ? 1 : 0;   // só o corte curto com mecha (o 001); os outros cortes ficam como vieram
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uMecha = uMecha;
-    sh.vertexShader = `attribute float tomMecha; varying float vTom;\n${sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTom = tomMecha;')}`;
-    sh.fragmentShader = `varying float vTom; uniform vec3 uMecha;\n${sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n diffuseColor.rgb = vTom > 2.3 ? uMecha * 1.5 * sampledDiffuseColor.rgb : diffuseColor.rgb * vTom;${lam ? '' : ' diffuseColor.rgb *= mix(vec3(1.0), vec3(2.3, 1.45, 0.85), smoothstep(0.85, 1.7, vTom));'}`)
-      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')}`;
+    sh.uniforms.uMecha = uMecha; sh.uniforms.uCaixa = uCaixa;
+    sh.vertexShader = `attribute float tomMecha; varying float vTom; varying vec3 vPosCab;\n${sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTom = tomMecha; vPosCab = position;')}`;
+    sh.fragmentShader = `varying float vTom; varying vec3 vPosCab; uniform vec3 uMecha; uniform vec4 uCaixa;\n${sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ float fio = dot(sampledDiffuseColor.rgb, vec3(0.333));
+ // mecha tingida: vermelho fechado com o claro/escuro de cada fio (antes era uma mancha chapada)
+ diffuseColor.rgb = vTom > 2.3 ? uMecha * (0.45 + 1.5 * fio * fio) : diffuseColor.rgb * vTom;${lam ? '' : ' diffuseColor.rgb *= mix(vec3(1.0), vec3(2.3, 1.45, 0.85), smoothstep(0.85, 1.7, vTom));'}
+ ${fade ? `{
+   // degradê: nas laterais e na nuca o fio fica curto e ralo até sumir na altura da orelha
+   float lx = abs(vPosCab.x - uCaixa.x) / uCaixa.y, ly = (vPosCab.y - uCaixa.z) / uCaixa.w;
+   float raspa = smoothstep(0.55, 0.85, lx) * smoothstep(0.55, 0.15, ly) + smoothstep(0.35, 0.05, ly);
+   diffuseColor.a *= 1.0 - 0.9 * clamp(raspa, 0.0, 1.0);
+   diffuseColor.rgb *= 1.0 - 0.35 * clamp(raspa, 0.0, 1.0);
+ }` : ''}`)
+      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ {
+   // brilho de fio (faixa de luz que corre pelo cabelo, como no crespo de verdade, bem contido)
+   float rasa = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+   totalEmissiveRadiance += diffuseColor.rgb * 0.18 * pow(rasa, 4.0);
+ }`)}`;
   };
   return m;
 }
@@ -86,13 +109,22 @@ function materialDoCabelo(c: Cabelo): THREE.MeshStandardMaterial {
  * linha dos cílios. `boneco.userData.piscar` (0–1) manda; `piscarSozinho` cuida do ritmo.
  */
 function materialDoRosto(r: RostoDigital, boneco: THREE.Object3D): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: r.rosto, roughness: 0.92, envMapIntensity: 0.8, side: THREE.DoubleSide });
-  const u = { uPisca: { value: 0 }, uOlho: { value: r.olhos.map((o) => new THREE.Vector4(o[0], o[1], o[2], o[3])) }, uPalp: { value: new THREE.Color(...(r.palp as [number, number, number])) } };
+  const m = new THREE.MeshStandardMaterial({ map: r.rosto, roughness: 0.78, envMapIntensity: 0.8, side: THREE.DoubleSide });
+  // `palp` e `tom` vêm medidos da foto (sRGB): sem converter, a pálpebra entrava ~2× mais clara que a pele (olho "branco" na piscada)
+  const palp = new THREE.Color().setRGB(...(r.palp as [number, number, number]), THREE.SRGBColorSpace);
+  const tom = new THREE.Color().setRGB(...(r.tom.map((x) => Math.min(1, x)) as [number, number, number]), THREE.SRGBColorSpace);
+  palp.lerp(tom.multiplyScalar(0.8), 0.45);   // pálpebra = pele em volta do olho, um pouco mais escura
+  const u = { uPisca: { value: 0 }, uOlho: { value: r.olhos.map((o) => new THREE.Vector4(o[0], o[1], o[2], o[3])) }, uPalp: { value: palp } };
   boneco.userData.uPisca = u.uPisca;
-  m.customProgramCacheKey = () => 'rosto-digital';
+  m.customProgramCacheKey = () => 'rosto-digital-2';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.fragmentShader = `uniform float uPisca; uniform vec4 uOlho[2]; uniform vec3 uPalp;\n${sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = `uniform float uPisca; uniform vec4 uOlho[2]; uniform vec3 uPalp;
+float gPoro = 0.0; float gTZona = 0.0;
+float hashP(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruidoP(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hashP(i), hashP(i + vec2(1, 0)), f.x), mix(hashP(i + vec2(0, 1)), hashP(i + vec2(1, 1)), f.x), f.y); }
+${sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   if (uPisca > 0.01) for (int i = 0; i < 2; i++) {
     vec2 e = (vMapUv - uOlho[i].xy) / uOlho[i].zw;           // v cresce pra baixo: -1 = pálpebra de cima
     float x2 = clamp(1.0 - e.x * e.x / 1.1, 0.0, 1.0), topo = -1.35 * x2, base = 1.05 * x2, y = mix(topo, base, uPisca);
@@ -100,17 +132,39 @@ function materialDoRosto(r: RostoDigital, boneco: THREE.Object3D): THREE.MeshSta
     float w = dentro * (1.0 - smoothstep(y - 0.06, y + 0.06, e.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, uPalp * (0.86 + 0.14 * smoothstep(1.0, -1.0, e.y)), w);
     diffuseColor.rgb *= 1.0 - 0.75 * dentro * (1.0 - smoothstep(0.10, 0.28, abs(e.y - y))) * smoothstep(0.15, 0.5, uPisca);
-  }`)}`;
+  }
+  {
+    // Pele: poro (relevo fino que só aparece de perto) e zona T (testa, nariz) mais lisa e com brilho de suor.
+    vec2 olhoM = 0.5 * (uOlho[0].xy + uOlho[1].xy), dOlho = vMapUv - olhoM;
+    float lOlho = max(abs(uOlho[1].x - uOlho[0].x), 0.02);
+    float testa = smoothstep(-0.2, -0.9, dOlho.y / lOlho) * smoothstep(1.6, 0.6, abs(dOlho.x) / lOlho);
+    float nariz = smoothstep(0.42, 0.12, abs(dOlho.x) / lOlho) * smoothstep(-0.1, 0.25, dOlho.y / lOlho) * smoothstep(1.4, 0.9, dOlho.y / lOlho);
+    gTZona = max(testa, nariz);
+    vec2 q = vMapUv * 1400.0;
+    float some = 1.0 - smoothstep(0.35, 0.9, max(fwidth(q.x), fwidth(q.y)));
+    gPoro = (ruidoP(q) * 0.65 + ruidoP(q * 2.7) * 0.35 - 0.5) * some;
+  }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - 0.30 * gTZona + 0.10 * gPoro, 0.3, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  float gAlt = gPoro * 0.00012;
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+  float det = dot(sx, r1) * faceDirection;
+  vec3 grad = sign(det) * (dFdx(gAlt) * r1 + dFdy(gAlt) * r2);
+  normal = normalize(abs(det) * normal - grad);
+}`)}`;
   };
   return m;
 }
 
-/** Piscada a cada 2–6 s, 0,16 s cada; `fase` desencontra os jogadores. */
+/** Piscada a cada 2–6 s: fecha rápido (70 ms), fica fechada 30 ms e abre em 110 ms — quase nunca pega o olho no meio. */
 export function piscarSozinho(boneco: THREE.Object3D, t: number, fase: number): void {
   const u = boneco.userData.uPisca as { value: number } | undefined;
   if (!u) return;
-  const p = 3.1 + 1.7 * Math.sin(fase * 12.9898), k = ((t + fase * 1.7) % p) / 0.16;
-  u.value = k < 1 ? Math.sin(Math.PI * k) ** 0.7 : 0;
+  const p = 3.1 + 1.7 * Math.sin(fase * 12.9898), k = (t + fase * 1.7) % p;
+  const ss = (a: number, b: number, x: number) => { const y = Math.min(1, Math.max(0, (x - a) / (b - a))); return y * y * (3 - 2 * y); };
+  u.value = k < 0.07 ? ss(0, 0.07, k) : k < 0.1 ? 1 : k < 0.21 ? 1 - ss(0.1, 0.21, k) : 0;
 }
 
 /** A perna comprada traz a meia BRANCA pintada: sobrava uma faixa acima do meião. Vira pele (uma textura pra todos). */

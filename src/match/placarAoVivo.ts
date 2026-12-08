@@ -38,6 +38,7 @@ export function estadoAte(events: readonly MatchPlanEvent[], escolhas: Escolhas,
     cards_home: c.cartoes.home, cards_away: c.cartoes.away,
     sent_off_home: c.expulsos.home, sent_off_away: c.expulsos.away,
     expulsos: c.expulsosIds, amarelados: c.amareladosIds.filter((id) => !c.expulsosIds.includes(id)),
+    choque: Math.round(c.choque * 100) / 100,
   };
 }
 

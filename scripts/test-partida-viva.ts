@@ -69,9 +69,11 @@ function rodar(seed: string) {
         for (const a of f.jogadores) for (const b of f.jogadores) if (a !== b) menor = Math.min(menor, Math.hypot(a.x - b.x, a.z - b.z));
         somaMin += menor;
       }
-      // 26/11: sem teletransporte, a bola é lançada pra entrada da área antes do chute (2,5 s até a rede).
-      if (m === 30 && i === 25) golCasa.push({ x: f.bola.x, z: f.bola.z });
-      if (m === 70 && i === 25) golFora.push({ x: f.bola.x, z: f.bola.z });
+      // 26/11: sem teletransporte, a bola é lançada pra entrada da área antes do chute. Desde a Etapa 4 (06/12) o chute
+      // voa a 31 m/s e a festa espera a bola chegar: a rede não é mais aos 2,5 s cravados — vale o ponto mais fundo
+      // que a bola alcança no minuto do gol.
+      if (m === 30 && (!golCasa[0] || f.bola.x > golCasa[0].x)) golCasa[0] = { x: f.bola.x, z: f.bola.z };
+      if (m === 70 && (!golFora[0] || f.bola.x < golFora[0].x)) golFora[0] = { x: f.bola.x, z: f.bola.z };
     }
     if (q.gol) c.receber(quadro(m)); // comemoração acabou → recomeço
   }

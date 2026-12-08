@@ -43,6 +43,7 @@ import {
 } from '@/team/playerSeasonLedger';
 import { appendEvolutionTimelinePoints } from '@/team/playerEvolutionTimeline';
 import { applyHomeContractsAfterMatch } from '@/playerContracts/playerContracts';
+import { aplicarSoPlacarNoAusente } from '@/match/ausenteSoPlacar';
 import { L } from '@/i18n/L';
 
 /** Evita simular meses de uma vez no mesmo WORLD_CATCH_UP; o resto fica para a próxima sincronização. */
@@ -201,10 +202,22 @@ function applyUserMatchResolution(
       opponentId: tempFx.opponent.id,
       contextModifiers: catchUpMods,
     });
-    liveMatch = out.snapshot;
     players = { ...players, ...out.updatedPlayers };
-    officialSH = userHome ? liveMatch.homeScore : liveMatch.awayScore;
-    officialSA = userHome ? liveMatch.awayScore : liveMatch.homeScore;
+    // Etapa 8 (decisão do fundador, 07/12): o PLACAR do ausente é o do só placar (a curva do motor de posses), não
+    // o do runMatchMinute — que dava ~0,5 gol por partida e 50% de vitória com qualquer força. Fadiga, lesões e
+    // cartões continuam vindo do runMatchMinute acima. Ver src/match/ausenteSoPlacar.ts.
+    const soPlacar = aplicarSoPlacarNoAusente(out.snapshot, {
+      competicao: leagueId,
+      casa: fx.homeTeamId,
+      fora: fx.awayTeamId,
+      data: fixtureKickoffMs(fx),
+      usuarioEmCasa: userHome,
+      forcaUsuario: catchUpEffective.startersCounted > 0 ? catchUpEffective.effectiveOverall : tempFx.opponent.strength,
+      forcaAdversario: tempFx.opponent.strength,
+    });
+    liveMatch = soPlacar.snapshot;
+    officialSH = soPlacar.casa;
+    officialSA = soPlacar.fora;
   }
 
   const userFor = userHome ? officialSH : officialSA;
@@ -387,7 +400,7 @@ function resolveAiOnlyMatch(
   const homeRow = standingRowByTeamId(league, fx.homeTeamId);
   const awayRow = standingRowByTeamId(league, fx.awayTeamId);
   if (!homeRow || !awayRow) return state;
-  const { scoreHome, scoreAway } = simAiVersusAi(homeRow, awayRow);
+  const { scoreHome, scoreAway } = simAiVersusAi(homeRow, awayRow, { competicao: leagueId, data: fixtureKickoffMs(fx) });
   let adminLeagues = patchStandingsAfterResult(state.adminLeagues, leagueId, fx.homeTeamId, fx.awayTeamId, scoreHome, scoreAway);
 
   const resolvedFx: ScheduledLeagueFixture = {

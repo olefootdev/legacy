@@ -28,7 +28,7 @@ GRITOS: Dict[str, Dict[str, float]] = {
     # Cobrança: aperta a saída deles — e o time fica nervoso (mais falta).
     "cobrar": {"pressao": 0.12, "intensidade": 0.08, "disciplina": -0.15},
     # Calma: segura a bola, erra menos, faz menos falta — e acelera menos.
-    "acalmar": {"disciplina": 0.12, "posse": 0.08, "intensidade": -0.08},
+    "acalmar": {"disciplina": 0.15, "posse": 0.08, "intensidade": -0.08},
 }
 
 # UMA VERDADE SÓ (Fase 0): o ESTILO do dock da Partida Rápida deixa de virar
@@ -36,12 +36,17 @@ GRITOS: Dict[str, Dict[str, float]] = {
 # (vale até o próximo estilo). Cada estilo tem custo: fechar segura e cria
 # menos; abrir cria e expõe. Teto por eixo: o mesmo ±0,15 dos gritos.
 ESTILOS: Dict[str, Dict[str, float]] = {
+    # 06/12 (estudo com 1.000): fechar ganhou disciplina (menos falta perto da área = menos gol de bola parada) e a
+    # pressão, verticalidade; acalmar foi ao teto da disciplina; segurar, ao teto da ordem (±11).
     # 26/11: o estudo_comandos mediu que posse, pressão, atacar e contra-ataque mexiam no jogo dentro do
     # ruído — cada um ganhou força no eixo que promete (o teto por eixo continua ±0,15).
-    "defend": {"solidez": 0.15, "posse": -0.06, "vertical": -0.08, "intensidade": -0.04},
-    "counter": {"solidez": 0.13, "vertical": 0.13, "posse": -0.10},
+    "defend": {"solidez": 0.15, "posse": -0.06, "vertical": -0.08, "intensidade": -0.04, "disciplina": 0.05},
+    # 07/12 (Etapa 7, estudo com 1.000): o contra-ataque ganhava dos dois lados (mais gol feito E menos sofrido, +7 a
+    # +9 pp de vitória, teto +6). Agora ele paga com a bola: solidez 0,13 → 0,08, vertical 0,13 → 0,03, posse −0,10 →
+    # −0,15. Medido nas 1.000 sementes do estudo: +4,5 pp, gols feitos +0,02, sofridos −0,20 (0,10/0,06/−0,10: +7,2).
+    "counter": {"solidez": 0.05, "vertical": 0.03, "posse": -0.15},  # 08/12: 0,08 → 0,05 (+6,3 pp depois do chute de longe)
     "possession": {"posse": 0.15, "criatividade": 0.05, "vertical": -0.06, "solidez": 0.10},
-    "press": {"pressao": 0.15, "intensidade": 0.08, "vertical": 0.05},
+    "press": {"pressao": 0.15, "intensidade": 0.08, "vertical": 0.10},
     "attack": {"vertical": 0.15, "intensidade": 0.08, "solidez": -0.15, "criatividade": 0.04},
 }
 
@@ -54,11 +59,11 @@ MAX_LENDAS = 3
 
 ORDENS: Dict[str, Dict[str, int]] = {
     # Segura a posição: lê melhor o jogo, marca mais, aparece menos na frente.
-    "segurar": {"tatico": 10, "marcacao": 10, "finalizacao": -8},
+    "segurar": {"tatico": 5, "marcacao": 5, "finalizacao": -8},  # 08/12: 11 → 5 (+7,0 pp depois do chute de longe)
     # Ataca o espaço: mais arranque e finalização — abre a defesa. (26/11: ±4 mexia no jogo dentro do ruído.)
-    "atacar_espaco": {"velocidade": 8, "finalizacao": 11, "marcacao": -8, "tatico": -6},
+    "atacar_espaco": {"velocidade": 4, "finalizacao": 3, "marcacao": -8, "tatico": -6},  # 08/12: fin 11 → 4 (o xG novo pesa a finalização: +11 pp)
     # Marca de perto: mais desarme e corpo — constrói menos.
-    "marcar": {"marcacao": 4, "fisico": 2, "passe": -3},
+    "marcar": {"marcacao": 2, "fisico": 2, "passe": -4},
 }
 
 ATRIBUTOS_ORDEM = ("tatico", "marcacao", "finalizacao", "velocidade", "fisico", "passe")
@@ -140,6 +145,37 @@ def dna_no_minuto(base: Optional[Dict[str, float]], cmds: List[Dict[str, Any]], 
         k: max(0.12, min(0.88, v + max(-TETO_DELTA_DNA, min(TETO_DELTA_DNA, delta.get(k, 0.0)))))
         for k, v in neutro.items()
     }
+
+
+def estilo_no_minuto(cmds: List[Dict[str, Any]], minuto: int) -> Optional[str]:
+    """O estilo vigente (o último dado até este minuto), ou None."""
+    estilo = next((c for c in reversed(cmds) if c["tipo"] == "estilo" and c["minuto"] <= minuto), None)
+    return estilo["estilo"] if estilo else None
+
+
+def ordens_no_minuto(cmds: List[Dict[str, Any]], minuto: int) -> Dict[str, str]:
+    """Ordem individual vigente de cada jogador (a última vale)."""
+    vigente: Dict[str, str] = {}
+    for c in cmds:
+        if c["tipo"] == "ordem" and c["minuto"] <= minuto:
+            vigente[c["jogador"]] = c["ordem"]
+    return vigente
+
+
+# 06/12 — CADA COMANDO TEM UM EFEITO PRÓPRIO NA POSSE (não só um empurrão no DNA), pela OCUPAÇÃO do campo:
+# onde os jogadores estão é o que o comando muda de verdade. Peso de ocupação por TERÇO do ataque (0 = saída de
+# quem ataca, 2 = a área de quem defende). Valores medidos no estudo_comandos (1.000 partidas).
+# Estilo de quem DEFENDE: pressão sobe o bloco (mais gente na saída deles, menos cobertura atrás);
+# fechar e contra-ataque baixam o bloco (mais gente na área, ninguém na saída deles).
+BLOCO_DO_ESTILO: Dict[str, tuple] = {
+    "press": (1.25, 1.0, 0.95),
+    "defend": (0.88, 1.0, 1.10),
+    "counter": (0.94, 1.0, 1.05),
+}
+# Ordem individual: segurar = não sai da área (marca lá, não sobe); atacar o espaço = vive nas costas da defesa
+# (aparece mais na área deles, menos no meio).
+OCUPA_DA_ORDEM_DEF: Dict[str, tuple] = {"segurar": (0.82, 0.91, 1.05)}  # 08/12: 1,22 → 1,05 na área
+OCUPA_DA_ORDEM_ATQ: Dict[str, tuple] = {"atacar_espaco": (0.9, 0.97, 1.05)}  # 08/12: 1,08 → 1,05 (+6,9 pp depois do chute de longe)  # 08/12: 1,3 na área = +11 pp; 1,08 = +1,7 (tudo +5,1) — estudo_comandos, 1.000
 
 
 def aplicar_ordens(lineup: List[Dict[str, Any]], cmds: List[Dict[str, Any]], minuto: int) -> int:

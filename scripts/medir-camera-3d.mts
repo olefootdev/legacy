@@ -120,7 +120,7 @@ for (const [n, e] of partidas.entries()) {
       if (!entrou) { quadrosAoVivo++; if (d.plano === 'atrasDoGol' && !co.voo?.chute && (d.ladoDoGol === 'home' ? 105 - q.bola.x : q.bola.x) > 35) quadrosAtrasLonge++; }
       if (entrou) { entrouEm = antes.length; tela = t; planoAqui = planoAntesDoGol; return; }
       antes.push({ fora: !t.dentro, plano: d.plano, dist: t.dist });
-      if (process.env.CHUTE && gols === Number(process.env.CHUTE)) console.log(`t=${co.t.toFixed(2)} ${d.plano} bola=(${q.bola.x.toFixed(1)},${q.bola.z.toFixed(1)}) dono=${q.dono?.id ?? '-'} cinema=${q.cinema} voo=${!!co.voo}`);
+      (globalThis as any).__DBG = process.env.CHUTE && gols === Number(process.env.CHUTE); if ((globalThis as any).__DBG) console.log(`t=${co.t.toFixed(2)} ${d.plano} bola=(${q.bola.x.toFixed(1)},${q.bola.z.toFixed(1)}) dono=${q.dono?.id ?? '-'} cinema=${q.cinema} voo=${!!co.voo}`);
     });
     for (let i = 1; i < cortesEm.length; i++) duracaoPlano.push(cortesEm[i]! - cortesEm[i - 1]!);
     for (const tc of cortesEm) { cortesTotal++; if (toquesEm.some((tt) => Math.abs(tt - tc) <= 0.2)) cortesNoContato++; }
@@ -184,7 +184,7 @@ for (const [n, e] of partidas.entries()) {
       if (salto > 2.5) { golsReplayVoa++; problemas.push(`replay: a câmera andou ${salto.toFixed(1)} m num quadro`); }
       if (fora > total * 0.2) { golsReplaySemBola++; problemas.push(`replay: bola fora do quadro em ${fora}/${total} quadros`); }
     }
-    if (problemas.length) ruins.push(`partida ${n} ${minuto}' (${ev.actor_side}, ${ev.cadeia.acoes.length} ações): ${problemas.join('; ')}`);
+    if (problemas.length) ruins.push(`partida ${n} ${minuto}' (${ev.actor_side}, ${ev.cadeia.acoes.length} ações, gol #${gols}): ${problemas.join('; ')}`);
     d.fimDoGol();
     entregarQuadro(co, quadro(minuto, {}), []);
     rodar(1);

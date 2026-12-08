@@ -1,8 +1,9 @@
 /**
- * QUAL CORPO o jogo veste. O padrão é o CORPO LIVRE (MakeHuman CC0, scripts/atleta3d/corpo_livre.py), que pode ser publicado.
- * `?corpo=john` (só DEV) volta ao corpo comprado, pra comparar: ele fica fora do git e o build tira a pasta dele.
+ * QUAL CORPO o jogo veste. Em DEV o padrão é o JOHN (corpo comprado) com os Genesis: é o padrão de jogador aprovado
+ * pelo fundador (05/12). Ele fica fora do git e o build tira a pasta dele, então o build publicado usa o CORPO LIVRE
+ * (MakeHuman CC0, scripts/atleta3d/corpo_livre.py). `?corpo=livre` (DEV) mostra o livre, pra comparar.
  */
-export const CORPO_COMPRADO = !!import.meta.env?.DEV && typeof location !== 'undefined' && /[?&]corpo=john/.test(location.search);
+export const CORPO_COMPRADO = !!import.meta.env?.DEV && typeof location !== 'undefined' && !/[?&]corpo=livre/.test(location.search);
 export const PASTA_CORPO = CORPO_COMPRADO ? '/partida3d/comprado/' : '/partida3d/livre/';
 export const ARQUIVO_CORPO = CORPO_COMPRADO ? { linha: `${PASTA_CORPO}jogador01.glb`, goleiro: `${PASTA_CORPO}jogador01_goleiro.glb` } : { linha: `${PASTA_CORPO}linha.glb`, goleiro: `${PASTA_CORPO}goleiro.glb` };
 /** Peças de pele com textura própria (cabeca, braco, perna, chuteira): `comprado_` no John, `livre_` no nosso. */

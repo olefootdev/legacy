@@ -78,7 +78,7 @@ function arquivos(dir: string, out: string[] = []): string[] {
 
 // ── o motor residente ───────────────────────────────────────────────────────
 class Motor {
-  private proc = spawn('python3', [path.join(RAIZ, 'scripts/fase0/motor-residente.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
+  private proc = spawn(process.env.PYTHON_BIN ?? 'python3', [path.join(RAIZ, 'scripts/fase0/motor-residente.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
   private fila: Array<(linha: string) => void> = [];
   private resto = '';
   constructor() {
@@ -160,7 +160,7 @@ async function jogar(motor: Motor, i: number): Promise<Jogo> {
     const e = estadoAte(events, jogo.escolhas, inicio);
     return { home_score: e.home_score, away_score: e.away_score, momentum_end: momentum[Math.max(0, m - 1)] ?? 50,
       cards_home: e.cards_home, cards_away: e.cards_away, sent_off_home: e.sent_off_home, sent_off_away: e.sent_off_away,
-      expulsos: e.expulsos, amarelados: e.amarelados };
+      expulsos: e.expulsos, amarelados: e.amarelados, choque: e.choque };
   };
   const escolhasAgora = (): Escolhas => ({ decisivos: { ...jogo.escolhas.decisivos }, penaltis: { ...jogo.escolhas.penaltis } });
 

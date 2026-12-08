@@ -1,5 +1,6 @@
 import type { AdminLeagueConfig, LeagueStandingRow } from '@/match/adminLeagues';
 import { sortStandings } from '@/match/adminLeagues';
+import { placarSoPlacar } from '../../server/src/lib/partida/soPlacar';
 
 export function patchStandingsAfterResult(
   leagues: AdminLeagueConfig[],
@@ -47,23 +48,27 @@ export function standingRowByTeamId(league: AdminLeagueConfig, teamId: string): 
   return league.standings.find((r) => r.teamId === teamId);
 }
 
-/** Simulação leve para jogos sem o manager (IA × IA). */
-export function simAiVersusAi(home: LeagueStandingRow, away: LeagueStandingRow): { scoreHome: number; scoreAway: number } {
-  const dh = home.points * 0.15 + home.goalsFor * 0.08 + home.played * 0.02;
-  const da = away.points * 0.15 + away.goalsFor * 0.08 + away.played * 0.02;
-  const edge = dh - da + (Math.random() * 5 - 2.5);
-  if (edge > 1.4) {
-    const sh = 2 + Math.floor(Math.random() * 2);
-    const sa = Math.min(sh - 1, Math.floor(Math.random() * 2));
-    return { scoreHome: sh, scoreAway: Math.max(0, sa) };
-  }
-  if (edge < -1.4) {
-    const sa = 2 + Math.floor(Math.random() * 2);
-    const sh = Math.min(sa - 1, Math.floor(Math.random() * 2));
-    return { scoreHome: Math.max(0, sh), scoreAway: sa };
-  }
-  const g = Math.floor(Math.random() * 3);
-  return { scoreHome: g, scoreAway: g };
+/**
+ * Jogo sem o manager (IA × IA): SÓ PLACAR (Etapa 8 — server/src/lib/partida/soPlacar.ts), o Poisson pela força com a
+ * curva do motor de posses e o fio de sorteio da partida (competição|casa|fora|data).
+ *
+ * Antes (até 07/12): a "força" era a tabela (pontos e gols) mais `Math.random`, e todo empate saía de um mesmo galho
+ * (0–0, 1–1 ou 2–2). O mesmo jogo dava placares diferentes em cada abertura do app, e o líder ganhava por ser líder.
+ */
+export function simAiVersusAi(
+  home: LeagueStandingRow,
+  away: LeagueStandingRow,
+  fio: { competicao: string; data: string | number },
+): { scoreHome: number; scoreAway: number } {
+  const { casa, fora } = placarSoPlacar({
+    competicao: fio.competicao,
+    casa: home.teamId,
+    fora: away.teamId,
+    data: fio.data,
+    forcaCasa: syntheticOpponentStrength(home.teamId),
+    forcaFora: syntheticOpponentStrength(away.teamId),
+  });
+  return { scoreHome: casa, scoreAway: fora };
 }
 
 export function syntheticOpponentStrength(teamId: string): number {

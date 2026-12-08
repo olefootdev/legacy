@@ -46,7 +46,8 @@ function girarNoMundo(osso: THREE.Object3D, eixoMundo: THREE.Vector3, angulo: nu
 
 const cache = new WeakMap<THREE.Object3D, { pescoco?: THREE.Object3D; cabeca?: THREE.Object3D }>();
 
-export function nivelarCabeca(raiz: THREE.Object3D, alvo = 0.08, forca = 1): void {
+/** `rolagem` (0–1): também tira a cabeça deitada pro lado (no parado o clipe deixa a cabeça torta; na corrida, não usar). */
+export function nivelarCabeca(raiz: THREE.Object3D, alvo = 0.08, forca = 1, rolagem = 0): void {
   let c = cache.get(raiz);
   if (!c) {
     c = {};
@@ -67,6 +68,15 @@ export function nivelarCabeca(raiz: THREE.Object3D, alvo = 0.08, forca = 1): voi
   // Girar em +esquerda leva o topo da cabeça pra frente; corrigir = girar −(inclinação − alvo).
   if (c.pescoco) girarNoMundo(c.pescoco, esq, corrige * 0.4);
   girarNoMundo(c.cabeca, esq, corrige * 0.6);
+  if (rolagem > 0) {
+    c.cabeca.updateMatrixWorld(true);
+    c.cabeca.getWorldQuaternion(qOsso);
+    eixoOsso.set(0, 1, 0).applyQuaternion(qOsso);
+    const deitada = Math.atan2(eixoOsso.dot(esq), eixoOsso.dot(cima)); // > 0 = topo pra esquerda do jogador
+    const volta = THREE.MathUtils.clamp(-deitada, -0.5, 0.5) * rolagem;
+    if (c.pescoco) girarNoMundo(c.pescoco, frente, -volta * 0.4);
+    girarNoMundo(c.cabeca, frente, -volta * 0.6);
+  }
 }
 
 const pCab = new THREE.Vector3(), dAlvoOlhar = new THREE.Vector3(), frenteY = new THREE.Vector3(), esqY = new THREE.Vector3();
@@ -265,7 +275,8 @@ export function posturaDeAtleta(raiz: THREE.Object3D, forca = 1): void {
   }
 }
 
-const cacheBracosAtleta = new WeakMap<THREE.Object3D, { osso: THREE.Object3D; filho: THREE.Object3D; alvo: THREE.Vector3 }[]>();
+const cacheBracosAtleta = new WeakMap<THREE.Object3D, { osso: THREE.Object3D; filho: THREE.Object3D; alvo: THREE.Vector3; antebraco?: boolean }[]>();
+const alvoDobrado = new THREE.Vector3();
 const dAlvo = new THREE.Vector3(), qMira = new THREE.Quaternion(), qNeutro = new THREE.Quaternion();
 
 /**
@@ -274,7 +285,8 @@ const dAlvo = new THREE.Vector3(), qMira = new THREE.Quaternion(), qNeutro = new
  * Aqui cada osso do braço é MIRADO numa direção de repouso de atleta — braço caindo junto do corpo,
  * antebraço um pouco à frente, mão na linha do antebraço. A torção do clipe fica; `forca` mistura.
  */
-export function bracosDeAtleta(raiz: THREE.Object3D, forca = 1): void {
+/** `cotovelo` (0–1): dobra um pouco mais o antebraço (braço solto, não pendurado reto). */
+export function bracosDeAtleta(raiz: THREE.Object3D, forca = 1, cotovelo = 0): void {
   let lista = cacheBracosAtleta.get(raiz);
   if (!lista) {
     lista = [];
@@ -282,18 +294,19 @@ export function bracosDeAtleta(raiz: THREE.Object3D, forca = 1): void {
     for (const [lado, sx] of [['Left', 1], ['Right', -1]] as const) {
       const b = achar(lado + 'Arm'), a = achar(lado + 'ForeArm'), m = achar(lado + 'Hand'), d = achar(lado + 'HandMiddle1');
       if (b && a) lista.push({ osso: b, filho: a, alvo: new THREE.Vector3(0.27 * sx, -1, -0.05).normalize() });
-      if (a && m) lista.push({ osso: a, filho: m, alvo: new THREE.Vector3(0.1 * sx, -1, 0.2).normalize() });
+      if (a && m) lista.push({ osso: a, filho: m, alvo: new THREE.Vector3(0.1 * sx, -1, 0.2).normalize(), antebraco: true });
       if (m && d) lista.push({ osso: m, filho: d, alvo: new THREE.Vector3(0.02 * sx, -1, 0.16).normalize() });
     }
     cacheBracosAtleta.set(raiz, lista);
   }
   if (forca <= 0) return;
   raiz.getWorldQuaternion(qRaiz);
-  for (const { osso, filho, alvo } of lista) {
+  for (const { osso, filho, alvo, antebraco } of lista) {
     raiz.updateMatrixWorld(true);
     osso.getWorldPosition(pA); filho.getWorldPosition(pB);
     dir.subVectors(pB, pA).normalize();
-    dAlvo.copy(alvo).applyQuaternion(qRaiz);
+    if (antebraco && cotovelo > 0) alvoDobrado.set(alvo.x, alvo.y, alvo.z + 0.45 * cotovelo).normalize(); else alvoDobrado.copy(alvo);
+    dAlvo.copy(alvoDobrado).applyQuaternion(qRaiz);
     qMira.setFromUnitVectors(dir, dAlvo);
     if (forca < 1) qMira.slerp(qNeutro, 1 - forca);
     if (!osso.parent) continue;
@@ -346,4 +359,132 @@ export function ikPerna(coxa: THREE.Object3D, canela: THREE.Object3D, pe: THREE.
   pe.parent!.getWorldQuaternion(ikQp);
   pe.quaternion.copy(ikQp.invert().multiply(ikPe));
   pe.updateMatrixWorld(true);
+}
+
+/**
+ * NOITE DE FINAL — O HINO: a mão direita no peito (do lado do coração). IK de duas juntas no braço (o mesmo da
+ * perna) até um ponto na frente do peito, e a mão gira com os dedos atravessando o peito. Chamar DEPOIS de
+ * `bracosDeAtleta(…, cotovelo)` (o cotovelo dobrado dá o plano do braço). `forca` 0–1 = quanto do caminho.
+ */
+const cacheHino = new WeakMap<THREE.Object3D, { peito: THREE.Object3D; braco: THREE.Object3D; antebraco: THREE.Object3D; mao: THREE.Object3D; dedo: THREE.Object3D } | null>();
+const hPolo = new THREE.Vector3(), pE = new THREE.Vector3(), pAT = new THREE.Vector3(), pPerp = new THREE.Vector3(), pDe = new THREE.Vector3(), pPara = new THREE.Vector3();
+/**
+ * IK de duas juntas com vetor POLO (direção, no mundo, pra onde o cotovelo deve apontar a partir do ombro→alvo).
+ * Põe o cotovelo no lugar exato (lei dos cossenos) e gira braço e antebraço até lá; a mão chega no alvo.
+ */
+export function ikBracoComPolo(braco: THREE.Object3D, antebraco: THREE.Object3D, mao: THREE.Object3D, alvo: THREE.Vector3, polo: THREE.Vector3): void {
+  braco.getWorldPosition(ikA); antebraco.getWorldPosition(ikB); mao.getWorldPosition(ikC);
+  const la = ikA.distanceTo(ikB), lb = ikB.distanceTo(ikC);
+  if (la < 1e-4 || lb < 1e-4) return;
+  pAT.subVectors(alvo, ikA);
+  const d = THREE.MathUtils.clamp(pAT.length(), Math.abs(la - lb) + 1e-3, la + lb - 1e-3);
+  pAT.normalize();
+  const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x));
+  pPerp.copy(polo).addScaledVector(pAT, -polo.dot(pAT));
+  if (pPerp.lengthSq() < 1e-8) return;
+  pPerp.normalize();
+  pE.copy(ikA).addScaledVector(pAT, x).addScaledVector(pPerp, h);     // onde o cotovelo tem que estar
+  // braço: ombro→cotovelo de agora vira ombro→cotovelo querido
+  pDe.subVectors(ikB, ikA).normalize(); pPara.subVectors(pE, ikA).normalize();
+  girarOssoNoMundo(braco, ikQ.setFromUnitVectors(pDe, pPara));
+  // antebraço: cotovelo→mão vira cotovelo→alvo
+  antebraco.getWorldPosition(ikB); mao.getWorldPosition(ikC);
+  pDe.subVectors(ikC, ikB).normalize(); pPara.copy(ikA).addScaledVector(pAT, d).sub(ikB).normalize();
+  girarOssoNoMundo(antebraco, ikQ.setFromUnitVectors(pDe, pPara));
+}
+const hA = new THREE.Vector3(), hB = new THREE.Vector3(), hAlvo = new THREE.Vector3(), hOff = new THREE.Vector3(), hDir = new THREE.Vector3(), hQ = new THREE.Quaternion(), hQr = new THREE.Quaternion(), hNeutro = new THREE.Quaternion();
+export function maoNoPeito(raiz: THREE.Object3D, forca = 1): void {
+  let c = cacheHino.get(raiz);
+  if (c === undefined) {
+    const achar = (fim: string) => { let r: THREE.Object3D | undefined; raiz.traverse((o) => { if (!r && o.name.endsWith(fim)) r = o; }); return r; };
+    const peito = achar('Spine1'), braco = achar('RightArm'), antebraco = achar('RightForeArm'), mao = achar('RightHand'), dedo = achar('RightHandMiddle1');
+    c = peito && braco && antebraco && mao && dedo ? { peito, braco, antebraco, mao, dedo } : null;
+    cacheHino.set(raiz, c);
+  }
+  if (!c || forca <= 0) return;
+  raiz.updateMatrixWorld(true);
+  raiz.getWorldQuaternion(hQr);
+  c.peito.getWorldPosition(hAlvo);
+  // (+X do corpo = esquerda dele, +Z = frente): o punho no meio do peito, na altura do coração, POR FORA da camisa
+  // (o Spine2 do JOHN fica na altura do ombro; o coração fica ~6 cm acima do Spine1). Os dedos cobrem o lado esquerdo.
+  hAlvo.add(hOff.set(-0.035, 0.07, 0.2).applyQuaternion(hQr));
+  c.mao.getWorldPosition(hB);
+  hB.lerp(hAlvo, forca);
+  // IK com POLO: o cotovelo vai pra fora e um pouco pra trás (como quem põe a mão no peito de verdade). O IK da perna
+  // mantinha o plano do braço caído, e o antebraço entrava no peito pra chegar lá.
+  ikBracoComPolo(c.braco, c.antebraco, c.mao, hB, hPolo.set(-0.75, -0.55, -0.1).normalize().applyQuaternion(hQr));
+  // dedos atravessando o peito (pra esquerda do jogador, um pouco pra cima)
+  c.mao.getWorldPosition(hA); c.dedo.getWorldPosition(hB);
+  hDir.subVectors(hB, hA).normalize();
+  hOff.set(1, 0.3, 0.05).normalize().applyQuaternion(hQr);
+  hQ.setFromUnitVectors(hDir, hOff);
+  if (forca < 1) hQ.slerp(hNeutro, 1 - forca);
+  girarOssoNoMundo(c.mao, hQ);
+  // a mão ESPALMADA no peito: os dedos saem da garra do clipe e ficam quase retos, juntos
+  let dedos = cacheDedos.get(raiz);
+  if (!dedos) { dedos = []; c.mao.traverse((o) => { if (o !== c!.mao && /RightHand(Index|Middle|Ring|Pinky)\d/.test(o.name)) dedos!.push(o); }); cacheDedos.set(raiz, dedos); }
+  for (const d of dedos) d.quaternion.slerp(hNeutro, 0.85 * forca);
+  c.mao.updateMatrixWorld(true);
+}
+const cacheDedos = new WeakMap<THREE.Object3D, THREE.Object3D[]>();
+
+/**
+ * NOITE DE FINAL — VIVOS NA FILA: respiração (o peito sobe e desce), um balanço lento de peso entre os pés e a
+ * cabeça de cada um num jeito (queixo pra cima, de lado, olhar pra torcida). `t` em segundos, `fase` = jeito do jogador.
+ */
+const cacheVivo = new WeakMap<THREE.Object3D, { tronco: THREE.Object3D; peito: THREE.Object3D; cabeca: THREE.Object3D } | null>();
+const vQ = new THREE.Quaternion(), vEixo = new THREE.Vector3(), vQr = new THREE.Quaternion();
+export function vivoNaFila(raiz: THREE.Object3D, t: number, fase: number, forca = 1): void {
+  let c = cacheVivo.get(raiz);
+  if (c === undefined) {
+    const achar = (fim: string) => { let r: THREE.Object3D | undefined; raiz.traverse((o) => { if (!r && o.name.endsWith(fim)) r = o; }); return r; };
+    const tronco = achar('Spine'), peito = achar('Spine2'), cabeca = achar('Head');
+    c = tronco && peito && cabeca ? { tronco, peito, cabeca } : null;
+    cacheVivo.set(raiz, c);
+  }
+  if (!c || forca <= 0) return;
+  raiz.getWorldQuaternion(vQr);
+  const gira = (osso: THREE.Object3D, x: number, y: number, z: number, ang: number) => {
+    if (Math.abs(ang) < 1e-5) return;
+    girarOssoNoMundo(osso, vQ.setFromAxisAngle(vEixo.set(x, y, z).normalize().applyQuaternion(vQr), ang * forca));
+  };
+  const resp = Math.sin(t * 1.55 + fase * 6.28);                       // ~4 s por respiração
+  const peso = Math.sin(t * 0.42 + fase * 3.1);                         // o peso passa de um pé pro outro
+  gira(c.tronco, 0, 0, 1, 0.022 * peso);                               // balanço de lado
+  gira(c.peito, 1, 0, 0, -0.018 * resp - 0.03);                         // peito estufado e respirando
+  // o jeito de cada um: queixo erguido, cabeça de lado, olhar um pouco pra um lado
+  const jeitoX = -0.06 - 0.08 * ((fase * 7.13) % 1), jeitoY = 0.16 * (((fase * 3.71) % 1) - 0.5), jeitoZ = 0.07 * (((fase * 5.37) % 1) - 0.5);
+  gira(c.cabeca, 1, 0, 0, jeitoX + 0.012 * resp);
+  gira(c.cabeca, 0, 1, 0, jeitoY + 0.03 * Math.sin(t * 0.31 + fase * 9));
+  gira(c.cabeca, 0, 0, 1, jeitoZ);
+}
+
+/**
+ * NOITE DE FINAL — DE PÉ (fila do hino): o "offensive idle" é a base de quem espera a bola, pernas abertas e
+ * joelho dobrado. Aqui o pé vai pra baixo do quadril (pernas fechadas, na largura do ombro), no chão onde estava.
+ */
+const cachePe = new WeakMap<THREE.Object3D, { coxa: THREE.Object3D; canela: THREE.Object3D; pe: THREE.Object3D }[]>();
+export function pesJuntos(raiz: THREE.Object3D, forca = 1): void {
+  let l = cachePe.get(raiz);
+  if (!l) {
+    l = [];
+    const achar = (fim: string) => { let r: THREE.Object3D | undefined; raiz.traverse((o) => { if (!r && o.name.endsWith(fim)) r = o; }); return r; };
+    for (const s of ['Left', 'Right']) { const coxa = achar(s + 'UpLeg'), canela = achar(s + 'Leg'), pe = achar(s + 'Foot'); if (coxa && canela && pe) l.push({ coxa, canela, pe }); }
+    cachePe.set(raiz, l);
+  }
+  if (forca <= 0 || l.length < 2) return;
+  raiz.updateMatrixWorld(true);
+  raiz.getWorldQuaternion(hQr);
+  raiz.getWorldPosition(hA);
+  for (const p of l) {
+    p.coxa.getWorldPosition(hB);
+    p.pe.getWorldPosition(hAlvo);
+    // no referencial do corpo: o pé fica debaixo do quadril (x 85% do quadril, z do meio), na altura de agora
+    hDir.subVectors(hB, hA).applyQuaternion(hQ.copy(hQr).invert());
+    const y = hAlvo.y;
+    hOff.set(hDir.x * 0.85, 0, 0.02).applyQuaternion(hQr).add(hA);
+    hOff.y = y;
+    hAlvo.lerp(hOff, forca);
+    ikPerna(p.coxa, p.canela, p.pe, hAlvo);
+  }
 }

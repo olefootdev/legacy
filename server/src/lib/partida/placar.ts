@@ -165,7 +165,18 @@ export interface ContaDaPartida {
   /** Quem foi expulso (o replan não pode devolvê-lo ao campo) e quem já tem amarelo (o 2º é vermelho). */
   expulsosIds: string[];
   amareladosIds: string[];
+  /**
+   * Etapa 7 — o MOMENTO PÓS-GOL que entra no minuto `ateMinuto` (a favor da casa; negativo = do visitante), na régua do
+   * motor (motor_posses: ±14 no gol, ±12 na expulsão, ×0,90 por minuto). Vai no estado do replan: sem ele, refazer o
+   * plano logo depois de um gol zerava o choque (psicologia.py o põe no duelo). 0 sem `ateMinuto`.
+   */
+  choque: number;
 }
+
+/** O choque do motor (motor_posses.py): quanto um gol e uma expulsão empurram, e quanto sobra a cada minuto. */
+export const CHOQUE_DO_GOL = 14;
+export const CHOQUE_DA_EXPULSAO = 12;
+export const CHOQUE_QUE_FICA = 0.9;
 
 /**
  * A conta da partida até `ateMinuto` (exclusivo; ausente = inteira): placar,
@@ -173,7 +184,9 @@ export interface ContaDaPartida {
  * aparelho tabula lance a lance (`QuickPlanPlayer`: tally).
  */
 export function contarPartida(lances: readonly LanceDaVerdade[], escolhas: Escolhas, ateMinuto?: number): ContaDaPartida {
-  const out: ContaDaPartida = { placar: [0, 0], gols: {}, chutes: {}, cartoes: { home: 0, away: 0 }, expulsos: { home: 0, away: 0 }, expulsosIds: [], amareladosIds: [] };
+  const out: ContaDaPartida = { placar: [0, 0], gols: {}, chutes: {}, cartoes: { home: 0, away: 0 }, expulsos: { home: 0, away: 0 }, expulsosIds: [], amareladosIds: [], choque: 0 };
+  // (o choque que sobra no começo de `ateMinuto`: o do minuto m decai no fim de m, m+1, …, ateMinuto−1)
+  const choque = (v: number, m: number) => { if (ateMinuto !== undefined) out.choque += v * CHOQUE_QUE_FICA ** Math.max(0, ateMinuto - m); };
   const mais = (r: Record<string, number>, id: string | null) => { if (id) r[id] = (r[id] ?? 0) + 1; };
   for (const l of lances) {
     if (ateMinuto !== undefined && l.m >= ateMinuto) continue;
@@ -181,6 +194,7 @@ export function contarPartida(lances: readonly LanceDaVerdade[], escolhas: Escol
       if (!golDoLance(l, escolhas)) continue;
       const autor = l.k === 'penalty' && l.lado === 'home' ? batedorDoPenalti(l, escolhas) : l.a;
       out.placar[l.lado === 'home' ? 0 : 1] += 1;
+      choque(l.lado === 'home' ? CHOQUE_DO_GOL : -CHOQUE_DO_GOL, l.m);
       mais(out.gols, autor);
       mais(out.chutes, autor);
     } else if (l.k === 'shot' || l.k === 'chance' || l.k === 'woodwork') {
@@ -190,6 +204,7 @@ export function contarPartida(lances: readonly LanceDaVerdade[], escolhas: Escol
       if (l.a && !out.amareladosIds.includes(l.a)) out.amareladosIds.push(l.a);
     } else if (l.k === 'red') {
       out.expulsos[l.lado] += 1;
+      choque(l.lado === 'away' ? CHOQUE_DA_EXPULSAO : -CHOQUE_DA_EXPULSAO, l.m);
       if (l.a && !out.expulsosIds.includes(l.a)) out.expulsosIds.push(l.a);
     }
   }

@@ -1,7 +1,9 @@
 /**
  * VITRINE DE UNIFORMES — página solta (vitrine/index.html, `npm run vitrine:build`) pra ver o tecido e a
- * estampa da camisa e do calção (PLAYER-LAB § 12) nos atletas de verdade: os mesmos arquivos de corpo,
- * as mesmas animações e o MESMO `vestirAtleta` da partida. Tudo por caminho relativo: sobe em qualquer pasta.
+ * estampa da camisa e do calção (PLAYER-LAB § 12) nos atletas de verdade: os GENESIS digitalizados sobre o corpo
+ * livre (o mesmo da partida), as mesmas animações e o MESMO `vestirAtleta`. Os bonecos MakeHuman
+ * (atletas/<porte>.gltf) não aparecem aqui: o fundador não quer esses jogadores. Tudo por caminho relativo.
+ *   ?comparar=1  sem tecido e sem estampa (o uniforme de antes)     ?caimento=0  a roupa folgada do arquivo
  */
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -14,23 +16,27 @@ import { redirecionarClipe } from '@/partida3d/redirecionar';
 import { unificarEsqueleto } from '@/partida3d/mixamo3d';
 import { fundoDeEstadio, materialDeGrama } from '@/partida3d/cenario3d';
 import { animarSemAcumular, bracosDeAtleta, nivelarCabeca, posturaDeAtleta, relaxarMaos } from '@/partida3d/postura';
+import { GENESIS } from '@/player-lab/digital/elencoDigital';
+import { PORTES, aplicarPorte } from '@/player-lab/digital/corpoDigital';
+import { aplicarRostoDigital, carregarRosto, pastaDosRostos, piscarSozinho, tomHex } from '@/player-lab/digital/rostoDigital';
 
 const PASTA = './partida3d/';
 const TEXTURAS = `${PASTA}atletas/texturas/`;
 
-type Porte = 'medio' | 'forte' | 'magro' | 'goleiro';
-interface Ficha { nome: string; porte: Porte; kit: Uniforme }
+pastaDosRostos(`${PASTA}livre/digital/`);
+/** `genesis`: o atleta digitalizado (elencoDigital.ts) que veste o kit; o porte e o número vêm dele. */
+interface Ficha { nome: string; genesis: string; kit: Uniforme }
 
 // Oito uniformes: cada estampa aparece uma vez, os três tecidos se revezam. Cores e marcas próprias da Olefoot.
 const ELENCO: Ficha[] = [
-  { nome: 'Rua', porte: 'medio', kit: { camisa: '#f2e61e', camisa2: '#0d0d0c', padrao: 'listras', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', contorno: '#eee9df', numero: 10, nome: 'RUA', sigla: 'OLE', patrocinador: 'OLEFOOT', tecido: 'dryfit', estampa: 'torcida', pele: 'young_african_male', cabelo: 'afro01', corCabelo: '#120d0a', barba: 0.5, estiloBarba: 'rala' } },
-  { nome: 'Gala', porte: 'forte', kit: { camisa: '#f2f1ee', camisa2: '#b5162f', camisa3: '#1b2a5c', padrao: 'paineis', calcao: '#f2f1ee', calcao2: '#b5162f', meiao: '#f2f1ee', detalhe: '#c9a35e', contorno: '#1b2a5c', numero: 4, nome: 'GALA', sigla: 'OLE', tecido: 'dryfit', estampa: 'pinstripe', corEstampa: '#1b2a5c', estampaForca: 0.6, pele: 'young_caucasian_male', cabelo: 'short02', corCabelo: '#8a6a48', barba: 0.55, estiloBarba: 'rala' } },
-  { nome: 'Brasa', porte: 'magro', kit: { camisa: '#b3121b', padrao: 'liso', calcao: '#1a1d24', calcao2: '#b3121b', meiao: '#b3121b', detalhe: '#f4f1ea', contorno: '#1a1d24', numero: 7, nome: 'BRASA', sigla: 'OLE', tecido: 'dryfit', estampa: 'degrade', corEstampa: '#3a0508', pele: 'young_caucasian_male2', cabelo: 'short04', corCabelo: '#2a1c12', barba: 0 } },
-  { nome: 'Noite', porte: 'medio', kit: { camisa: '#0b3d91', padrao: 'liso', calcao: '#f4f1ea', calcao2: '#0b3d91', meiao: '#0b3d91', detalhe: '#f4f1ea', contorno: '#0b3d91', numero: 5, nome: 'NOITE', sigla: 'OLE', gola: 'redonda', tecido: 'piquet', estampa: 'geometrico', pele: 'young_asian_male', cabelo: 'short01', corCabelo: '#0e0c0b', barba: 0 } },
-  { nome: 'Mata', porte: 'forte', kit: { camisa: '#0e7a3a', padrao: 'liso', calcao: '#0e7a3a', calcao2: '#f4f1ea', meiao: '#f4f1ea', detalhe: '#f4f1ea', contorno: '#0d2a18', numero: 8, nome: 'MATA', sigla: 'OLE', tecido: 'microfibra', estampa: 'ondas', pele: 'mindfront_skin_male_african_middleage', cabelo: 'careca', corCabelo: '#0e0c0b', barba: 0.8, estiloBarba: 'cheia' } },
-  { nome: 'Vinho', porte: 'magro', kit: { camisa: '#7a1f2b', camisa2: '#c9a13b', padrao: 'faixa', calcao: '#7a1f2b', calcao2: '#c9a13b', meiao: '#7a1f2b', detalhe: '#c9a13b', contorno: '#2a0a0e', numero: 11, nome: 'VINHO', sigla: 'OLE', tecido: 'dryfit', estampa: 'xadrez', estampaForca: 0.7, estampaCalcao: false, pele: 'toigo_light_skin_male_bronze', cabelo: 'short03', corCabelo: '#3a2a1c', barba: 0.4, estiloBarba: 'cavanhaque' } },
-  { nome: 'Céu', porte: 'medio', kit: { camisa: '#6fa8dc', padrao: 'liso', calcao: '#f4f1ea', calcao2: '#6fa8dc', meiao: '#f4f1ea', detalhe: '#1a1d24', contorno: '#f4f1ea', numero: 9, nome: 'CEU', sigla: 'OLE', capitao: true, tecido: 'dryfit', estampa: 'listras-finas', pele: 'young_caucasian_male', cabelo: 'short01', corCabelo: '#c49a5a', barba: 0.3, estiloBarba: 'rala' } },
-  { nome: 'Muralha', porte: 'goleiro', kit: { camisa: '#16181d', camisa2: '#16181d', camisa3: '#e8731c', padrao: 'liso', calcao: '#16181d', calcao2: '#e8731c', meiao: '#16181d', listrasMeiao: ['#e8731c', '#e8731c'], detalhe: '#e8731c', contorno: '#000000', luva: '#f2f2f2', numero: 1, nome: 'MURALHA', sigla: 'OLE', tecido: 'piquet', estampa: 'degrade-diagonal', corEstampa: '#e8731c', estampaForca: 0.8, pele: 'young_caucasian_male2', cabelo: 'short02', corCabelo: '#2a1c12', barba: 0.5, estiloBarba: 'rala' } },
+  { nome: 'Rua', genesis: '001', kit: { camisa: '#f2e61e', camisa2: '#0d0d0c', padrao: 'listras', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', contorno: '#eee9df', numero: 10, nome: 'RUA', sigla: 'OLE', patrocinador: 'OLEFOOT', tecido: 'dryfit', estampa: 'torcida' } },
+  { nome: 'Gala', genesis: '010', kit: { camisa: '#f2f1ee', camisa2: '#b5162f', camisa3: '#1b2a5c', padrao: 'paineis', calcao: '#f2f1ee', calcao2: '#b5162f', meiao: '#f2f1ee', detalhe: '#c9a35e', contorno: '#1b2a5c', numero: 4, nome: 'GALA', sigla: 'OLE', tecido: 'dryfit', estampa: 'pinstripe', corEstampa: '#1b2a5c', estampaForca: 0.6 } },
+  { nome: 'Brasa', genesis: '007', kit: { camisa: '#b3121b', padrao: 'liso', calcao: '#1a1d24', calcao2: '#b3121b', meiao: '#b3121b', detalhe: '#f4f1ea', contorno: '#1a1d24', numero: 7, nome: 'BRASA', sigla: 'OLE', tecido: 'dryfit', estampa: 'degrade', corEstampa: '#3a0508' } },
+  { nome: 'Noite', genesis: '045', kit: { camisa: '#0b3d91', padrao: 'liso', calcao: '#f4f1ea', calcao2: '#0b3d91', meiao: '#0b3d91', detalhe: '#f4f1ea', contorno: '#0b3d91', numero: 5, nome: 'NOITE', sigla: 'OLE', gola: 'redonda', tecido: 'piquet', estampa: 'geometrico' } },
+  { nome: 'Mata', genesis: '012', kit: { camisa: '#0e7a3a', padrao: 'liso', calcao: '#0e7a3a', calcao2: '#f4f1ea', meiao: '#f4f1ea', detalhe: '#f4f1ea', contorno: '#0d2a18', numero: 8, nome: 'MATA', sigla: 'OLE', tecido: 'microfibra', estampa: 'ondas' } },
+  { nome: 'Vinho', genesis: '019', kit: { camisa: '#7a1f2b', camisa2: '#c9a13b', padrao: 'faixa', calcao: '#7a1f2b', calcao2: '#c9a13b', meiao: '#7a1f2b', detalhe: '#c9a13b', contorno: '#2a0a0e', numero: 11, nome: 'VINHO', sigla: 'OLE', tecido: 'dryfit', estampa: 'xadrez', estampaForca: 0.7, estampaCalcao: false } },
+  { nome: 'Céu', genesis: '016', kit: { camisa: '#6fa8dc', padrao: 'liso', calcao: '#f4f1ea', calcao2: '#6fa8dc', meiao: '#f4f1ea', detalhe: '#1a1d24', contorno: '#f4f1ea', numero: 9, nome: 'CEU', sigla: 'OLE', capitao: true, tecido: 'dryfit', estampa: 'listras-finas' } },
+  { nome: 'Muralha', genesis: '032', kit: { camisa: '#16181d', camisa2: '#16181d', camisa3: '#e8731c', padrao: 'liso', calcao: '#16181d', calcao2: '#e8731c', meiao: '#16181d', listrasMeiao: ['#e8731c', '#e8731c'], detalhe: '#e8731c', contorno: '#000000', luva: '#f2f2f2', numero: 1, nome: 'MURALHA', sigla: 'OLE', tecido: 'piquet', estampa: 'degrade-diagonal', corEstampa: '#e8731c', estampaForca: 0.8 } },
 ];
 const ESPACO = 1.0;
 const nomeTecido = (t?: string) => TECIDOS.find((x) => x.id === t)?.nome ?? 'Clássico';
@@ -86,7 +92,7 @@ const xDe = (i: number) => (i - (ELENCO.length - 1) / 2) * ESPACO;
 function mirar(): void {
   const i = foco ?? 0;
   const x = foco === null && vista === 'elenco' ? 0 : xDe(i);
-  const k = ELENCO[i]!.porte === 'goleiro' ? 1.05 : 1;
+  const k = GENESIS.find((g) => g.id === ELENCO[i]!.genesis)?.gol ? 1.05 : 1;
   const p = {
     elenco: { alvo: [0, 0.95, 0], pos: [0, 1.5, 10.5] },
     perto: { alvo: [x, 1.28 * k, 0], pos: [x + 0.3, 1.38 * k, 1.05] },
@@ -101,13 +107,10 @@ function mirar(): void {
   desenharBotoes();
 }
 
-function vestirTodos(): void {
-  for (const a of atletas) {
-    soltarAtleta(a.raiz);
-    const k = a.ficha.kit;
-    vestirAtleta(a.raiz, { ...k, pastaTexturas: TEXTURAS, ...(comparar ? { tecido: undefined, estampa: undefined } : {}) });
-  }
-}
+// Comparar = recarregar sem tecido/estampa: vestir de novo um Genesis por cima do rosto digital trocaria a pele dele.
+const COMPARAR = new URLSearchParams(location.search).get('comparar') === '1';
+comparar = COMPARAR;
+void soltarAtleta;
 
 function tocar(n: string): void {
   clipe = n;
@@ -148,26 +151,31 @@ ELENCO.forEach((f, i) => {
   b.onclick = () => { foco = i; if (vista === 'elenco' || vista === 'jogo') vista = 'perto'; mirar(); };
   elFichas.append(b);
 });
-document.getElementById('comparar')!.onclick = () => { comparar = !comparar; vestirTodos(); desenharBotoes(); };
+document.getElementById('comparar')!.onclick = () => { const q = new URLSearchParams(location.search); if (comparar) q.delete('comparar'); else q.set('comparar', '1'); location.search = q.toString(); };
 document.getElementById('girar')!.onclick = () => { girar = !girar; desenharBotoes(); };
 desenharBotoes();
 
 // ── carga ───────────────────────────────────────────────────────────────────────────────
 const ld = new GLTFLoader();
-const bases = new Map<Porte, Promise<GLTF>>();
-const base = (p: Porte) => { let g = bases.get(p); if (!g) { g = ld.loadAsync(`${PASTA}atletas/${p}.gltf`); bases.set(p, g); } return g; };
+const bases = new Map<string, Promise<GLTF>>();
+const base = (gol: boolean) => { const p = `${PASTA}livre/${gol ? 'goleiro' : 'linha'}.glb`; let g = bases.get(p); if (!g) { g = ld.loadAsync(p); bases.set(p, g); } return g; };
 let bytes = 0;
 THREE.DefaultLoadingManager.onProgress = (_u, feitos, total) => { estado.textContent = `Carregando atletas… ${feitos} de ${total} arquivos`; };
 
 (async () => {
   const t0 = performance.now();
   const xbot = await ld.loadAsync(`${PASTA}jogador.glb`);
-  const gs = await Promise.all(ELENCO.map((f) => base(f.porte)));
+  const gen = ELENCO.map((f) => GENESIS.find((g) => g.id === f.genesis)!);
+  const [gs, rostos] = await Promise.all([Promise.all(gen.map((g) => base(!!g.gol))), Promise.all(gen.map((g) => carregarRosto(g.id)))]);
   for (const [i, f] of ELENCO.entries()) {
     const raiz = clonarEsqueleto(gs[i]!.scene) as THREE.Group;
     unificarEsqueleto(raiz);
     raiz.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.frustumCulled = false; });
-    vestirAtleta(raiz, { ...f.kit, pastaTexturas: TEXTURAS });
+    const rosto = rostos[i]!;
+    // o mesmo caminho da partida: veste o kit, depois rosto digital e o porte do Genesis
+    vestirAtleta(raiz, { ...f.kit, pastaTexturas: TEXTURAS, tomPele: tomHex(rosto), cabelo: 'careca', barba: 0, ...(comparar ? { tecido: undefined, estampa: undefined } : {}) });
+    aplicarRostoDigital(raiz, rosto);
+    aplicarPorte(raiz, PORTES[gen[i]!.porte]);
     raiz.position.x = xDe(i);
     raiz.rotation.y = (i % 2 ? -1 : 1) * 0.08;
     cena.add(raiz);
@@ -195,7 +203,8 @@ function laco(agora: number): void {
   for (const a of atletas) {
     animarSemAcumular(a.raiz, a.mixer, dt);
     relaxarMaos(a.raiz);
-    if (clipe === 'parado') { posturaDeAtleta(a.raiz); bracosDeAtleta(a.raiz, 0.9); nivelarCabeca(a.raiz, 0.06); }
+    if (clipe === 'parado') { posturaDeAtleta(a.raiz); bracosDeAtleta(a.raiz, 0.9, 0.6); nivelarCabeca(a.raiz, 0.02, 1, 1); }
+    piscarSozinho(a.raiz, agora / 1000, atletas.indexOf(a) + 1);
     // correndo no lugar: a raiz não anda
     a.raiz.position.z = 0;
   }

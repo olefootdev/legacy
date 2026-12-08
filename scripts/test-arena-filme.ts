@@ -43,7 +43,7 @@ for i in range(${N}):
                 'away': [{'id': p['id'], 'pos': p['pos']} for p in d['away_team']['lineup']]})
 print(json.dumps(out))
 `;
-const r = spawnSync('python3', ['-c', script], { cwd: SMART, encoding: 'utf8', maxBuffer: 256 << 20 });
+const r = spawnSync(process.env.PYTHON_BIN ?? 'python3', ['-c', script], { cwd: SMART, encoding: 'utf8', maxBuffer: 256 << 20 });
 if (r.status !== 0) { console.error(r.stderr); process.exit(1); }
 const arenas = JSON.parse(r.stdout) as { plan: MatchPlan; minuto: number; estado: { home_score: number; away_score: number }; home: { id: string; pos: string }[]; away: { id: string; pos: string }[] }[];
 

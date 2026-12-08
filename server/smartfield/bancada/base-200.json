@@ -1,0 +1,26 @@
+{
+ "gols": 2.41,
+ "chutes": 20.355,
+ "no_alvo": 33.47013482958681,
+ "amarelos": 3.07,
+ "vermelhos": 0.185,
+ "penaltis": 0.2,
+ "passes_ok": 89.82374670917355,
+ "passes": 259.05,
+ "faltas": 20.2,
+ "escanteios": 6.455,
+ "posse_dif20": 51.07575757575758,
+ "casa_vence": 38.5,
+ "empates": 34.0,
+ "fora_vence": 27.5,
+ "sim_ms_p95": 21.429399988846853,
+ "quartos": [
+  11,
+  17,
+  19,
+  16,
+  19,
+  19
+ ],
+ "n": 200
+}

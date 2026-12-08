@@ -28,6 +28,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Crosshair, ShieldAlert, Target, Cross, AlertTriangle, ArrowRightLeft } from 'lucide-react';
 import type {
   AnalystBeat,
+  JogadaDoPlano,
   AnalystBeatChoice,
   MatchEventTier,
   MatchPlan,
@@ -71,6 +72,9 @@ import { ResultadoRua } from '@/components/match/ResultadoRua';
 import { buildAgentEcho, type AgentEchoTrait } from '@/match/quickAgentEcho';
 import { L, emIngles } from '@/i18n/L';
 import { msDoMinuto } from '@/partidaViva/ritmo';
+import { msDoTrecho, roteiroDaPartida, VINHETA_MS, type ModoDeAssistir, type Roteiro } from '@/partidaViva/diretor';
+import { chaveDoMomento } from '@/partida3d/momentos3d';
+import { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS, PRAZO_DECISIVO_MS } from './temposDoLance';
 import type { RelogioDaPartida } from '@/partidaViva/relogio';
 
 /** Rótulo de posição só pra tela (o valor `pos` não muda). */
@@ -107,6 +111,8 @@ export interface QuickPlanHalftimeContext {
   /** Quem foi expulso e quem tem amarelo no início do plano novo (o motor não devolve o expulso ao campo). */
   expulsos: string[];
   amarelados: string[];
+  /** Etapa 7: o momento pós-gol no início do plano novo (placarAoVivo.estadoAte). */
+  choque?: number;
 }
 
 export interface QuickPlanPlayResult {
@@ -210,6 +216,11 @@ interface Props {
   pedirReplan?: (ctx: ContextoDoReplan) => Promise<MatchPlan | null>;
   /** LEGACY (Partida Viva): o campo está aberto — trilhos, prazos, acréscimos, números ao vivo. */
   modoCampo?: boolean;
+  /**
+   * ETAPA 5 — O DIRETOR (src/partidaViva/diretor.ts): com o campo aberto, o modo de assistir. Relâmpago/Estendido
+   * escolhem os lances e o resto vira ponte; Completa toca tudo (o time-lapse é do campo). Sem isto: tudo, como antes.
+   */
+  modoDeAssistir?: ModoDeAssistir;
   /** A formação trocada no dock vai ao pai (é ele que monta a escalação do replan). */
   onFormationChange?: (formation: string) => void;
 }
@@ -225,8 +236,6 @@ export type ComandoSemMinuto =
 const RECARGA_GRITO_MIN = 15;
 /** Quanto o relógio espera um replan antes de abandonar o pedido (o plano na tela segue). */
 const ESPERA_REPLAN_MS = 8000;
-/** LEGACY: o momento decisivo tem prazo — sem resposta, o jogador decide sozinho (o jogo nunca fica parado). */
-export const PRAZO_DECISIVO_MS = 10000;
 /** O vermelho é aviso (não há o que escolher): o jogo segue com 10 sozinho depois disto. */
 const PRAZO_VERMELHO_MS = 4000;
 const DURACAO_GRITO_MIN = 10;
@@ -456,33 +465,11 @@ const FEED_STYLE: Record<QuickPlanFeedItem['kind'], string> = {
 
 /** Tempo real por minuto de jogo CORRIDO (relógio 1,2,3…). 90 min ≈ 22s. */
 const CLOCK_MS = 240;
-/** LEGACY: minuto que abre com lance encenado — o relógio só pisca e o lance entra. */
-export const MINUTO_COM_LANCE_MS = 200;
-/** Duração da CHAMADA de transição antes de um lance de alto sinal (contexto). */
-export const LEADIN_MS = 1300;
-/** Janela maior quando a chamada tem 3 opções de reação (ler + escolher). */
-export const LEADIN_REACT_MS = 2800;
-/** Quanto o relógio "segura" num lance pra dar tempo de ler. */
-export const HOLD_MS: Record<MatchEventTier, number> = { epic: 2400, big: 1700, normal: 950, minor: 600 };
+// Os tempos de tela do lance moram em temposDoLance.ts (uma conta só com o diretor e as réguas).
+export { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS, PRAZO_DECISIVO_MS } from './temposDoLance';
 
-/**
- * ACRÉSCIMOS (LEGACY, Fase 12): minutos que o juiz dá no fim de cada tempo, pelas
- * paradas que já aconteceram (gol, lesão, cartão, pênalti; trocas no 2º tempo).
- * Pura: o relógio e o estudo de tempo de tela (scripts/estudo-tempo-de-tela.ts) usam a mesma.
- */
-export function acrescimoDaEtapa(vistos: readonly MatchPlanEvent[], tempo: 1 | 2, trocas = 0): number {
-  const [de, ate] = tempo === 1 ? [1, 45] : [46, 90];
-  let paradas = 0;
-  for (const e of vistos) {
-    if (e.minute < de || e.minute > ate) continue;
-    const k = e.kind.replace(/_(home|away)$/, '');
-    paradas += k === 'goal' ? 0.6 : k === 'injury' ? 1.2 : k === 'yellow' || k === 'red' ? 0.35 : k === 'penalty' ? 0.8 : 0;
-  }
-  if (tempo === 2) paradas += trocas * 0.3;
-  return Math.max(tempo === 1 ? 1 : 2, Math.min(tempo === 1 ? 4 : 6, Math.round(1 + paradas)));
-}
 
-export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, relogio, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, onFormationChange }: Props) {
+export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, relogio, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, modoDeAssistir, onFormationChange }: Props) {
   void speedMultiplier;
   const [phase, setPhase] = useState<PlayerPhase>('playing');
   const [minute, setMinute] = useState(0);
@@ -547,11 +534,27 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   /** Fase 12: o fluxo do plano por minuto (o replan reescreve do minuto dele em diante). */
   const fluxoRef = useRef(new Map((plan.fluxo ?? []).map((f) => [f[0], f] as const)));
   /** Fase 2 do Motor de Posses: a jogada de cada minuto e o fôlego do servidor (o replan reescreve do minuto dele). */
-  const jogadasRef = useRef(new Map((plan.jogadas ?? []).map((j) => [j.m, j] as const)));
+  const jogadasRef = useRef(new Map<number, JogadaDoPlano>());
+  /** Etapa 3 (minuto inteiro): todas as posses de cada minuto, em ordem; `jogadasRef` guarda a primeira. */
+  const jogadasDoMinutoRef = useRef(new Map<number, JogadaDoPlano[]>());
+  /** Sobe a cada vez que as jogadas mudam (o roteiro do diretor é refeito com elas). */
+  const jogadasVersaoRef = useRef(0);
+  const guardarJogadas = (lista: readonly JogadaDoPlano[], desde: number) => {
+    jogadasVersaoRef.current += 1;
+    for (const m of [...jogadasDoMinutoRef.current.keys()]) if (m >= desde) { jogadasDoMinutoRef.current.delete(m); jogadasRef.current.delete(m); }
+    for (const j of lista) {
+      if (j.m < desde) continue;
+      const l = jogadasDoMinutoRef.current.get(j.m) ?? [];
+      l.push(j);
+      jogadasDoMinutoRef.current.set(j.m, l);
+      if (!jogadasRef.current.has(j.m)) jogadasRef.current.set(j.m, j);
+    }
+  };
+  if (!jogadasDoMinutoRef.current.size && plan.jogadas?.length) guardarJogadas(plan.jogadas, 0);
   const folegoRef = useRef(new Map((plan.folego ?? []).map((f) => [f[0], f[1]] as const)));
   const emendarFluxo = (novo: MatchPlan, desde: number) => {
     for (const f of novo.fluxo ?? []) if (f[0] >= desde) fluxoRef.current.set(f[0], f);
-    for (const j of novo.jogadas ?? []) if (j.m >= desde) jogadasRef.current.set(j.m, j);
+    guardarJogadas(novo.jogadas ?? [], desde);
     for (const f of novo.folego ?? []) if (f[0] >= desde) folegoRef.current.set(f[0], f[1]);
   };
   /**
@@ -746,6 +749,30 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   const tickRef = useRef<() => void>(() => {});
   const modoCampoRef = useRef(modoCampo);
   modoCampoRef.current = modoCampo;
+  // ETAPA 5 — O DIRETOR. O roteiro sai do plano que está na tela; o replan (eventos novos) e a troca de modo refazem o
+  // futuro a partir do minuto atual — o que já passou fica como foi mostrado.
+  const modoDeAssistirRef = useRef(modoDeAssistir);
+  modoDeAssistirRef.current = modoDeAssistir;
+  const roteiroRef = useRef<{ evs: MatchPlanEvent[]; modo: ModoDeAssistir; versao: number; r: Roteiro } | null>(null);
+  const roteiroAgora = (): Roteiro | null => {
+    const modo = modoDeAssistirRef.current;
+    if (!modoCampoRef.current || !modo) return null;
+    const evs = eventsRef.current;
+    const c = roteiroRef.current;
+    if (c && c.evs === evs && c.modo === modo && c.versao === jogadasVersaoRef.current) return c.r;
+    const r = roteiroDaPartida(evs, [...jogadasDoMinutoRef.current.values()].flat(), modo, {
+      desde: minuteRef.current, anterior: c?.r, beats: (plan.analyst_beats ?? []).map((b) => b.minute), momento: momentumRef.current,
+    });
+    roteiroRef.current = { evs, modo, versao: jogadasVersaoRef.current, r };
+    return r;
+  };
+  /** O lance entra em cena? Fora do roteiro (Relâmpago/Estendido), ele só vai pro feed e pros números. */
+  const encena = (e: MatchPlanEvent): boolean => { const r = roteiroAgora(); return !r || r.encenados.has(chaveDoMomento(e)); };
+  /** O próximo lance que entra em cena (a partir do evento da vez). */
+  const proximoEmCena = (): MatchPlanEvent | undefined => {
+    for (let i = eventIdxRef.current; i < eventsRef.current.length; i++) { const e = eventsRef.current[i]!; if (encena(e)) return e; }
+    return undefined;
+  };
   // Saiu do campo no meio: a espera em andamento passa pro relógio da Rápida. Campo montando (PixiJS) ou morto: o
   // relógio anda por aqui, em 1×, até o laço do campo bater.
   useEffect(() => {
@@ -926,7 +953,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       })(),
       comandos: [...comandosRef.current],
       escolhas: { decisivos: { ...escolhasRef.current.decisivos }, penaltis: { ...escolhasRef.current.penaltis } },
-      ...(() => { const e = estadoAte(eventsRef.current, escolhasRef.current, 46); return { expulsos: e.expulsos, amarelados: e.amarelados }; })(),
+      ...(() => { const e = estadoAte(eventsRef.current, escolhasRef.current, 46); return { expulsos: e.expulsos, amarelados: e.amarelados, choque: e.choque }; })(),
     };
     pushFeed({
       id: 'ht',
@@ -968,6 +995,8 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
    *  chance grande), anuncia a CHAMADA de contexto ("Olha o contra-ataque!") por um
    *  instante — assim o desfecho nunca sai "do nada". Depois processa o lance. */
   const handleEvent = (next: MatchPlanEvent, idx: number) => {
+    // ETAPA 5: lance fora do roteiro — sem chamada e sem cena (só o feed e os números).
+    if (!encena(next)) { prevEventKindRef.current = next.kind; processSignalEvent(next, idx); return; }
     aVistaRef.current = next.cadeia?.acoes.length ? next : null;
     const lead = classifyTransition({
       event: next,
@@ -1129,6 +1158,8 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       return;
     }
 
+    // ETAPA 5: fora do roteiro, o relógio segue (o lance já entrou no feed).
+    if (!encena(next)) { scheduleNext(40); return; }
     // Lance comum: destaca no palco e segura o relógio um instante.
     setHighlight(next);
     scheduleNext(Math.max(HOLD_MS[next.weight_tier], segurarLance?.(next) ?? 0));
@@ -1227,6 +1258,10 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     const lanceJa = modoCampo && !!prox && prox.minute === nm && !!prox.cadeia?.acoes.length;
     // RITMO (24/11): no campo o minuto dura conforme a jogada — posse rica ganha tempo, posse pobre passa rápido.
     const baseMs = relogioMs ?? CLOCK_MS;
+    // ETAPA 5 — O DIRETOR: o minuto dura o trecho do roteiro (ponte, pré-roll, lance ou jogo); a imagem que volta da
+    // ponte ganha a vinheta.
+    const r = roteiroAgora();
+    if (r && r.modo !== 'completa') { scheduleNext(msDoTrecho(r, nm, jogadasRef.current.get(nm), baseMs) + (r.minutos.get(nm)?.entrada ? VINHETA_MS : 0)); return; }
     scheduleNext(lanceJa ? MINUTO_COM_LANCE_MS : modoCampo ? msDoMinuto(jogadasRef.current.get(nm), baseMs) : baseMs);
   };
   tickRef.current = tick;
@@ -1598,7 +1633,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       subsUsed: subsUsedRef.current,
       comandos: [...comandosRef.current],
       escolhas: { decisivos: { ...escolhasRef.current.decisivos }, penaltis: { ...escolhasRef.current.penaltis } },
-      expulsos: est.expulsos, amarelados: est.amarelados,
+      expulsos: est.expulsos, amarelados: est.amarelados, choque: est.choque,
       minuto: m, inicio, entradas: { ...entradasRef.current },
       causa: motivo?.causa,
     };
@@ -1781,6 +1816,8 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
         opcoes: batedores.map((t) => ({ id: t.id, rotulo: t.name, detalhe: `${L('finalização', 'finishing')} ${t.finalizacao}` })),
       };
     }
+    const roteiro = roteiroAgora();
+    const trecho = roteiro?.minutos.get(minute);
     emitir({
       minuto: minute,
       estilo: style,
@@ -1802,18 +1839,25 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       gol: celebration ? { chave: celebration.key, nome: celebration.name, lado: celebration.side, actorId: eventoDoGol?.actor_id ?? golDoFeed?.actorId, cadeia: cadeiaDoGol, xg: eventoDoGol?.xg } : null,
       narracao: [...feed].reverse().slice(0, 6).map((f) => ({ id: f.id, minuto: f.minute, texto: f.text })),
       posse: posseDoMinuto(minute),
-      jogada: jogadasRef.current.get(minute) ?? null,
+      // (pré-roll do diretor: só as posses que levam ao lance, cada uma com o seu tempo de tela)
+      // (minuto do lance no roteiro: a posse dele É o lance — entregá-la cortava no meio a posse do pré-roll)
+      jogada: trecho?.tipo === 'lance' ? null : trecho?.posses?.[0] ?? jogadasRef.current.get(minute) ?? null,
+      jogadasDoMinuto: trecho?.tipo === 'lance' ? null : trecho?.posses ?? jogadasDoMinutoRef.current.get(minute) ?? null,
       // O lance que vem (só na chamada e no decisivo): o campo posiciona quem vai agir — o desfecho continua no lance.
       aVista: !modoCampo ? null
         : phase === 'leadin' || phase === 'clutch' ? aVistaDe(aVistaRef.current, minute)
-        : phase === 'playing' ? aVistaDe(eventsRef.current[eventIdxRef.current], minute) ?? aVistaDe(eventsRef.current[eventIdxRef.current], minute, true)
+        : phase === 'playing' ? aVistaDe(proximoEmCena(), minute) ?? aVistaDe(proximoEmCena(), minute, true)
         : null,
+      diretor: roteiro ? {
+        modo: roteiro.modo, tipo: trecho?.tipo ?? 'jogo', entrada: trecho?.entrada, inicio: trecho?.inicio,
+        orcamentos: trecho?.orcamentos, perigo: trecho?.perigo,
+      } : null,
       paralelo: paralelo ? { chave: paralelo.chave, rotulo: paralelo.rotulo, prova: paralelo.prova } : null,
       folego: folegoRef.current.get(minute),
       acrescimo: modoCampo ? acrescimo : undefined,
       numeros: modoCampo ? numerosAte(minute) : undefined,
     });
-  }, [minute, phase, homeScore, awayScore, highlight, celebration, feed, style, activeBeat, leadIn, leadInReactable, clutch, forced, benchPool, reservasPraLesao, gritoAtivo, ordens, field, subsUsed, pausado, acrescimo, batedores, modoCampo, paralelo, liveBoosters, legacyUsedIds, legacyActive]);
+  }, [minute, phase, homeScore, awayScore, highlight, celebration, feed, style, activeBeat, leadIn, leadInReactable, clutch, forced, benchPool, reservasPraLesao, gritoAtivo, ordens, field, subsUsed, pausado, acrescimo, batedores, modoCampo, modoDeAssistir, paralelo, liveBoosters, legacyUsedIds, legacyActive]);
 
   // PARTIDA VIVA (Fase 4) — respostas vindas do campo caem nas mesmas funções dos botões.
   const responderRef = useRef<(id: string) => void>(() => {});
@@ -2649,7 +2693,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
                   <p className="mt-3 font-prova text-[11px] text-mudo">
                     {emIngles()
                       ? `You let ${doneInfo.skipped} decision${doneInfo.skipped === 1 ? '' : 's'} slip — the Analyst called and nobody answered.`
-                      : <>Você deixou passar {doneInfo.skipped} decisã{doneInfo.skipped === 1 ? 'o' : 'ões'} — o Analista chamou e ninguém respondeu.</>}
+                      : <>Você deixou passar {doneInfo.skipped} {doneInfo.skipped === 1 ? 'decisão' : 'decisões'} — o Analista chamou e ninguém respondeu.</>}
                   </p>
                 )}
               </div>

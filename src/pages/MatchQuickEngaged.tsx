@@ -82,7 +82,8 @@ import { gravarEntrega, salvarFilme, type FilmeDaPartida as Filme, type Trecho }
 import { enviarFilme } from '@/partidaViva/filmeServidor';
 import { fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
-import { escolherMomentos3D, momentos3dLigados } from '@/partida3d/momentos3d';
+import { MomentosDaPartida, momentos3dLigados } from '@/partida3d/momentos3d';
+import type { ModoDeAssistir } from '@/partidaViva/diretor';
 import { RelogioDaPartida } from '@/partidaViva/relogio';
 
 // PARTIDA VIVA (beta): o palco em campo só carrega o PixiJS quando é aberto.
@@ -403,7 +404,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
   }, []);
   const fecharCampo = useCallback(() => setAoVivo(false), []);
   // Modo de assistir (Fase 3): só muda o RITMO de exibição — nunca o desfecho.
-  const [modoVivo, setModoVivo] = useState<'lances' | 'completa'>('lances');
+  // Etapa 5 — o diretor: Relâmpago (~3 min), Estendido (~5 min, o padrão) ou Completa (a partida inteira, com time-lapse).
+  const [modoVivo, setModoVivo] = useState<ModoDeAssistir>('estendido');
   const [velVivo, setVelVivo] = useState<1 | 2 | 4>(1);
   const [pulando, setPulando] = useState(false);
   // "Pular" corre o relógio até o próximo lance (ou gol, ou decisão) e para.
@@ -461,11 +463,13 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
   }, [aoVivo]);
   // MOMENTOS 3D (Fase 4): os extras do plano (defesaça, trave, expulsão…); os lances
   // que podem virar gol entram sempre. Só com o 3D ligado (env ou ?3d=1) e WebGL 2.
-  const momentos3d = useMemo(() => {
-    if (!plan || !momentos3dLigados()) return undefined;
-    return { extras: new Set(escolherMomentos3D(plan.events).extras) };
+  // Os extras acompanham os replans (intervalo e comandos): `momentosVivos.emendar` nos wrappers abaixo.
+  const momentosVivos = useMemo(() => {
+    if (!plan || !momentos3dLigados()) return null;
+    return new MomentosDaPartida(plan.events);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan?.seed]);
+  const momentos3d = useMemo(() => (momentosVivos ? { extras: momentosVivos.extras } : undefined), [momentosVivos]);
 
   /**
    * UMA VERDADE SÓ: o banco que vai ao motor (até 12, os mais inteiros). O motor
@@ -608,7 +612,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
         estado: {
           home_score: ctx.homeScore, away_score: ctx.awayScore, momentum_end: ctx.momentumEnd,
           cards_home: ctx.cardsHome, cards_away: ctx.cardsAway, sent_off_home: ctx.sentOffHome, sent_off_away: ctx.sentOffAway,
-          expulsos: ctx.expulsos, amarelados: ctx.amarelados,
+          expulsos: ctx.expulsos, amarelados: ctx.amarelados, choque: ctx.choque,
         },
         decisions: ctx.ledger.map((d) => ({ beat_id: d.beat_id, choice_id: d.choice_id, channel: d.channel, target_side: d.target_side, weight: d.weight })),
         comandos: ctx.comandos,
@@ -620,6 +624,18 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
     },
     [club.shortName, opponent, legacyLookup, isDerbyMatch, bancoParaOMotor],
   );
+
+  // MOMENTOS 3D: o plano novo (intervalo ou comando) refaz os extras do minuto em que ele começa.
+  const onSecondHalf3d = useCallback(async (ctx: QuickPlanHalftimeContext) => {
+    const novo = await onSecondHalf(ctx);
+    if (novo) momentosVivos?.emendar(novo.events, 46);
+    return novo;
+  }, [onSecondHalf, momentosVivos]);
+  const pedirReplan3d = useCallback(async (ctx: ContextoDoReplan) => {
+    const novo = await pedirReplan(ctx);
+    if (novo) momentosVivos?.emendar(novo.events, ctx.inicio);
+    return novo;
+  }, [pedirReplan, momentosVivos]);
 
   const resumeFromHalftime = useCallback(
     async (ht: HalftimeResult) => {
@@ -669,6 +685,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
             sent_off_away: ctx.sentOffAway,
             expulsos: ctx.expulsos,
             amarelados: ctx.amarelados,
+            choque: ctx.choque,
           },
           decisions: ctx.ledger.map((d) => ({
             beat_id: d.beat_id,
@@ -951,7 +968,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
             narration={narration ?? undefined}
             buildShootout={buildShootout}
             speedMultiplier={speedMultiplier}
-            onSecondHalf={onSecondHalf}
+            onSecondHalf={onSecondHalf3d}
             onComplete={onComplete}
             portraitOf={portraitOf}
             homeCrestUrl={homeCrestUrl}
@@ -964,11 +981,12 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
             onAoVivo={canalRef.current.publicar}
             registrarResposta={canalRef.current.registrarResponder}
             golEsperaCampo={aoVivo}
-            pedirReplan={pedirReplan}
+            pedirReplan={pedirReplan3d}
             modoCampo={aoVivo}
             segurarLance={aoVivo ? (ev) => msParaMostrar(ev.cadeia) : undefined}
             relogio={relogioRef.current}
             relogioMs={relogioVivo}
+            modoDeAssistir={aoVivo ? modoVivo : undefined}
             initialFormation={formationRef.current}
             onFormationChange={(f) => { formationRef.current = f; }}
             fieldCards={homePlayersRef.current.map(toSquadCard)}

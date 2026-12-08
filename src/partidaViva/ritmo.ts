@@ -9,13 +9,23 @@
  * Usado pelos dois lados: o relógio da Rápida (quanto o minuto dura) e o campo (quanto da posse cabe).
  */
 import type { AcaoDaJogada, JogadaDoPlano } from '@/match/quickPlanTypes';
+import { tempoDeVoo } from './cronograma';
 
 /** Ações que só existem em lance (o lance do plano encena; a jogada pula). */
 export const SO_EM_LANCE = new Set(['chute', 'cabeceio', 'cobranca', 'cobranca_falta', 'escanteio', 'desvio']);
 
 /** Quanto cada ação ocupa na tela (s): o voo da bola + o domínio de quem recebe. */
 const ESPACO: Record<string, number> = { passe: 0.75, lancamento: 1.1, cruzamento: 1.0, conducao: 1.2, drible: 1.25, desarme: 0.6, falta: 0.8 };
-export const espacoDaAcao = (ac: Pick<AcaoDaJogada, 't'>): number => ESPACO[ac.t] ?? 0.6;
+/** Domínio de quem recebe, depois do voo (s). */
+const DOMINIO = 0.25;
+const VOA = new Set(['passe', 'lancamento', 'cruzamento']);
+/**
+ * Etapa 4 (06/12): com de onde a bola sai, a bola no ar conta o voo DE VERDADE (`tempoDeVoo`, a velocidade do futebol) +
+ * o domínio — a tabela fixa (lançamento 1,1 s) não cabia o lançamento de 40 m a 26 m/s, e a posse estourava o minuto. Sem a
+ * origem, a tabela.
+ */
+export const espacoDaAcao = (ac: Pick<AcaoDaJogada, 't'> & Partial<Pick<AcaoDaJogada, 'x' | 'z'>>, de?: { x: number; z: number } | null): number =>
+  de && VOA.has(ac.t) && ac.x !== undefined && ac.z !== undefined ? tempoDeVoo(ac.t, Math.hypot(ac.x - de.x, ac.z - de.z)) + DOMINIO : ESPACO[ac.t] ?? 0.6;
 
 /** Reinício de uma posse do plano na tela (s): corte rápido — a bola sai, quem cobra aparece com ela. */
 export const PREPARO_DO_REINICIO: Partial<Record<JogadaDoPlano['inicio'], number>> = { lateral: 1.1, tiro_meta: 1.2, impedimento: 1.2, falta: 1.4 };
@@ -23,7 +33,8 @@ export const PREPARO_DO_REINICIO: Partial<Record<JogadaDoPlano['inicio'], number
 /** Tempo natural da posse (s), sem reinício. */
 export function tempoNatural(j: JogadaDoPlano): number {
   let s = 0;
-  for (const a of j.acoes) if (!SO_EM_LANCE.has(a.t)) s += espacoDaAcao(a);
+  let de: { x: number; z: number } | null = j.portador ?? null;
+  for (const a of j.acoes) { if (!SO_EM_LANCE.has(a.t)) s += espacoDaAcao(a, de); de = a; }
   return s;
 }
 

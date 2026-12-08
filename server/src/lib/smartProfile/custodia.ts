@@ -104,6 +104,7 @@ export function estadoNoMinuto(planos: readonly PlanoDaVerdade[], escolhas: Esco
     cards_home: conta.cartoes.home, cards_away: conta.cartoes.away,
     sent_off_home: conta.expulsos.home, sent_off_away: conta.expulsos.away,
     expulsos: conta.expulsosIds, amarelados: conta.amareladosIds.filter((id) => !conta.expulsosIds.includes(id)),
+    choque: Math.round(conta.choque * 100) / 100,
   };
 }
 

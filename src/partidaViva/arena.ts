@@ -141,7 +141,10 @@ export function roteiroDaArena(
   const placar: Placar = [noMinuto[0], noMinuto[1]];
   const narracao: QuadroAoVivo['narracao'] = [];
   const inicio = plano.start_minute ?? 1;
-  const jogadas = new Map((plano.jogadas ?? []).map((j) => [j.m, j] as const));
+  // Etapa 3 (minuto inteiro): o minuto pode ter várias posses; `jogada` é a 1ª, `jogadasDoMinuto` todas, em ordem.
+  const doMinuto = new Map<number, NonNullable<typeof plano.jogadas>>();
+  for (const j of plano.jogadas ?? []) doMinuto.set(j.m, [...(doMinuto.get(j.m) ?? []), j]);
+  const jogadas = new Map([...doMinuto].map(([m, l]) => [m, l[0]!] as const));
   const folego = new Map((plano.folego ?? []).map((f) => [f[0], f[1]] as const));
   const fluxo = new Map((plano.fluxo ?? []).map((f) => [f[0], f] as const));
   // Os mesmos lances comprimidos do LEGACY ao vivo (baixa tensão mostra só o final).
@@ -153,7 +156,7 @@ export function roteiroDaArena(
       minuto, fase: 'playing', placarCasa: placar[0], placarFora: placar[1],
       momento: plano.momentum_curve[minuto - inicio] ?? 50, lance: null, gol: null, narracao: narracao.slice(0, 3),
       posse: f ? { lado: f[1] === 'h' ? 'home' : 'away', zona: f[2], roubou: f[3] === 1, ator: f[4] } : null,
-      jogada: jogadas.get(minuto) ?? null, folego: folego.get(minuto), emCampo,
+      jogada: jogadas.get(minuto) ?? null, jogadasDoMinuto: doMinuto.get(minuto) ?? null, folego: folego.get(minuto), emCampo,
       ...extra,
     };
   };

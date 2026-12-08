@@ -110,6 +110,8 @@ export interface QuickPlanFirstHalfState {
   /** Quem foi expulso (o motor tira do mapa) e quem já tem amarelo (o 2º é vermelho) — Fase 3. */
   expulsos?: string[];
   amarelados?: string[];
+  /** Etapa 7: o momento pós-gol que entra no plano novo (placar.ts `ContaDaPartida.choque`; o motor o põe no duelo). */
+  choque?: number;
 }
 
 /**
@@ -138,6 +140,16 @@ export interface AcaoDeLance {
   skill_nota?: number;
   /** Decisão com espaço (25/11): o que o motor viu em quem recebe o passe — 1 = solto (faixa aberta), −1 = marcado em cima. */
   e?: 1 | -1;
+  /**
+   * BRAIN-GAME B6 (08/12): como a bola trocou de dono — no `desarme` que abre a posse e na ação perdida:
+   * desarme em pé, carrinho, interceptação (linha de passe) ou sobra (bola espirrada/rebatida).
+   */
+  c?: 'desarme' | 'carrinho' | 'intercepta' | 'recupera';
+  /** B6: na ação perdida, quem tirou a bola (o campo não inventa o "mais perto"). */
+  r?: string;
+  /** B6: de onde o chute saiu (m, mesmo referencial de x/z) — o ponto da ação é onde a bola termina. */
+  ox?: number;
+  oz?: number;
 }
 
 export interface CadeiaDeLance {
@@ -151,6 +163,11 @@ export interface CadeiaDeLance {
    * bola por eles até `inicio`, em vez de cortar. `de` = quem fica com a bola ali. Só visual.
    */
   ponte?: { x: number; z: number; de: string | null }[];
+  /**
+   * Onde a jogada do lance COMEÇA de verdade (Etapa 3.2, 06/12): o 1º ponto antes da compressão — onde a posse anterior
+   * deixou a bola. O campo leva a última ação da posse de antes até aqui. Só visual (posto pelo aparelho).
+   */
+  origem?: { x: number; z: number };
 }
 
 /** O momento decisivo como o motor o emite (server/smartfield/decisivo.py). */
@@ -196,6 +213,8 @@ export interface MatchPlanEvent {
   decisivo?: DecisivoDoMotor;
   /** UMA VERDADE SÓ: pênalti com o desfecho por batedor (casa) ou já decidido (fora). */
   penalti?: { batedor?: string; por_batedor?: Record<string, boolean>; gol?: boolean };
+  /** Etapa 3 (minuto inteiro): o índice da posse do lance no minuto (0 = a 1ª). */
+  k?: number;
   /** Gol: quem o simulador conta como assistência (Partida Viva). */
   assist_id?: string;
   /** Partida Viva (Fase 2): a jogada, toque a toque. */
@@ -222,7 +241,19 @@ export interface JogadaDoPlano {
   reinicio: ReinicioDaJogada;
   /** Posse sem ação (raro): quem segura a bola e onde. */
   portador?: { id: string; x: number; z: number };
+  /** A fase de cada time no começo da posse (Etapa 2, server/smartfield/fase_do_time.py): [quem ataca, quem defende]. */
+  fase?: [FaseComBola, FaseSemBola];
+  /**
+   * MINUTO COM TEMPO (Etapa 3, o padrão desde 06/12): segundos de jogo em que a posse começa e acaba, e o índice dela no
+   * minuto (o minuto pode ter 1 a 3 posses). Com `OLEFOOT_MINUTO=posse` (o motor de antes), ausentes: uma posse por minuto.
+   */
+  t0?: number;
+  t1?: number;
+  k?: number;
 }
+
+export type FaseComBola = 'saida' | 'progressao' | 'ataque' | 'transicao_ofensiva';
+export type FaseSemBola = 'transicao_defensiva' | 'pressao_alta' | 'bloco_medio' | 'bloco_baixo';
 
 export interface MatchPlanMvp {
   player_id: string;

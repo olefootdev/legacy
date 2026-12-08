@@ -16,7 +16,8 @@ import type { QuadroDoPalco } from '@/partidaViva/coreografo';
 import { virarCorpo } from '@/partidaViva/corpo';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export interface CoresDoTime { camisa: string; calcao: string }
+/** `padrao`/`camisa2`: a camisa listrada (Noite de Final: o amarelo e preto da Olefoot). Sem nada = lisa. */
+export interface CoresDoTime { camisa: string; calcao: string; camisa2?: string; padrao?: 'liso' | 'listras' }
 
 const C = 105;
 const L = 68;

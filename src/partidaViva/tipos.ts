@@ -50,6 +50,8 @@ export interface QuadroAoVivo {
   paralelo?: { chave: string; rotulo: string; prova: import('@/match/provaDeCausa').ProvaDeCausa } | null;
   /** Fase 2 do Motor de Posses: a posse deste minuto, toque a toque — o campo encena ela (nada inventado). */
   jogada?: JogadaDoPlano | null;
+  /** Todas as posses do minuto, em ordem (Etapa 3: 1 a 3 com o minuto inteiro). `jogada` é a primeira. */
+  jogadasDoMinuto?: JogadaDoPlano[] | null;
   /**
    * MATCH DIRECTOR 2.0 (28/11): o lance DESTE minuto enquanto a chamada e o momento decisivo o seguram. O campo não toca
    * a jogada inteira (o gol depois voltava a bola pro começo e todo mundo corria de volta): toca só o que vem antes do
@@ -64,6 +66,20 @@ export interface QuadroAoVivo {
   acrescimo?: number;
   /** Fase 4c: prancheta aberta — o relógio da Rápida está parado. */
   pausado?: boolean;
+  /**
+   * ETAPA 5 — O DIRETOR (src/partidaViva/diretor.ts): o trecho deste minuto. `ponte`: o campo fica sob o cartão e não
+   * toca posse. `entrada`: a imagem volta da ponte pela vinheta e o campo corta pra `inicio` (onde a bola está).
+   * `orcamentos`: o pré-roll — cada posse de `jogadasDoMinuto` toca inteira em tantos segundos de tela.
+   */
+  diretor?: {
+    modo: 'relampago' | 'estendido' | 'completa';
+    tipo: 'jogo' | 'ponte' | 'preRoll' | 'lance';
+    entrada?: boolean;
+    inicio?: { x: number; z: number };
+    orcamentos?: number[];
+    /** Completa: há perigo neste minuto (fora dele, o time-lapse). */
+    perigo?: boolean;
+  } | null;
 }
 
 /**

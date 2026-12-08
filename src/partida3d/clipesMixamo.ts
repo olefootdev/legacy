@@ -2,10 +2,20 @@
 /** Clipes em laço, misturados por peso a cada quadro. */
 export type Loco = 'parado' | 'frente' | 'corrida' | 'costas' | 'esquerda' | 'direita' | 'goleiroParado' | 'comemora' | 'lamenta' | 'goleiroOrganiza'
   // Fase D (28/11): OPCIONAIS — só entram se o arquivo estiver em public/partida3d/mixamo/novos/ (ver PASTA_NOVOS).
-  | 'sprint' | 'conduz' | 'comemora2' | 'comemora3' | 'comemora4' | 'trote'
+  | 'sprint' | 'conduz' | 'conduzG' | 'comemora2' | 'comemora3' | 'comemora4' | 'trote'
   // Match Director 2.0, rodada 3 (29/11): passo lateral do goleiro e o COMPORTAMENTO (pedir bola, apontar, reclamar,
   // aplaudir, frustração, puxar a torcida) — laços que tocam no corpo inteiro parado ou só no tronco correndo.
-  | 'gkLadoE' | 'gkLadoD' | 'pedeBola' | 'aponta' | 'reclama' | 'aplaude' | 'frustra' | 'torcida';
+  | 'gkLadoE' | 'gkLadoD' | 'pedeBola' | 'aponta' | 'reclama' | 'aplaude' | 'frustra' | 'torcida'
+  // Onda 2 (06/12): as corridas DIAGONAIS do pack (frente/costas × esquerda/direita) — antes a diagonal era a soma do
+  // trote pra frente com o de lado, duas passadas diferentes ao mesmo tempo.
+  | 'frenteE' | 'frenteD' | 'costasE' | 'costasD'
+  // Onda 3 (06/12): o ANDAR (saída do túnel, ida às posições) — da Epic, o Manny do motor retargetado na Unreal.
+  | 'andar'
+  // GASP (06/12): a passada da Epic em 8 direções — andando e correndo — (+ disparada pra frente e nas diagonais da
+  // frente) — só com o mixamo/epic.glb (fora do git); sem ele, a mistura antiga do Mixamo.
+  | 'andarFE' | 'andarFD' | 'andarC' | 'andarCE' | 'andarCD' | 'andarE' | 'andarD'
+  | 'corre' | 'correFE' | 'correFD' | 'correC' | 'correCE' | 'correCD' | 'correE' | 'correD'
+  | 'dispara' | 'disparaFE' | 'disparaFD';
 export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' | 'pega'
   // Fase A do 3D vendável (27/11): os gestos do pack que já estavam na máquina.
   | 'carrinho' | 'carrinho2' | 'tombo' | 'levanta' | 'dominio' | 'peito' | 'coxa' | 'lateral' | 'cobranca'
@@ -18,7 +28,9 @@ export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' |
   // Finalização e goleiro: cavadinha/lançamento correndo, bicicleta, pegada no alto, bloqueio no chão, salto que não alcança.
   | 'lancamento' | 'bicicleta' | 'gkPegaAlto' | 'gkBloqueio' | 'gkErra'
   // Rodada 5 (29/11, do fundador): o passe de chapa com preparo ("Soccer Pass") e o domínio curto no lugar ("Receive").
-  | 'passe2' | 'dominio2';
+  | 'passe2' | 'dominio2'
+  // Onda 2 (06/12), goleiro: bola rasteira nele (abaixa e recolhe), a outra pegada no peito e os bloqueios baixos pro lado.
+  | 'gkScoop' | 'pega2' | 'gkBloqueioE' | 'gkBloqueioD';
 
 /**
  * Arquivo (no pack, ou na raiz de public/partida3d/mixamo/ com `foraDoPack`) +
@@ -39,7 +51,7 @@ export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' |
  */
 export const PASTA_NOVOS = 'novos';
 /** `corte`: trecho do arquivo que entra no pacote ([de, até] em s) — as comemorações longas não pesam no celular. */
-export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?: boolean; contato?: number; foraDoPack?: boolean; max?: number; opcional?: boolean; corte?: [number, number] }> = {
+export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?: boolean; contato?: number; foraDoPack?: boolean; max?: number; opcional?: boolean; corte?: [number, number]; unreal?: boolean }> = {
   parado: { arq: 'offensive idle' },
   goleiroParado: { arq: 'goalkeeper idle (2)' },
   frente: { arq: 'jog forward', v: 2.59 },
@@ -123,4 +135,64 @@ export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?
   gkPegaAlto: { arq: 'goalkeeper catch (4)', contato: 0.85, max: 1.0 },
   gkBloqueio: { arq: 'goalkeeper body block', contato: 0.5, max: 1.6 },
   gkErra: { arq: 'goalkeeper miss', contato: 0.75, max: 1.4 },
+  // Onda 2 (06/12) — o resto do pack. As diagonais e a tesoura não abrem no FBXLoader (o arquivo do pack tem uma
+  // propriedade que ele não conhece): passam pelo Blender e vão pra novos/pack2/ (fora do git), ver
+  // scripts/atleta3d/refazer_fbx.py. `v` medida por scripts/medir-clipes-novos.mts (+X do clipe = esquerda).
+  frenteE: { arq: 'novos/pack2/jog_forward_diagonal_2', v: 2.62, foraDoPack: true, opcional: true },
+  frenteD: { arq: 'novos/pack2/jog_forward_diagonal', v: 2.77, foraDoPack: true, opcional: true },
+  costasE: { arq: 'novos/pack2/jog_backward_diagonal_2', v: 2.46, foraDoPack: true, opcional: true },
+  costasD: { arq: 'novos/pack2/jog_backward_diagonal', v: 2.19, foraDoPack: true, opcional: true },
+  // Goleiro: "scoop" (mão no chão, 0,22 m, aos 0,8 s), "catch" (bola no peito, mão a 0,5 m aos 0,8 s), "body block (3)"
+  // (cai pra esquerda, mão a 2 m do corpo aos 1,0 s) e "body block (2)" (pra direita, aos 0,8 s).
+  // Onda 3 (06/12): o ANDAR — era o do Manny (MoverExamples, a02_retarget.py); agora o do GASP (abaixo). Fora do git.
+  andar: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_F', v: 2.35, foraDoPack: true, opcional: true, unreal: true },
+  // GASP (06/12): Game Animation Sample (Epic, UE 5.8), retarget UEFN Mannequin → X Bot (OlefootUnreal/Scripts/anim/
+  // a04_gasp.py) e no mundo pelo empacotador. `v` = a da raiz na Unreal (a05_vel_gasp.py: andar 2,0 / costas 1,5 / lado 1,8;
+  // correr 5,0 / 3,0 / 3,5; disparada 7,0 m/s) × o passo do X Bot: no retarget a passada sai ~1,2× mais longa (perna
+  // maior) — na corrida e na disparada a `v` é a que zera o pé andando no chão (busca em linha reta, 06/12: 9 → 1 cm por
+  // apoio). No ANDAR a busca ignora o "apoio" curto da ponta raspando no balanço (senão achava a v errada e o pé
+  // patinava 12–20 cm): ~1,17× também. De lado e de costas na diagonal a busca não fecha: a do lado espelhado.
+  andarFE: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_FL', v: 2.34, foraDoPack: true, opcional: true, unreal: true },
+  andarFD: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_FR', v: 2.34, foraDoPack: true, opcional: true, unreal: true },
+  andarC: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_B', v: 1.78, foraDoPack: true, opcional: true, unreal: true },
+  andarCE: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_BL', v: 1.76, foraDoPack: true, opcional: true, unreal: true },
+  andarCD: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_BR', v: 1.76, foraDoPack: true, opcional: true, unreal: true },
+  andarE: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_LL', v: 2.07, foraDoPack: true, opcional: true, unreal: true },
+  andarD: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_RR', v: 2.07, foraDoPack: true, opcional: true, unreal: true },
+  corre: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_F', v: 5.94, foraDoPack: true, opcional: true, unreal: true },
+  correFE: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_FL', v: 5.92, foraDoPack: true, opcional: true, unreal: true },
+  correFD: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_FR', v: 6.07, foraDoPack: true, opcional: true, unreal: true },
+  correC: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_B', v: 3.57, foraDoPack: true, opcional: true, unreal: true },
+  correCE: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_BL', v: 3.77, foraDoPack: true, opcional: true, unreal: true },
+  correCD: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_BR', v: 3.62, foraDoPack: true, opcional: true, unreal: true },
+  correE: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_LL', v: 4.24, foraDoPack: true, opcional: true, unreal: true },
+  correD: { arq: 'novos/gasp/GX_M_Neutral_Run_Loop_RR', v: 4.23, foraDoPack: true, opcional: true, unreal: true },
+  // B9 (08/12): a CONDUÇÃO da Epic — a corrida relaxada (tronco em pé, passada mais curta), na passada do GASP. Sem ela,
+  // quem conduzia trocava pro `conduz` do Mixamo no meio da corrida da Epic: duas passadas misturadas, o pé patinava.
+  conduzG: { arq: 'novos/gasp/GX_M_Relaxed_Run_Loop_F', v: 4.46, foraDoPack: true, opcional: true, unreal: true },
+  dispara: { arq: 'novos/gasp/GX_M_Neutral_Sprint_Loop_F', v: 8.4, foraDoPack: true, opcional: true, unreal: true },
+  disparaFE: { arq: 'novos/gasp/GX_M_Neutral_Sprint_Loop_FL', v: 8.2, foraDoPack: true, opcional: true, unreal: true },
+  disparaFD: { arq: 'novos/gasp/GX_M_Neutral_Sprint_Loop_FR', v: 8.2, foraDoPack: true, opcional: true, unreal: true },
+
+  gkScoop: { arq: 'goalkeeper scoop', contato: 0.8, max: 1.3 },
+  pega2: { arq: 'goalkeeper catch', contato: 0.8, max: 1.4 },
+  gkBloqueioE: { arq: 'goalkeeper body block (3)', contato: 1.0, max: 2.0 },
+  gkBloqueioD: { arq: 'goalkeeper body block (2)', contato: 0.8, max: 1.8 },
+};
+
+/**
+ * GASP (Game Animation Sample da Epic, UE 5.8 — 06/12): quando o `mixamo/epic.glb` (fora do git) traz o clipe
+ * `epic:<papel>`, ele ENTRA NO LUGAR do clipe do Mixamo naquele papel, com a velocidade dele (`v`). Sem o arquivo
+ * (site publicado, até a autorização da Epic), fica o Mixamo. Retarget UEFN Mannequin → X Bot na Unreal
+ * (OlefootUnreal/Scripts/anim/a04_gasp.py, rodado no projeto do GASP) e no mundo pelo empacotador.
+ * `v` = o quadril retargetado anda X m em T s (o empacotador imprime) — já na escala do boneco.
+ */
+// Viradas da Epic (GASP, 06/12): a frenagem e as viradas de 180° correndo. Só a parte que importa — a frenagem corre até
+// 0,8 s e planta; a virada corre até 0,8 s, planta e volta. Os giros no lugar (Stand_Turn) ficaram de fora: começam noutra
+// base de pés que a parada do jogo, e na entrada (0,2 s) o pé varria até 1 m — régua (40 partidas) 36/44 cm × 7/0,5 do Mixamo.
+export const TROCA_EPIC: Partial<Record<Loco | Golpe, { arq: string; v?: number; contato?: number; max?: number; corte?: [number, number] }>> = {
+  parado: { arq: 'novos/gasp/GX_M_Neutral_Stand_Idle_Loop' },
+  virada180: { arq: 'novos/gasp/GX_M_Neutral_Run_Turn_R_180_Rfoot', contato: 0.85, max: 0.75 },
+  virada180E: { arq: 'novos/gasp/GX_M_Neutral_Run_Turn_L_180_Lfoot', contato: 0.85, max: 0.75 },
+  freia: { arq: 'novos/gasp/GX_M_Neutral_Run_Stop_F_Lfoot', contato: 0.65, max: 0.6 },
 };

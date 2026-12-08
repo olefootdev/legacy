@@ -1,0 +1,393 @@
+<title>Catálogo de Arte Olefoot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Big+Shoulders+Stencil:wght@700;900&family=Geist+Mono:wght@400;600&family=Inter+Tight:wght@400;500;600&family=Pirata+One&display=swap">
+<style>
+/* Layout: caderno de produção em asfalto — molduras desenhadas em escala no topo, lista de pedidos filtrável embaixo. DS 2027 "Respeito é ouro", só escuro. */
+:root{
+  --asfalto:#0D0D0C; --concreto:#1C1C1A; --linha:#2E2C28; --fio:#6B6860; --mudo:#9A958A; --suave:#BDB8AD;
+  --cal:#E9E2D0; --rua:#F2E61E; --ouro:#C9A13B; --alta:#5BBF6A; --baixa:#E0503C;
+  --grito:"Anton",Impact,"Arial Narrow",sans-serif;
+  --spray:"Big Shoulders Stencil","Anton",Impact,sans-serif;
+  --voz:"Pirata One",Georgia,serif;
+  --prova:"Geist Mono",ui-monospace,Menlo,monospace;
+  --corpo:"Inter Tight",system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+body{background:var(--asfalto);color:var(--cal);font-family:var(--corpo);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;padding-block:40px 80px;display:flex;flex-direction:column;gap:56px}
+h1,h2,h3{text-wrap:balance;margin:0;font-weight:400}
+.eyebrow{font-family:var(--prova);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mudo)}
+p{margin:0;max-width:66ch;color:var(--suave)}
+code,.mono{font-family:var(--prova);font-size:12px}
+code{color:var(--suave);word-break:break-all}
+
+/* topo */
+.hero{display:grid;gap:18px}
+.hero h1{font-family:var(--grito);font-size:clamp(44px,8vw,96px);line-height:.92;text-transform:uppercase;letter-spacing:.005em}
+.hero h1 span{color:var(--rua)}
+.hero .voz{font-family:var(--voz);font-size:clamp(22px,3vw,30px);color:var(--ouro);line-height:1.1}
+.kpis{display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha);margin-top:8px}
+.kpi{flex:1 1 140px;padding:14px 18px 14px 0;display:flex;flex-direction:column;gap:2px}
+.kpi + .kpi{border-left:1px solid var(--linha);padding-left:18px}
+.kpi b{font-family:var(--spray);font-weight:900;font-size:44px;line-height:1;color:var(--cal);font-variant-numeric:tabular-nums}
+.kpi.rua b{color:var(--rua)}
+.kpi span{font-family:var(--prova);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mudo)}
+
+section{display:flex;flex-direction:column;gap:20px}
+.sec-h{display:flex;flex-direction:column;gap:6px}
+.sec-h h2{font-family:var(--grito);font-size:clamp(28px,4vw,40px);text-transform:uppercase;line-height:1}
+
+/* achado */
+.achado{background:var(--concreto);padding:20px 22px;display:grid;gap:10px;border-left:3px solid var(--rua)}
+.achado ul{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--suave)}
+.achado li b{color:var(--cal);font-weight:600}
+
+/* molduras */
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:28px 20px;align-items:end}
+.frame{display:flex;flex-direction:column;gap:10px;min-width:0}
+.box{position:relative;width:100%;max-width:100%;background:var(--concreto);
+  background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(233,226,208,.035) 7px 8px);
+  outline:1px solid var(--fio);outline-offset:-1px}
+.box .safe{position:absolute;border:1px dashed var(--rua);opacity:.75}
+.box .tag{position:absolute;left:8px;top:8px;font-family:var(--grito);font-size:22px;color:var(--cal);line-height:1}
+.box .ratio{position:absolute;right:8px;bottom:6px;font-family:var(--prova);font-size:10px;color:var(--mudo)}
+.frame h3{font-family:var(--grito);font-size:20px;text-transform:uppercase;line-height:1}
+.frame .px{font-family:var(--spray);font-weight:700;font-size:22px;color:var(--rua);line-height:1;font-variant-numeric:tabular-nums}
+.frame p{font-size:13px;line-height:1.45}
+.frame .spec{font-family:var(--prova);font-size:11px;color:var(--mudo);line-height:1.5}
+.legend-safe{display:flex;gap:8px;align-items:center;font-family:var(--prova);font-size:11px;color:var(--mudo)}
+.legend-safe i{width:18px;height:0;border-top:1px dashed var(--rua)}
+
+/* regras */
+.regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1px;background:var(--linha);border:1px solid var(--linha)}
+.regra{background:var(--asfalto);padding:18px;display:grid;gap:6px;align-content:start}
+.regra h3{font-family:var(--grito);font-size:18px;text-transform:uppercase}
+.regra.sim h3{color:var(--rua)} .regra.nao h3{color:var(--baixa)}
+.regra p{font-size:13.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.sw{display:inline-flex;align-items:center;gap:6px;font-family:var(--prova);font-size:11px;color:var(--suave)}
+.sw i{width:14px;height:14px;display:inline-block;outline:1px solid var(--linha)}
+
+/* filtros */
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);background:var(--asfalto);padding-block:12px;z-index:2;border-bottom:1px solid var(--linha)}
+.filtros .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.filtros .grp + .grp{margin-left:10px}
+.fb{font-family:var(--prova);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:7px 11px;background:transparent;color:var(--suave);border:1px solid var(--linha);cursor:pointer}
+.fb:hover{border-color:var(--fio);color:var(--cal)}
+.fb[aria-pressed="true"]{background:var(--rua);color:var(--asfalto);border-color:var(--rua)}
+.fb:focus-visible{outline:2px solid var(--rua);outline-offset:2px}
+.count{font-family:var(--prova);font-size:11px;color:var(--mudo);margin-left:auto}
+
+/* grupos de momentos */
+.grupo{display:flex;flex-direction:column;gap:0}
+.grupo-h{display:flex;align-items:baseline;gap:12px;padding-block:22px 10px;border-bottom:2px solid var(--cal);flex-wrap:wrap}
+.grupo-h h3{font-family:var(--grito);font-size:26px;text-transform:uppercase;line-height:1}
+.grupo-h .n{font-family:var(--spray);font-weight:900;font-size:26px;color:var(--rua);line-height:1}
+.grupo-h p{font-size:13px;flex-basis:100%}
+.item{display:grid;grid-template-columns:52px minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,1.3fr);gap:14px 18px;padding:14px 0;border-bottom:1px solid var(--linha);align-items:start}
+.pri{font-family:var(--grito);font-size:15px;padding:3px 0;text-align:center;line-height:1.1}
+.pri.P0{background:var(--rua);color:var(--asfalto)}
+.pri.P1{background:var(--cal);color:var(--asfalto)}
+.pri.P2{border:1px solid var(--fio);color:var(--suave)}
+.it-nome{display:grid;gap:4px;min-width:0}
+.it-nome b{font-weight:600;color:var(--cal);font-size:15.5px}
+.it-nome .hoje{font-size:13px;color:var(--mudo)}
+.it-fmt{display:grid;gap:4px;min-width:0}
+.fmt{display:inline-flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.fmt .f{font-family:var(--grito);font-size:15px;color:var(--rua);text-transform:uppercase}
+.fmt .q{font-family:var(--spray);font-weight:700;font-size:18px;color:var(--cal)}
+.it-fmt .var{font-size:12.5px;color:var(--suave)}
+.it-onde{display:grid;gap:5px;min-width:0}
+.flag{font-family:var(--prova);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;justify-self:start}
+.flag.drop{background:var(--alta);color:var(--asfalto)}
+.flag.novo{background:var(--baixa);color:var(--asfalto)}
+.flag.troca{border:1px solid var(--ouro);color:var(--ouro)}
+.flag.base{border:1px solid var(--fio);color:var(--suave)}
+
+/* sprints */
+.sprints{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.sprint{border-top:3px solid var(--cal);padding-top:14px;display:grid;gap:8px;align-content:start}
+.sprint:first-child{border-color:var(--rua)}
+.sprint h3{font-family:var(--grito);font-size:22px;text-transform:uppercase}
+.sprint .q{font-family:var(--spray);font-weight:900;font-size:34px;line-height:1;color:var(--cal)}
+.sprint ul{margin:0;padding-left:18px;color:var(--suave);font-size:13.5px;display:grid;gap:4px}
+
+.entrega{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.pre{background:var(--concreto);padding:16px 18px;font-family:var(--prova);font-size:12.5px;line-height:1.7;color:var(--suave);overflow-x:auto;white-space:pre}
+.pre b{color:var(--rua);font-weight:600}
+
+footer{border-top:1px solid var(--linha);padding-top:18px;font-family:var(--prova);font-size:11px;color:var(--fio)}
+
+@media (max-width:760px){
+  .item{grid-template-columns:44px minmax(0,1fr)}
+  .it-fmt,.it-onde{grid-column:2}
+  .entrega{grid-template-columns:minmax(0,1fr)}
+  .filtros .grp + .grp{margin-left:0}
+  .count{margin-left:0;flex-basis:100%}
+  .kpi + .kpi{border-left:0;padding-left:0}
+  .kpi{flex-basis:45%}
+}
+@media (prefers-reduced-motion:no-preference){ .item{transition:opacity .15s} }
+</style>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Olefoot · varredura do jogo · 17/10/2026</div>
+    <h1>O que falta <span>desenhar</span></h1>
+    <div class="voz">Cada momento que o manager sente merece uma imagem.</div>
+    <p>Varri as telas de partida, campeonatos, Fundação, progressão, compras e sistema. Hoje quase tudo é tipografia sobre cor chapada: vitória, empate e derrota usam a mesma tela, a coroação não mostra nenhuma imagem e o banner de campeão é reaproveitado em todo card de compartilhar. Abaixo estão 7 molduras padrão e a lista completa de artes, cada uma com o arquivo onde entra.</p>
+    <div class="kpis" id="kpis"></div>
+  </header>
+
+  <section>
+    <div class="sec-h">
+      <div class="eyebrow">Achados da varredura</div>
+      <h2>O retrato de hoje</h2>
+    </div>
+    <div class="achado">
+      <ul>
+        <li><b>Só 4 imagens de cena no jogo inteiro.</b> Os banners de campeão (2), o de início da Liga Ole e a foto do gol sofrido, a 20% de opacidade. O resto é ícone lucide, texto ou foto de jogador.</li>
+        <li><b>Resultados iguais.</b> Vitória, empate e derrota usam a mesma tela (<code>ResultadoRua.tsx:72</code>), só a frase muda. Goleada, virada e vitória simples compartilham com a mesma foto.</li>
+        <li><b>A Coroa do Dia não mostra imagem na tela.</b> O banner só aparece no arquivo que vai pro compartilhar (<code>CoronationModal.tsx:171</code>).</li>
+        <li><b>Subir ou cair de divisão não tem momento.</b> Hoje é uma linha de texto "Zona de acesso".</li>
+        <li><b>Os troféus já estão ligados e o arquivo falta.</b> O código pede <code>/trophy-{id}.png</code> e sempre cai num troféu de traço genérico. É só soltar o PNG.</li>
+        <li><b>Material parado.</b> <code>jogador-ganhou.png</code>, <code>jogador-perdeu.png</code>, <code>jogador-faz-gol.mp4</code> e <code>goleiro-defende.mp4</code> existem em <code>public/test-pitch/</code> e nenhuma tela usa. Servem de ponto de partida.</li>
+        <li><b>Três consertos sem design:</b> o <code>og:image</code> aponta pro favicon e não pro <code>og-default.png</code> 1200×630; os banners carregam PNG de 2 MB quando já existe JPG de 200 KB; os 8 fundos <code>abstract-*.svg</code> são neon e roxo, o que o DS 2027 proíbe.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h">
+      <div class="eyebrow">7 molduras · desenhadas em escala</div>
+      <h2>As molduras</h2>
+      <p>Toda arte do catálogo cai numa destas. Desenhando em molduras fixas, uma arte serve celular, tablet e compartilhar, e o código encaixa sem cortar o rosto de ninguém.</p>
+    </div>
+    <div class="legend-safe"><i></i> zona segura: rosto, taça e ponto focal ficam aqui dentro. Fora dela o jogo põe placar, botões e texto.</div>
+    <div class="frames" id="frames"></div>
+  </section>
+
+  <section>
+    <div class="sec-h">
+      <div class="eyebrow">Regras do DS 2027 aplicadas à imagem</div>
+      <h2>Como a arte entra no jogo</h2>
+    </div>
+    <div class="regras">
+      <div class="regra sim"><h3>Arte sem texto</h3><p>O jogo escreve por cima: placar, nome do clube, frase, em PT e EN. A arte é cena, gente e objeto. Texto queimado na imagem não traduz e não muda com o resultado.</p></div>
+      <div class="regra sim"><h3>Foto em preto e branco</h3><p>Pessoa e cena em P&B com grão. A cor entra chapada e pouca: amarelo rua pra ação, ouro pra conquista, vermelho e verde só pra resultado.</p>
+        <div class="chips">
+          <span class="sw"><i style="background:#0D0D0C"></i>asfalto</span><span class="sw"><i style="background:#1C1C1A"></i>concreto</span><span class="sw"><i style="background:#E9E2D0"></i>cal</span><span class="sw"><i style="background:#F2E61E"></i>rua</span><span class="sw"><i style="background:#C9A13B"></i>ouro</span>
+        </div></div>
+      <div class="regra sim"><h3>Pode</h3><p>Grão, alambrado, retícula, fita adesiva, picote, lambe-lambe inclinado até 6°, sombra dura sem desfoque. Escurecimento preto→transparente por cima da foto.</p></div>
+      <div class="regra nao"><h3>Não pode</h3><p>Degradê de cor, brilho, neon, 3D brilhante, desfoque decorativo, roxo, azul e ciano de enfeite. Canto arredondado em card.</p></div>
+      <div class="regra sim"><h3>Escada de degraus</h3><p>A arte sobe junto com o momento. Chão (cal, tracejado) → Corre (amarelo) → Respeito (asfalto com fio de ouro) → Lenda (ouro chapado). Campeão de Elite é Lenda, Várzea é Respeito.</p></div>
+      <div class="regra sim"><h3>Uma arte, três cortes</h3><p>Entregue no tamanho máximo da moldura. O código gera @1x e o corte de celular a partir da zona segura. Se o corte quebrar, a arte foi composta fora dela.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h">
+      <div class="eyebrow">A lista de pedidos</div>
+      <h2>Cada momento, cada arte</h2>
+      <p>P0 aparece em toda partida ou em toda conquista. P1 aparece uma vez por manager ou por compra. P2 é sistema. "Solta e funciona" já está ligado no código; "momento novo" precisa de tela além da arte.</p>
+    </div>
+    <div class="filtros" role="toolbar" aria-label="Filtros">
+      <div class="grp" id="fPri"></div>
+      <div class="grp" id="fFmt"></div>
+      <span class="count" id="count"></span>
+    </div>
+    <div id="lista"></div>
+  </section>
+
+  <section>
+    <div class="sec-h">
+      <div class="eyebrow">Ordem sugerida</div>
+      <h2>Em três levas</h2>
+    </div>
+    <div class="sprints" id="sprints"></div>
+  </section>
+
+  <section>
+    <div class="sec-h">
+      <div class="eyebrow">Entrega</div>
+      <h2>Como me mandar</h2>
+    </div>
+    <div class="entrega">
+      <div class="pre"><b>public/arte/</b>
+  partida/vitoria.webp
+  partida/vitoria-02.webp      ← variação
+  partida/gol-nosso.webp
+  coroa/coroa-do-dia.webp
+  coroa/campeao-elite.webp
+  selo/trophy-mem_liga_ole.png ← nome que o código já pede
+  selo/tier-1-fraldinha.png
+  vazio/elenco.png
+  <b>_fonte/</b>  (psd/fig/ai, fora do build)</div>
+      <div class="pre"><b>Formato</b>
+  foto/cena   WebP, qualidade 82, ≤ 350 KB
+  selo/vazio  PNG com fundo transparente
+  vídeo       MP4 H.264, 4–6 s, sem som, ≤ 2 MB
+
+<b>Nome</b>
+  minúsculas, hífen, sem acento
+  variação = -02, -03
+
+<b>Tamanho</b>
+  sempre o maior da moldura;
+  o @1x e o corte de celular saem do código</div>
+    </div>
+  </section>
+
+  <footer>Levantado no repositório olefootv-11 em 17/10/2026, commit 14132d7. Os caminhos apontam pro componente onde a arte entra.</footer>
+</div>
+
+<script>
+const FR = {
+  TELA:   {w:1080,h:1920,nome:'Tela',    uso:'Momento em tela cheia: gol, resultado, coroa, eliminado. Também vira o story de compartilhar.', spec:'safe 1080×1240 · topo 280 pro placar · base 400 pros botões', safe:[0,.146,1,.646]},
+  HEROI:  {w:1536,h:1024,nome:'Herói',   uso:'Topo de página: Liga Ole, Legends Cup, Liga Global, Home.', spec:'safe central 60% · corte de celular 4:5 sai dele', safe:[.2,.1,.6,.8]},
+  CARTAZ: {w:1080,h:1350,nome:'Cartaz',  uso:'Post de feed, recibo de compra, convite, campeão da semana.', spec:'safe 920×1100 · margem 80', safe:[.074,.093,.852,.815]},
+  RETRATO:{w:1024,h:1536,nome:'Retrato', uso:'Moldura de MVP, artilheiro e verso de carta. O jogo põe a foto do jogador na janela.', spec:'janela 704×1000 transparente · mesma do LegacyPlayerCard', safe:[.156,.08,.688,.651]},
+  SELO:   {w:1024,h:1024,nome:'Selo',    uso:'Troféu, tier de carreira, divisão, conquista, PIX caiu.', spec:'PNG transparente · objeto em 80% · aparece a 64px', safe:[.1,.1,.8,.8]},
+  VAZIO:  {w:640, h:640, nome:'Vazio',   uso:'Estado vazio, erro, carregando. Ilustração de traço em cal.', spec:'PNG transparente · 1 cor · lê a 120px', safe:[.15,.15,.7,.7]},
+  OG:     {w:1200,h:630, nome:'Link',    uso:'Prévia de link no WhatsApp e X. Mais o ícone 512 do app instalado.', spec:'safe 1000×530 · ícone maskable 512 com 80% útil', safe:[.083,.08,.834,.84]},
+};
+
+// pri, grupo, nome, hoje, formato, qtd, variações, onde, flag
+const M = [
+ // PARTIDA
+ ['P0','partida','Vitória','Mesma tela de empate e derrota, só a frase muda.','TELA',3,'3 variações pra não repetir a cada jogo. Base: jogador-ganhou.png','src/components/match/ResultadoRua.tsx:72','troca'],
+ ['P0','partida','Empate','Mesma tela, frase "Ninguém saiu devendo."','TELA',2,'2 variações','src/components/match/ResultadoRua.tsx:72','troca'],
+ ['P0','partida','Derrota','Mesma tela, frase "Volta amanhã."','TELA',2,'2 variações. Base: jogador-perdeu.png','src/components/match/ResultadoRua.tsx:72','troca'],
+ ['P0','partida','Goleada','Share usa o banner de campeão, igual à vitória simples.','TELA',1,'Corte também em Cartaz pro feed','src/components/matchquick/QuickShareCard.tsx:88','troca'],
+ ['P0','partida','Virada','Sem tela própria, só manchete no share.','TELA',1,'Corte também em Cartaz','src/components/matchquick/QuickShareCard.tsx:88','novo'],
+ ['P0','partida','Gol nosso','Asfalto com "GOL" em spray e a foto do artilheiro com fita.','TELA',1,'Fundo de arquibancada atrás da foto. Opcional: loop MP4 (base jogador-faz-gol.mp4)','src/components/matchquick/QuickGoalCelebration.tsx:112','troca'],
+ ['P0','partida','Gol sofrido','tomamos-o-gol.jpg a 20%, a única cena do jogo.','TELA',1,'Substitui a foto de teste','src/match/GoalScorerOverlay.tsx:71','troca'],
+ ['P0','partida','Defesa do goleiro','Só texto.','TELA',1,'Base: goleiro-defende.mp4','src/match/GoalScorerOverlay.tsx:83','troca'],
+ ['P0','partida','Craque da partida (MVP)','Post-it ouro com nota e nome, sem foto.','RETRATO',1,'Moldura degrau Lenda; a foto do jogador entra na janela','src/components/match/ResultadoRua.tsx:44','troca'],
+ ['P0','partida','Pênaltis: venceu / perdeu','Ícone Check e placar em spray.','TELA',2,'Uma por resultado; serve à disputa e ao modo avulso','src/pages/MatchPenaltyV2.tsx:333 · src/components/matchquick/PenaltyShootout.tsx:404','troca'],
+ ['P1','partida','Expulsão','Retângulo vermelho em CSS com AlertTriangle.','TELA',1,'Faixa no topo, não tela cheia: o jogo continua','src/match/QuickPlanPlayer.tsx:2315','troca'],
+ ['P1','partida','Lesão','Borda de atenção, ícone Cross, "Quem entra?"','TELA',1,'Mesma faixa da expulsão','src/match/QuickPlanPlayer.tsx:2245','troca'],
+ ['P1','partida','Buscando adversário','Bola girando com linhas de texto.','TELA',1,'Túnel ou vestiário; o pôster "X vs Y" vem por cima','src/components/match/MatchFindingOverlay.tsx:122','troca'],
+ ['P2','partida','Intervalo','Texto e fotos redondas pequenas.','HEROI',1,'Vestiário, quadro tático','src/match/QuickPlanPlayer.tsx:2135','troca'],
+
+ // COROAÇÃO
+ ['P0','coroa','Coroa do Dia','Confete em canvas e card ouro com ícone Crown. Nenhuma imagem na tela.','TELA',1,'Degrau Lenda. A mesma arte vai pro share no lugar do banner reaproveitado','src/components/matchglobal/CoronationModal.tsx:171','troca'],
+ ['P0','coroa','Campeão de divisão','Bloco ouro com retícula e a marca.','TELA',4,'Elite, Intermediária, Acesso, Várzea. Sobe na escada: Várzea = Respeito, Elite = Lenda','src/pages/MatchGlobal.tsx:739','troca'],
+ ['P0','coroa','Subiu de divisão','Não existe. Só a linha "Zona de acesso".','TELA',1,'Uma arte, o nome da divisão vem por cima','src/pages/MatchGlobal.tsx:357','novo'],
+ ['P0','coroa','Caiu de divisão','Não existe.','TELA',1,'Sem humilhar: "volta mais forte"','src/pages/MatchGlobal.tsx:357','novo'],
+ ['P0','coroa','Liga Ole: passou de fase','Bloco amarelo com alambrado.','TELA',1,'Oitavas, quartas, semi: mesma arte, a fase vem por cima','src/pages/MatchQuickEngaged.tsx:1270','troca'],
+ ['P0','coroa','Liga Ole: eliminado','Concreto, ícone ShieldX, "Caiu aqui."','TELA',1,'','src/pages/LigaOle.tsx:401','troca'],
+ ['P0','coroa','Liga Ole: campeão','banner-campeao-liga-ole.png existe (941×1672, fora da moldura).','TELA',1,'Refazer na moldura Tela, degrau Lenda','src/components/moments/MomentShareCard.tsx:28','troca'],
+ ['P1','coroa','Liga Ole: dinastia','Borda ouro e multiplicador em spray.','TELA',1,'Bicampeão e além','src/pages/LigaOle.tsx:442','troca'],
+ ['P1','coroa','Liga Ole: abertura','banner-inicio-liga-ole.png existe (1536×1024).','HEROI',1,'Já está na moldura; revisar só se mudar a linguagem','src/pages/LigaOle.tsx','base'],
+ ['P0','coroa','Legends Cup: campeão / eliminado','Ouro com retícula ou concreto com texto.','TELA',2,'','src/pages/LegendsCup.tsx:298','troca'],
+ ['P1','coroa','Legends Cup: abertura','Usa hero-legacy-full.png.','HEROI',1,'','src/pages/LegendsCup.tsx','base'],
+ ['P1','coroa','Legacy League: campeão da semana','Etiqueta ouro inclinada com texto.','CARTAZ',1,'','src/pages/LegacyLeague.tsx:82','troca'],
+
+ // BOAS-VINDAS
+ ['P1','boas','Login e cadastro','login-hero.png 767×1024 em P&B a 45%.','TELA',1,'Uma arte, três cortes (celular, tablet, desktop)','src/pages/Login.tsx:253 · src/pages/Cadastro.tsx:519','troca'],
+ ['P1','boas','Cadastro concluído','Só texto.','TELA',1,'O primeiro "bem-vindo": portão do estádio abrindo','src/pages/Cadastro.tsx','novo'],
+ ['P1','boas','Fundação: abertura de cada ato','Barra de atos e títulos, sem ilustração.','TELA',5,'Nome, escudo, camisa, elenco, estreia: uma cena por ato','src/pages/Fundacao.tsx:280','troca'],
+ ['P1','boas','Fundação: verso da carta','Borda tracejada ouro com "?"','RETRATO',1,'O verso que vira no sorteio do elenco','src/pages/FundacaoElenco.tsx:67','troca'],
+ ['P1','boas','Fundação: lenda revelada','Mesma revelação de qualquer carta.','TELA',1,'O momento dos 35/25/15%: fundo atrás da carta da lenda','src/pages/FundacaoElenco.tsx:67','novo'],
+ ['P1','boas','Fundação: túnel da estreia','Caixa tracejada com a sigla.','TELA',1,'Túnel com luz no fim; o uniforme SVG entra por cima','src/pages/FundacaoEstreia.tsx:194','troca'],
+ ['P1','boas','Primeira vez na Home','Só um item na caixa de mensagens.','HEROI',1,'Banner de boas-vindas no topo da Home, some depois do 1º jogo','src/pages/Home.tsx:124','novo'],
+ ['P2','boas','Bônus diário','Só texto.','SELO',1,'','src/onboarding/ceremonyChapters.tsx:540','troca'],
+
+ // PROGRESSÃO E COMPRA
+ ['P0','prog','Troféus memoráveis','O código pede /trophy-{id}.png e cai num troféu de traço.','SELO',3,'mem_liga_ole, mem_copa_ole, mem_supercopa_ole','src/pages/wallet/TrophyShowcase.tsx:25','drop'],
+ ['P1','prog','Troféus da Liga Global','Não existe.','SELO',5,'Uma taça por divisão + a Coroa do Dia','src/pages/wallet/TrophyShowcase.tsx','novo'],
+ ['P1','prog','Tiers de carreira','Etiqueta "TIER N" chapada.','SELO',8,'Fraldinha, Juvenil, Amador, Profissional, Campeão, Internacional, Raro, Lenda','src/components/CareerTierBadge.tsx:35','troca'],
+ ['P1','prog','Subiu de tier','Não existe.','TELA',1,'O selo novo entra no centro','src/components/CareerTierBadge.tsx','novo'],
+ ['P1','prog','Lenda comprada','Recibo cor cal com a foto.','CARTAZ',1,'Fundo do recibo; foto e preço vêm por cima','src/components/legacy/PurchaseReceiptModal.tsx:51','troca'],
+ ['P1','prog','Venda concluída','Não existe, só "#vendido" na lista.','CARTAZ',1,'','src/components/home/rua/ResenhaRua.tsx:30','novo'],
+ ['P1','prog','PIX caiu','Círculo amarelo com CheckCircle2.','SELO',1,'','src/components/PixCheckoutModal.tsx:508','troca'],
+ ['P1','prog','Criar jogador: sorteio','Ícone Dices e "Sorteando…"','TELA',1,'Usa o mesmo verso de carta da Fundação','src/components/GachaCreatePlayerModal.tsx:300','troca'],
+ ['P2','prog','Missão resgatada','Faixa cal inclinada.','SELO',1,'','src/pages/Missions.tsx:249','troca'],
+
+ // SISTEMA
+ ['P2','sis','Estados vazios','Borda tracejada com frase, em ~19 páginas.','VAZIO',6,'Elenco, mercado, tabela, caixa de mensagens, troféus, calendário','src/components/clube/escada.tsx:67 · src/components/market/rua/escada.tsx:124 · src/components/leagues/RuaTabela.tsx:228','troca'],
+ ['P2','sis','Erro e motor fora do ar','Texto vermelho com stack trace.','VAZIO',2,'Erro geral + motor de partida fora','src/App.tsx:321 · src/pages/MatchQuickEngaged.tsx:875','troca'],
+ ['P2','sis','Carregando','"Carregando…" em texto pequeno.','VAZIO',1,'Bola ou apito, pensado pra animar em CSS','src/App.tsx:313','troca'],
+ ['P1','sis','Prévia de link','og:image aponta pro favicon 512.','OG',1,'Também 1 ícone maskable 512 pro app instalado','index.html · public/manifest.webmanifest','troca'],
+];
+
+const GR = {
+  partida:['Partida','O manager vê em todo jogo. É onde a imagem rende mais.'],
+  coroa:['Coroação e campeonatos','Coroa do Dia, Liga Global, Liga Ole, Legends Cup.'],
+  boas:['Boas-vindas e Fundação','A primeira hora do manager.'],
+  prog:['Progressão e compras','Troféu, tier, recibo, PIX.'],
+  sis:['Sistema','Vazio, erro, carregando, link.'],
+};
+const FLAG = {drop:['Solta e funciona','drop'],novo:['Momento novo','novo'],troca:['Troca o que existe','troca'],base:['Já existe','base']};
+
+const $ = s=>document.querySelector(s);
+const total = M.reduce((a,m)=>a+m[5],0);
+const p0 = M.filter(m=>m[0]==='P0').reduce((a,m)=>a+m[5],0);
+const novos = M.filter(m=>m[8]==='novo').length;
+$('#kpis').innerHTML = [
+  ['rua',total,'artes no total'],['',p0,'artes P0'],['',M.length,'momentos'],['',novos,'momentos novos'],['',7,'molduras']
+].map(([c,n,l])=>`<div class="kpi ${c}"><b>${n}</b><span>${l}</span></div>`).join('');
+
+// molduras desenhadas em escala (altura de referência)
+$('#frames').innerHTML = Object.entries(FR).map(([k,f])=>{
+  const used = M.filter(m=>m[4]===k).reduce((a,m)=>a+m[5],0);
+  const [x,y,w,h]=f.safe;
+  return `<div class="frame">
+    <div class="box" style="aspect-ratio:${f.w}/${f.h}">
+      <div class="safe" style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"></div>
+      <span class="tag">${f.nome}</span><span class="ratio">${ratio(f.w,f.h)}</span>
+    </div>
+    <div class="px">${f.w} × ${f.h}</div>
+    <h3>${f.nome} · ${used} artes</h3>
+    <p>${f.uso}</p>
+    <div class="spec">${f.spec}</div>
+  </div>`;
+}).join('');
+function ratio(w,h){const g=(a,b)=>b?g(b,a%b):a;const d=g(w,h);let r=`${w/d}:${h/d}`;if(r==='40:21')r='1,91:1';return r;}
+
+// filtros
+const st = {pri:'todas',fmt:'todos'};
+function btns(el,key,opts){
+  el.innerHTML = opts.map(([v,l])=>`<button class="fb" type="button" id="f-${key}-${v}" data-k="${key}" data-v="${v}" aria-pressed="${st[key]===v}">${l}</button>`).join('');
+}
+btns($('#fPri'),'pri',[['todas','Todas'],['P0','P0'],['P1','P1'],['P2','P2']]);
+btns($('#fFmt'),'fmt',[['todos','Toda moldura'],...Object.entries(FR).map(([k,f])=>[k,f.nome])]);
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.fb'); if(!b)return;
+  st[b.dataset.k]=b.dataset.v;
+  document.querySelectorAll(`.fb[data-k="${b.dataset.k}"]`).forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===st[b.dataset.k]));
+  render();
+});
+function render(){
+  const f = M.filter(m=>(st.pri==='todas'||m[0]===st.pri)&&(st.fmt==='todos'||m[4]===st.fmt));
+  const n = f.reduce((a,m)=>a+m[5],0);
+  $('#count').textContent = `${f.length} momentos · ${n} artes`;
+  $('#lista').innerHTML = Object.entries(GR).map(([g,[t,d]])=>{
+    const it=f.filter(m=>m[1]===g); if(!it.length)return '';
+    const q=it.reduce((a,m)=>a+m[5],0);
+    return `<div class="grupo"><div class="grupo-h"><h3>${t}</h3><span class="n">${q}</span><p>${d}</p></div>${it.map(row).join('')}</div>`;
+  }).join('') || '<p style="padding:20px 0">Nenhum momento com esse filtro.</p>';
+}
+function row(m){
+  const [pri,,nome,hoje,fmt,q,v,onde,fl]=m; const F=FR[fmt];
+  return `<div class="item">
+    <div class="pri ${pri}">${pri}</div>
+    <div class="it-nome"><b>${nome}</b><span class="hoje">Hoje: ${hoje}</span></div>
+    <div class="it-fmt"><span class="fmt"><span class="f">${F.nome}</span><span class="q">${q}×</span><span class="mono" style="color:var(--mudo)">${F.w}×${F.h}</span></span>${v?`<span class="var">${v}</span>`:''}</div>
+    <div class="it-onde"><span class="flag ${FLAG[fl][1]}">${FLAG[fl][0]}</span><code>${onde}</code></div>
+  </div>`;
+}
+render();
+
+// levas
+const leva = (t,q,itens)=>`<div class="sprint"><h3>${t}</h3><div class="q">${q} artes</div><ul>${itens.map(i=>`<li>${i}</li>`).join('')}</ul></div>`;
+const L2 = ['Tiers de carreira','Subiu de tier','Troféus da Liga Global'];
+const sum = fn=>M.filter(fn).reduce((a,m)=>a+m[5],0);
+$('#sprints').innerHTML =
+  leva('1 · Toda partida', sum(m=>m[0]==='P0'&&m[1]==='partida')+3, ['Vitória, empate, derrota com variações','Goleada, virada, gol nosso, gol sofrido, defesa','Moldura do MVP e pênaltis','+ os 3 troféus memoráveis: já estão ligados, entram no mesmo dia']) +
+  leva('2 · Conquista', sum(m=>m[1]==='coroa'||L2.includes(m[2])),['Coroa do Dia na tela','4 campeões de divisão, subiu e caiu','Liga Ole e Legends Cup completas','Tiers de carreira e troféus da Liga Global']) +
+  leva('3 · Primeira hora e sistema', sum(m=>m[1]==='boas'||m[1]==='sis'||(m[1]==='prog'&&m[0]!=='P0'&&!L2.includes(m[2]))) + sum(m=>m[1]==='partida'&&m[0]!=='P0'),['Login, cadastro e os 5 atos da Fundação','Lenda revelada, túnel, Home de boas-vindas','Recibos, PIX, venda','Vazios, erro, carregando, prévia de link','Expulsão, lesão, buscando adversário, intervalo']);
+</script>

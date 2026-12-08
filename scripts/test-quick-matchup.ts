@@ -34,7 +34,7 @@ function check(label: string, ok: boolean, detail?: string) {
 
 function runSim(input: unknown): Promise<any> {
   return new Promise((resolve, reject) => {
-    const proc = spawn('python3', ['match_simulator.py'], { cwd: SCRIPT_DIR, timeout: 10_000 });
+    const proc = spawn(process.env.PYTHON_BIN ?? 'python3', ['match_simulator.py'], { cwd: SCRIPT_DIR, timeout: 10_000 });
     let stdout = '';
     let stderr = '';
     proc.stdout.on('data', (c) => { stdout += c.toString(); });

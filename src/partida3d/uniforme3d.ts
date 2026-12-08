@@ -10,8 +10,9 @@
  * Só dois canvases pequenos por jogador (frente e costas).
  */
 import { CORPO_COMPRADO, IRIS_NA_TEXTURA, PASTA_CORPO, ehPeca } from '@/player-lab/character/corpoBase';
+import { eixoDaManga, vestirJusto } from './caimento';
 import * as THREE from 'three';
-import { DETALHE_TEXELS, ESTAMPA_ALTURA, GLSL_ESTAMPA, GLSL_TECIDO, LADRILHO, texturaDeEstampa, texturaDeTecido, tomDaEstampa, type EstampaId, type TecidoId } from './tecido3d';
+import { ASPEREZA_DE_LONGE, BRILHO_RASANTE, DETALHE_TEXELS, ESTAMPA_ALTURA, GLSL_ESTAMPA, GLSL_TECIDO, LADRILHO, texturaDeEstampa, texturaDeTecido, tomDaEstampa, type EstampaId, type TecidoId } from './tecido3d';
 
 export interface Uniforme {
   /** Cor principal (no estilo 'paineis', o painel do meio). */
@@ -79,6 +80,8 @@ export type CorOlhos = (typeof CORES_OLHOS)[number];
 export interface Marcos {
   pescocoY: number; ombroX: number; ombroY: number; axilaY: number; narizY: number; narizZ: number; barraY: number; punhoX: number;
   cosY: number; ganchoY: number; barraCalcaoY: number; meiaoTopoY: number; vFundo: number; vIncl: number; frentePescocoZ: number; luvaX: number;
+  /** eixo do braço na manga (y, z): só quando há estampa (ver eixoDaManga) */
+  eixoManga?: [number, number];
 }
 
 export function marcosDe(cena: THREE.Object3D): Marcos {
@@ -121,9 +124,12 @@ export function numeroCom(g: CanvasRenderingContext2D, txt: string, x: number, y
 function texCostas(u: Uniforme, cor: string, contorno: string): THREE.CanvasTexture {
   return canvas(256, 256, (g) => {
     g.fillStyle = cor; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '800 30px "Oswald", "Archivo Narrow", Inter, system-ui, sans-serif';
-    g.fillText((u.nome ?? '').toUpperCase().slice(0, 12), 128, 26);
-    numeroCom(g, String(u.numero ?? 10), 128, 150, 178, cor, contorno);
+    // Nome na MESMA família do número e grande o bastante pra ler de longe (era 30 px e sumia perto do 14).
+    const nome = (u.nome ?? '').toUpperCase().slice(0, 12);
+    g.font = `900 ${nome.length > 8 ? 34 : 44}px "Oswald", "Archivo Narrow", "Arial Narrow", Inter, system-ui, sans-serif`;
+    g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = contorno; g.strokeText(nome, 128, 32);
+    g.fillText(nome, 128, 32);
+    numeroCom(g, String(u.numero ?? 10), 128, 156, 172, cor, contorno);
   });
 }
 
@@ -147,15 +153,22 @@ function texFrente(u: Uniforme, cor: string, contorno: string): THREE.CanvasText
       g.moveTo(ex - 26, ey - 32); g.lineTo(ex + 26, ey - 32); g.lineTo(ex + 26, ey + 6);
       g.quadraticCurveTo(ex + 23, ey + 30, ex, ey + 38); g.quadraticCurveTo(ex - 23, ey + 30, ex - 26, ey + 6); g.closePath();
       g.fillStyle = cor; g.fill(); g.lineWidth = 3; g.strokeStyle = contorno; g.stroke();
+      // bordado: segunda linha por dentro (o escudo costurado tem borda dupla)
+      g.save(); g.translate(ex, ey); g.scale(0.8, 0.8); g.translate(-ex, -ey);
+      g.beginPath();
+      g.moveTo(ex - 26, ey - 32); g.lineTo(ex + 26, ey - 32); g.lineTo(ex + 26, ey + 6);
+      g.quadraticCurveTo(ex + 23, ey + 30, ex, ey + 38); g.quadraticCurveTo(ex - 23, ey + 30, ex - 26, ey + 6); g.closePath();
+      g.setLineDash([4, 3]); g.lineWidth = 2; g.strokeStyle = contorno; g.stroke(); g.restore();
       g.fillStyle = contorno; g.font = '900 20px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(u.sigla.toUpperCase().slice(0, 3), ex, ey - 2);
     }
     // Marca do fornecedor — fictícia, do próprio jogo: um "Ó" com o acento (nunca marca real).
     {
-      const mx = 104, my = 62;
+      // espelho do escudo (mesma altura e mesma distância do meio) e menor: lia como "solto" no peito
+      const mx = 512 - 410, my = 66, k = 0.72;
       g.strokeStyle = cor; g.lineCap = 'round';
-      g.lineWidth = 7; g.beginPath(); g.ellipse(mx, my + 6, 15, 12, 0, 0, Math.PI * 2); g.stroke();
-      g.lineWidth = 6; g.beginPath(); g.moveTo(mx - 3, my - 16); g.lineTo(mx + 13, my - 26); g.stroke();
+      g.lineWidth = 7 * k; g.beginPath(); g.ellipse(mx, my + 6 * k, 15 * k, 12 * k, 0, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 6 * k; g.beginPath(); g.moveTo(mx - 3 * k, my - 16 * k); g.lineTo(mx + 13 * k, my - 26 * k); g.stroke();
     }
     if (u.patrocinador) {
       g.fillStyle = cor; g.font = '900 46px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -405,9 +418,16 @@ const troca = (txt: string, de: string, por: string) => { if (!txt.includes(de))
 const TECIDO_NO_PANO = (txt: string, mh: string, fim: string) => troca(troca(txt, mh, `${mh}
   vec3 tx = tecidoEm(vRep, vNRep);
   some *= 1.0 - tx.z;`), fim, `
-  gAltura += tx.x * 0.0007 * tx.z * (1.0 - estampa);
-  gRug += tx.y * 0.45 * tx.z * (1.0 - estampa);
-  cor *= 1.0 + 0.14 * tx.x * tx.z * (1.0 - estampa);${fim}`);
+  // relevo e furinho mais fortes: a malha lê no close como pano de jogo (era 0,0007 e 0,14 — quase liso no JOHN)
+  gAltura += tx.x * 0.0011 * tx.z * (1.0 - estampa);
+  gRug += tx.y * 0.5 * tx.z * (1.0 - estampa);
+  // de longe o relevo some mas a aspereza dele fica (senão o pano alisa e pisca ao afastar)
+  gRug += uTecLonge * (1.0 - tx.z) * (1.0 - estampa);
+  cor *= 1.0 + 0.24 * tx.x * tx.z * (1.0 - estampa);
+  // no pano escuro (calção preto, listra preta) escurecer não aparece: o fio de cima pega luz e clareia um pouco
+  cor += vec3(0.045) * (tx.x + 0.5) * (tx.x + 0.5) * tx.z * (1.0 - estampa) * (1.0 - smoothstep(0.08, 0.45, dot(cor, vec3(0.299, 0.587, 0.114))));
+  // brilho de pano no rasante (o número e o escudo, que são plástico, ficam de fora)
+  cor *= 1.0 + uTecBrilho * RASANTE_DO_PANO * (1.0 - estampa);${fim}`);
 
 export function shaderDaCamisa(o: { tecido?: boolean; estampa?: boolean } = {}): { decl: string; corpo: string } {
   let corpo = CORPO_CAMISA;
@@ -425,17 +445,26 @@ export function shaderDoCalcao(o: { tecido?: boolean; estampa?: boolean } = {}):
 }
 
 /** Uniforms de tecido/estampa (vazio quando não pedidos). */
-function unifsDoPano(u: Uniforme, tecido: TecidoId | undefined, estampa: boolean, baseY: number, forca = 1): Record<string, THREE.IUniform> {
+/** Fase da estampa por jogador: 0–6 cm, pelo número da camisa (o mesmo jogador sai sempre igual). */
+export function faseDaEstampa(u: Pick<Uniforme, 'numero'>): number {
+  const n = Math.abs(Math.round(u.numero ?? 0));
+  return ((n * 37) % 13) / 12 * 0.06;
+}
+
+function unifsDoPano(u: Uniforme, tecido: TecidoId | undefined, estampa: boolean, baseY: number, forca = 1, manga?: Marcos): Record<string, THREE.IUniform> {
   const r: Record<string, THREE.IUniform> = {};
   if (tecido) {
     r.uTecido = { value: texturaDeTecido(u.pastaTexturas ?? '/partida3d/atletas/texturas/', tecido) };
     r.uTecK = { value: 1 / LADRILHO[tecido] }; r.uTecFino = { value: DETALHE_TEXELS[tecido] };
+    r.uTecLonge = { value: ASPEREZA_DE_LONGE[tecido] }; r.uTecBrilho = { value: BRILHO_RASANTE[tecido] };
   }
   if (estampa && u.estampa) {
     const t = tomDaEstampa(u.camisa, u.corEstampa);
     r.uEstampa = { value: texturaDeEstampa(u.estampa) };
     r.uCorEst = { value: t.cor }; r.uEstTonal = { value: t.tonal ? 1 : 0 };
     r.uEstampaP = { value: new THREE.Vector3(baseY, ESTAMPA_ALTURA, Math.min(1, Math.max(0, u.estampaForca ?? 1)) * forca) };
+    r.uEstFase = { value: faseDaEstampa(u) };
+    r.uManga = { value: manga?.eixoManga ? new THREE.Vector4(manga.ombroX, manga.eixoManga[0], manga.eixoManga[1], 1) : new THREE.Vector4(9, 0, 0, 0) };
   }
   return r;
 }
@@ -446,7 +475,7 @@ function materialDaCamisa(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Mar
   const det = u.detalhe ?? '#d4b06a', cont = u.contorno ?? '#1a1d24';
   const shCamisa = shaderDaCamisa({ tecido: !!u.tecido, estampa: !!u.estampa });
   prepara(m, {
-    ...unifsDoPano(u, u.tecido, true, mc.barraY),
+    ...unifsDoPano(u, u.tecido, true, mc.barraY, 1, mc),
     uCor1: { value: new THREE.Color(u.camisa) }, uCorD: { value: new THREE.Color(u.camisa2 ?? u.camisa) },
     uCorE: { value: new THREE.Color(u.camisa3 ?? u.camisa2 ?? u.camisa) }, uDet: { value: new THREE.Color(det) },
     uPadrao: { value: u.padrao === 'listras' ? 1 : u.padrao === 'faixa' ? 2 : u.padrao === 'paineis' ? 3 : 0 },
@@ -731,7 +760,9 @@ const temPecaLivre = (cena: THREE.Object3D): boolean => { let r = false; cena.tr
 
 /** Aplica o uniforme e acerta pele/olhos/cabelo (cada atleta com materiais próprios). */
 export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
+  vestirJusto(cena, marcosDe(cena));   // caimento atlético (caimento.ts): mexe na malha e no marco da barra, antes de medir
   const mc = marcosDe(cena);
+  if (u.estampa) mc.eixoManga = eixoDaManga(cena, mc.ombroX) ?? undefined;   // a estampa contorna a manga em volta deste eixo
   // (o corpo livre não traz este corte: o arquivo dele vem marcado AGPL3; quem o usava veste o curto)
   const pedido = u.cabelo ?? cortePadrao(cena), corte = !CORPO_COMPRADO && pedido === 'culturalibre_hair_02' && temPecaLivre(cena) ? 'short01' : pedido;
   const pasta = u.pastaTexturas ?? '/partida3d/atletas/texturas/';
