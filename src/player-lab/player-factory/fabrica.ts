@@ -48,7 +48,7 @@ export const LOTE_PADRAO: OpcoesDoLote = {
  */
 export const LOTE_JOHN: OpcoesDoLote = {
   ...LOTE_PADRAO, portes: { comprado: 10, comprado_gol: 1 },
-  uniforme: { ...dnaPadrao('x').uniform, camisa: '#f2e61e', camisa2: '#0d0d0c', padrao: 'listras', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', chuteira: '#121316', sigla: 'OLE', patrocinador: 'OLEFOOT' },
+  uniforme: { ...dnaPadrao('x').uniform, camisa: '#f2e61e', camisa2: '#0d0d0c', padrao: 'listras', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', chuteira: '#121316', sigla: 'OLE', patrocinador: 'OLEFOOT', tecido: 'dryfit' },
 };
 /** Padrão JOHN: [tom que multiplica a pele da textura (vazio = a pele dele), peso, cores de cabelo/barba que combinam]. */
 export const TONS_JOHN: [string | undefined, number, string[]][] = [

@@ -42,12 +42,13 @@ import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo } from './tipos';
 import { lembrarVisao, visaoLembrada, type Visao } from '@/partida3d/momentos3d';
 import { MapaDeTensao, movimentoReduzido } from './tensao';
 import { desligarSom, ligarSom, pararSom, somLigado, tiqueDoSom, tocar } from './som';
-import { ESPERA_ANTES_MS, GIZ_MS, pontosDoGiz, quadroDoReplay, REPLAY_MS, type PontoDoGiz } from './filme';
+import { ESPERA_ANTES_MS, ESPERA_CARD_3D_MS, ESPERA_CARD_MS, GIZ_MS, pontosDoGiz, quadroDoReplay, REPLAY_MS, type PontoDoGiz } from './filme';
 import type { QuadroDoFilme } from './coreografo';
 import { CardDoGol } from './CardDoGol';
+import { CARD_DO_GOL_MS, TIME_LAPSE, type ModoDeAssistir } from './diretor';
+import { PonteNoCampo } from './PonteNoCampo';
 import { encenarParalelo, quadroDoParalelo, type Paralelo } from './mundoParalelo';
 
-export type ModoDeAssistir = 'lances' | 'completa';
 
 interface Props {
   canal: CanalAoVivo;
@@ -94,10 +95,6 @@ interface Props {
 let montagens = 0;
 
 const CONGELA_MS = 1100;
-/** CARD DO GOL (29/11): quanto o campo mostra a rede e a corrida da comemoração antes do card do jogador cobrir a tela. */
-const ESPERA_CARD_MS = 1500;
-/** Com o 3D em cena, o gol tem o PLANO-SEQUÊNCIA (30/11): a grua sobe por ~3 s antes do card. */
-const ESPERA_CARD_3D_MS = 4300;
 /** `?cardgol=0` volta ao roteiro antigo (close → replay → giz), pra comparar. */
 const CARD_DO_GOL = typeof window === 'undefined' || new URLSearchParams(window.location.search).get('cardgol') !== '0';
 
@@ -153,6 +150,8 @@ export function PartidaVivaPalco(p: Props) {
   /** Corte de transmissão na bola parada (coreografo.cortar): a tela escurece por um instante. */
   const corteRef = useRef<HTMLDivElement>(null);
   const velRef = useRef(velocidade);
+  const modoRef = useRef(modo);
+  modoRef.current = modo;
   velRef.current = velocidade;
   /** A velocidade valendo neste instante (em rampa) e a que o botão mostra: 1× no lance 3D e nas decisões. */
   const ritmoRef = useRef<number>(velocidade);
@@ -398,11 +397,15 @@ export function PartidaVivaPalco(p: Props) {
         const real = Math.min(0.25, Math.max(0, (agora - antes) / 1000));
         let dtJogoAgora = 0, golEntrouAgora = false;
         antes = agora;
-        if (import.meta.env.DEV) (window as unknown as { __partida?: unknown }).__partida = { co, canal, em3d: () => !!m3d?.emCena, vel: () => velNaHoraRef.current };
+        if (import.meta.env.DEV) (window as unknown as { __partida?: unknown }).__partida = { co, canal, em3d: () => !!m3d?.emCena, vel: () => velNaHoraRef.current, extras3d: p.momentos3d?.extras ?? null };
         p.relogio?.bater(agora);
+        // Etapa 5: no pré-roll o minuto espera a posse que leva ao lance chegar ao fim (a bola não corta no meio do voo).
+        if (p.relogio && !p.relogio.segurar) p.relogio.segurar = () => { const d = canal.ultimo()?.diretor?.tipo; return (d === 'preRoll' || d === 'lance') && co.posseNoAr; };
         const hora = velocidadeDaHora({
           escolhida: velRef.current, quadro: canal.ultimo(), momentos: p.momentos3d?.extras ?? null,
           momentoNaTela: !!m3d?.emMomento || (!!filme && filme.fase !== 'paralelo'), noFilme: noFilmeRef.current,
+          // Etapa 5: na Completa, o trecho sem perigo anda em time-lapse.
+          timeLapse: modoRef.current === 'completa' && canal.ultimo()?.diretor?.perigo === false ? TIME_LAPSE : undefined,
         });
         ritmoRef.current = acelerarAte(ritmoRef.current, hora, real);
         if (hora !== velNaHoraRef.current) { velNaHoraRef.current = hora; setVelNaHora(hora); }
@@ -862,6 +865,20 @@ export function PartidaVivaPalco(p: Props) {
             <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-[5] -translate-x-1/2 bg-asfalto-27 px-2 py-1 font-prova text-[11px] text-papel">{avisoDaCabine}</div>
           )}
           <div ref={corteRef} className="pointer-events-none absolute inset-0 z-[4] bg-black opacity-0" />
+          {/* ETAPA 5 — a PONTE entre os lances (Relâmpago/Estendido): o relógio corre sob o cartão; a imagem volta pela vinheta. */}
+          {!noFilme && (
+            <PonteNoCampo
+              ativa={quadro?.diretor?.tipo === 'ponte' && quadro.fase === 'playing' && !quadro.gol && !golNaTela}
+              minuto={quadro?.minuto ?? 0}
+              acrescimo={quadro?.acrescimo}
+              siglaCasa={siglaCasa}
+              siglaFora={siglaFora}
+              placarCasa={mostrado.placarCasa}
+              placarFora={mostrado.placarFora}
+              numeros={mostrado.numeros}
+              fala={narracaoMostrada[0]?.texto}
+            />
+          )}
           {/* A resposta do estádio: moldura acesa em volta do campo (não cobre o jogo). */}
           <div ref={clarao} aria-hidden className="pointer-events-none absolute inset-0 z-[3] opacity-0" style={{ boxShadow: 'inset 0 0 0 4px var(--color-rua), inset 0 0 70px 10px color-mix(in srgb, var(--color-rua) 55%, transparent)' }} />
           {contagem != null && !noFilme && (
@@ -899,8 +916,8 @@ export function PartidaVivaPalco(p: Props) {
         {/* TRILHO DIREITO — comandos de assistir */}
         <aside className="flex min-h-0 flex-col items-stretch gap-1 overflow-y-auto border-l border-linha p-1 [justify-content:safe_center]" style={{ paddingRight: `max(0.25rem, ${margemDir})` }}>
           {!noFilme && (
-            <Botao onClick={() => p.onModo(modo === 'lances' ? 'completa' : 'lances')} rotulo={L('Modo de assistir', 'Viewing mode')}>
-              {modo === 'lances' ? L('Lances', 'Plays') : L('Completa', 'Full')}
+            <Botao onClick={() => p.onModo(modo === 'relampago' ? 'estendido' : modo === 'estendido' ? 'completa' : 'relampago')} rotulo={L('Modo de assistir', 'Viewing mode')}>
+              {modo === 'relampago' ? L('Relâmpago', 'Flash') : modo === 'estendido' ? L('Estendido', 'Extended') : L('Completa', 'Full')}
             </Botao>
           )}
           <Botao
@@ -908,7 +925,8 @@ export function PartidaVivaPalco(p: Props) {
             rotulo={L(`Velocidade ${velocidade}×`, `Speed ${velocidade}×`)}
           >
             <span className="font-impact text-[15px] leading-none">{velocidade}×</span>
-            {velNaHora !== velocidade && <span className="leading-none text-rua">{L('lance 1×', 'play 1×')}</span>}
+            {velNaHora < velocidade && <span className="leading-none text-rua">{L('lance 1×', 'play 1×')}</span>}
+            {velNaHora > velocidade && <span className="leading-none text-rua">{L(`acelerado ${velNaHora}×`, `fast ${velNaHora}×`)}</span>}
           </Botao>
           {noFilme ? (
             <Botao ativo={painel === 'camera' || !!seguindo} onClick={() => { setPainel(painel === 'camera' ? null : 'camera'); setSelecionada(null); }}>{L('Câmera', 'Camera')}</Botao>
@@ -966,7 +984,7 @@ export function PartidaVivaPalco(p: Props) {
             siglaFora,
             xg: gol.xg,
           }}
-          autoMs={noFilme ? 5000 : 12000}
+          autoMs={noFilme ? 5000 : CARD_DO_GOL_MS[modo]}
           onVoltar={() => acoesDoCardRef.current?.voltar()}
           onReplay={cardDoGol.comReplay ? () => acoesDoCardRef.current?.replay() : undefined}
         />

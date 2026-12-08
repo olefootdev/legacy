@@ -11,7 +11,7 @@
 import type { PlayerEntity } from '@/entities/types';
 import type { PlayerHealth } from '@/systems/playerHealth/types';
 import { buildFatigueByIdMap, getEffectiveFatigue } from '@/systems/fatigue';
-import { mergeLineupWithDefaults } from '@/entities/lineup';
+import { PITCH_SLOT_ORDER, mergeLineupWithDefaults } from '@/entities/lineup';
 import { roleFromPos } from '@/engine/pitchFromLineup';
 import { hashStringSeed } from '@/match/seededRng';
 import { overallFromAttributes } from '@/entities/player';
@@ -165,11 +165,14 @@ export function buildQuickPlanInputs(args: BuildQuickPlanArgs): QuickPlanInputsR
 
   const homePlayers: QuickHomePlayerView[] = [];
   let ovrSum = 0;
-  for (const pid of Object.values(merged)) {
+  for (const [slotId, pid] of Object.entries(merged)) {
     const p = players[pid];
     if (!p) continue;
     const fat = getEffectiveFatigue(pid, p, playerHealth);
     const view = playerToHomeView(p, fat, moralById?.[pid]?.moral);
+    // Etapa 7: o lugar em que ele joga (o motor cobra o fora de posição — server/smartfield/posicao.py).
+    const lugar = PITCH_SLOT_ORDER.find((s) => s.id === slotId)?.label;
+    if (lugar) view.payload = { ...view.payload, pos_slot: lugar };
     ovrSum += view.ovr;
     homePlayers.push(view);
   }
@@ -221,7 +224,8 @@ export function applySubstitution(
 ): QuickHomePlayerView[] {
   return homePlayers.map((p) => {
     if (p.id !== outId) return p;
-    return { ...replacement, payload: { ...replacement.payload, role: p.payload.role } };
+    // (Etapa 7: e o lugar dele na escalação — o motor cobra o fora de posição de quem entra)
+    return { ...replacement, payload: { ...replacement.payload, role: p.payload.role, ...(p.payload.pos_slot ? { pos_slot: p.payload.pos_slot } : {}) } };
   });
 }
 

@@ -19,6 +19,13 @@ export const REPLAY_SOBRA_S = 0.4;
 export const REPLAY_MS = 4000;
 export const GIZ_MS = 2600;
 export const ESPERA_ANTES_MS = 1600;
+/** CARD DO GOL (29/11): quanto o campo mostra a rede e a corrida da comemoração antes do card do jogador cobrir a tela. */
+export const ESPERA_CARD_MS = 1500;
+/** Com o 3D em cena, o gol tem o PLANO-SEQUÊNCIA (30/11): a grua sobe por ~3 s antes do card. */
+export const ESPERA_CARD_3D_MS = 4300;
+/** O card: o botão de voltar aparece em 1,4 s; a saída leva 0,32 s. O card volta sozinho depois de `autoMs`. */
+export const CARD_CTA_MS = 1400;
+export const CARD_SAIDA_MS = 320;
 
 /**
  * Quadro do replay em `p` (0–1), com a câmera colada no autor.

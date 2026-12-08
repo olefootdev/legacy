@@ -53,6 +53,8 @@ interface QuickPlanPlayerInput {
   bola_parada?: number;
   penalti?: number;
   pe?: 'left' | 'right' | 'both';
+  /** Etapa 7: a posição do LUGAR em que ele joga na escalação (o motor cobra o fora de posição — posicao.py). */
+  pos_slot?: string;
 }
 
 interface QuickPlanTeamInput {
@@ -136,6 +138,8 @@ interface QuickPlanFirstHalfInput {
   /** Fase 3: quem foi expulso e quem tem amarelo (derivados da custódia quando há cadeia). */
   expulsos?: string[];
   amarelados?: string[];
+  /** Etapa 7: o momento pós-gol que entra no replan (placar.ts, `ContaDaPartida.choque`). */
+  choque?: number;
   momentum_end?: number;
   cards_home?: number;
   cards_away?: number;
@@ -620,19 +624,20 @@ matchPlanRoutes.post('/api/match/quick-plan', rateLimit(20), async (c) => {
     hi: body.home_team.intensity,
     hs: body.home_team.strength,
     as: body.away_team.strength,
-    hl: body.home_team.lineup.map((p) => p.id).join(','),
+    // (Etapa 7: o lugar na escalação entra na chave — o mesmo time noutra ordem é outro plano)
+    hl: body.home_team.lineup.map((p) => (p.pos_slot ? `${p.id}@${p.pos_slot}` : p.id)).join(','),
     hb: (body.home_team.banco ?? []).map((p) => p.id).join(','),
     al: body.away_team.lineup.map((p) => p.id).join(','),
     m: body.mode ?? 'full',
     // LEGACY (Fase 4b): replan do meio do jogo — minuto, estado e comandos entram na chave.
     fm: body.mode === 'from_minute' ? Number(body.from_minute) : '',
-    est: body.estado ? `${body.estado.home_score}-${body.estado.away_score}-${body.estado.momentum_end ?? 50}-${body.estado.sent_off_home ?? 0}-${body.estado.sent_off_away ?? 0}-${(body.estado.expulsos ?? []).join('.')}-${(body.estado.amarelados ?? []).join('.')}` : '',
+    est: body.estado ? `${body.estado.home_score}-${body.estado.away_score}-${body.estado.momentum_end ?? 50}-${body.estado.sent_off_home ?? 0}-${body.estado.sent_off_away ?? 0}-${(body.estado.expulsos ?? []).join('.')}-${(body.estado.amarelados ?? []).join('.')}-${body.estado.choque ?? 0}` : '',
     ag: agentes ? JSON.stringify(agentes).slice(0, 2000) : '',
     pf: planoFora ? JSON.stringify(planoFora) : '',
     pc: body.prova_de_causa ? JSON.stringify(body.prova_de_causa).slice(0, 200) : '',
     cmd: Array.isArray(body.comandos) ? JSON.stringify(body.comandos).slice(0, 4000) : '',
     fh: body.first_half
-      ? `${body.first_half.home_score}-${body.first_half.away_score}-${body.first_half.momentum_end ?? 50}`
+      ? `${body.first_half.home_score}-${body.first_half.away_score}-${body.first_half.momentum_end ?? 50}-${(body.first_half as { choque?: number }).choque ?? 0}`
       : '',
     d: (body.decisions ?? [])
       .map((d) => `${d.channel}:${d.target_side ?? 'home'}:${d.weight}`)

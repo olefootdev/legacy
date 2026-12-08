@@ -6,7 +6,7 @@ import { PORTES, aplicarPorte, campoDoPorte, ombroNatural } from './corpoDigital
 import type { ProvedorDigital } from './registro';
 import { aplicarRostoDigital, carregarCabeloLeve, carregarRosto, texturaDoCabelo, piscarSozinho, tomHex, type RostoDigital } from './rostoDigital';
 
-export interface GenesisDigital { id: string; nome: string; n: number; gol?: boolean; altura: number; porte: keyof typeof PORTES }
+export interface GenesisDigital { id: string; nome: string; n: number; gol?: boolean; altura: number; porte: keyof typeof PORTES; /** Cabeça Premium (docs/ATLETA-PREMIUM.md), fora do git. */ premium?: string }
 export const GENESIS: GenesisDigital[] = [
   { id: '007', nome: 'Bruno Guina', n: 8, altura: 1.77, porte: 'magro' },
   { id: '012', nome: 'Gui Nunez', n: 9, altura: 1.81, porte: 'robusto' },

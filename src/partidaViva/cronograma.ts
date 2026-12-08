@@ -13,7 +13,7 @@ const CORRE = new Set<AcaoDeLance['t']>(['conducao', 'drible']);
 /** Um respiro depois do corte, pra ver quem começa com a bola. */
 export const RESPIRO_INICIAL = 0.35;
 /** Velocidade de quem conduz no lance (m/s) — o coreógrafo garante esse passo. */
-export const VEL_CONDUCAO = 8;
+export const VEL_CONDUCAO = 6.5; // B9 (08/12): 8 m/s era quase disparada com a bola no pé; condução real ~6–7
 
 export interface TempoDaAcao { ini: number; dur: number; /** Preparação de bola parada antes da ação (s). */ prep: number }
 
@@ -50,9 +50,26 @@ const RESPIRO_COMPACTO = 0.12;
 const FOLGA = 0.6;
 const FOLGA_COMPACTA = 0.1;
 
-/** A PONTE corre a bola depressa (m/s) pelos toques que vieram antes do lance — e leva no máximo isto (s). */
-export const VEL_PONTE = 46;
-export const PONTE_MAX = 1.2;
+/** A PONTE corre a bola (m/s) pelos toques que vieram antes do lance — e leva no máximo isto (s). Etapa 4: era 46 m/s em
+ * até 1,2 s; agora na velocidade de um passe forte (o coreógrafo trava a bola em BOLA_PONTE = 26,5). */
+export const VEL_PONTE = 25;
+export const PONTE_MAX = 1.8;
+
+/**
+ * A BOLA NA VELOCIDADE DO FUTEBOL (Etapa 4, 06/12) — uma conta só pro cronograma do lance, pra jogada do minuto e pro
+ * chute: passe e cruzamento 14–24 m/s pela distância, lançamento 18–26, chute 31 (o teto do coreógrafo é 33), cabeça 20.
+ * Antes o passe ia a dist/24 com teto de 1,1 s (o de 40 m saía a 36 m/s) e o chute levava 0,5 s de qualquer distância
+ * (80 m/s de 40 m): o coreógrafo freava a bola no teto e a jogada chegava DEPOIS do que o cronograma contava — a festa
+ * do gol começava com a bola ainda no ar.
+ */
+export const VEL_CHUTE = 31;
+const limv = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export function tempoDeVoo(t: string, dist: number): number {
+  if (t === 'lancamento') return Math.max(0.25, dist / limv(18 + dist * 0.25, 18, 26));
+  if (t === 'passe' || t === 'cruzamento' || t === 'escanteio') return Math.max(0.25, dist / limv(14 + dist * 0.4, 14, 24));
+  if (t === 'cabeceio') return Math.max(0.3, dist / 20);
+  return Math.max(0.3, dist / VEL_CHUTE); // chute, cobrança
+}
 
 /** Tempo da ponte: o caminho da bola pelos toques de antes até o começo da jogada (s). Sem ponte, o respiro. */
 export function tempoDaPonte(cad: CadeiaDeLance): number {
@@ -76,12 +93,12 @@ export function cronogramaDaCadeia(cad: CadeiaDeLance): { tempos: TempoDaAcao[];
     let dur: number;
     // O desvio é uma bola espirrada (mais rápida que um passe): sai pela linha num instante.
     if (ac.t === 'desvio') dur = Math.min(0.8, Math.max(0.3, dist / 32));
-    else if (VOA.has(ac.t)) dur = Math.min(1.1, Math.max(0.35, dist / 24));
+    else if (VOA.has(ac.t)) dur = tempoDeVoo(ac.t, dist);
     else if (CORRE.has(ac.t)) dur = Math.min(2.8, Math.max(0.45, dist / VEL_CONDUCAO));
     else if (ac.t === 'desarme') dur = 0.6;
     else if (ac.t === 'falta') dur = 0.55;
-    else if (ac.t === 'cobranca_falta') dur = 0.8; // a bola por cima da barreira
-    else dur = 0.5; // chute / cabeceio / cobrança
+    else if (ac.t === 'cobranca_falta') dur = Math.max(0.8, dist / 28); // a bola por cima da barreira
+    else dur = tempoDeVoo(ac.t, dist); // chute / cabeceio / cobrança
     const tempo = { ini: t, dur, prep };
     t += dur;
     ant = ac;

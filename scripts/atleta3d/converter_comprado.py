@@ -151,6 +151,7 @@ if "camisa" in _por and "calcao" in _por:
 # dos nossos atletas gerados; aqui são TRANSFERIDOS: as duas cabeças são alinhadas por três medidas
 # (topo, ponta do nariz, largura nas orelhas) e cada ponto desta malha herda o deslocamento dos 4 pontos
 # mais próximos da nossa. Muda a estrutura óssea; a pele, a barba e o cabelo (pintados) vão junto.
+# (o medio.gltf de referência foi apagado em 05/12; pra reconverter: git show cdda905:public/partida3d/atletas/medio.gltf > ref.gltf, e .bin)
 REF = a[4] if len(a) > 4 else "public/partida3d/atletas/medio.gltf"
 CORTES_TRAZIDOS, ESCALAS_CABELO, EXTRAS_CABELO = [], {}, {}
 # Só os cortes que assentam na cabeça dele (julgados de perto em 21/11). Ficaram de fora: short02 (capacete,

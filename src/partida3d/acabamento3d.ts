@@ -17,6 +17,7 @@
  * DEV: `?qualidade=alto|medio|baixo` trava o nível (sem descer).
  */
 import * as THREE from 'three';
+import { EFEITOS } from './efeitos';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -24,6 +25,10 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
+
+/** Etapa 6: quanto dura a rampa do foco em toda troca de plano (s). */
+export const RAMPA_DO_FOCO_S = 0.55;
 
 export type Nivel = 'alto' | 'medio' | 'baixo';
 const ORDEM: Nivel[] = ['alto', 'medio', 'baixo'];
@@ -62,6 +67,13 @@ export class Acabamento3D {
   private lente: ShaderPass | null = null;
   private smaa: SMAAPass | null = null;
   private fxaa: ShaderPass | null = null;
+  /** NOITE DE FINAL: profundidade de campo (só na hora da escolha do manager; desenha a cena de novo em profundidade). */
+  private bokeh: BokehPass | null = null;
+  /** Distância (m) de quem está em foco; null = sem desfoque. */
+  foco: number | null = null;
+  /** A distância de foco de verdade (corre até `foco` na rampa). */
+  private focoSuave: number | null = null;
+  private desfoque = 0;
   private w = 1;
   private h = 1;
   /** Janela de medida (ms entre quadros desenhados) e quando ela pode começar de novo. */
@@ -86,19 +98,24 @@ export class Acabamento3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, RESOLUCAO[n]));
     if (n === 'baixo') {
       this.composer?.dispose();
-      this.composer = null; this.bloom = null; this.lente = null; this.smaa = null; this.fxaa = null;
+      this.composer = null; this.bloom = null; this.lente = null; this.smaa = null; this.fxaa = null; this.bokeh = null;
       return;
     }
     if (!this.composer) {
       const c = new EffectComposer(this.renderer);
       c.addPass(new RenderPass(this.scene, this.camera));
+      this.bokeh = new BokehPass(this.scene, this.camera as THREE.PerspectiveCamera, { focus: 30, aperture: 0.0005, maxblur: 0.018 });
+      this.bokeh.enabled = false;
+      c.addPass(this.bokeh);
       // Só o que passa de 1,0 em luz linear brilha: a faixa de refletores, os brilhos dela, flashes e o LED.
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.35, 1.0);
       const sz = this.bloom.setSize.bind(this.bloom);
       this.bloom.setSize = (w: number, h: number) => sz(Math.max(32, Math.round(w * BLOOM_RES[this.nivel] * 2)), Math.max(32, Math.round(h * BLOOM_RES[this.nivel] * 2)));
+      this.bloom.enabled = EFEITOS;
       c.addPass(this.bloom);
       c.addPass(new OutputPass());
       this.lente = new ShaderPass(LENTE);
+      if (!EFEITOS) this.lente.enabled = false;
       c.addPass(this.lente);
       this.smaa = new SMAAPass(1, 1);
       c.addPass(this.smaa);
@@ -132,6 +149,16 @@ export class Acabamento3D {
     if (!this.pronto) this.setSize(this.w, this.h);
     if (this.composer) {
       this.lente!.material.uniforms.uTempo!.value += dt;
+      // ETAPA 6 — A RAMPA DE FOCO: o desfoque entra e sai em 0,55 s, em rampa (não corta seco), e a distância de foco
+      // também corre até a nova em 0,55 s (o foco "puxa" de um plano pro outro, como o foquista na TV).
+      const alvoDoDesfoque = this.foco !== null ? 1 : 0;
+      this.desfoque += Math.sign(alvoDoDesfoque - this.desfoque) * Math.min(Math.abs(alvoDoDesfoque - this.desfoque), dt / RAMPA_DO_FOCO_S);
+      if (this.foco !== null) this.focoSuave = this.focoSuave === null ? this.foco : this.focoSuave + (this.foco - this.focoSuave) * Math.min(1, (dt * 3) / RAMPA_DO_FOCO_S);
+      if (this.bokeh) {
+        this.bokeh.enabled = EFEITOS && this.desfoque > 0.02;
+        if (this.focoSuave !== null) (this.bokeh.uniforms as Record<string, THREE.IUniform>).focus!.value = this.focoSuave;
+        (this.bokeh.uniforms as Record<string, THREE.IUniform>).maxblur!.value = 0.018 * this.desfoque;
+      }
       this.composer.render(dt);
     } else this.renderer.render(this.scene, this.camera);
     if (medir) this.observar(); else this.ultimo = performance.now();

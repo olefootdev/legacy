@@ -218,3 +218,47 @@ Referências com foto de verdade, Safari/iOS.
 8. **Peso.** +1,3 MB por corpo no download. Se pesar no celular: gerar com `--sem-morfos` pro jogo
    e manter os morphs só nos arquivos do Lab.
 9. **Fenda do calção** com a coxa alta (ver PARTIDA-3D-PLANO, Fase 4G).
+
+## 12. Plano aprovado (06/12): textura de verdade na camisa e no calção
+
+**Objetivo:** a camisa e o calção deixam de ser só cor + trama calculada e passam a ter textura de
+tecido de jogo de verdade (relevo, brilho e furinhos do dry-fit; microfibra no calção) e estampa
+sublimada por clube. Tudo continua no mesmo `uniforme3d.ts`, ou seja, o Lab e a partida mudam juntos.
+
+**Restrição que manda no desenho:** a malha não tem UV de propósito (`gerar_atleta.py` apaga as UVs
+pra não ter vinco nas costuras). Então a textura entra **projetada pela posição de repouso** (`vRep`),
+como o número e o nome já entram, e não por UV.
+
+### 12.1 Duas camadas
+
+| Camada | O que é | Como entra | Peso |
+|---|---|---|---|
+| **Tecido** | Mapa de relevo (normal) + aspereza de malha de camisa (dry-fit / piquet com furinho) e de microfibra de calção | Projeção triplanar sobre `vRep`, ladrilhada (~4 cm de lado). Substitui `malhaDe()` no close; o relevo soma com `gAltura` | 1 jogo de mapas por TIPO de tecido, compartilhado por todos os 22 (≈ 2 × 512 px, KTX2/WebP) |
+| **Estampa** | Desenho sublimado do clube: degradê, grafismo, listras finas, textura de torcida etc. Em tons de cinza (máscara), que o shader pinta com as cores do `Uniforme` | Projeção plana frente/costas (igual a `uFrente`/`uCostas`) + cilíndrica nas mangas e nas pernas do calção | 1 imagem por modelo de camisa (1024 px), reaproveitada por todos os clubes que usam esse modelo |
+
+As duas são presas por regras de qualidade:
+- **Distância:** de longe, a câmera de jogo com 22 em campo continua no shader atual. A textura do
+  tecido só aparece no close (o mesmo `some` que já existe), e a estampa usa mipmaps pra não cintilar.
+- **Cor:** a estampa é máscara, então a cor continua vindo do `Uniforme`. Não existe camisa com cor
+  "gravada" que ignora o clube.
+- **Sem marca de terceiros:** só desenho próprio da Olefoot ou textura com licença CC0. Nada de camisa
+  de clube real, fornecedor ou patrocinador real.
+
+### 12.2 Fontes
+1. **Tecido:** mapas CC0 de tecido de malha (ex.: ambientCG, Poly Haven), recortados pra ladrilhar
+   sem emenda e reduzidos pra 512 px. Ficam em `public/partida3d/atletas/texturas/tecido_*`.
+2. **Estampa:** biblioteca de modelos próprios (começar com 8: liso, listras finas, degradê vertical,
+   degradê diagonal, grafismo geométrico, pinstripe, xadrez sutil, "torcida"). Feitos em canvas
+   (procedural, versionado no código) ou PNG em tons de cinza.
+
+### 12.3 Passos
+1. `uniforme3d.ts`: amostrador triplanar sobre `vRep` + uniform do mapa de tecido em camisa e calção;
+   trocar `malhaDe()` pelo mapa no close e manter o fallback procedural (`?semtecido=1` segue valendo).
+2. `Uniforme`: campos novos `tecido?: 'dryfit' | 'piquet' | 'microfibra'` e `estampa?: string` (id do modelo).
+   O DNA/Uniforme antigo sem esses campos continua igual (migração neutra).
+3. Estampa na camisa (frente, costas e mangas) e no calção (pernas, com a faixa lateral por cima).
+4. Player Lab: seletor de tecido e de estampa + visualização em close e na distância de jogo.
+5. Medir: custo de frame com 22 em campo (notebook de referência e celular) e peso do download.
+   Critério: **sem queda de FPS na câmera de jogo**; download ≤ +300 KB no total.
+6. `npm run test:player-lab` + teste novo: estampa respeita as cores do `Uniforme`, o shader compila
+   com e sem textura, e a camisa antiga (sem campos novos) sai idêntica.

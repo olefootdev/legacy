@@ -107,3 +107,8 @@ arte-comprada/
 # Corpo 3D convertido da arte comprada: o repositório é público, então fica fora do git.
 # Vai pro site pelo deploy (o build local copia de public/). Gerar: scripts/atleta3d/converter_comprado.py
 public/partida3d/comprado/
+dist-vitrine/
+
+# Jogador real (02/12): imagem sob contrato, nunca no repo público.
+public/partida3d/livre/digital/*_900.*
+public/partida3d/premium/

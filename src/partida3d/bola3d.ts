@@ -15,6 +15,7 @@
  * onde a bola bate quando entra no gol.
  */
 import * as THREE from 'three';
+import { EFEITOS } from './efeitos';
 import type { QuadroDoPalco } from '@/partidaViva/coreografo';
 
 const C = 105;
@@ -129,6 +130,13 @@ export class Bola3D {
     }
   }
 
+  /** NOITE DE FINAL: a cerimônia esconde a bola (ela fica longe, só pra os jogadores olharem pra lá). */
+  mostrar(sim: boolean): void {
+    this.malha.visible = sim;
+    this.sombra.visible = sim;
+    if (!sim) for (const f of this.fantasmas) f.visible = false;
+  }
+
   atualizar(q: QuadroDoPalco, dt: number): void {
     const b = q.bola;
     const a = this.antes;
@@ -194,7 +202,7 @@ export class Bola3D {
       this.historico.unshift({ x, y, z });
       if (this.historico.length > 12) this.historico.length = 12;
     }
-    const forte = this.velocidade > 25 && hDesenho < 6;
+    const forte = EFEITOS && this.velocidade > 25 && hDesenho < 6;
     this.fantasmas.forEach((f, i) => {
       const p = this.historico[(i + 1) * 2];
       f.visible = forte && !!p;

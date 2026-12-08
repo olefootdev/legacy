@@ -85,13 +85,19 @@ export function alvoNaForma(args: {
   /** Ordem individual do manager (LEGACY, Fase 4b): segurar · atacar_espaco · marcar. */
   ordem?: string;
   oscilacao: { x: number; z: number };
+  /** Sem a bola: a postura que o MOTOR deu ao time nesta posse (Etapa 2, `jogadas[].fase[1]`). */
+  bloco?: string;
 }): { x: number; z: number } {
-  const { lado, ancoraProf, ancoraZ, centroProf, forma, bola, comBola, classe, ordem, oscilacao } = args;
+  const { lado, ancoraProf, ancoraZ, centroProf, forma, bola, comBola, classe, ordem, oscilacao, bloco } = args;
   const profBola = profundidade(lado, bola.x);
   // Altura do bloco: a linha do time + um empurrão da bola.
   const base = 0.12 + forma.alturaLinha * 0.62 + (profBola - 0.5) * 0.15;
   const espalha = 1.3 - forma.compactacao * 0.7;
   let prof = base + (ancoraProf - centroProf) * espalha;
+  // A FASE DO PLANO (Etapa 2): pressão alta sobe o bloco e mais ainda os da frente (vão em cima da saída); bloco
+  // baixo recua o time inteiro. Bloco médio e transição ficam na altura da forma.
+  if (!comBola && bloco === 'pressao_alta') prof += 0.05 + (ancoraProf > 0.7 ? 0.06 : 0);
+  else if (!comBola && bloco === 'bloco_baixo') prof -= 0.06;
   let z = L / 2 + (ancoraZ - L / 2) * (0.55 + forma.largura * 0.65) + (bola.z - L / 2) * 0.2;
 
   // ── A CLASSE vira jeito de jogar ─────────────────────────────────────────

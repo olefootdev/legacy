@@ -7,7 +7,8 @@
  * O relógio da Partida Rápida no LEGACY é determinístico, a não ser pelo tempo
  * que o MANAGER leva pra decidir. Então o estudo toca 1.000 planos do motor
  * novo pelas MESMAS regras e números do aparelho (importados, não copiados):
- *   - minuto sem lance: 1,1 s (LEGACY contínuo, velocidade 1×) + acréscimos; minuto que abre com
+ *   - minuto sem lance: o RITMO do aparelho (`msDoMinuto`: 1,1 s × 0,5 a 4 conforme a jogada do minuto; acréscimo 1,1 s —
+ *     antes o estudo contava 1,1 s fixo e não via o ritmo; Etapa 4, 06/12; RELOGIO_FIXO=1 = o antes); minuto que abre com
  *     lance encenado: 0,2 s e o lance entra (a posse do minuto é o próprio lance);
  *   - lance: o maior entre a leitura (HOLD_MS) e a encenação no campo (msParaMostrar);
  *   - chamada antes de lance de alto sinal (classifyTransition): 1,3 s, ou a janela
@@ -22,11 +23,12 @@ import path from 'node:path';
 import { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS, PRAZO_DECISIVO_MS } from '../src/match/QuickPlanPlayer';
 import { classifyTransition } from '../src/match/quickBeatDirector';
 import { msParaMostrar } from '../src/partidaViva/cronograma';
+import { msDoMinuto } from '../src/partidaViva/ritmo';
 import { comprimirEventos } from '../src/partidaViva/compressao';
 import { ESPERA_ANTES_MS, GIZ_MS, REPLAY_MS } from '../src/partidaViva/filme';
 import { chaveDoMomento, escolherMomentos3D } from '../src/partida3d/momentos3d';
 import { escolhaAutomatica } from '../src/match/placarAoVivo';
-import type { MatchPlan, MatchPlanEvent } from '../src/match/quickPlanTypes';
+import type { JogadaDoPlano, MatchPlan, MatchPlanEvent } from '../src/match/quickPlanTypes';
 
 const N = Number(process.env.N ?? 1000);
 const MINUTO_MS = 1100;
@@ -41,7 +43,7 @@ const PERFIS: Perfil[] = [
 ];
 
 const SMART = path.resolve(import.meta.dirname, '../server/smartfield');
-const r = spawnSync('python3', ['-c', `
+const r = spawnSync(process.env.PYTHON_BIN ?? 'python3', ['-c', `
 import json, copy
 from test_cadeia_lances import entrada
 from match_simulator import simulate
@@ -49,17 +51,30 @@ out = []
 for i in range(${N}):
     d = entrada(i); d.pop('mode', None); d.pop('first_half', None)
     p = simulate(d)
-    out.append({'events': p['events'], 'momentum_curve': p['momentum_curve']})
+    out.append({'events': p['events'], 'momentum_curve': p['momentum_curve'], 'jogadas': p.get('jogadas') or []})
 print(json.dumps(out))
 `], { cwd: SMART, encoding: 'utf8', maxBuffer: 1 << 30 });
 if (r.status !== 0) { console.error(r.stderr); process.exit(1); }
-const crus = JSON.parse(r.stdout) as Pick<MatchPlan, 'events' | 'momentum_curve'>[];
+type Plano = Pick<MatchPlan, 'events' | 'momentum_curve'> & { jogadas: JogadaDoPlano[] };
+const crus = JSON.parse(r.stdout) as Plano[];
+/** O relógio dos minutos sem lance, como o aparelho conta (o minuto do ritmo, pela PRIMEIRA posse do minuto). */
+function relogioDosMinutos(p: Plano): number {
+  const ev = p.events;
+  const comLance = new Set(ev.filter((e) => e.cadeia?.acoes.length).map((e) => e.minute));
+  const acr = acrescimoDaEtapa(ev, 1) + acrescimoDaEtapa(ev, 2, 2);
+  if (process.env.RELOGIO_FIXO) return (90 + acr - comLance.size) * MINUTO_MS + comLance.size * MINUTO_COM_LANCE_MS;
+  const primeira = new Map<number, JogadaDoPlano>();
+  for (const j of p.jogadas) if (!primeira.has(j.m)) primeira.set(j.m, j);
+  let ms = acr * MINUTO_MS;
+  for (let m = 1; m <= 90; m++) ms += comLance.has(m) ? MINUTO_COM_LANCE_MS : msDoMinuto(primeira.get(m), MINUTO_MS);
+  return ms;
+}
 // O LEGACY mostra os lances de baixa tensão comprimidos (src/partidaViva/compressao.ts). SEM_COMPRESSAO=1 mede o antes.
 const planos = process.env.SEM_COMPRESSAO ? crus : crus.map((p) => ({ ...p, events: comprimirEventos(p.events) }));
 
 const golDoFilme = (cad: MatchPlanEvent['cadeia'], vel = 1) => msParaMostrar(cad) / vel + ESPERA_ANTES_MS + REPLAY_MS + GIZ_MS;
 
-function tempoDaPartida(p: Pick<MatchPlan, 'events' | 'momentum_curve'>, f: Perfil, vel = 1): number {
+function tempoDaPartida(p: Plano, f: Perfil, vel = 1): number {
   // Relógio único (01/12, relogio.ts): a velocidade divide o minuto, a leitura e a encenação; lance em 3D, decisão e replay são 1×.
   const { extras, obrigatorios } = escolherMomentos3D(p.events);
   const em3d = new Set([...extras, ...obrigatorios]);
@@ -90,10 +105,8 @@ function tempoDaPartida(p: Pick<MatchPlan, 'events' | 'momentum_curve'>, f: Perf
       t += segura(e, HOLD_MS[e.weight_tier]);
     }
   }
-  const acrescimos = acrescimoDaEtapa(ev, 1) + acrescimoDaEtapa(ev, 2, 2);
   // Minuto que abre com lance encenado: o relógio só pisca (MINUTO_COM_LANCE_MS) e o lance entra.
-  const comLance = new Set(ev.filter((e) => e.cadeia?.acoes.length).map((e) => e.minute)).size;
-  return t + ((90 + acrescimos - comLance) * MINUTO_MS + comLance * MINUTO_COM_LANCE_MS) / vel;
+  return t + relogioDosMinutos(p) / vel;
 }
 
 const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))]!;
@@ -118,8 +131,7 @@ console.log(`\n  lances encenados por partida: média ${(comCadeia.reduce((a, b)
   let minutos = 0, lances = 0, gols = 0, decisoes = 0;
   for (const p of planos) {
     const ev = p.events;
-    const comLance = new Set(ev.filter((e) => e.cadeia?.acoes.length).map((e) => e.minute)).size;
-    minutos += (90 + acrescimoDaEtapa(ev, 1) + acrescimoDaEtapa(ev, 2, 2) - comLance) * MINUTO_MS + comLance * MINUTO_COM_LANCE_MS;
+    minutos += relogioDosMinutos(p);
     for (const e of ev) {
       if ((e.kind === 'goal_home' || e.kind === 'goal_away') && e.decisivo) {
         decisoes += f.decisao;

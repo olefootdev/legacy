@@ -1,6 +1,6 @@
 /**
  * CHARACTER CORE — monta um atleta a partir do DNA em cima dos corpos do jogo
- * (public/partida3d/atletas/<porte>.gltf, gerados por scripts/atleta3d/gerar_atleta.py).
+ * (o corpo do padrão: JOHN em DEV, corpo livre no build — corpoBase.ts; os bonecos MakeHuman por porte foram apagados em 05/12).
  * É o mesmo caminho da partida: uniforme (uniforme3d), rosto (face-engine), corpo (body-engine).
  */
 import { ARQUIVO_CORPO } from './corpoBase';
@@ -14,7 +14,6 @@ import { aplicarCorpo, type CorpoAplicado } from '../body-engine/corpo';
 import { visualDoDna } from '../player-dna/visual';
 import type { PlayerDNA, Porte } from '../types/dna';
 
-export const PASTA_ATLETAS = '/partida3d/atletas/';
 const bases = new Map<Porte, Promise<GLTF>>();
 export const temposDeCarga: Partial<Record<Porte, number>> = {};
 
@@ -23,7 +22,7 @@ export function carregarBase(porte: Porte): Promise<GLTF> {
   let p = bases.get(porte);
   if (!p) {
     const t0 = performance.now();
-    p = new GLTFLoader().loadAsync(porte === 'comprado' ? ARQUIVO_CORPO.linha : porte === 'comprado_gol' ? ARQUIVO_CORPO.goleiro : `${PASTA_ATLETAS}${porte}.gltf`).then((g) => { temposDeCarga[porte] = Math.round(performance.now() - t0); return g; });
+    p = new GLTFLoader().loadAsync(porte === 'goleiro' || porte === 'comprado_gol' ? ARQUIVO_CORPO.goleiro : ARQUIVO_CORPO.linha).then((g) => { temposDeCarga[porte] = Math.round(performance.now() - t0); return g; });
     p.catch(() => bases.delete(porte));
     bases.set(porte, p);
   }
@@ -36,6 +35,7 @@ export function uniformeDoDna(d: PlayerDNA): Uniforme {
   return {
     camisa: u.camisa, camisa2: u.camisa2 ?? u.camisa, camisa3: u.camisa3, padrao: u.padrao, calcao: u.calcao, calcao2: u.calcao2, meiao: u.meiao,
     detalhe: u.detalhe, contorno: u.contorno, chuteira: u.chuteira, chuteira2: u.chuteira2, luva: u.luva, numero: u.numero, nome: u.nome, sigla: u.sigla, patrocinador: u.patrocinador, gola: u.gola, capitao: u.capitao, peleAlta: true,
+    tecido: u.tecido, estampa: u.estampa, corEstampa: u.corEstampa, estampaForca: u.estampaForca, estampaCalcao: u.estampaCalcao,
     ...visualDoDna(d),
     listrasMeiao: [u.calcao, u.calcao],
     pele: a.pele,

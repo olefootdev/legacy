@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { L } from '@/i18n/L';
 import type { Ficha } from './tipos';
+import { CARD_CTA_MS, CARD_SAIDA_MS } from './filme';
 
 export interface DadosDoCardDoGol {
   chave: string;
@@ -92,13 +93,13 @@ export function CardDoGol({
     if (feito.current) return;
     feito.current = true;
     setSaindo(true);
-    window.setTimeout(depois, 320);
+    window.setTimeout(depois, CARD_SAIDA_MS);
   };
   const voltarRef = useRef(onVoltar);
   voltarRef.current = onVoltar;
   useEffect(() => {
-    const t1 = window.setTimeout(() => setCta(true), 1400);
-    const t2 = window.setTimeout(() => sair(() => voltarRef.current()), 1400 + autoMs);
+    const t1 = window.setTimeout(() => setCta(true), CARD_CTA_MS);
+    const t2 = window.setTimeout(() => sair(() => voltarRef.current()), CARD_CTA_MS + autoMs);
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') sair(() => voltarRef.current()); };
     window.addEventListener('keydown', tecla);
     return () => { window.clearTimeout(t1); window.clearTimeout(t2); window.removeEventListener('keydown', tecla); };

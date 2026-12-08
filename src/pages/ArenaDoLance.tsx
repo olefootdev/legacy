@@ -250,7 +250,7 @@ function Assumir({ id, voltar }: { id: string; voltar: string }) {
         seed={`${filme.seed}|arena|${fechado.veredito.minuto}`}
         siglaCasa={filme.siglaCasa}
         siglaFora={filme.siglaFora}
-        modo="lances"
+        modo="estendido"
         velocidade={2}
         pulando={false}
         onModo={() => undefined}

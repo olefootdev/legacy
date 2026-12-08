@@ -24,6 +24,11 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from match_simulator import simulate  # noqa: E402
+from motor_posses import minuto_inteiro_ligado  # noqa: E402
+
+# Gol "com história": jogada de 3–6 ações. Com o minuto inteiro (Etapa 3, aprovado pelo fundador em 06/12)
+# a cadeia do gol é a posse inteira, então vale 3+ ações (sem teto).
+HIST_MAX = 10 ** 6 if minuto_inteiro_ligado({}) else 6
 
 POS = [("GOL", "gk"), ("ZAG", "def"), ("ZAG", "def"), ("LE", "def"), ("LD", "def"),
        ("VOL", "mid"), ("MC", "mid"), ("MC", "mid"), ("PE", "attack"), ("ATA", "attack"), ("PD", "attack")]
@@ -123,7 +128,7 @@ def conferir_cadeias(inp, com, falhas, i, contagem):
                 falhas.append(f"seed {i} {ev['minute']}' {k}: finalização não é do autor")
         if k.startswith("goal_"):
             gols += 1
-            if 3 <= len(acoes) <= 6:
+            if 3 <= len(acoes) <= HIST_MAX:
                 gols_historia += 1
             if ev.get("assist_id"):
                 com_assist += 1

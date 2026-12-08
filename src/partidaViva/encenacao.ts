@@ -12,8 +12,9 @@
  *   faixas de cinema nos lances grandes, linha do passe, assinaturas por classe.
  */
 import type { CadeiaDeLance, MatchPlanEvent } from '@/match/quickPlanTypes';
-import { bolaParadaDe, cronogramaDaCadeia, VEL_CONDUCAO, VEL_PONTE } from './cronograma';
+import { bolaParadaDe, cronogramaDaCadeia, tempoDeVoo, VEL_CONDUCAO, VEL_PONTE } from './cronograma';
 import { montarBolaParada, soltarBolaParada } from './bolaParada';
+import { caudaDoGol } from './compressao';
 import { C, L, PE_NA_BOLA, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
 import { L as T } from '@/i18n/L';
@@ -83,8 +84,10 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
   }
 }
 
-export function encenarGol(co: Coreografo, lado: 'home' | 'away', actorId?: string, cadeia?: CadeiaDeLance, xg = 0.4): void {
+export function encenarGol(co: Coreografo, lado: 'home' | 'away', actorId?: string, cadeiaDoPlano?: CadeiaDeLance, xg = 0.4): void {
   co.cinemaAte = co.t + GOL_MAX_S + 2;
+  // (jogada longa: só a cauda cabe no tempo do gol — o resto vira ponte)
+  const cadeia = cadeiaDoPlano ? caudaDoGol(cadeiaDoPlano) : undefined;
   if (cadeia?.acoes.length) {
     // O filme do gol: grava a jogada inteira pro replay (Fase 5).
     co.gravando = true;
@@ -99,7 +102,10 @@ export function encenarGol(co: Coreografo, lado: 'home' | 'away', actorId?: stri
     // (sem autor, quem finalizou; nunca fica sem festa: é ela que devolve o jogo)
     const deQuem = actorId ?? cadeia.acoes[cadeia.acoes.length - 1]?.de;
     const autor = co.corpos.find((c) => c.f.id === deQuem) ?? co.maisPerto(lado, lado === 'home' ? C : 0, L / 2, true);
-    if (autor) co.depois(fim + 0.7, () => comemorar(co, autor, lado));
+    // A festa espera a bola CHEGAR: o cronograma conta o tempo, mas o voo de verdade pode esticar (Etapa 4: a festa começava
+    // com o chute de 40 m ainda no ar). Espera até 3 s a mais.
+    const festejar = (tentativas: number) => { if (co.voo?.chute && tentativas > 0) co.depois(0.1, () => festejar(tentativas - 1)); else comemorar(co, autor!, lado); };
+    if (autor) co.depois(fim + 0.7, () => festejar(30));
     return;
   }
   co.limparCena();
@@ -284,13 +290,15 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
   co.passesAgendados = [];
   let troca = new Map<string, Corpo>();
   const por = (id: string | null) => (id ? troca.get(id) ?? co.corpos.find((c) => c.f.id === id) ?? null : null);
-  const acoes = ate !== undefined ? cad.acoes.slice(0, ate) : cad.acoes;
+  // (cópias: o ponto do passe pode ser ajeitado abaixo, e o replay encena de novo a partir do plano)
+  const acoes = (ate !== undefined ? cad.acoes.slice(0, ate) : cad.acoes).map((a) => ({ ...a }));
   const crono = cronogramaDaCadeia({ ...cad, acoes: cad.acoes });
   const escala = Math.min(1, maxDur / crono.total);
   const tempos = crono.tempos.map((t) => ({ ini: t.ini * escala, dur: t.dur * escala, prep: t.prep }));
   // Quem não chega ao ponto dele no meio do lance dá o lugar a quem chega (trocasDoLance). Só no lance com hora (o gol
   // gravado): fora dele, a jogada já espera quem toca.
   if (desfecho === 'gol') troca = trocasDoLance(co, cad, lado, tempos, 0, autorId);
+  if ((co.gravando || co.lanceDeGol) && !globalThis.process?.env?.SEM_PONTO_ALCANCE) pontosQueAlcancam(co, acoes, cad, tempos, por);
   let total = crono.total * escala;
   const envolvidos = new Set<Corpo>();
   const goleiro = co.achar(lado === 'home' ? 'away' : 'home', 'gol');
@@ -434,10 +442,23 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
   if (ate !== undefined) prepararEm(ate); // pênalti marcado: posiciona e espera
 
   const vmaxOriginal = new Map<Corpo, number>();
+  const feitas = { n: 0 };
   acoes.forEach((ac, i) => {
     const passo = tempos[i]!.dur;
-    co.depois(tempos[i]!.ini, () => {
+    aposOAnterior(co, tempos[i]!.ini, total, i, feitas, () => {
       const de = por(ac.de), para = por(ac.para);
+      // ETAPA 6 — O PRÓXIMO QUE RECEBE JÁ SAI CORRENDO (o chute fantasma da jogada do gol): quando esta ação sai, quem
+      // recebe o PRÓXIMO passe vai pro ponto dele (no prazo até aquela bola pousar). Antes só corria quando o passe saía,
+      // e quem já tinha tocado antes (a tabela, quem começou a jogada) recebia a 15–20 m do ponto, atrás de quem passa:
+      // a bola ia ao ponto e o toque seguinte saía de longe. Quem está com a bola agora (ou recebe esta) fica nela.
+      const prox = acoes[i + 1];
+      if (prox && tempos[i + 1] && ['passe', 'lancamento', 'cruzamento'].includes(prox.t)) {
+        const r2 = por(prox.para);
+        if (r2 && r2 !== para && r2 !== por(prox.de) && !co.expulsos.has(r2) && r2.f.slot !== 'gol') {
+          envolvidos.add(r2);
+          co.correr(r2, { x: prox.x, z: prox.z }, Math.max(0.4, tempos[i + 1]!.ini + tempos[i + 1]!.dur - tempos[i]!.ini));
+        }
+      }
       // Fase 10: a skill com nome aparece no trilho na hora da ação.
       if (ac.skill && de) co.registrarSkill(ac.skill, ac.skill_nota ?? 0, de);
       switch (ac.t) {
@@ -493,11 +514,33 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
         case 'desarme':
           if (de && para) {
             de.alvo = { x: para.x, z: para.z }; co.dono = para;
-            co.depois(passo * 0.7, () => { co.dono = de; de.alvo = { x: ac.x, z: ac.z }; co.gesto(de, 'desarme'); co.sons.push('roubada'); co.fita(T('ROUBOU!', 'WON IT!'), 0, 0, 1.4, true, de); });
+            // B8: o carrinho sai antes do contato (o pé chega na bola na hora); quem perde cai no contato
+            if (ac.c === 'carrinho') co.depois(Math.max(0, passo * 0.7 - 0.45), () => co.gesto(de, 'carrinho'));
+            co.depois(passo * 0.7, () => {
+              co.dono = de; de.alvo = { x: ac.x, z: ac.z };
+              if (ac.c === 'carrinho') co.gesto(para, 'tombo');
+              else co.gesto(de, ac.c === 'intercepta' || ac.c === 'recupera' ? 'dominio' : 'desarme');
+              co.sons.push('roubada'); co.fita(ac.c === 'carrinho' ? T('CARRINHO!', 'SLIDE TACKLE!') : ac.c === 'intercepta' ? T('INTERCEPTOU!', 'INTERCEPTED!') : T('ROUBOU!', 'WON IT!'), 0, 0, 1.4, true, de);
+              // ETAPA 6: o GOLEIRO desarmado fora da área cai e fica (não corre colado em quem o roubou — o chute saía
+              // de dentro do corpo dele).
+              if (para.f.slot === 'gol') {
+                co.gesto(para, 'tombo');
+                para.alvo = { x: para.x, z: para.z };
+                if (!vmaxOriginal.has(para)) vmaxOriginal.set(para, para.vmax);
+                para.vmax = 0.6;
+              }
+            });
           }
           break;
         case 'falta':
-          if (de) { de.alvo = { x: ac.x, z: ac.z }; co.depois(passo * 0.6, () => { co.sons.push('apito'); co.gesto(de, 'falta'); co.gesto(para, 'tombo'); co.fita(T('FALTA', 'FOUL'), ac.x, ac.z, 1.3); co.depois(0.5, () => { if (de.alvo && Math.hypot(de.alvo.x - ac.x, de.alvo.z - ac.z) < 2) de.alvo = null; }); }); }
+          // B8: a entrada sai antes do contato, quem sofre cai no contato, e o APITO vem depois (não antes do carrinho)
+          if (de) {
+            de.alvo = { x: ac.x, z: ac.z };
+            const contato = passo * 0.6;
+            co.depois(Math.max(0, contato - 0.45), () => co.gesto(de, 'falta'));
+            co.depois(contato, () => co.gesto(para, 'tombo'));
+            co.depois(contato + 0.25, () => { co.sons.push('apito'); co.fita(T('FALTA', 'FOUL'), ac.x, ac.z, 1.3); co.depois(0.5, () => { if (de.alvo && Math.hypot(de.alvo.x - ac.x, de.alvo.z - ac.z) < 2) de.alvo = null; }); });
+          }
           break;
         case 'chute': case 'cabeceio': case 'cobranca':
           if (de && ac.t === 'cobranca') co.jeito(de, 'cobranca', 4);
@@ -519,14 +562,89 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
   co.encenandoAte = co.t + total + 1.4;
   // Pênalti marcado: segura os times posicionados até o lance da cobrança chegar.
   if (ate !== undefined) { co.encenandoAte = Infinity; return tempos[ate]?.ini ?? total; }
-  co.depois(total + 1.4, () => {
+  // (com a jogada encadeada, o fim espera a última ação sair: 1,4 s depois dela, como antes)
+  const aoFim = (): void => { if (feitas.n < acoes.length) { co.depois(0.1, aoFim); return; } co.depois(1.4, limpar); };
+  const limpar = (): void => {
     for (const c of envolvidos) { c.alvo = null; co.passoNormal(c); }
     for (const [c, v] of vmaxOriginal) c.vmax = v;
     co.lanceDeGol = false;
     soltarBolaParada(co);
     if (!co.festa) co.envolvidos = null;
-  });
+  };
+  co.depois(total, aoFim);
   return total;
+}
+
+/**
+ * ETAPA 6 — A JOGADA ENCADEADA. A ação da jogada encenada espera a anterior ACONTECER (a bola sair do pé e chegar), em
+ * vez de sair na hora contada com a bola ainda a caminho: era a maior fonte do "chute fantasma" no 3D (quem toca a
+ * 10 m da bola). No máximo `ESPERA_DA_CADEIA_S` a mais por ação; o lance segura a cena enquanto espera.
+ */
+/** ETAPA 6 — no passe antes do cabeceio, do drible ou da condução, o quanto o ponto pode andar até quem recebe (m): a
+ * cabeçada fica na área e o drible sai perto do ponto dele. */
+const AJUSTE_ANTES_DO_CABECEIO_M = 6;
+
+/**
+ * ETAPA 6 — O PONTO DO PASSE QUE QUEM RECEBE ALCANÇA (o chute fantasma da jogada do gol). O motor sorteia o ponto do
+ * passe dentro de uma célula da grade 3×3, sem saber onde os corpos estão; aqui eles estão. Se quem recebe não chega
+ * ao ponto até a bola pousar (correndo de onde está quando a jogada começa, ou de onde soltou a bola antes, na
+ * tabela), o ponto vai até onde ele chega. O placar não depende do ponto (é do `decisivo`); a jogada é a mesma.
+ * O cruzamento não muda, e o passe antes do cabeceio, do drible ou da condução anda no máximo
+ * `AJUSTE_ANTES_DO_CABECEIO_M` (a cabeçada é na área; o drible sai perto do ponto dele).
+ * Antes do chute o ponto anda até onde ele chega: o ponto alcançável fica entre ele e o do plano, rumo ao gol.
+ */
+function pontosQueAlcancam(co: Coreografo, acoes: CadeiaDeLance['acoes'], cad: CadeiaDeLance, tempos: { ini: number; dur: number }[], por: (id: string | null) => Corpo | null): void {
+  acoes.forEach((ac, i) => {
+    if (!['passe', 'lancamento'].includes(ac.t) || bolaParadaDe(cad.acoes, i) || !tempos[i]) return;
+    const p = por(ac.para);
+    if (!p || co.expulsos.has(p) || p.f.slot === 'gol') return;
+    // De onde ele sai: a última vez que soltou a bola antes (a tabela), ou de onde está agora.
+    let k = -1;
+    for (let j = 0; j < i; j++) if (por(acoes[j]!.de) === p) k = j;
+    const desde = k >= 0 ? tempos[k]!.ini : 0;
+    const de = k >= 0 ? (k > 0 ? acoes[k - 1]! : cad.inicio) : p;
+    const corpo = { ...p, x: de.x, z: de.z, vx: k >= 0 ? 0 : p.vx, vz: k >= 0 ? 0 : p.vz } as Corpo;
+    const prazo = tempos[i]!.ini + tempos[i]!.dur - desde;
+    const r = co.alcance(corpo, { x: ac.x, z: ac.z }, Math.max(0, prazo));
+    const falta = Math.hypot(r.x - ac.x, r.z - ac.z);
+    if (falta <= 2.5) return;
+    const prox = acoes[i + 1];
+    // B7 (08/12): antes do chute o ponto anda no máximo 4 m — a distância do chute é a do motor (o gol de longe que
+    // não era de longe vinha daqui: o receptor não chegava e o passe recuava até ele).
+    const teto = prox && ['cabeceio', 'drible', 'conducao'].includes(prox.t) ? AJUSTE_ANTES_DO_CABECEIO_M
+      : prox?.t === 'chute' ? 4 : Infinity;
+    const anda = Math.min(falta, teto) / falta;
+    ac.x = ac.x + (r.x - ac.x) * anda;
+    ac.z = ac.z + (r.z - ac.z) * anda;
+  });
+}
+
+const ESPERA_DA_CADEIA_S = 2.5;
+function aposOAnterior(co: Coreografo, em: number, total: number, i: number, feitas: { n: number }, faz: () => void): void {
+  co.depois(em, () => {
+    let esperou = 0;
+    // (a jogada estava na janela de cinema na hora contada: a janela anda junto enquanto ela espera)
+    const comCinema = co.cinemaAte > co.t;
+    const tenta = () => {
+      const v = co.voo;
+      const pendente = co.chutes.length > 0 || (!!v && !v.chute && v.dur - v.t > 0.12);
+      // (a ordem da jogada nunca inverte: a ação i só sai depois da i−1, mesmo se ela esperou)
+      if (i > 0 && (feitas.n < i || (pendente && esperou < ESPERA_DA_CADEIA_S))) {
+        esperou += 0.1;
+        co.encenandoAte = Math.max(co.encenandoAte, co.t + 1.5);
+        if (comCinema) co.cinemaAte = Math.max(co.cinemaAte, co.t + 1.2);
+        co.depois(0.1, tenta);
+        return;
+      }
+      feitas.n = Math.max(feitas.n, i + 1);
+      // (o que esperou empurra o fim da cena junto: o resto da jogada ainda tem o tempo que tinha + 1,4 s)
+      co.encenandoAte = Math.max(co.encenandoAte, co.t + (total - em) + 1.4);
+      // ...e a janela de cinema (a câmera de trás do gol) também, se a jogada estava nela
+      if (comCinema) co.cinemaAte = Math.max(co.cinemaAte, co.t + (total - em) + 1.2);
+      faz();
+    };
+    tenta();
+  });
 }
 
 /**
@@ -534,6 +652,9 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
  * encontro e bate quando ela POUSA (de primeira). No máximo 1,3 s — o chute inteiro (câmera lenta, gol) vai junto.
  * O lance tem tempo contado (a câmera de cinema, o relógio): aqui não se espera ninguém ANDAR até a bola.
  */
+/** ETAPA 6 — na jogada do gol, até quando o chute espera quem chuta chegar na bola (s). */
+const ESPERA_DO_CHUTE_NO_GOL_S = 2.5;
+
 function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void {
   // O corpo dele já vira pro gol enquanto a bola chega (corpo.ts): o chute sai de frente.
   co.miraManual = { c: de, x: de.f.lado === 'home' ? C : 0, z: L / 2, ate: co.t + limite + 0.3 };
@@ -542,7 +663,9 @@ function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void 
     const d = Math.hypot(de.x - co.bola.x, de.z - co.bola.z);
     // A BOLA VAI A QUEM CHUTA (27/11, 2ª bateria: o chute saía de um gramado vazio, com o autor a 10 m): se um
     // companheiro ficou com ela, ele rola pro autor, que bate de primeira — em vez de a bola sair sozinha.
-    if (!co.comHora() && !rolou && !co.voo && !co.vooEspera && d > 2.5 && esperou >= 0.2) {
+    // ETAPA 6: na jogada do gol também, quando quem chuta não chega na bola a tempo (os chutes de 13–68 m da bola).
+    const naoChega = co.comHora() && co.tempoAte(de, co.bola) > ESPERA_DO_CHUTE_NO_GOL_S - esperou;
+    if ((!co.comHora() || naoChega) && !rolou && !co.voo && !co.vooEspera && d > 2.5 && (esperou >= 0.2 || co.comHora())) {
       const comBola = co.corpos.find((c) => c !== de && c.f.lado === de.f.lado && !co.expulsos.has(c) && Math.hypot(c.x - co.bola.x, c.z - co.bola.z) <= PE_NA_BOLA);
       if (comBola) {
         rolou = true;
@@ -553,11 +676,25 @@ function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void 
     // Espera também os toques ANTES dele (a fila de chutes): o chute nunca passa na frente do passe que o serviu.
     // Fora do gol, o chute também espera quem chuta encostar na bola (até 1,4 s; 2,4 s se a bola foi rolada pra ele).
     // ...e quem já está CORRENDO pra bola e chega nela em até 1,4 s ganha até 2,8 s (o lance segura a cena pra ele).
-    const longe = !co.comHora() && d > 1.5 && (esperou < (rolou ? 2.4 : 1.4) || (esperou < 2.8 && co.tempoAte(de, co.bola) <= 1.4));
+    // ETAPA 6: na jogada do gol (com hora), o chute também espera o pé — se quem chuta chega na bola antes de
+    // `ESPERA_DO_CHUTE_NO_GOL_S`. Antes saía na hora, de onde ele estivesse (chutes de 16–34 m da bola na régua do corpo).
+    // A câmera de trás do gol espera junto.
+    // (a bola rolada pra ele: espera ela chegar, até 2,4 s)
+    const esperaNoGol = co.comHora() && d > 1.5 && (rolou ? esperou < 2.4 : !co.voo && co.tempoAte(de, co.bola) <= ESPERA_DO_CHUTE_NO_GOL_S - esperou);
+    const longe = (!co.comHora() && d > 1.5 && (esperou < (rolou ? 2.4 : 1.4) || (esperou < 2.8 && co.tempoAte(de, co.bola) <= 1.4))) || esperaNoGol;
     if (longe) co.encenandoAte = Math.max(co.encenandoAte, co.t + 0.6);
-    const chegou = !co.voo && !co.vooEspera && !co.cobrancaPendente && !longe;
+    if (esperaNoGol && co.cinemaAte > co.t) co.cinemaAte = Math.max(co.cinemaAte, co.t + 0.6);
+    // ETAPA 6 (régua do goleiro): o goleiro COLADO na bola (acabou de ser desarmado) — o chute saía de dentro do corpo
+    // dele. Quem chuta leva a bola um passo pra frente antes (no máximo 1,2 s).
+    const gk = co.achar(de.f.lado === 'home' ? 'away' : 'home', 'gol');
+    const colado = !!gk && !co.voo && co.dono === de && esperou < 1.2 && Math.hypot(gk.x - co.bola.x, gk.z - co.bola.z) < 2.5;
+    if (colado) {
+      const pra = de.f.lado === 'home' ? 1 : -1;
+      de.alvo = { x: lim(de.x + pra * 3, 1, C - 1), z: de.z + (de.z > gk.z ? 1.5 : -1.5) };
+    }
+    const chegou = !co.voo && !co.vooEspera && !co.cobrancaPendente && !longe && !colado;
     // (a falta cruzada ainda não saiu: espera mais — senão o cabeceio saía do lugar da falta, a 29 m do gol)
-    if (chegou || esperou >= limite + (co.cobrancaPendente ? 1.5 : 0) + (co.comHora() ? 0 : 1.6)) { chuta(); return; }
+    if (chegou || (!esperaNoGol && esperou >= limite + (co.cobrancaPendente ? 1.5 : 0) + (co.comHora() ? 0 : 1.6))) { chuta(); return; }
     const alvo = co.voo ? { x: co.voo.x1, z: co.voo.z1 } : { x: co.bola.x, z: co.bola.z };
     de.alvo = { ...alvo };
     de.vmax = Math.max(de.vmax, Math.min(co.sprint(), 8));
@@ -570,8 +707,13 @@ function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void 
 function quandoPronta(co: Coreografo, faz: () => void, max = 0.8): void {
   // Enquanto a cobrança espera, o toque seguinte (o cabeceio do cruzamento) espera junto (noPe).
   co.cobrancaPendente = true;
+  // (B7, 08/12: com a pressão de 2–3 em cima da bola, quem defende ainda está saindo do raio quando o prazo acaba —
+  // a cobrança espera até 1 s a mais por ele, como a falta da posse em jogadaReal.faltaMarcada; régua F1)
+  const cb = co.cobranca;
+  const naDistancia = () => !cb || !co.corpos.some((c) => c.f.lado !== cb.lado && c.f.slot !== 'gol' && !co.expulsos.has(c)
+    && Math.hypot(c.x - co.bola.x, c.z - co.bola.z) < 8);
   const tenta = (esperou: number) => {
-    if (co.faltaPronta() || esperou >= max) { co.cobrancaPendente = false; faz(); }
+    if ((co.faltaPronta() || esperou >= max) && (naDistancia() || esperou >= max + 1.6)) { co.cobrancaPendente = false; faz(); }
     else co.depois(0.1, () => tenta(esperou + 0.1));
   };
   tenta(0);
@@ -596,16 +738,59 @@ function correrPraBola(co: Coreografo, de: Corpo, bate: () => void): void {
 export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number): void {
   const gx = autor.f.lado === 'home' ? C + 1.5 : -1.5;
   const goleiro = co.achar(autor.f.lado === 'home' ? 'away' : 'home', 'gol');
-  const zAlvo = como === 'trave' ? L / 2 + 3.66 : como === 'fora' ? L / 2 + (co.rnd() < 0.5 ? -6 : 6) : L / 2 + (co.rnd() - 0.5) * 5;
+  let zAlvo = como === 'trave' ? L / 2 + 3.66 : como === 'fora' ? L / 2 + (co.rnd() < 0.5 ? -6 : 6) : L / 2 + (co.rnd() - 0.5) * 5;
+  // GOLEIRO BATIDO (fundador 06/12, "tomou um gol que passou no corpo dele"): o gol vai pro canto LONGE do goleiro
+  // (a trave fica a 3,66 m do meio) e ele só dá um passo (15% do caminho) — antes ele ia pro ponto exato da bola e a
+  // bola entrava atravessando o corpo.
+  const batido = como === 'gol' && goleiro && !co.semGoleiroBatido;
+  if (batido) {
+    // Onde a bola passa na PROFUNDIDADE do goleiro (ele sai da linha e fecha o ângulo): o canto escolhido tem que
+    // deixar ≥ 1,7 m entre a bola e ele ali. Testa os dois lados, do mais aberto pro mais fechado; fica com o melhor.
+    const g = goleiro!;
+    const naProfundidade = (z: number) => {
+      const k = Math.abs(gx - co.bola.x) > 0.5 ? lim((g.x - co.bola.x) / (gx - co.bola.x), 0, 1) : 1;
+      return co.bola.z + (z - co.bola.z) * k;
+    };
+    const preferido = Math.abs(g.z - L / 2) > 0.3 ? -Math.sign(g.z - L / 2) : co.rnd() < 0.5 ? -1 : 1;
+    let melhor = { z: L / 2 + preferido * 2.6, folga: -1 };
+    for (const lado of [preferido, -preferido]) {
+      for (const a of [2.2 + co.rnd() * 0.9, 3.1, 3.35]) {
+        const z = L / 2 + lado * a;
+        const folga = Math.abs(naProfundidade(z) - g.z);
+        if (folga >= 1.7) { melhor = { z, folga }; break; }
+        if (folga > melhor.folga) melhor = { z, folga };
+      }
+      if (melhor.folga >= 1.7) break;
+    }
+    zAlvo = melhor.z;
+  }
   let x1 = como === 'defesa' && goleiro ? goleiro.x : gx;
   const z1 = lim(como === 'defesa' && goleiro ? goleiro.z : zAlvo, 0, L);
   if (como === 'trave') x1 = autor.f.lado === 'home' ? C : 0;
-  if (goleiro && como !== 'fora') goleiro.alvo = { x: goleiro.x, z: lim(zAlvo, L / 2 - 4, L / 2 + 4) };
+  if (goleiro && como !== 'fora') goleiro.alvo = { x: goleiro.x, z: batido ? goleiro.z + (zAlvo - goleiro.z) * 0.35 : lim(zAlvo, L / 2 - 4, L / 2 + 4) };
+  // ETAPA 6 (régua do goleiro, 07/12): batido e NA LINHA da bola (sem canto com folga: ângulo fechado, ou o goleiro
+  // fora da área, desarmado ali mesmo), o passo de 15% na bola fechava o resto e ela passava raspando o corpo (−1 a −3
+  // cm). Ele foi enganado: sai da linha da bola pro lado dele, até 2,3 m dela.
+  if (batido && goleiro) {
+    const ax = gx - co.bola.x, az = zAlvo - co.bola.z, n2 = ax * ax + az * az;
+    const k = n2 > 1e-6 ? lim(((goleiro.x - co.bola.x) * ax + (goleiro.z - co.bola.z) * az) / n2, 0, 1) : 0;
+    const px = co.bola.x + ax * k, pz = co.bola.z + az * k;
+    const dx = goleiro.x - px, dz = goleiro.z - pz, dl = Math.hypot(dx, dz);
+    if (dl < 2) {
+      // a normal da reta, pro lado em que ele já está (na reta exata: pro centro do gol)
+      let nx = -az, nz = ax; const nn = Math.hypot(nx, nz) || 1; nx /= nn; nz /= nn;
+      if (dx * nx + dz * nz < 0 || (dl < 0.05 && Math.sign(nz) !== Math.sign(L / 2 - pz))) { nx = -nx; nz = -nz; }
+      goleiro.alvo = { x: lim(px + nx * 2.3, 0.5, C - 0.5), z: lim(pz + nz * 2.3, 0.5, L - 0.5) };
+      goleiro.vmax = Math.max(goleiro.vmax, 7);
+    }
+  }
   // A bola sai de onde está (no pé de quem chuta, ou chegando nele), no tempo que a distância pede.
-  const voa = Math.max(0.45, Math.hypot(x1 - co.bola.x, z1 - co.bola.z) / 40);
+  const voa = Math.max(0.45, tempoDeVoo('chute', Math.hypot(x1 - co.bola.x, z1 - co.bola.z)));
   co.voo = { x0: co.bola.x, z0: co.bola.z, x1, z1, t: 0, dur: voa, altura: 0.9, para: como === 'defesa' ? (goleiro ?? null) : null, de: autor, chute: true };
   co.dono = null;
   co.lento = { desde: co.t - 0.25, ate: co.t + voa + 0.15, fator: lim(1 - xg * 1.45, 0.32, 1) };
+  // Etapa 6: a jogada encadeada pode chegar ao chute depois da janela contada — a câmera de cinema fica até a bola chegar.
+  if (co.cinemaAte > co.t - 2) co.cinemaAte = Math.max(co.cinemaAte, co.t + voa + 1.2);
   // Defesa encaixada: o goleiro fica com a bola NA MÃO — a reposição dele sai lançada ou no chutão (3D).
   if (como === 'defesa' && goleiro) co.jeito(goleiro, 'mao', voa + 8);
   co.sons.push('chute');

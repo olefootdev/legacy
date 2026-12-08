@@ -14,13 +14,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contarPartida, escolhasVazias, golDoLance, lanceDoEvento, type Escolhas } from '../server/src/lib/partida/placar';
 import type { MatchPlan } from '../src/match/quickPlanTypes';
-import { chaveDoMomento, escolherMomentos3D, MAX_MOMENTOS, MIN_MOMENTOS } from '../src/partida3d/momentos3d';
+import { chaveDoMomento, escolherMomentos3D, MAX_MOMENTOS, MIN_MOMENTOS, MomentosDaPartida } from '../src/partida3d/momentos3d';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const N = Number(process.argv[2] ?? 1000);
 
 class Motor {
-  private proc = spawn('python3', [path.join(RAIZ, 'scripts/fase0/motor-residente.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
+  private proc = spawn(process.env.PYTHON_BIN ?? 'python3', [path.join(RAIZ, 'scripts/fase0/motor-residente.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
   private fila: Array<(linha: string) => void> = [];
   private resto = '';
   constructor() {
@@ -52,6 +52,9 @@ const motor = new Motor();
 const dist = new Map<number, number>();
 let foraDaFaixa = 0, acimaPorGols = 0, golsFora = 0, golsTotal = 0, mudouPlano = 0, mudouPlacar = 0, obrigTotal = 0, extrasTotal = 0;
 const t0 = Date.now();
+// EMENDA (Etapa 1): o plano da partida anterior faz o papel do "2º tempo replanejado" desta.
+let anterior: MatchPlan | null = null;
+let emendaErrada = 0, emendas = 0, extrasNoFuturo = 0;
 for (let i = 0; i < N; i++) {
   const entrada = await motor.pedir<Record<string, unknown>>({ entrada: i });
   delete entrada.mode; delete entrada.first_half;
@@ -68,6 +71,23 @@ for (let i = 0; i < N; i++) {
   const placarAntes = contarPartida(lances, escolhas).placar.join('x');
 
   const m = escolherMomentos3D(plan.events);
+  if (anterior) {
+    const vivos = new MomentosDaPartida(plan.events);
+    const ref = vivos.extras;
+    const passado = [...ref].filter((k) => Number(k.split('|')[0]) < 46).sort().join(',');
+    vivos.emendar(anterior.events, 46);
+    const emendada = [...plan.events.filter((e) => e.minute < 46), ...anterior.events.filter((e) => e.minute >= 46)];
+    const futuro = escolherMomentos3D(emendada).extras.filter((k) => Number(k.split('|')[0]) >= 46).sort().join(',');
+    const chavesNovas = new Set(anterior.events.map(chaveDoMomento));
+    const fut = [...vivos.extras].filter((k) => Number(k.split('|')[0]) >= 46);
+    extrasNoFuturo += fut.length;
+    emendas++;
+    if (vivos.extras !== ref
+      || [...vivos.extras].filter((k) => Number(k.split('|')[0]) < 46).sort().join(',') !== passado
+      || fut.sort().join(',') !== futuro
+      || fut.some((k) => !chavesNovas.has(k))) emendaErrada++;
+  }
+  anterior = plan;
   const todos = new Set([...m.obrigatorios, ...m.extras]);
   const n = todos.size;
   obrigTotal += m.obrigatorios.length; extrasTotal += m.extras.length;
@@ -96,5 +116,6 @@ console.log(`média: ${(obrigTotal / N).toFixed(2)} que podem virar gol + ${(ext
 confere(foraDaFaixa === 0, `toda partida tem ${MIN_MOMENTOS}–${MAX_MOMENTOS} momentos (${acimaPorGols} com mais de ${MAX_MOMENTOS} lances de gol: todos eles)${foraDaFaixa ? ` — ${foraDaFaixa} fora` : ''}`);
 confere(golsFora === 0, `nunca um gol fora dos momentos (${golsTotal} gols, ${golsFora} fora)`);
 confere(mudouPlano === 0, `escolher os momentos não muda o plano (${mudouPlano} mudaram)`);
+confere(emendaErrada === 0, `replan emenda os extras: mesmo Set, passado intacto, futuro do plano novo (${emendas} emendas, ${(extrasNoFuturo / Math.max(1, emendas)).toFixed(2)} extras no 2º tempo novo)`);
 confere(mudouPlacar === 0, `placar da custódia igual antes e depois (${mudouPlacar} mudaram)`);
 process.exit(falhas ? 1 : 0);

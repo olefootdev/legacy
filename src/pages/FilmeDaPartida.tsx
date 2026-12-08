@@ -137,7 +137,7 @@ export function TocarFilme({ id, daNuvem, aoSair }: { id: string; daNuvem?: bool
       seed={filme.seed}
       siglaCasa={filme.siglaCasa}
       siglaFora={filme.siglaFora}
-      modo="lances"
+      modo="estendido"
       velocidade={velocidade}
       pulando={false}
       onModo={() => undefined}

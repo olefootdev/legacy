@@ -16,11 +16,13 @@ import { carregarBase } from '../character/atleta';
 import type { Porte } from '../types/dna';
 
 export type NomeClipe = Loco | Golpe | 'repouso';
-export type Camera = 'frente' | 'tres_quartos' | 'lado' | 'costas' | 'rosto' | 'pernas';
+export type Camera = 'frente' | 'tres_quartos' | 'lado' | 'costas' | 'rosto' | 'pernas' | 'tecido' | 'jogo';
 const CAMERAS: Record<Camera, { ang: number; dist: number; alvoY: number; alt: number }> = {
   frente: { ang: 0, dist: 4.3, alvoY: 0.95, alt: 1.15 }, tres_quartos: { ang: 0.6, dist: 4.3, alvoY: 0.95, alt: 1.25 },
   lado: { ang: Math.PI / 2, dist: 4.3, alvoY: 0.95, alt: 1.15 }, costas: { ang: Math.PI, dist: 4.3, alvoY: 0.95, alt: 1.15 },
   rosto: { ang: 0.25, dist: 0.95, alvoY: 1.66, alt: 1.68 }, pernas: { ang: 0.3, dist: 2.2, alvoY: 0.55, alt: 0.7 },
+  // tecido: close no peito (o pano de perto); jogo: a distância da câmera da partida (~20 m), pra conferir que não cintila
+  tecido: { ang: 0.35, dist: 0.62, alvoY: 1.28, alt: 1.34 }, jogo: { ang: 0.5, dist: 20, alvoY: 0.95, alt: 7 },
 };
 
 let origemDosClipes: Promise<{ cena: THREE.Object3D; clipes: Map<string, THREE.AnimationClip> }> | null = null;

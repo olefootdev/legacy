@@ -38,6 +38,7 @@ const CLIPES_LAB: { id: NomeClipe; rotulo: string }[] = [
 ];
 const CAMERAS: { id: Camera; rotulo: string }[] = [
   { id: 'tres_quartos', rotulo: '¾' }, { id: 'frente', rotulo: 'Frente' }, { id: 'lado', rotulo: 'Lado' }, { id: 'costas', rotulo: 'Costas' }, { id: 'rosto', rotulo: 'Rosto' }, { id: 'pernas', rotulo: 'Pernas' },
+  { id: 'tecido', rotulo: 'Tecido' }, { id: 'jogo', rotulo: 'Jogo' },
 ];
 const EMOCOES: { id: Emocao | 'auto'; rotulo: string }[] = [
   { id: 'auto', rotulo: 'Auto' }, { id: 'neutro', rotulo: 'Neutro' }, { id: 'foco', rotulo: 'Foco' }, { id: 'esforco', rotulo: 'Esforço' }, { id: 'grito', rotulo: 'Grito' }, { id: 'alegre', rotulo: 'Alegre' }, { id: 'triste', rotulo: 'Triste' },
@@ -127,7 +128,7 @@ export default function PlayerLab() {
             const base = dnaPadrao('ole_john', 1010);
             john = await repositorio.salvar(validarDna({
               ...base, name: 'JOHN', body: { ...base.body, base: 'comprado', altura: 1.79 },
-              uniform: { ...base.uniform, camisa: '#f2e61e', camisa2: '#0d0d0c', padrao: 'listras', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', numero: 10, nome: 'JOHN', sigla: 'OLE', patrocinador: 'OLEFOOT' },
+              uniform: { ...base.uniform, camisa: '#f2e61e', camisa2: '#0d0d0c', padrao: 'listras', calcao: '#0d0d0c', calcao2: '#f2e61e', meiao: '#f2e61e', detalhe: '#0d0d0c', numero: 10, nome: 'JOHN', sigla: 'OLE', patrocinador: 'OLEFOOT', tecido: 'dryfit' },
             }).dna, 'criado');
             if (!vivo) return;
             setLista([john, ...todos.filter((d) => d.playerId !== 'ole_john')]);

@@ -119,6 +119,12 @@ uniform float uTempo;
 uniform vec3 uCasa;     // humor agora, humor antes, quando mudou
 uniform vec3 uFora;
 uniform vec2 uOla;      // ligada (0–1), frente da onda (rad)
+attribute vec2 aTifo;   // onde o torcedor cai no mosaico (−1 = fora dele)
+uniform vec2 uTifo;     // ligado (0/1), quando mudou
+uniform float uHino;    // 1 = todo mundo de pé, cachecol esticado
+uniform sampler2D uTifoMapa;
+varying vec3 vTifo;
+varying float vNoTifo;
 varying vec2 vUv;
 varying vec3 vCor;
 varying vec3 vPele;
@@ -166,13 +172,24 @@ void main() {
     if (o > 0.35) q = 5.0;
     pulo = max(pulo, o * 0.5);
   }
+  // HINO: de pé, metade com o cachecol esticado. TIFO: quem está no mosaico ergue a placa (com um atraso próprio).
+  if (uHino > 0.5) { q = h < 0.55 ? 7.0 : 1.0; pulo = 0.0; }
+  vNoTifo = 0.0; vTifo = vec3(0.0);
+  float ergue = uTifo.x > 0.5 ? step(h * 0.9, uTempo - uTifo.y) : 1.0 - step(h * 0.6, uTempo - uTifo.y);
+  if (aTifo.x >= 0.0 && ergue > 0.5) {
+    q = 5.0; pulo = 0.0;
+    vNoTifo = 1.0;
+    vTifo = texture2D(uTifoMapa, aTifo).rgb;
+  }
   vUv = vec2((q + uv.x) / ${QUADROS}.0, uv.y);
   vCor = aCor; vPele = aPele;
   vEscuro = h1(f + 3.1);
   vLuz = 0.82 + 0.25 * h1(f + 7.3);
   vec4 mv = modelViewMatrix * vec4(aPos + vec3(0.0, pulo, 0.0), 1.0);
   // Virado pra câmera (billboard): o quadrado cresce no plano da tela, com o pé no degrau.
-  mv.xy += vec2(position.x * ${LARG.toFixed(3)}, position.y * ${ALT.toFixed(3)}) * esc;
+  // No mosaico vira uma PLACA cheia (0,95 × 1,1 m, da cintura pra cima): as placas encostam e o desenho fecha.
+  if (vNoTifo > 0.5) mv.xy += vec2(position.x * 0.98, position.y * 1.15 + 0.9);
+  else mv.xy += vec2(position.x * ${LARG.toFixed(3)}, position.y * ${ALT.toFixed(3)}) * esc;
   gl_Position = projectionMatrix * mv;
   vec4 mvPosition = mv;
   #include <fog_vertex>
@@ -185,8 +202,17 @@ varying vec3 vCor;
 varying vec3 vPele;
 varying float vEscuro;
 varying float vLuz;
+varying vec3 vTifo;
+varying float vNoTifo;
 #include <fog_pars_fragment>
 void main() {
+  if (vNoTifo > 0.5) {
+    gl_FragColor = vec4(vTifo * 0.92, 1.0);
+    gl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.0), vec3(2.2));
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+    return;
+  }
   vec4 t = texture2D(uAtlas, vUv);
   // Alpha-to-coverage com borda afiada: recorte limpo e sem serrilhado com o MSAA.
   float a = clamp((t.a - 0.5) / max(fwidth(t.a), 1e-4) + 0.5, 0.0, 1.0);
@@ -258,7 +284,23 @@ void main() {
   #include <fog_fragment>
 }`;
 
-export interface LugarDoTorcedor { x: number; y: number; z: number; torce: 1 | -1; cor: THREE.Color; pele: THREE.Color; fase: number; escala: number }
+export interface LugarDoTorcedor { x: number; y: number; z: number; torce: 1 | -1; cor: THREE.Color; pele: THREE.Color; fase: number; escala: number; /** Onde cai no mosaico (0–1), se cair. */ tifo?: [number, number] }
+
+/** O mosaico da arquibancada norte: listras do clube, o nome OLEFOOT em dourado e a marca. */
+function mapaDoTifo(cores: { home: { camisa: string; calcao: string } }): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 160;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#121317'; g.fillRect(0, 0, 512, 160);
+  for (let k = 0; k < 12; k++) { g.fillStyle = k % 2 ? cores.home.camisa : cores.home.calcao; g.fillRect(k * 512 / 12, 0, 512 / 12, 26); g.fillRect(k * 512 / 12, 134, 512 / 12, 26); }
+  g.fillStyle = '#d8b25a';
+  g.font = '900 78px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('OLEFOOT', 256, 82);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.NoColorSpace;
+  t.flipY = false;
+  return t;
+}
 export interface LugarDaBandeira { x: number; y: number; z: number; rot: number; torce: 1 | -1 }
 
 export class Torcida3D {
@@ -269,6 +311,9 @@ export class Torcida3D {
     uFora: { value: new THREE.Vector3(0, 0, -10) },
     uOla: { value: new THREE.Vector2(0, 0) },
     uAtlas: { value: null as THREE.Texture | null },
+    uTifo: { value: new THREE.Vector2(0, -10) },
+    uHino: { value: 0 },
+    uTifoMapa: { value: null as THREE.Texture | null },
   };
   private uFlash = { uTempo: { value: 0 }, uTaxa: { value: 0.004 } };
   private uBand = { uTempo: { value: 0 }, uForca: { value: 0.3 } };
@@ -285,6 +330,7 @@ export class Torcida3D {
   constructor(scene: THREE.Scene, lugares: LugarDoTorcedor[], bandeiras: LugarDaBandeira[], cores: { home: { camisa: string; calcao: string }; away: { camisa: string; calcao: string } }) {
     this.quantos = lugares.length;
     this.u.uAtlas.value = atlas();
+    this.u.uTifoMapa.value = mapaDoTifo(cores);
 
     // ── Torcedores: um quadrado (0..1 em y, centrado em x) por instância ──
     const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -293,17 +339,19 @@ export class Torcida3D {
     geo.setAttribute('position', base.getAttribute('position'));
     geo.setAttribute('uv', base.getAttribute('uv'));
     const n = lugares.length;
-    const aPos = new Float32Array(n * 3), aInfo = new Float32Array(n * 4), aCor = new Float32Array(n * 3), aPele = new Float32Array(n * 3);
+    const aPos = new Float32Array(n * 3), aInfo = new Float32Array(n * 4), aCor = new Float32Array(n * 3), aPele = new Float32Array(n * 3), aTifo = new Float32Array(n * 2).fill(-1);
     lugares.forEach((l, i) => {
       aPos.set([l.x, l.y, l.z], i * 3);
       aInfo.set([l.fase, l.torce, l.escala, Math.atan2(l.z, l.x)], i * 4);
       aCor.set([l.cor.r, l.cor.g, l.cor.b], i * 3);
       aPele.set([l.pele.r, l.pele.g, l.pele.b], i * 3);
+      if (l.tifo) aTifo.set(l.tifo, i * 2);
     });
     geo.setAttribute('aPos', new THREE.InstancedBufferAttribute(aPos, 3));
     geo.setAttribute('aInfo', new THREE.InstancedBufferAttribute(aInfo, 4));
     geo.setAttribute('aCor', new THREE.InstancedBufferAttribute(aCor, 3));
     geo.setAttribute('aPele', new THREE.InstancedBufferAttribute(aPele, 3));
+    geo.setAttribute('aTifo', new THREE.InstancedBufferAttribute(aTifo, 2));
     geo.instanceCount = n;
     const mat = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]),
@@ -385,6 +433,11 @@ export class Torcida3D {
       scene.add(new THREE.Mesh(gh, new THREE.MeshBasicMaterial({ color: 0x9a9a9a })));
     }
   }
+
+  /** O mosaico sobe (true) ou desce (false), em onda. */
+  tifo(on: boolean): void { if ((this.u.uTifo.value.x > 0.5) !== on) this.u.uTifo.value.set(on ? 1 : 0, this.tempo); }
+  /** O hino: todo mundo de pé, cachecóis esticados. */
+  hino(on: boolean): void { this.u.uHino.value = on ? 1 : 0; this.uBand.uForca.value = on ? 0.8 : this.uBand.uForca.value; }
 
   private mudar(lado: 'casa' | 'fora', h: Humor): void {
     if (this.humor[lado] === h) return;

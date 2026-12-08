@@ -17,6 +17,12 @@ export class RelogioDaPartida {
   private batidaEm = -Infinity;
   /** O que passou do ponto no último disparo: entra na espera seguinte (o minuto não perde um quadro por vez). */
   private sobra = 0;
+  /**
+   * ETAPA 5 — O RELÓGIO ESPERA A POSSE DO PRÉ-ROLL: o campo diz se a posse que leva ao lance ainda está no ar (a bola
+   * voando, o passe por chegar). O minuto não vira enquanto isso — até `ESPERA_MAX_MS` por espera. Só apresentação.
+   */
+  segurar: (() => boolean) | null = null;
+  private segurou = 0;
 
   /** Daqui a `ms` de jogo, `fn`. Só uma espera por vez: a nova substitui a anterior. */
   agendar(ms: number, fn: () => void): void {
@@ -34,6 +40,8 @@ export class RelogioDaPartida {
     if (!this.fn || !(ms > 0) || !Number.isFinite(ms)) return;
     this.falta -= ms;
     if (this.falta > 0) return;
+    if (this.segurar && this.segurou < ESPERA_MAX_MS && this.segurar()) { this.segurou += ms; this.falta = 0; return; }
+    this.segurou = 0;
     const fn = this.fn;
     this.sobra = Math.min(60, -this.falta);
     this.fn = null;
@@ -45,6 +53,9 @@ export class RelogioDaPartida {
   /** Campo ainda montando ou morto: quem tem o relógio na mão anda por ele. */
   semCampo(agora: number): boolean { return agora - this.batidaEm > 1500; }
 }
+
+/** O teto da espera pela posse do pré-roll (ms de jogo). */
+export const ESPERA_MAX_MS = 6000;
 
 export type Velocidade = 1 | 2 | 4;
 
@@ -77,11 +88,17 @@ export function velocidadeDaHora(a: {
   momentoNaTela: boolean;
   /** Filme/arena: não há manager decidindo. */
   noFilme?: boolean;
+  /**
+   * ETAPA 5 — TIME-LAPSE da Completa: trecho sem perigo (o diretor marca) anda a `TIME_LAPSE`×; o perigo volta à
+   * velocidade escolhida, e o lance 3D e a decisão a 1×, como sempre.
+   */
+  timeLapse?: Velocidade;
 }): Velocidade {
-  if (a.escolhida === 1) return 1;
-  if (a.quadro && FASES_FORA_DO_CAMPO.has(a.quadro.fase)) return a.escolhida;
+  const escolhida = a.timeLapse && a.timeLapse > a.escolhida ? a.timeLapse : a.escolhida;
+  if (escolhida === 1) return 1;
+  if (a.quadro && FASES_FORA_DO_CAMPO.has(a.quadro.fase)) return escolhida;
   if (a.momentoNaTela || (a.momentos && noLance3D(a.quadro, a.momentos))) return 1;
-  return !a.noFilme && esperaOManager(a.quadro) ? 1 : a.escolhida;
+  return !a.noFilme && esperaOManager(a.quadro) ? 1 : escolhida;
 }
 
 /** Entra em 1× na hora; volta pra velocidade escolhida em rampa (~0,7 s), sem tranco. */

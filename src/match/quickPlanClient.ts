@@ -29,6 +29,8 @@ export interface QuickPlanPlayerPayload {
   id: string;
   name: string;
   pos: string;
+  /** Etapa 7: a posição do lugar em que ele joga na escalação (PITCH_SLOT_ORDER). O motor cobra o fora de posição. */
+  pos_slot?: string;
   role: 'attack' | 'mid' | 'def' | 'gk';
   finalizacao: number;
   passe: number;

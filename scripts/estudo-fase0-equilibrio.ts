@@ -45,7 +45,7 @@ class Motor {
   private fila: Array<(linha: string) => void> = [];
   private resto = '';
   constructor(simulador?: string) {
-    this.proc = spawn('python3', [path.join(RAIZ, 'scripts/fase0/motor-residente.py'), ...(simulador ? [simulador] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
+    this.proc = spawn(process.env.PYTHON_BIN ?? 'python3', [path.join(RAIZ, 'scripts/fase0/motor-residente.py'), ...(simulador ? [simulador] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
     this.proc.stdout.on('data', (chunk: Buffer) => {
       this.resto += chunk.toString();
       let i: number;

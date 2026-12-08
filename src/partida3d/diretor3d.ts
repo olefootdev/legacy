@@ -21,6 +21,10 @@ import { MapaDeTensao, movimentoReduzido } from '@/partidaViva/tensao';
 const C = 105;
 const L = 68;
 const mx = (x: number) => x - C / 2;
+/** Etapa 6 — a câmera do gol: quanto fica na rede, quanto leva o giro até a festa e o raio da roda (companheiros). */
+const NA_REDE_S = 1.6;
+const GIRO_DA_FESTA_S = 1.2;
+const RODA_DA_FESTA_M = 5;
 const mz = (z: number) => z - L / 2;
 
 /** Botões do /dev/3d: 'auto' = o diretor manda. */
@@ -41,13 +45,15 @@ function mola(atual: THREE.Vector3, alvo: THREE.Vector3, vel: THREE.Vector3, ome
   }
 }
 
-export interface Pose { pos: THREE.Vector3; olhar: THREE.Vector3; fov: number; /** Inclinação da imagem (rad), por cima do lookAt. */ rolo?: number }
+export interface Pose { pos: THREE.Vector3; olhar: THREE.Vector3; fov: number; /** Inclinação da imagem (rad), por cima do lookAt. */ rolo?: number; /** Distância de foco (m): liga o desfoque de cinema (null/ausente = tudo nítido). */ foco?: number | null; /** 0–1: liga a luz de retrato (close de rosto). */ retrato?: number }
 
 /**
  * A TRAVA DA DISTÂNCIA (fundador 30/11): nenhum plano mostra uma cabeça maior que 12 px numa tela de 720. O alvo da câmera
  * já fica abaixo (10,5); o resto é garantido no último passo, abrindo o ângulo.
  */
 export const CABECA_MAX = 12 / 720;
+/** ETAPA 6 — até onde o ângulo abre, só no quadro em que alguém passa rente à câmera (fora da festa). */
+const FOV_DA_TRAVA = 80;
 const CABECA_M = 0.26;
 /** A maior cabeça no quadro (fração da altura da tela). */
 export function maiorCabeca(pose: Pick<Pose, 'pos' | 'olhar' | 'fov'>, q: QuadroDoPalco): number {
@@ -90,6 +96,8 @@ export class Diretor3D {
   private aranha = { desde: -99, livre: -99, fria: 0, s: 1 };
   private falta = { x: 0, z: 0, s: 1, ok: false };
   private seq = { t: 0, x0: 0, z0: 0, ok: false };
+  /** Etapa 6: o giro da rede até a festa (de onde a câmera estava quando o gol virou sequência). */
+  private giro: { t: number; pos: THREE.Vector3; olhar: THREE.Vector3; fov: number } | null = null;
   get tensao(): number { return this.tensaoDeFora ?? this.mapa.valor; }
   /** Régua: desliga a adrenalina (zoom, elástico, inclinação, impacto). */
   semAdrenalina = false;
@@ -219,7 +227,9 @@ export class Diretor3D {
     // Autor = o último a tocar antes da bola entrar (a `festa` do coreógrafo só chega 0,7 s depois).
     // No gol de primeira (cruzamento → cabeceio) quem marcou nunca "teve" a bola: o último dono é quem
     // cruzou, e o close ia nele. A partida sabe quem fez o gol e avisa.
-    this.roteiroGol = { fase: 'congela', ate: 0.6, autor: autorId ?? this.ultimoDono, lado };
+    // ETAPA 6 — A CÂMERA DO GOL: 1,6 s na rede (com o card do gol, o caminho do jogo); depois gira em 1,2 s, sem corte,
+    // pro centro da comemoração (golSequencia). Sem o card (laboratório), o congelado de 0,6 s e o close de antes.
+    this.roteiroGol = { fase: 'congela', ate: this.cardNoGol ? NA_REDE_S : 0.6, autor: autorId ?? this.ultimoDono, lado };
     this.gravar(q, true);
     this.tGol = this.tJogo;
     this.trocar('golCongelado');
@@ -315,7 +325,13 @@ export class Diretor3D {
       if (rg.ate <= 0) {
         // CARD DO GOL (29/11, fundador): sem o close no rosto — a câmera fica atrás do gol, vendo a rede e a corrida da
         // comemoração, até o 2D mandar o replay (o card do jogador cobre a tela no lugar do close).
-        if (this.cardNoGol && this.externo && rg.fase !== 'orbita') { rg.fase = 'orbita'; rg.ate = 0.5; this.seq = { t: 0, x0: 0, z0: 0, ok: false }; this.trocar(this.deLonge && !this.reduzido ? 'golSequencia' : 'atrasDoGol'); }
+        if (this.cardNoGol && this.externo && rg.fase !== 'orbita') {
+          rg.fase = 'orbita'; rg.ate = 0.5; this.seq = { t: 0, x0: 0, z0: 0, ok: false };
+          const seq = this.deLonge && !this.reduzido;
+          this.trocar(seq ? 'golSequencia' : 'atrasDoGol');
+          // (sem corte: a câmera sai da rede e gira até a festa — `giro`)
+          if (seq) { this.corte = false; this.giro = { t: 0, pos: this.atual.pos.clone(), olhar: this.atual.olhar.clone(), fov: this.atual.fov }; }
+        }
         else if (rg.fase === 'congela') { rg.fase = 'close'; rg.ate = 1.8; this.trocar('close'); }
         else if (rg.fase === 'close') { rg.fase = 'orbita'; rg.ate = 3.6; this.trocar('orbita'); }
         else if (this.externo) { rg.ate = 0.5; /* órbita até o 2D mandar o replay */ }
@@ -517,6 +533,10 @@ export class Diretor3D {
       for (let i = 0; i < 24 && o.fov < 64 && maiorCabeca(o, q) > CABECA_MAX; i++) o.fov = Math.min(64, o.fov * 1.04);
       // (ainda não coube — alguém passou correndo rente à câmera: recua e sobe só neste quadro)
       if (plano === 'golSequencia') for (let i = 0; i < 20 && maiorCabeca(o, q) > CABECA_MAX; i++) { o.pos.sub(o.olhar).multiplyScalar(1.05).add(o.olhar); o.pos.y += 0.5; }
+      // ETAPA 6: nos outros planos (a falta direta e a aranha passavam de 12 px com o ângulo no teto), em vez de mover a
+      // câmera — recuar a cada quadro era um salto de 5 m (`test:camera-3d`) e recuar devagar não pegava quem corria —
+      // o ângulo abre mais, só neste quadro, até `FOV_DA_TRAVA`.
+      else for (let i = 0; i < 12 && o.fov < FOV_DA_TRAVA && maiorCabeca(o, q) > CABECA_MAX; i++) o.fov = Math.min(FOV_DA_TRAVA, o.fov * 1.04);
     }
     return o;
   }
@@ -533,6 +553,21 @@ export class Diretor3D {
   semPlanoMin = false;
   private velPos = new THREE.Vector3();
   private velOlhar = new THREE.Vector3();
+
+  /**
+   * ETAPA 6 — O CENTRO DA COMEMORAÇÃO: o autor e os companheiros a menos de 5 m dele (a roda), cada um com peso 1 — a
+   * câmera enquadra a festa, não só o autor correndo sozinho. Em metros do palco (centro do campo = 0).
+   */
+  private centroDaFesta(q: QuadroDoPalco, autorId: string | null): { x: number; z: number } | null {
+    const a = this.jogador(q, autorId);
+    if (!a) return null;
+    let sx = a.x, sz = a.z, n = 1;
+    for (const p of q.jogadores) {
+      if (p === a || p.f.lado !== a.f.lado) continue;
+      if (Math.hypot(p.x - a.x, p.z - a.z) < RODA_DA_FESTA_M) { sx += p.x; sz += p.z; n++; }
+    }
+    return { x: mx(sx / n), z: mz(sz / n) };
+  }
 
   private jogador(q: QuadroDoPalco, id: string | null | undefined) {
     return id ? q.jogadores.find((j) => j.f.id === id) ?? null : null;
@@ -601,7 +636,7 @@ export class Diretor3D {
       }
       case 'golSequencia': {
         // O GOL EM PLANO-SEQUÊNCIA: começa rente à festa e puxa pra trás e pra cima, sem corte, até o estádio inteiro explodir.
-        const a = j(this.roteiroGol?.autor ?? q.festa?.id);
+        const a = this.centroDaFesta(q, this.roteiroGol?.autor ?? q.festa?.id ?? null) ?? j(this.roteiroGol?.autor ?? q.festa?.id);
         if (!this.seq.ok) this.seq = { t: 0, x0: a.x, z0: a.z, ok: true };
         // A grua espera a FESTA: o campo congela no gol e o autor só arranca ~1,8 s depois. Sem isto ela subia com todo mundo
         // parado (trava: 3 s no plano, sobe de qualquer jeito).
@@ -614,6 +649,16 @@ export class Diretor3D {
         out.pos.set(de.x + (pra.x - de.x) * e, de.y + (pra.y - de.y) * Math.pow(e, 0.8), de.z + (pra.z - de.z) * e);
         out.olhar.set(x0 + s * 6 * e, 1.6 + 5 * e, z0 - lz * 4 * e);
         out.fov = 36 + 18 * e;
+        // O GIRO (Etapa 6): nos primeiros 1,2 s, a câmera sai de onde estava (a rede) e chega ao enquadramento da festa.
+        const gi = this.giro;
+        if (gi) {
+          gi.t += dt;
+          const u = Math.min(1, gi.t / GIRO_DA_FESTA_S), w = u * u * (3 - 2 * u);
+          out.pos.lerpVectors(gi.pos, out.pos, w);
+          out.olhar.lerpVectors(gi.olhar, out.olhar, w);
+          out.fov = gi.fov + (out.fov - gi.fov) * w;
+          if (u >= 1) this.giro = null;
+        }
         return true;
       }
       case 'close':
@@ -641,7 +686,10 @@ export class Diretor3D {
         // A câmera fica onde a falta foi armada (o olhar segue a bola): quando ela sai, a cobrança some do quadro, e recalcular
         // o lugar pela bola em voo jogava a câmera pro lado.
         const f = this.falta;
-        if (q.cobranca?.direta && (!f.ok || Math.hypot(f.x - mx(q.cobranca.x), f.z - mz(q.cobranca.z)) > 1.5)) { f.ok = true; f.x = mx(q.cobranca.x); f.z = mz(q.cobranca.z); f.s = q.cobranca.lado === 'away' ? -1 : 1; this.pular = true; }
+        // (a bola foi rearmada perto — a jogada encadeada da Etapa 6 ajeita o lugar da falta: a câmera DESLIZA até lá; só
+        // corta quando é outra falta, longe. Cortar sempre era um salto de 5 m no mesmo plano, `test:camera-3d`)
+        const mudou = q.cobranca?.direta ? Math.hypot(f.x - mx(q.cobranca.x), f.z - mz(q.cobranca.z)) : 0;
+        if (q.cobranca?.direta && (!f.ok || mudou > 1.5)) { if (!f.ok || mudou > 8) this.pular = true; f.ok = true; f.x = mx(q.cobranca.x); f.z = mz(q.cobranca.z); f.s = q.cobranca.lado === 'away' ? -1 : 1; }
         const gx = f.s * (C / 2), dx = gx - f.x, dz = -f.z, d = Math.hypot(dx, dz) || 1;
         out.pos.set(f.x - (dx / d) * 24, 10.5, f.z - (dz / d) * 24);
         out.olhar.set(bx + (dx / d) * 13, 1.1, bz + (dz / d) * 13);

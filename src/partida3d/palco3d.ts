@@ -18,8 +18,12 @@ import { Leitura3D, type LeituraNoQuadro } from './leitura3d';
 import { Bola3D, Redes3D } from './bola3d';
 import { Acabamento3D, type Nivel } from './acabamento3d';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { criarGrama, texturaDasLinhas, type Grama } from './grama3d';
+import { Clima3D, type Clima } from './clima3d';
+import { Festa3D } from './festa3d';
+import type { Pose } from './diretor3d';
 
-export type { ModoCamera };
+export type { ModoCamera, Clima };
 
 const C = 105;
 const L = 68;
@@ -59,6 +63,11 @@ export class Palco3D {
   readonly acabamento: Acabamento3D;
   private quadros: number[] = [];
   private ultimo = performance.now();
+  /** NOITE DE FINAL: céu e tempo (noite/entardecer/chuva), a grama de estádio e a festa (papel, fumaça, fogos). */
+  clima!: Clima3D;
+  readonly festa: Festa3D;
+  private grama: Grama | null = null;
+  private festaAntes: 'home' | 'away' | null = null;
 
   constructor(private host: HTMLElement, private cores: { home: CoresDoTime; away: CoresDoTime }, animados = 10) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -78,6 +87,9 @@ export class Palco3D {
     this.montarCampo();
     this.montarGols();
     this.estadio = new Estadio3D(this.scene, { cores });
+    // (o estádio pinta o céu de noite; o clima entra por cima e manda daqui pra frente)
+    this.clima = new Clima3D({ scene: this.scene, renderer: this.renderer, refletor: this.refletor, dirRefletor: this.dirRefletor, contra: this.contra, hemi: this.hemi, grama: this.grama?.chuva ?? { value: 0 } });
+    this.festa = new Festa3D(this.scene, cores);
     this.atletas = new Atletas3D(this.scene, cores);
     this.mixamo = animados > 0 ? new Mixamo3D(this.scene, cores, animados, !(import.meta.env.DEV && window.location.search.includes('xbot=1'))) : null;
     this.mixamo?.carregar()
@@ -134,6 +146,8 @@ export class Palco3D {
    * Sem SSAO: no celular custa mais que o lance inteiro. A "oclusão" é a sombra de contato no pé.
    */
   private refletor!: THREE.DirectionalLight;
+  private contra!: THREE.DirectionalLight;
+  private hemi!: THREE.HemisphereLight;
   /** De onde vem o refletor principal (unitário, apontando pra luz). */
   private dirRefletor = new THREE.Vector3(-0.42, 1, -0.3).normalize();
   private texelSombra = 1;
@@ -178,8 +192,15 @@ export class Palco3D {
     const contra = new THREE.DirectionalLight(0xc9d8ff, 0.75);
     contra.position.set(45, 70, 32);
     this.scene.add(contra);
+    this.contra = contra;
     // Céu de noite / gramado: só o preenchimento (era 1,25 — lavava o volume do corpo).
-    this.scene.add(new THREE.HemisphereLight(0xb9ccf0, 0x2c3a24, 0.55));
+    this.hemi = new THREE.HemisphereLight(0xb9ccf0, 0x2c3a24, 0.55);
+    this.scene.add(this.hemi);
+    // LUZ DE RETRATO (close de rosto da cerimônia): chave quente do lado da câmera + recorte frio por trás. Desligadas
+    // (intensidade 0) fora do close; sem sombra.
+    this.chave = new THREE.DirectionalLight(0xffe2c4, 0);
+    this.recorte = new THREE.DirectionalLight(0xcfe0ff, 0);
+    this.scene.add(this.chave, this.chave.target, this.recorte, this.recorte.target);
     // Reflexo suave (ambiente neutro pré-filtrado uma vez).
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -200,6 +221,19 @@ export class Palco3D {
 
   /** Grama listrada + linhas do campo numa textura só (1 draw call). */
   private montarCampo(): void {
+    // NOITE DE FINAL: grama de estádio (grama3d.ts). DEV `?grama=antiga` volta a textura listrada com Lambert.
+    if (!(import.meta.env.DEV && window.location.search.includes('grama=antiga'))) {
+      this.grama = criarGrama(texturaDasLinhas());
+      const campo = new THREE.Mesh(new THREE.PlaneGeometry(C + 10, L + 10), this.grama.material);
+      campo.rotation.x = -Math.PI / 2;
+      campo.receiveShadow = true;
+      this.scene.add(campo);
+      const pista = new THREE.Mesh(new THREE.PlaneGeometry(C + 60, L + 60), new THREE.MeshLambertMaterial({ color: 0x1d2a1c }));
+      pista.rotation.x = -Math.PI / 2;
+      pista.position.y = -0.02;
+      this.scene.add(pista);
+      return;
+    }
     const cv = document.createElement('canvas');
     const esc = 10; // px por metro
     cv.width = (C + 10) * esc;
@@ -270,12 +304,18 @@ export class Palco3D {
     // Na partida o 2D manda no tempo: a animação anda no passo do jogo (câmera lenta, congelado).
     const dtImg = dtImagem ?? dt * this.diretor.escalaDaImagem();
     // A LUZ respira com a tensão: o estádio escurece um nada na calma e acende no perigo.
-    this.renderer.toneMappingExposure += (0.98 + 0.12 * (this.diretor.tensao / 100) - this.renderer.toneMappingExposure) * Math.min(1, dt * 2);
+    this.renderer.toneMappingExposure += (this.clima.exposicao * (0.93 + 0.115 * (this.diretor.tensao / 100)) - this.renderer.toneMappingExposure) * Math.min(1, dt * 2);
     this.estadio.atualizar(dt, vivo, this.diretor.tensao);
+    // NOITE DE FINAL: o gol acende a festa (papel, fumaça, sinalizador, fogos) — uma vez por gol.
+    const festa = vivo.festa?.lado ?? null;
+    if (festa && festa !== this.festaAntes) this.festa.gol(festa);
+    this.festaAntes = festa;
+    this.festa.atualizar(dt);
     this.mixamo?.atualizar(q, dtImg, this.diretor.emFoco);
     this.atletas.soSombra = !!this.mixamo?.leve;
     this.atletas.atualizar(q, dtImg, this.mixamo?.animados);
     this.bola.atualizar(q, dtImg);
+    this.bola.mostrar(true);
     this.redes.atualizar(q, dtImg, this.bola.velocidade);
     this.leitura.atualizar(this.leituraDoQuadro, dt);
     const p = this.diretor.pose(q, dt);
@@ -285,6 +325,51 @@ export class Palco3D {
     this.camera.lookAt(p.olhar);
     if (p.rolo) this.camera.rotateZ(p.rolo);
     this.seguirSombra(p.olhar);
+    this.clima.atualizar(dt, this.camera);
+    // NOITE DE FINAL: na hora da escolha do manager o fundo desfoca (o foco fica em quem decide).
+    this.acabamento.foco = this.diretor.emDecisao() ? this.camera.position.distanceTo(this.vFoco.set(this.diretor.emFoco.x, 1.2, this.diretor.emFoco.z)) : null;
+    this.acabamento.render(dt);
+    this.medir();
+  }
+  private vFoco = new THREE.Vector3();
+
+  /**
+   * NOITE DE FINAL — CÂMERA LIVRE (cerimônia, cerimonia3d.ts): desenha um quadro com a câmera de um roteiro, sem o
+   * diretor de TV. `bola` = false esconde a bola. `foco` = pra onde a câmera olha (os corpos animados vão pra lá).
+   */
+  private chave: THREE.DirectionalLight;
+  private recorte: THREE.DirectionalLight;
+  desenharLivre(q: QuadroDoPalco, pose: Pose, dt: number, o: { bola: boolean; nevoa?: number }): void {
+    this.renderer.toneMappingExposure += (this.clima.exposicao * 0.98 - this.renderer.toneMappingExposure) * Math.min(1, dt * 2);
+    this.estadio.atualizar(dt, q, 25);
+    this.festa.atualizar(dt);
+    this.clima.abrir(o.nevoa ?? 0);
+    this.mixamo?.atualizar(q, dt, { id: null, x: pose.olhar.x, z: pose.olhar.z });
+    this.atletas.soSombra = !!this.mixamo?.leve;
+    this.atletas.atualizar(q, dt, this.mixamo?.animados);
+    this.bola.atualizar(q, dt);
+    this.bola.mostrar(o.bola);
+    this.redes.atualizar(q, dt, 0);
+    this.camera.position.copy(pose.pos);
+    this.camera.fov = pose.fov;
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(pose.olhar);
+    if (pose.rolo) this.camera.rotateZ(pose.rolo);
+    this.seguirSombra(pose.olhar);
+    this.clima.atualizar(dt, this.camera);
+    // retrato: a chave vem de cima e da esquerda da câmera; o recorte vem de trás do rosto, do lado oposto
+    const ret = pose.retrato ?? 0;
+    this.chave.intensity = 2.2 * ret;
+    this.recorte.intensity = 3.2 * ret;
+    if (ret > 0) {
+      const frente = new THREE.Vector3().subVectors(pose.pos, pose.olhar).setY(0).normalize();
+      const lado = new THREE.Vector3(frente.z, 0, -frente.x);
+      this.chave.target.position.copy(pose.olhar);
+      this.chave.position.copy(pose.olhar).addScaledVector(frente, 3).addScaledVector(lado, 2.6).add(new THREE.Vector3(0, 2.4, 0));
+      this.recorte.target.position.copy(pose.olhar);
+      this.recorte.position.copy(pose.olhar).addScaledVector(frente, -3).addScaledVector(lado, -2.2).add(new THREE.Vector3(0, 2.2, 0));
+    }
+    this.acabamento.foco = pose.foco ?? null;
     this.acabamento.render(dt);
     this.medir();
   }

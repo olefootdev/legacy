@@ -41,9 +41,23 @@ export interface Cena {
   doPlano?: ReadonlyMap<Corpo, 1 | -1>;
   /** Quem já estava colado em cada atacante: o marcador não troca no meio da corrida. */
   colados?: ReadonlyMap<Corpo, Corpo>;
+  /**
+   * Os papéis da rodada anterior (COMPROMISSO, Etapa 2): quem já tem o papel fica com ele numa folga. Sem isso o zagueiro
+   * trocava marca↔linha a cada meio segundo (8,8% dos papéis piscavam A→B→A) e corria ora pro atacante, ora pra linha,
+   * sem chegar em lugar nenhum: com a defesa organizada, o de linha ficava a 22 m da linha.
+   */
+  antes?: ReadonlyMap<Corpo, Papel>;
 }
 
 const DE_TRAS = new Set(['zag1', 'zag2', 'le', 'ld']);
+/** Régua: sem o compromisso (cada rodada escolhe do zero, como antes de 06/12). */
+const SEM_COMPROMISSO = typeof process !== 'undefined' && !!process.env?.SEM_COMPROMISSO;
+/** A folga de quem já tem o papel (m): ele só perde o papel se outro estiver este tanto mais perto. */
+const FOLGA = 5;
+/** Na defesa a folga é menor: o marcador preso no atacante antigo deixava o novo livre e a leitura da linha perdia o aviso (test:leitura). */
+const FOLGA_DEF = 2;
+/** Régua: sem a zona da linha (o zagueiro segue o atacante pra onde for, como antes de 06/12). */
+const SEM_ZONA = typeof process !== 'undefined' && !!process.env?.SEM_ZONA;
 const dist = (a: Ponto, b: Ponto) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Profundidade no sentido do ataque de `lado` (0 = próprio gol, 105 = gol rival). */
 const adiante = (lado: 'home' | 'away', x: number) => (lado === 'home' ? x : C - x);
@@ -59,11 +73,14 @@ export function distribuirPapeis(cena: Cena): Map<Corpo, Papel> {
   const meus = cena.corpos.filter((c) => c.f.lado === ataca);
   const deles = cena.corpos.filter((c) => c.f.lado !== ataca);
   const profBola = adiante(ataca, d.x);
+  const antes = SEM_COMPROMISSO ? undefined : cena.antes;
+  const tinha = (c: Corpo, tipo: TipoDePapel) => antes?.get(c)?.tipo === tipo;
+  const folga = (c: Corpo, tipo: TipoDePapel) => (tinha(c, tipo) ? FOLGA : 0);
 
   // ── ATAQUE ────────────────────────────────────────────────────────────────
   // Profundidade: o mais adiantado (dois, com a bola no campo de ataque) joga no ombro do último zagueiro.
   if (profBola > C * 0.3) {
-    const frente = meus.filter(livre).sort((a, b) => adiante(ataca, b.ancora.x) - adiante(ataca, a.ancora.x));
+    const frente = meus.filter(livre).sort((a, b) => adiante(ataca, b.ancora.x) + folga(b, 'profundidade') - adiante(ataca, a.ancora.x) - folga(a, 'profundidade'));
     frente.slice(0, profBola > C * 0.5 ? 2 : 1).forEach((c) => { if (dist(c, d) > 8) papeis.set(c, { tipo: 'profundidade' }); });
   }
   // Ultrapassagem: a bola aberta no campo de ataque → o lateral daquele lado passa por fora.
@@ -74,7 +91,7 @@ export function distribuirPapeis(cena: Cena): Map<Corpo, Papel> {
     if (lateral && dist(lateral, d) < 32) papeis.set(lateral, { tipo: 'ultrapassagem', ladoZ });
   }
   // Apoio: os dois mais perto se oferecem — um na frente em diagonal, um de segurança, cada um pra um lado.
-  const perto = meus.filter(livre).map((c) => ({ c, k: dist(c, d) })).filter((o) => o.k < 30).sort((a, b) => a.k - b.k).slice(0, 2);
+  const perto = meus.filter(livre).map((c) => ({ c, k: dist(c, d), f: dist(c, d) - folga(c, 'apoio') })).filter((o) => o.k < 30).sort((a, b) => a.f - b.f).slice(0, 2);
   if (perto.length) {
     // O da frente é o que já está mais adiante; o lado de cada um é o lado em que ele já está em relação à bola.
     const [a, b] = perto.map((o) => o.c);
@@ -87,6 +104,9 @@ export function distribuirPapeis(cena: Cena): Map<Corpo, Papel> {
 
   // ── DEFESA ────────────────────────────────────────────────────────────────
   const golDeles = ataca === 'home' ? C : 0; // o gol que quem defende protege
+  // Perto do gol (bola a menos de 35 m dele) a defesa reage SEM folga: é ali que nasce o perigo, e o marcador preso no
+  // atacante antigo deixava o novo livre — a leitura da linha perdia o aviso (test:leitura). Longe, os papéis seguram.
+  const folgaDef = Math.abs(golDeles - d.x) > 35 ? FOLGA_DEF : 0;
   const livreD = (c: Corpo) => !c.alvo && !cena.ocupados.has(c) && c.f.slot !== 'gol' && !papeis.has(c);
   // Cobertura: atrás de quem pressiona, no caminho do gol.
   // (Quem pressiona de ofício, ou — sem ordem de pressão — o defensor que já está a menos de 7 m da bola.)
@@ -94,7 +114,7 @@ export function distribuirPapeis(cena: Cena): Map<Corpo, Papel> {
     ?? deles.filter((c) => c.f.slot !== 'gol' && !c.alvo).map((c) => ({ c, k: dist(c, d) })).filter((o) => o.k < 7).sort((a, b) => a.k - b.k)[0]?.c;
   if (pressiona) {
     const ponto = { x: d.x + dir * 7, z: d.z + (L / 2 - d.z) * 0.25 };
-    const cobre = deles.filter((c) => livreD(c) && c !== pressiona).map((c) => ({ c, k: dist(c, ponto) })).sort((a, b) => a.k - b.k)[0];
+    const cobre = deles.filter((c) => livreD(c) && c !== pressiona).map((c) => ({ c, k: dist(c, ponto) - (tinha(c, 'cobertura') ? folgaDef : 0) })).sort((a, b) => a.k - b.k)[0];
     if (cobre && cobre.k < 22) papeis.set(cobre.c, { tipo: 'cobertura', de: pressiona });
   }
   // O que o motor viu manda primeiro: quem vai receber numa faixa FECHADA ganha um marcador colado, onde estiver;
@@ -107,12 +127,17 @@ export function distribuirPapeis(cena: Cena): Map<Corpo, Papel> {
     if (marcador && marcador.k < 24) papeis.set(marcador.c, { tipo: 'marca', de: at, colada: true });
   }
   // Marcação: os atacantes mais perto do gol (até 38 m) ganham um marcador cada, o defensor livre mais próximo.
+  const marcadoAntes = new Map<Corpo, Corpo>();
+  if (folgaDef) for (const [c, p] of antes ?? []) if (p.tipo === 'marca' && p.de && c.f.lado !== ataca) marcadoAntes.set(p.de, c);
   const jaMarcados = new Set([...papeis.values()].filter((p) => p.tipo === 'marca').map((p) => p.de));
   const perigosos = meus
-    .filter((c) => c !== d && c.f.slot !== 'gol' && Math.abs(golDeles - c.x) < 38 && cena.doPlano?.get(c) !== 1 && !jaMarcados.has(c))
+    .filter((c) => c !== d && c.f.slot !== 'gol' && Math.abs(golDeles - c.x) < 38 + (marcadoAntes.has(c) ? folgaDef : 0) && cena.doPlano?.get(c) !== 1 && !jaMarcados.has(c))
     .sort((a, b) => Math.abs(golDeles - a.x) - Math.abs(golDeles - b.x))
     .slice(0, 5);
   for (const at of perigosos) {
+    // Quem já marcava este atacante segue nele (até 16 + FOLGA m); senão, o defensor livre mais perto.
+    const velho = marcadoAntes.get(at);
+    if (velho && livreD(velho) && dist(velho, at) < 16 + folgaDef) { papeis.set(velho, { tipo: 'marca', de: at }); continue; }
     const marcador = deles.filter(livreD).map((c) => ({ c, k: dist(c, at) })).sort((a, b) => a.k - b.k)[0];
     if (marcador && marcador.k < 16) papeis.set(marcador.c, { tipo: 'marca', de: at });
   }
@@ -193,6 +218,13 @@ export function alvoDoPapel(cena: Cena, c: Corpo, papel: Papel, naForma: Ponto, 
         x += at.vx * 0.5; z += at.vz * 0.5;
         const fx = x - c.x, fz = z - c.z, f = Math.hypot(fx, fz);
         if (f > 1.5) { x += (fx / f) * 3.5; z += (fz / f) * 3.5; }
+      }
+      // A ZONA DA LINHA (06/12, bateria de 50 partidas: a linha de 4 com 7,6 m de desnível — o zagueiro seguia o
+      // atacante que recuava até o meio-campo). Um dos 4 de trás marca até 6 m à frente da linha; dali em diante ele
+      // ENTREGA o atacante e segura a linha. Fica colado se o motor viu a faixa fechada ou se a bola está nele (< 12 m).
+      if (DE_TRAS.has(c.f.slot) && !papel.colada && !SEM_ZONA && Math.hypot(cena.bola.x - at.x, cena.bola.z - at.z) > 12) {
+        const doGol = (v: number) => Math.abs(v - gol.x), teto = doGol(alturaDaLinha) + 3;
+        if (doGol(x) > teto) x = gol.x + (x > gol.x ? teto : -teto);
       }
       return { x: lim(x, 2, C - 2), z: lim(z, 2, L - 2) };
     }

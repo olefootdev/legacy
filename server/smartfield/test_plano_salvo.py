@@ -23,6 +23,7 @@ import time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from match_simulator import simulate  # noqa: E402
+from motor_posses import minuto_inteiro_ligado  # noqa: E402
 from plano_salvo import situacao  # noqa: E402
 from test_cadeia_lances import entrada  # noqa: E402
 
@@ -164,8 +165,9 @@ def main():
     tempos.sort()
     p95 = tempos[int(len(tempos) * 0.95)]
     print(f"5) custo: p95 {p95:.1f} ms de CPU por partida com plano salvo")
-    if p95 > 40:
-        falhas.append(f"lento: p95 {p95:.1f} ms")
+    teto = 100 if minuto_inteiro_ligado({}) else 40  # minuto inteiro: 2,5× (fundador, 06/12)
+    if p95 > teto:
+        falhas.append(f"lento: p95 {p95:.1f} ms (teto {teto})")
 
     if falhas:
         print("\n✗ " + "\n✗ ".join(falhas))

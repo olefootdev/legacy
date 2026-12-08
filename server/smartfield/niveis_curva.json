@@ -1,0 +1,48 @@
+{
+ "fonte": "server/smartfield/estudo_niveis.py --curva (motor de posses, niveis.partida: titulares ~ força ± 6, forças de base 62 e 78, 400 partidas por base e diferença), 07/12",
+ "partidas_por_diferenca": 800,
+ "curva": {
+  "-20": {
+   "vitoria_casa": 6.4,
+   "empate": 15.6,
+   "gols_casa": 0.63,
+   "gols_fora": 2.43
+  },
+  "-10": {
+   "vitoria_casa": 19.9,
+   "empate": 24.0,
+   "gols_casa": 0.94,
+   "gols_fora": 1.76
+  },
+  "-5": {
+   "vitoria_casa": 27.6,
+   "empate": 27.5,
+   "gols_casa": 1.23,
+   "gols_fora": 1.56
+  },
+  "0": {
+   "vitoria_casa": 42.9,
+   "empate": 26.1,
+   "gols_casa": 1.57,
+   "gols_fora": 1.28
+  },
+  "5": {
+   "vitoria_casa": 56.0,
+   "empate": 26.0,
+   "gols_casa": 1.93,
+   "gols_fora": 1.03
+  },
+  "10": {
+   "vitoria_casa": 70.0,
+   "empate": 18.2,
+   "gols_casa": 2.32,
+   "gols_fora": 0.88
+  },
+  "20": {
+   "vitoria_casa": 85.4,
+   "empate": 11.1,
+   "gols_casa": 3.1,
+   "gols_fora": 0.63
+  }
+ }
+}

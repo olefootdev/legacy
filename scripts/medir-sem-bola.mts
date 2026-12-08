@@ -24,6 +24,8 @@ let amostras = 0, somaOpcoes = 0, comDuas = 0, comApoio = 0;
 let atacantesNaZona = 0, atacantesMarcados = 0;
 let pressoes = 0, pressoesComCobertura = 0;
 let somaLinha = 0, nLinha = 0;
+/** A linha ORGANIZADA (Etapa 2): o rival com a bola há 4 s ou mais no nosso campo — fora da recomposição depois da perda. */
+let somaLinhaOrg = 0, nLinhaOrg = 0;
 let somaVel = 0, nVel = 0, parados = 0;
 let arrancadas = 0, impedidos = 0, nImp = 0, empilhados = 0;
 let passesNoAr = 0, recebedorLivre = 0, somaFolga = 0;
@@ -42,9 +44,13 @@ for (const [n, e] of partidas.entries()) {
     ...montarFichas('away', e.away.map((p, i) => ({ id: p.id, nome: `Fora${i}`, pos: p.pos, fadiga: 20, classe: CLASSES[(i + n + 3) % CLASSES.length] }))),
   ];
   const co = new Coreografo(fichas, '4-3-3', '4-3-3', e.plan.seed, true);
-  const jogadas = new Map((e.plan.jogadas ?? []).map((j) => [j.m, j] as const));
+  // Etapa 3 (minuto inteiro): o minuto pode ter várias posses; `jogada` é a 1ª, `jogadasDoMinuto` todas, em ordem.
+  const doMinuto = new Map<number, NonNullable<typeof e.plan.jogadas>>();
+  for (const j of e.plan.jogadas ?? []) doMinuto.set(j.m, [...(doMinuto.get(j.m) ?? []), j]);
+  const jogadas = new Map([...doMinuto].map(([m, l]) => [m, l[0]!] as const));
   for (let i = 0; i < 300 && !co.consumirApito(); i++) co.passo();
   const correndo = new Map<unknown, number>();
+  let posseDe: string | null = null, posseDesde = 0;
   let vooVisto: { para: (typeof co.corpos)[number]; e: number } | null = null;
   let vooObj: unknown = null;
   /** O passe que CHEGA: quem recebeu está livre (nenhum rival a menos de 3 m) na hora do domínio? Separado pelo que o motor viu. */
@@ -67,6 +73,7 @@ for (const [n, e] of partidas.entries()) {
   };
   const medir = () => {
     const d = co.dono;
+    if (d && d.f.lado !== posseDe) { posseDe = d.f.lado; posseDesde = co.t; }
     if (!d || co.festa || co.posicionados.size || co.voo) return;
     const ataca = d.f.lado, dir = ataca === 'home' ? 1 : -1;
     const meus = co.corpos.filter((c) => c.f.lado === ataca && c !== d && c.f.slot !== 'gol');
@@ -101,7 +108,10 @@ for (const [n, e] of partidas.entries()) {
     const tras = deles.filter((c) => ['zag1', 'zag2', 'le', 'ld'].includes(c.f.slot));
     if (tras.length === 4) {
       const m = tras.reduce((s, c) => s + c.x, 0) / 4;
-      somaLinha += Math.sqrt(tras.reduce((s, c) => s + (c.x - m) ** 2, 0) / 4); nLinha++;
+      const dp = Math.sqrt(tras.reduce((s, c) => s + (c.x - m) ** 2, 0) / 4);
+      somaLinha += dp; nLinha++;
+      const noNosso = (deles[0]!.f.lado === 'home' ? d.x : 105 - d.x) < 52.5;
+      if (co.t - posseDesde >= 4 && noNosso) { somaLinhaOrg += dp; nLinhaOrg++; }
     }
     // 5. movimento sem a bola
     for (const c of [...meus, ...delesLinha]) {
@@ -135,7 +145,7 @@ for (const [n, e] of partidas.entries()) {
       minuto, fase: 'playing', placarCasa: 0, placarFora: 0, momento: e.plan.momentum_curve[Math.max(0, minuto - 1)] ?? 50,
       lance: null, gol: null, narracao: [],
       posse: f ? { lado: f[1] === 'h' ? 'home' : 'away', zona: f[2], roubou: f[3] === 1, ator: f[4] } : null,
-      jogada: jogadas.get(minuto) ?? null, ...extra,
+      jogada: jogadas.get(minuto) ?? null, jogadasDoMinuto: doMinuto.get(minuto) ?? null, ...extra,
     };
   };
   for (let minuto = 1; minuto <= 90; minuto++) {
@@ -162,7 +172,7 @@ console.log(`opções de passe livres por instante        ${(somaOpcoes / amostr
 console.log(`alguém oferecendo apoio a 6–14 m           ${pct(comApoio, amostras)}`);
 console.log(`atacante marcado nos últimos 35 m          ${pct(atacantesMarcados, atacantesNaZona)}`);
 console.log(`pressão na bola com cobertura atrás        ${pct(pressoesComCobertura, pressoes)}  (pressão em ${pct(pressoes, amostras)} dos instantes)`);
-console.log(`linha de 4: desnível médio                 ${(somaLinha / Math.max(1, nLinha)).toFixed(1)} m`);
+console.log(`linha de 4: desnível médio                 ${(somaLinha / Math.max(1, nLinha)).toFixed(1)} m  (organizada, rival com a bola há ≥ 4 s no nosso campo: ${(somaLinhaOrg / Math.max(1, nLinhaOrg)).toFixed(1)} m em ${((100 * nLinhaOrg) / Math.max(1, nLinha)).toFixed(0)}% dos instantes)`);
 console.log(`velocidade média de quem está sem a bola   ${(somaVel / Math.max(1, nVel)).toFixed(2)} m/s  (parados: ${pct(parados, nVel)})`);
 console.log(`arrancadas sem a bola por partida          ${(arrancadas / N).toFixed(1)}`);
 console.log(`domínio com o rival a mais de 3 m           ${pct(recebedorLivre, passesNoAr)}  (rival mais perto: ${(somaFolga / Math.max(1, passesNoAr)).toFixed(1)} m, ${(passesNoAr / N).toFixed(0)} passes por partida)`);

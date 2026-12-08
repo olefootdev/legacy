@@ -343,7 +343,7 @@ O "Clipe 60" usa o mesmo plano Python; muda só o que o diretor mostra (comprime
   3. Close e órbita no autor.
   4. Replay lateral e replay de trás do gol, com o REPLAY do próprio 2D.
   5. **Volta pro 2D no giz.**
-- **Ligar:** `VITE_MOMENTOS_3D=1` liga pra todos. `?3d=1` ou `?3d=0` na URL liga ou desliga só naquele aparelho, e fica lembrado. Sem WebGL 2, o 3D nunca liga. Hoje está **desligado por padrão**.
+- **Ligar:** `VITE_MOMENTOS_3D=1` liga pra todos. `?3d=1` ou `?3d=0` na URL liga ou desliga só naquele aparelho, e fica lembrado. Sem WebGL 2, o 3D nunca liga. Desde 06/12 está **ligado por padrão** (Etapa 1 do `docs/match-engine/ROADMAP.md`); `VITE_MOMENTOS_3D=0` desliga pra todos.
 - **Custo:** o three.js vem num pedaço à parte (`naPartida`, 173 KB gzip), baixado só com o 3D ligado, mais o `jogador.glb` de 2 MB.
 - **Falta:**
   - modo **Clipe 60**;

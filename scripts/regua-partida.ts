@@ -25,7 +25,7 @@
  *        sem nota: gols com comando que começou nas 10 posses (critério antigo, depende do ritmo do manager)
  *     D2 o estilo muda a linha da casa na hora (pressão sobe, fechar desce)    meta ≥ 4 m
  *     D3 o comando vale a partir do minuto seguinte (replan em m+1)            meta 1 minuto
- *   T  tempo de tela da partida (estudo-tempo-de-tela, manager típico)         meta ≤ 4 min
+ *   T  tempo de tela da partida no Relâmpago (estudo-diretor, manager típico)   meta ≤ 4 min
  *
  *   npm run regua:partida            (30 partidas; INTERFERE / GOL_COMANDO / TELA pulam os estudos demorados)
  */
@@ -261,7 +261,7 @@ function tocar(e: Entrada, n: number, modo: { consequencias: boolean; comandos: 
           M.faltas++;
           M.paradaDaFalta.push(co.t - falta.desde);
           const f = falta;
-          const perto = co.corpos.filter((c) => c.f.lado !== f.lado && !co.expulsos.has(c)).map((c) => Math.hypot(c.x - f.x, c.z - f.z));
+          const perto = co.corpos.filter((c) => c.f.lado !== f.lado && c.f.slot !== 'gol' && !co.expulsos.has(c)).map((c) => Math.hypot(c.x - f.x, c.z - f.z));
           if (Math.min(...perto) >= 8) M.faltasNaDistancia++;
           else if (process.env.DEBUG_FALTA) {
             const c = co.corpos.filter((k) => k.f.lado !== f.lado && !co.expulsos.has(k)).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]!;
@@ -516,10 +516,16 @@ const D1b = Number(process.env.GOL_COMANDO ?? (() => {
 })());
 const inicioDoReplan = /Math\.max\(m \+ (\d+), ultimoInicioRef/.exec(readFileSync('src/match/QuickPlanPlayer.tsx', 'utf8'))?.[1];
 const D3 = Number(inicioDoReplan ?? 3);
+// Etapa 5: o tempo de tela é o do DIRETOR (estudo-diretor.ts, as mesmas partidas): o modo Relâmpago contra os 4 min do
+// fundador (o "modo Lances" de antes). O Estendido (~5 min) sai junto, só pra ver.
+let telaEstendido = '';
 const T = Number(process.env.TELA ?? (() => {
-  const s = execSync('npx tsx scripts/estudo-tempo-de-tela.ts', { encoding: 'utf8', env: { ...process.env, N: '300' } });
-  const m = /típico\s+mediana (\d+)min(\d+)s/.exec(s);
-  return m ? String(Number(m[1]) * 60 + Number(m[2])) : 'NaN';
+  let s = '';
+  try { s = execSync(`npx tsx scripts/estudo-diretor.ts ${process.argv[2] ?? '/tmp/olefoot-regua.json'}`, { encoding: 'utf8' }); }
+  catch (e) { s = String((e as { stdout?: string }).stdout ?? ''); }
+  const seg = (modo: string) => { const m = new RegExp(`${modo}\\s+tela: mediana (\\d+)min(\\d+)s`).exec(s); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+  telaEstendido = String(seg('ESTENDIDO'));
+  return String(seg('RELAMPAGO'));
 })());
 
 // ── Nota ───────────────────────────────────────────────────────────────────
@@ -553,7 +559,7 @@ const linhas: [string, string, number][] = [
   [`D1 cada comando mexe no jogo pro lado que promete (%)${atalho ? ' — ✗ algum virou atalho' : ''}`, D1.toFixed(0), atalho ? 0 : nota(D1, 30, 90)],
   ['D2 estilo muda a linha na hora (m: pressão | fechar)', `${media(D2p).toFixed(1)} | ${media(D2d).toFixed(1)}`, (nota(media(D2p), 0, 4) + nota(-media(D2d), 0, 4)) / 2],
   ['D3 comando vale a partir de (minutos)', `+${D3}`, nota(D3, 3, 1)],
-  ['T  tempo de tela, manager típico (s)', T.toFixed(0), nota(T, 300, 240)],
+  [`T  tempo de tela no Relâmpago, manager típico (s; Estendido ${telaEstendido || '—'} s)`, T.toFixed(0), nota(T, 300, 240)],
 ];
 console.log(`\nRÉGUA DA PARTIDA — ${N} partidas (×3: tudo · sem consequência · sem comando)\n`);
 for (const [nome, v, s] of linhas) console.log(`${s >= 9.95 ? '✓' : '✗'} ${nome.padEnd(56)} ${v.padStart(12)}   nota ${s.toFixed(1)}`);

@@ -69,7 +69,7 @@ function main() {
   check('chutar (errada, motor diz não) → perdeu, e o feedback cita driblar',
     golDoLance(l, { decisivos: { '23': 'chutar' }, penaltis: {} }) === false
     && /perdeu|lost/.test(textoDoDesfecho(atk, 'chutar', false).headline)
-    && /dribl/i.test(textoDoDesfecho(atk, 'chutar', false).feedback));
+    && /dribl|dribbl/i.test(textoDoDesfecho(atk, 'chutar', false).feedback));
   const lf = lanceDe(golFora({ cercar: true, carrinho: false, combate: true }))!;
   check('defendendo: carrinho (motor diz sem gol) → salvou', golDoLance(lf, { decisivos: { '70': 'carrinho' }, penaltis: {} }) === false
     && /salvou|saved/.test(textoDoDesfecho(def, 'carrinho', false).headline));

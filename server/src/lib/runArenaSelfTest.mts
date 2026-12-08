@@ -26,12 +26,12 @@ const check = (nome: string, cond: boolean, extra = '') => {
 };
 
 function py(input: unknown): any {
-  const r = spawnSync('python3', [path.join(SMART, 'match_simulator.py')], { input: JSON.stringify(input), cwd: SMART, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const r = spawnSync(process.env.PYTHON_BIN ?? 'python3', [path.join(SMART, 'match_simulator.py')], { input: JSON.stringify(input), cwd: SMART, encoding: 'utf8', maxBuffer: 64 << 20 });
   if (r.status !== 0) throw new Error(r.stderr);
   return JSON.parse(r.stdout);
 }
 function entradas(n: number): any[] {
-  const r = spawnSync('python3', ['-c', `import json; from test_cadeia_lances import entrada\nout=[]\nfor i in range(${n}):\n  d=entrada(i); d.pop('mode',None); d.pop('first_half',None); out.append(d)\nprint(json.dumps(out))`], { cwd: SMART, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const r = spawnSync(process.env.PYTHON_BIN ?? 'python3', ['-c', `import json; from test_cadeia_lances import entrada\nout=[]\nfor i in range(${n}):\n  d=entrada(i); d.pop('mode',None); d.pop('first_half',None); out.append(d)\nprint(json.dumps(out))`], { cwd: SMART, encoding: 'utf8', maxBuffer: 64 << 20 });
   return JSON.parse(r.stdout);
 }
 
