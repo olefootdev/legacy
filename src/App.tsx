@@ -181,6 +181,7 @@ const ArenaDoLance = lazy(() => import('./pages/ArenaDoLance'));
 const LegacyLeague = lazy(() => import('./pages/LegacyLeague'));
 const FilmeDaLenda = lazy(() => import('./pages/FilmeDaPartida').then((m) => ({ default: m.FilmeDaLenda })));
 const MatchAoVivo = lazy(() => import('./pages/MatchQuick').then((m) => ({ default: m.MatchAoVivo })));
+const MatchClassic = lazy(() => import('./pages/MatchQuick').then((m) => ({ default: m.MatchClassic })));
 const LegendsCup = lazy(() => import('./pages/LegendsCup').then((m) => ({ default: m.LegendsCup })));
 const QuickPlanPreview = lazy(() => import('./pages/QuickPlanPreview').then((m) => ({ default: m.default })));
 const MatchPenaltyV2 = lazy(() => import('./pages/MatchPenaltyV2').then((m) => ({ default: m.MatchPenaltyV2 })));
@@ -771,6 +772,18 @@ as a nice MVP. Let's Play Together! ⚽
                 </ErrorBoundary>
               }
             />
+            {/* LEGACY CLASSIC: a partida só no painel (docs/match-engine/LEGACY-BETA-PLANO.md §3) */}
+            <Route
+              path="/match/classic"
+              element={
+                <ErrorBoundary
+                  FallbackComponent={MatchQuickErrorFallback}
+                  onReset={() => window.location.href = '/match/classic'}
+                >
+                  <MatchClassic />
+                </ErrorBoundary>
+              }
+            />
             {/* PARTIDA VIVA (beta): a Partida Rápida vista em campo — docs/PARTIDA-VIVA-PLANO.md */}
             <Route
               path="/match/ao-vivo"
@@ -812,7 +825,6 @@ as a nice MVP. Let's Play Together! ⚽
             </Route>{/* /RequireSquad */}
             </Route>{/* /GameShell */}
             {/* Fullscreen match modes — sem GameShell (sem nav global) */}
-            <Route path="/match/classic" element={<Navigate to="/match/quick" replace />} />
           </Route>
           {import.meta.env.DEV && (
             <>

@@ -1,0 +1,206 @@
+# OLEFOOT LEGACY BETA — plano para a partida sair da nota 5 e chegar na 8 (09/12)
+
+Para aprovação do fundador. Nada daqui foi implementado ainda.
+
+## 0. Em uma frase
+
+O servidor continua dizendo **o que** acontece (a verdade, a custódia, o placar). O campo passa a decidir **como**
+os outros 21 jogadores se mexem, olhando o espaço e **antecipando** o próximo evento, que ele já conhece pelo plano.
+É o que o Football Manager e o EA FC fazem, adaptado ao que já temos no ar.
+
+## 1. Onde estamos: nota 5
+
+A primeira partida em produção (09/12) mostrou que a arquitetura funciona: servidor no Render, site no Cloudflare,
+painel bonito, decisões na hora certa. Mas o campo tem cara de "erro de IA". Cada queixa do fundador tem uma causa
+achada no código:
+
+| O que o fundador viu | A causa (no código) |
+|---|---|
+| **Não tem construção de jogada** | O motor gera a construção (enfiada, tabela, inversão, recuo, apoio), mas na saída tudo vira `passe` ou `lancamento` (`motor_posses.py` `_saida`, linhas ~1877–2015). O campo não sabe que foi uma tabela. Pior: quando o minuto é curto, o campo **corta o começo da posse e guarda o fim** (`jogadaReal.ts` `cortarParaCaber`). A construção é justamente o que se perde. |
+| **Não tem cruzamento nem cabeçada** | O motor cruza e cabeceia (`cabecear`, ~linha 1109), mas: (1) o cruzamento é registrado como **certo antes do duelo**; quando a zaga afasta, não sai ação nenhuma, e a bola simplesmente "some"; (2) o cabeceio só aparece dentro de um lance de chute (`ritmo.ts` `SO_EM_LANCE`), então fora disso é descartado; (3) no campo, o cruzamento é desenhado igual a um lançamento, sem disputa na área. Na bancada de 06/12, cerca de 75% dos cruzamentos acabavam sem cabeçada visível. |
+| **Movimento burro, sem lógica** | O jogador sem bola não decide: `semBola.ts` se declara "É só POSIÇÃO". Os alvos são fórmulas fixas (apoio a +8 m na diagonal, "balanço" por seno do tempo). Quem não tem papel volta para a formação. Durante o voo da bola, os papéis continuam calculados em volta de **quem passou**, não de quem vai receber (`coreografo.ts` ~845). Longe da bola, todo mundo trota a 3 m/s. |
+| **Falta batalha** | Só 2 de cada time chegam perto da bola, e o resto é empurrado para 8,5 m dela (`coreografo.ts` `foraDoBolo`). O drible é uma corrida de 6 m com o marcador indo para o ponto antigo, sem duelo. Na pressão, o 2º e o 3º jogador só fazem sombra de passe. |
+| **Delay entre o que acontece e a reação** | O campo **reage depois** de cada evento, em vez de antecipar. Somam-se atrasos: física a 10 Hz com desenho até 1 passo atrasado, papéis redistribuídos a cada 0,5 s com trava de 0,6 s, o passe que **espera** o pé de quem recebe (até +1 s), esperas de 1,2 a 2,5 s em volta do gol e da falta. Cada um sozinho é pequeno; juntos, matam o ritmo. |
+
+O que já está bom e fica: a verdade no servidor (custódia, determinismo, 1.000 partidas por régua), o motor de
+posses com duelos de atributos, o painel com decisões e estilos, o goleiro que reage, a falta com barreira a 9 m, o
+diretor que encurta o jogo para ~3 min, o 3D com clipes Mixamo e Epic.
+
+## 2. O que os grandes fazem (pesquisa de 09/12)
+
+- **Football Manager:** cada jogador decide ~4 vezes por segundo (o "slice") e, desde o FM21, pode mudar de ideia no
+  meio do lance. Os meio-campistas **bloqueiam linhas de passe** em vez de correr atrás da bola, a defesa sobe e desce
+  como uma linha só, e os meias ocupam os meios-espaços na construção (FM23). No FM26, os **destaques dinâmicos**
+  mostram mais lances num jogo apertado e menos num 4×0.
+- **EA FC (FC IQ, FC 27):** cada função tem um **mapa de atividade** (onde ela pode estar com e sem bola). As
+  corridas são **curvas rumo ao espaço livre**, com tamanho limitado, e começam no tempo certo; existe o "passa e
+  acompanha". Mudança tática entra aos poucos.
+- **Hattrick / Top Eleven / FM Mobile:** o jogo sem controle direto prende quando o manager **entende por que** algo
+  aconteceu (setores, consequência visível) e é chamado nos **momentos-chave** (alerta, conselho do auxiliar,
+  vibração no celular). O Top Eleven migrou para o 3D ao vivo em 2022 porque era o pedido nº 1 da comunidade.
+- **Análise de dados (pitch control, EPV):** "quem chega primeiro em cada ponto do campo" × "quanto vale esse ponto"
+  diz onde um jogador sem bola **deveria** estar. É o antídoto do movimento burro.
+- **Animação (motion matching):** a animação é escolhida pela **trajetória futura**. Reagir antes do evento é o que
+  elimina a sensação de atraso.
+- **Por que vicia:** o quase-gol prende tanto quanto o gol, mas **só quando a pessoa teve controle** da escolha
+  (Clark et al., *Neuron*, 2009). A tensão precisa variar, e a escolha do manager tem de aparecer na consequência.
+
+Fontes: ver §9.
+
+## 3. Os dois modos de jogo
+
+| Modo | O que é | Onde já existe |
+|---|---|---|
+| **LEGACY CLASSIC** | A partida sem ir a campo: barra de status, acontecimentos, decisões e estilos. É o painel de hoje. Rápido, leve, ótimo no celular e para quem joga muitas partidas. | o painel `QuickPlanPlayer` em `/match/quick`. O card "Classic" já existe no menu (`MatchModeBottomSheet.tsx`, marcado "soon") |
+| **LEGACY LIVE** | A partida em campo, **abrindo direto na visão de cabine (3D)**. O painel vira uma faixa por cima, e as decisões aparecem dentro do campo. É a vitrine do jogo. | `/match/ao-vivo` → `MatchQuickEngaged aoVivoInicial`; a cabine é a `Visao = 'cabine'` do `momentos3d.ts` |
+
+Os dois usam **o mesmo plano do servidor**: o resultado é idêntico, só muda o que se vê. Quem tem aparelho fraco
+cai sozinho do 3D para o 2D (o `VigiaDaCabine` já faz isso quando o quadro passa de 45 ms).
+
+**Nomenclatura:** no código, "cabine" é o 3D de longe. No plano, o painel passa a se chamar **CLASSIC**, para não
+confundir.
+
+## 4. As fases
+
+Cada fase tem uma **régua** que diz se ela fechou, como no brain game. A ordem vai do que mais muda a nota pelo menor
+custo até o maior trabalho.
+
+### Fase 1 — Os dois modos e a régua da nota (rápido)
+- LEGACY CLASSIC e LEGACY LIVE no menu de modos. O LIVE abre com `aoVivo=true` e `visao=cabine`, e o CLASSIC nunca
+  monta o campo.
+- **Régua da nota (`regua:legacy`)**: uma nota de 0 a 10 por partida, medida no próprio campo (a lista está no §5),
+  rodando em 30 partidas. Sem ela, a "nota 5" fica só na opinião.
+- **Pronto quando:** os dois modos funcionam em produção, e a régua dá a nota de hoje (esperado ~5).
+
+### Fase 2 — Fim do atraso: o campo antecipa (maior ganho por menor custo)
+O campo já conhece o próximo evento do plano. Basta usar isso:
+- **Reagir antes:** o zagueiro começa o bote, o atacante arranca e o goleiro ajusta o passo **300 a 600 ms antes**
+  do evento. Hoje é depois.
+- **Papéis em volta de quem vai receber:** no voo da bola, o centro passa a ser o **ponto de chegada** do passe, não
+  quem passou.
+- **O passe não espera:** o receptor já está correndo para o ponto, e a bola sai na hora. A espera de até +1 s cai
+  para no máximo 0,3 s.
+- **Rever as esperas** em volta do gol e da falta (1,2 a 2,5 s), deixando só as que a régua de continuidade exige.
+- Redistribuir papéis a cada 0,25 s, com histerese no lugar da trava de 0,6 s.
+- **Régua nova:** tempo de reação = do evento até o 1º jogador envolvido mudar de direção. Meta: **mediana ≤ 0**
+  (reagiu antes) e p90 ≤ 250 ms.
+
+### Fase 3 — Cruzamento e cabeceio de verdade
+- **Servidor:** o cruzamento é registrado **com o resultado** (`ok:false` com "a zaga afastou de cabeça" quando não
+  chega). O duelo aéreo vira uma ação própria (`cabeceio_defensivo`/`disputa_aerea`). A frequência é calibrada pela
+  bancada: hoje o passe vira cruzamento em 0,7% das vezes, perto de zero.
+- **Campo:** um roteiro de área: 2 a 3 atacantes atacam **1º pau, 2º pau e marca do pênalti**, os zagueiros
+  acompanham, a bola faz uma parábola e há salto e choque na disputa. O cabeceio sai do `SO_EM_LANCE`: o defensivo e
+  o que vai para fora aparecem na posse comum. No 3D, os clipes `cabeceio` e `cabeceioAlto` já existem.
+- **Metas (ordem de grandeza do futebol de elite, a confirmar com dados):** ~10 a 15 cruzamentos por time por
+  partida, ~1 em 4 encontrando alguém, e uns 15% dos gols de cabeça.
+- **Pronto quando:** a bancada mostra a meta, e a régua vê o cabeceio em ≥ 90% dos cruzamentos que chegam.
+
+### Fase 4 — Construção visível
+- **O MatchPlan carrega o subtipo:** `enfiada`, `tabela`, `inversao`, `recuo`, `apoio`, `atras`, num campo novo
+  `st`. O placar e a custódia não mudam, porque `st` é só desenho, e a régua `test:uma-verdade` garante isso.
+- **O campo encena cada subtipo:** a tabela é o "passa e acompanha", a inversão corta o campo, a enfiada é uma
+  corrida em curva nas costas da zaga, e o recuo ao goleiro vem com os zagueiros abrindo.
+- **Parar de cortar o começo da posse:** o diretor escolhe **quais** posses tocar inteiras (as que levam ao perigo) e
+  resume as outras, em vez de picotar todas. É o "destaque dinâmico" do FM26, com o pré-roll de 5 a 8 s que já existe.
+- **Servidor:** o alvo do passe passa a ser escolhido pelo **valor** (versão simples de EPV na grade): com a frente
+  fechada, o time recua e roda a bola, em vez de forçar.
+- **Pronto quando:** em 30 partidas, ≥ 1 sequência de 5+ passes por posse perigosa aparece inteira, e o tempo de tela
+  do Relâmpago continua ≤ 4 min.
+
+### Fase 5 — O jogador sem bola pensa
+- **Slice de 250 ms:** a cada quarto de segundo, cada jogador sem bola escolhe uma intenção (apoiar, dar largura,
+  infiltrar, bloquear linha de passe, cobrir, pressionar, segurar a linha) pela **nota de utilidade**, com histerese
+  para não tremer.
+- **Mapa do espaço:** uma grade de 21×14 com "quem chega primeiro" (pitch control) × "quanto vale" (perto do gol vale
+  mais). O alvo é a melhor célula dentro do **mapa de atividade da função**: o lateral não vira centroavante, e o
+  volante não some.
+- **Corridas em curva,** com no máximo ~15 m, começando antes do passe. A linha defensiva sobe e desce junta.
+- **Mais gente na bola:** de 3 a 4 perto da disputa quando o lance pede; acaba o "empurrado para 8,5 m".
+- **Pronto quando:** o `estudo:sem-bola` mostra ≥ 2 opções de passe reais para quem tem a bola em 80% do tempo, 0
+  jogadores "perdidos" (mais de 25 m da função sem motivo) e a linha junta (desvio ≤ 3 m) em 90% do tempo.
+
+### Fase 6 — Batalhas e momentos
+- **Duelos visíveis:** o 1×1 com finta e corpo (o drible vira duelo de verdade, com o marcador acompanhando),
+  disputa aérea, ombro a ombro e carrinho. O motor já decide esses duelos; agora o campo **mostra** quem ganhou e por
+  quê (o atributo aparece rapidinho: "VEL 92 × 71").
+- **Decisão = momento-chave:** câmera lenta curta, contexto do auxiliar ("o 9 deles está sem marcação") e vibração
+  no celular. Depois da escolha, o campo **mostra a consequência** em 1 a 2 lances, com o selo "efeito do seu comando".
+- **Quase-gol encenado** com o mesmo capricho do gol: trave, defesa do goleiro, replay e reação do banco.
+- **Pronto quando:** a régua conta ≥ 25 duelos visíveis por partida (hoje não é medido), e 100% das decisões mostram
+  a consequência.
+
+### Fase 7 — Produção
+- **Velocidade do servidor:** logado, o plano levou **18,5 s** no Render grátis (0,1 CPU), contra 2,4 s sem login.
+  O tempo está nas consultas ao banco antes do motor (dono, DNA, rival, custódia). Medir e paralelizar essas
+  consultas. Meta: ≤ 4 s logado, com o servidor acordado.
+- **Servidor dormindo:** a 1ª partida depois de 15 min espera ~50 s. Mostrar "aquecendo o estádio" com algo bonito, e
+  avaliar um "despertador" de graça (um aviso a cada 10 min).
+- **Narração por IA:** hoje desligada por falta de crédito na Anthropic. Decisão do fundador.
+
+## 5. Como a nota é medida (régua `regua:legacy`)
+
+Dez itens com o mesmo peso, cada um de 0 a 10, medidos no campo em 30 partidas e conferidos assistindo 10 partidas
+no LEGACY LIVE (como no brain game):
+
+1. Reação: mediana e p90 do tempo de reação (Fase 2).
+2. Continuidade: saltos, bola sem dono, cortes (as réguas que já existem).
+3. Construção: sequências de passes vistas inteiras, com subtipos encenados.
+4. Cruzamento e cabeceio: frequência e cabeceio visto.
+5. Sem bola: opções de passe, jogadores perdidos, linha junta.
+6. Duelos visíveis por partida.
+7. Goleiro e bola parada (as réguas de goleiro e falta que já existem).
+8. Momentos: decisão com contexto e consequência visível.
+9. Ritmo: tempo de tela, tensão variando conforme o placar.
+10. Produção: tempo até a bola rolar, erros no console, queda de quadro no 3D.
+
+**Nota 8 =** média ≥ 8 **e** nenhum item < 6 **e** as 10 partidas assistidas sem "erro de IA" em aberto.
+
+## 6. Ordem e tamanho
+
+| Fase | Tamanho | Nota esperada ao fim |
+|---|---|---|
+| 1 — modos + régua | pequeno | 5 (agora medida) |
+| 2 — antecipação | médio | 6 |
+| 3 — cruzamento e cabeceio | médio | 6,5 |
+| 4 — construção | médio/grande | 7 |
+| 5 — cérebro sem bola | grande | 7,5 |
+| 6 — batalhas e momentos | médio | 8 |
+| 7 — produção | pequeno, em paralelo | — |
+
+As fases 2 e 3 podem andar juntas (uma é do campo, a outra do motor), e a 7 corre em paralelo a todas.
+
+## 7. Riscos e cuidados
+
+- **A verdade não muda por causa do desenho:** os subtipos, o roteiro da área e as corridas são só visuais. As
+  réguas `test:uma-verdade`, `test:custodia` e `test:motor-posses` rodam a cada fase. A mudança no cruzamento
+  (Fase 3) mexe no motor e passa pela bateria de 1.000 partidas e pelo `estudo:comandos` (nenhum comando vira atalho).
+- **Desempenho no celular:** o slice e a grade rodam no navegador. A grade é pequena (294 células) e roda 4 vezes por
+  segundo; se passar de 2 ms por quadro, a régua de produção acusa.
+- **O 3D no celular fraco** já cai para o 2D sozinho.
+- **Escopo:** nada de motor de agentes completo no servidor. O servidor só ganha o necessário (subtipo, cruzamento
+  com resultado, passe por valor).
+
+## 8. Decisões do fundador
+
+1. Aprovar os **dois modos** e o nome: LEGACY CLASSIC (o painel) e LEGACY LIVE (abre no 3D).
+2. Aprovar a **ordem das fases** (sugestão: 1 → 2+3 → 4 → 5 → 6, com a 7 em paralelo).
+3. **Crédito na Anthropic** para a narração por IA: ligar agora ou depois do beta.
+4. **Render grátis** por enquanto (com o servidor dormindo) ou o plano pago quando houver usuários.
+
+## 9. Fontes da pesquisa
+
+- FM21, Match Engine AI (slice, linhas de passe): https://footballmanager.com/node/404
+- FM23, IA e animação (IK, meios-espaços): https://www.footballmanager.com/features/match-ai-and-animation
+- FM26, dia de jogo (destaques dinâmicos): https://www.footballmanager.com/features/where-storytelling-evolves-fm26s-match-day-experience
+- FM, movimento e jogo posicional: https://www.footballmanager.com/features/truer-football-motion-match-authenticity-positional-play
+- FM Touch, Momentos Decisivos: https://community.sports-interactive.com/sigames-manual/football-manager-2023-touch-and-console-edition/playing-a-match-r4758
+- EA FC 25, FC IQ: https://www.ea.com/en/games/ea-sports-fc/fc-25/news/pitch-notes-fc-25-fc-iq-deep-dive
+- EA FC 27, jogabilidade: https://www.ea.com/sports/news/pitch-notes-fc27-gameplay-deep-dive
+- Hattrick, regras da partida: https://hattrick.org/Help/Rules/MatchBasics.aspx
+- Top Eleven, 3D ao vivo: https://nordeus.com/press-releases/top-eleven-introduces-3d-live-matches-in-major-update/
+- Pitch control (Metrica / Friends of Tracking): https://www.github.com/Friends-of-Tracking-Data-FoTD/LaurieOnTracking/blob/master/Metrica_PitchControl.py
+- EPV (Fernández, Bornn, Cervone): https://arxiv.org/abs/2011.09426
+- Mapas de influência (Game AI Pro 2, cap. 30): https://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter30_Modular_Tactical_Influence_Maps.pdf
+- Motion matching (GDC 2016): https://www.gdcvault.com/play/1022985/Motion-Matching-and-The-Road
+- Quase-acerto e controle (Clark et al., 2009): https://pmc.ncbi.nlm.nih.gov/articles/PMC2658737

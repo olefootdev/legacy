@@ -78,6 +78,8 @@ interface Props {
   onFimDoFilme?: () => void;
   /** Fase 7: de que lado está quem assiste (o adversário vê o time DELE em amarelo). */
   ladoDeQuemAssiste?: 'home' | 'away';
+  /** LEGACY LIVE (09/12): a visão de quem nunca escolheu — o LIVE abre na cabine 3D. */
+  visaoInicial?: Visao;
   /** O apito inicial soou no campo (todos na posição de saída): a Rápida pode começar. */
   onApito?: () => void;
   /** Fase 8: a Câmera do Craque já abre seguindo este jogador (a lenda do atleta). */
@@ -169,7 +171,7 @@ export function PartidaVivaPalco(p: Props) {
   const respostaRef = useRef(0);
   const clarao = useRef<HTMLDivElement>(null);
   /** CABINE (30/11): o 3D de longe no jogo corrido, ou o campo 2D (lembrado no aparelho). */
-  const [visao, setVisao] = useState<Visao>(visaoLembrada);
+  const [visao, setVisao] = useState<Visao>(() => visaoLembrada(p.visaoInicial));
   const visaoRef = useRef(visao);
   visaoRef.current = visao;
   const [avisoDaCabine, setAvisoDaCabine] = useState<string | null>(null);

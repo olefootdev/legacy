@@ -36,11 +36,13 @@ type ModeEntry = {
 };
 
 const MODES: ReadonlyArray<ModeEntry> = [
+  // LEGACY CLASSIC (09/12, docs/match-engine/LEGACY-BETA-PLANO.md §3): a partida só no painel.
   {
-    id: 'classic',
-    label: 'Classic',
-    description: L('Em breve · simulação retrô-inteligente com escolhas táticas', 'Coming soon · retro-smart sim with tactical choices'),
-    status: 'soon',
+    id: 'legacy_classic',
+    label: 'Legacy Classic',
+    description: L('A partida no painel · status, lances e decisões · leve e rápida', 'The match on the panel · status, plays and decisions · light and fast'),
+    status: 'available',
+    to: '/match/classic',
     glyph: '◈',
   },
   {
@@ -63,8 +65,8 @@ const MODES: ReadonlyArray<ModeEntry> = [
   // vista em campo — os 22 com rosto, celular deitado, comando nos trilhos.
   {
     id: 'legacy',
-    label: 'Legacy',
-    description: L('Ao vivo em campo · os 22 com rosto · deite o celular', 'Live on the pitch · all 22 with faces · turn your phone'),
+    label: 'Legacy Live',
+    description: L('Em campo na cabine 3D · os 22 com rosto · deite o celular', 'On the pitch in the 3D booth · all 22 with faces · turn your phone'),
     status: 'available',
     to: '/match/ao-vivo',
     glyph: '✦',
@@ -90,9 +92,10 @@ const MODES: ReadonlyArray<ModeEntry> = [
 /** Ordem de exibição: Legacy e Rápida na frente, depois os outros disponíveis, depois os "em breve". */
 const ORDEM: ReadonlyArray<ModeEntry> = [
   ...MODES.filter((m) => m.id === 'legacy'),
+  ...MODES.filter((m) => m.id === 'legacy_classic'),
   ...MODES.filter((m) => m.id === 'legacy_league'),
   ...MODES.filter((m) => m.id === 'quick'),
-  ...MODES.filter((m) => m.status === 'available' && m.id !== 'quick' && m.id !== 'legacy' && m.id !== 'legacy_league'),
+  ...MODES.filter((m) => m.status === 'available' && m.id !== 'quick' && m.id !== 'legacy' && m.id !== 'legacy_classic' && m.id !== 'legacy_league'),
   ...MODES.filter((m) => m.status !== 'available'),
 ];
 const PRIMEIRO_DISPONIVEL = ORDEM.find((m) => m.status === 'available');

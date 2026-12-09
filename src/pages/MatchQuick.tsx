@@ -643,6 +643,15 @@ export function MatchQuick() {
 }
 
 /**
+ * LEGACY CLASSIC (09/12, docs/match-engine/LEGACY-BETA-PLANO.md §3) — a partida só no painel: barra de status,
+ * acontecimentos, decisões e estilos. Mesmo plano do servidor que o LIVE; nunca monta o campo.
+ */
+export function MatchClassic() {
+  if (QUICK_PLAN_ENABLED) return <MatchQuickEngaged classico />;
+  return <MatchQuickLegacy />;
+}
+
+/**
  * PARTIDA VIVA (beta) — a mesma Partida Rápida, já aberta em campo.
  * Só existe no motor do plano (Python): sem a flag, cai na rápida normal.
  */

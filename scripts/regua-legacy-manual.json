@@ -1,0 +1,8 @@
+{
+  "_leia": "Itens 8–10 da régua do LEGACY (docs/match-engine/LEGACY-BETA-PLANO.md §5): conferidos à mão no navegador, com a data. Atualizar a cada fase.",
+  "itens": [
+    { "n": 8, "nome": "Momentos (decisão com contexto e consequência)", "nota": 4, "data": "09/12", "porque": "decisão aparece na hora certa e com contexto ('Duelo de corpo, ombro a ombro'), mas nenhuma consequência da escolha aparece no campo" },
+    { "n": 9, "nome": "Ritmo (tempo de tela, tensão variando)", "nota": 6, "data": "09/12", "porque": "Relâmpago ~3 min (estudo:diretor), mas a tensão não varia com o placar: todo minuto tem o mesmo peso na tela" },
+    { "n": 10, "nome": "Produção (até a bola rolar, erros, quadros)", "nota": 4, "data": "09/12", "porque": "logado, o plano levou 18,5 s no Render grátis; 1ª tentativa travou em 'Preparando o time' (lock do Supabase); narração IA sem crédito" }
+  ]
+}

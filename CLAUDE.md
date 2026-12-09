@@ -52,6 +52,7 @@ npm run estudo:posicao      # Etapa 7 — fora de posição (posicao.py): na pos
 npm run estudo:niveis       # Etapa 8 — instantânea × completa: mesmo placar, plano 174 → 2 KB, tempo (meta < 5 ms não sai cortando peças)
 npm run test:so-placar      # Etapa 8 — SÓ PLACAR (soPlacar.ts) = curva do motor (niveis_curva.json, --curva regrava), fio por partida, liga inteira; mede o runMatchMinute e a fórmula da Liga Global
 npm run estudo:comandos     # nenhum comando vira atalho + cada comando mexe no jogo pro lado que promete (rodar com 1.000; 300 é ruído de ±4 pp)
+npm run regua:legacy        # RÉGUA DO LEGACY (09/12): a nota 0–10 da partida no campo (docs/match-engine/LEGACY-BETA-PLANO.md §5); itens 8–10 manuais em scripts/regua-legacy-manual.json
 npm run regua:partida       # RÉGUA DA PARTIDA (26/11): continuidade (saltos da bola/jogadores), BOLA FANTASMA (G1–G3, 27/11), CORPO/GOLEIRO/FALTA (H1–H4, F1, 27/11 — corpo.ts), posse encadeada, consequência dos eventos, comando do manager, tempo de tela (o do diretor: Relâmpago ≤ 4 min) — nota 0–10
 npm run test:custodia       # custódia exata (placar/gols/finalizações = planos + escolhas)
 npm run estudo:fase0        # equilíbrio antes × depois (1.000 partidas; N=200 pra rápido)
