@@ -166,8 +166,15 @@ function tocar(e: Entrada, n: number): M {
         if (c === d0 || c.f.lado !== d0.f.lado) continue;
         const dx = c.x - d0.x, dz = c.z - d0.z, dd = Math.hypot(dx, dz);
         if (dd < 8 || dd > 30) continue;
-        // (FASE 5: o 1º 1,5 m do passe não conta — o rival colado no portador de lado não fecha o passe pra trás; o que está NA FRENTE da bola continua fechando)
-        const livre = !rivais.some((o) => { const t = Math.max(Math.min(1, 1.5 / dd), Math.min(1, ((o.x - d0.x) * dx + (o.z - d0.z) * dz) / (dd * dd))); return Math.hypot(d0.x + t * dx - o.x, d0.z + t * dz - o.z) < 2; });
+        // (CICLO 2: o passe está fechado se a bola BATE no rival — a 0,9 m da linha, na frente do portador — ou se ele
+        // CHEGA num ponto da linha antes dela: 0,25 s de reação + 7 m/s × bola a 15 m/s — "quem chega primeiro", a ideia
+        // do pitch control. Antes, qualquer rival a 2 m da linha fechava: o pressionador a 1 m fechava o passe pra todo lado.)
+        const livre = !rivais.some((o) => {
+          const ox = o.x - d0.x, oz = o.z - d0.z, proj = (ox * dx + oz * dz) / dd, perp = Math.abs(ox * dz - oz * dx) / dd;
+          if (proj > 0 && proj < dd && perp < 0.9) return true;
+          for (let sAt = 1; sAt <= dd; sAt += 1) { const px = d0.x + (dx / dd) * sAt, pz = d0.z + (dz / dd) * sAt; if (0.25 + Math.hypot(o.x - px, o.z - pz) / 7 <= sAt / 15) return true; }
+          return false;
+        });
         if (livre) opcoes++;
       }
       m.amostrasDono++;
@@ -255,7 +262,7 @@ function tocar(e: Entrada, n: number): M {
       const tr = r.minutos.get(minuto) ?? { tipo: 'jogo' as const };
       const posses = tr.posses;
       const extra: Partial<QuadroAoVivo> = {
-        diretor: { modo: MODO, tipo: tr.tipo, entrada: tr.entrada, inicio: tr.inicio, orcamentos: tr.orcamentos },
+        diretor: { modo: MODO, tipo: tr.tipo, entrada: tr.entrada, inicio: tr.inicio, orcamentos: tr.orcamentos, construcao: tr.construcao },
         jogada: tr.tipo === 'lance' ? null : posses?.[0] ?? jogadas.get(minuto) ?? null,
         jogadasDoMinuto: tr.tipo === 'lance' ? null : posses ?? doMinuto.get(minuto) ?? null,
         aVista: proxEmCena(minuto, false) ?? proxEmCena(minuto, true),

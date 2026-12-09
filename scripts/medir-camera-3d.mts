@@ -94,7 +94,7 @@ for (const [n, e] of partidas.entries()) {
     const toquesEm: number[] = [], cortesEm: number[] = [];
     let velCam: THREE.Vector3 | null = null;
     let entrouEm = -1, tela = { dentro: true, sx: 0, sy: 0, dist: 0 }, planoAqui: Plano = d.plano, posAntes: THREE.Vector3 | null = null, planoAntes: Plano | null = null, maiorSalto = 0, ondeSaltou = '', bolaAntesQ: { x: number; z: number } | null = null, nAtras = 0, nAtrasLonge = 0;
-    rodar(12, (entrou) => {
+    rodar(Number(process.env.JANELA) || 20, (entrou) => { // ciclo 2: 12 → 20 s — a construção que termina em gol (8 ações saindo do goleiro) leva ~14 s
       if (entrouEm >= 0) return;
       const q = co.quadro(acumulado / DT);
       if (entrou) d.golEntrou(q, ev.actor_id);

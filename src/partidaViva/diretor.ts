@@ -80,6 +80,8 @@ export interface TrechoDoMinuto {
   orcamentos?: number[];
   /** O primeiro minuto de imagem depois de uma ponte: a tela entra pela vinheta e o campo corta pra posse. */
   entrada?: boolean;
+  /** Ciclo 2: pré-roll SEM lance depois — a construção (5+ passes até o chute) toca inteira, a última ação não vai pro lance. */
+  construcao?: boolean;
   /** Entrada: onde a bola está quando a imagem volta (onde a posse anterior deixou a bola) e a posse que começa ali. */
   inicio?: { x: number; z: number };
   posseDaEntrada?: JogadaDoPlano;
@@ -222,11 +224,20 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
   const ocupados = () => [...ja, ...escolhidos].map((e) => e.minute);
   const porTime = (lado: 'home' | 'away') => [...ja, ...escolhidos].filter((e) => !obrigatorio(e) && e.actor_side === lado).length;
   const visiveis = new Set<number>();
+  const construidos = new Set<number>();
   let aperto = 0;
   const montar = (): Roteiro => {
     const minutos = new Map<number, TrechoDoMinuto>();
     const encenados = new Set([...ja, ...escolhidos].map(chaveDoMomento));
     montarMinutos(minutos, evs, jogadas, encenados, modo, { desde, beats: opts.beats ?? [], visiveis, aperto });
+    // CICLO 2 (09/12): o minuto da construção toca as posses dele INTEIRAS (como o pré-roll) — como jogo corrido, o
+    // orçamento do minuto cortava a 2ª posse (a régua viu a posse de 7 passes até o chute nunca tocar).
+    for (const m of construidos) {
+      const t = minutos.get(m);
+      if (t && t.tipo !== 'jogo' && t.tipo !== 'ponte') continue;
+      const posses = jogadas.filter((j) => j.m === m).sort((a, b) => ordem(a) - ordem(b));
+      if (posses.length) minutos.set(m, { tipo: 'preRoll', posses, orcamentos: posses.map((j) => orcamentoDaPosse(j) * FOLGA_DA_CONSTRUCAO), construcao: true });
+    }
     if (passado) for (let m = 1; m <= desde; m++) { const t = passado.minutos.get(m); if (t) minutos.set(m, t); }
     // (as entradas por último: com replan, o minuto antes do futuro é o que a tela mostrou)
     marcarEntradas(minutos, jogadas, desde);
@@ -273,19 +284,45 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
     const pontes = [...r0.minutos].filter(([m, t]) => t.tipo === 'ponte' && m > desde).map(([m]) => m);
     // LEGACY BETA · FASE 3 (09/12): o minuto com cruzamento disputado na área (a zaga cortou, a cabeçada) vem antes
     // — é a disputa que o fundador sentia falta ("não tem cruzamento, não tem cabeçada").
-    const interesse = (m: number) => (perigoNoMinuto(m, evs, jogadas) ? 10 : 0) + (temCruzamento(m, jogadas) ? CRUZAMENTO_NA_TELA : 0) + fatorDoMinuto(jogadas.find((j) => j.m === m));
+    const interesse = (m: number) => (perigoNoMinuto(m, evs, jogadas) ? 10 : 0) + (temCruzamento(m, jogadas) ? CRUZAMENTO_NA_TELA : 0) + (temConstrucao(m, jogadas) ? CONSTRUCAO_NA_TELA : 0) + pesoDoPlacar(m, evs) + fatorDoMinuto(jogadas.find((j) => j.m === m));
     pontes.sort((a, b) => interesse(b) - interesse(a) || a - b);
     for (const m of pontes) {
       if (atual >= orc * 0.97) break;
+      const constr = temConstrucao(m, jogadas);
       visiveis.add(m);
+      if (constr) construidos.add(m);
       const novo = custo();
-      if (novo > orc * 1.03) { visiveis.delete(m); continue; }
+      if (novo > orc * 1.03) { visiveis.delete(m); construidos.delete(m); continue; }
       atual = novo;
     }
   }
   return montar();
 }
 
+/** Ciclo 2 (09/12): peso da jogada construída (5+ passes até o chute) na escolha do que vira jogo na tela. */
+/**
+ * CICLO 2 (09/12) — A TENSÃO PELO PLACAR (item 9 da régua do legacy: "todo minuto tem o mesmo peso na tela"). O jogo
+ * apertado (diferença ≤ 1) do 70' em diante pesa mais pra virar jogo na tela — mais ainda do 85' —; o jogo decidido
+ * (3+ gols de diferença) pesa menos: vira ponte. O perigo vale 10.
+ */
+export function pesoDoPlacar(m: number, evs: readonly MatchPlanEvent[]): number {
+  let h = 0, a = 0;
+  for (const e of evs) { if (e.minute >= m) break; if (ehGol(e)) { if (e.actor_side === 'home') h++; else a++; } }
+  const dif = Math.abs(h - a);
+  if (dif >= 3) return -PESO_DO_PLACAR;
+  if (dif <= 1 && m >= 85) return PESO_DO_PLACAR * 1.6;
+  if (dif <= 1 && m >= 70) return PESO_DO_PLACAR;
+  return 0;
+}
+const PESO_DO_PLACAR = Number(typeof process !== 'undefined' && process.env?.PESO_PLACAR) || 12; // medido 6 · 12 · 20: apertado 70+ com imagem 66% → 72% (12 = 20)
+/** Ciclo 2: folga no orçamento da posse da construção (o campo cortava passes do começo pra caber). */
+const FOLGA_DA_CONSTRUCAO = Number(typeof process !== 'undefined' && process.env?.FOLGA_CONSTR) || 1; // medido 1 · 1,4 · 2 em 30 partidas: 1 falha menos
+const CONSTRUCAO_NA_TELA = Number(typeof process !== 'undefined' && process.env?.CONSTR_NA_TELA) || 8;
+/** O minuto tem uma posse de 5+ passes certos que termina em finalização — a construção inteira que vale mostrar. */
+export function temConstrucao(m: number, jogadas: readonly JogadaDoPlano[]): boolean {
+  return jogadas.some((j) => j.m === m && (j.fim === 'defesa' || j.fim === 'fora' || j.fim === 'gol')
+    && j.acoes.filter((a) => (a.t === 'passe' || a.t === 'lancamento' || a.t === 'cruzamento') && a.ok !== 0).length >= 5);
+}
 /** Peso do cruzamento na escolha do que vira jogo na tela (o perigo vale 10). */
 const CRUZAMENTO_NA_TELA = Number(typeof process !== 'undefined' && process.env?.CRUZ_NA_TELA) || 6;
 /** O minuto tem um cruzamento (na posse comum) — o roteiro da área (jogadaReal.cruzarNaArea). */

@@ -1718,6 +1718,16 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   useEffect(() => { if (gritoAtivo && minute >= gritoAtivo.ate) setGritoAtivo(null); }, [minute, gritoAtivo]);
   // Fase 3 — a PROVA DE CAUSA: fechada a janela de 10 posses, a frase com × sem.
   // No campo (LEGACY), se houve um lance que só existiu SEM o comando, o Mundo Paralelo fica à mão.
+  // CICLO 2 (09/12): o lance em cena está no `so_com` de uma prova aberta (só existe COM o comando) → o selo no campo.
+  const efeitoDoComando = (ev: MatchPlanEvent | null | undefined): { chave: string; rotulo: string; autorId?: string | null } | null => {
+    if (!ev) return null;
+    const k = ev.kind.replace(/_(home|away)$/, '');
+    for (const p of [...provasRef.current, ...provasFechadasRef.current]) {
+      const hit = p.prova.so_com.find((x) => x.m === ev.minute && x.k === k && x.lado === ev.actor_side);
+      if (hit) return { chave: `${ev.minute}-${k}-${p.rotulo}`, rotulo: p.rotulo, autorId: hit.a ?? ev.actor_id };
+    }
+    return null;
+  };
   const [paralelo, setParalelo] = useState<{ chave: string; rotulo: string; prova: ProvaDeCausa; ate: number } | null>(null);
   useEffect(() => {
     if (paralelo && minute > paralelo.ate) setParalelo(null);
@@ -1836,6 +1846,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       placarFora: awayScore,
       momento: momentumRef.current[Math.max(0, Math.min(momentumRef.current.length - 1, minute - 1))] ?? 50,
       lance: highlight,
+      efeito: modoCampo ? efeitoDoComando(eventoDoGol ?? highlight) : null,
       gol: celebration ? { chave: celebration.key, nome: celebration.name, lado: celebration.side, actorId: eventoDoGol?.actor_id ?? golDoFeed?.actorId, cadeia: cadeiaDoGol, xg: eventoDoGol?.xg } : null,
       narracao: [...feed].reverse().slice(0, 6).map((f) => ({ id: f.id, minuto: f.minute, texto: f.text })),
       posse: posseDoMinuto(minute),
@@ -1850,7 +1861,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
         : null,
       diretor: roteiro ? {
         modo: roteiro.modo, tipo: trecho?.tipo ?? 'jogo', entrada: trecho?.entrada, inicio: trecho?.inicio,
-        orcamentos: trecho?.orcamentos, perigo: trecho?.perigo,
+        orcamentos: trecho?.orcamentos, construcao: trecho?.construcao, perigo: trecho?.perigo,
       } : null,
       paralelo: paralelo ? { chave: paralelo.chave, rotulo: paralelo.rotulo, prova: paralelo.prova } : null,
       folego: folegoRef.current.get(minute),

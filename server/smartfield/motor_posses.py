@@ -64,7 +64,7 @@ CAL: Dict[str, float] = {
     "chute_mid_min_fin": 78,
     # duelos (§2.3): base + 0,38·σ(d/0,12) − 0,19
     "base_passe": 0.89, "base_conducao": 0.82, "base_lancamento": 0.62,
-    "base_cruzamento": 0.55, "base_drible": 0.46, "base_cabeceio": 0.38,
+    "base_cruzamento": 0.58, "base_drible": 0.46, "base_cabeceio": 0.40,
     "duelo_escala": 0.12, "duelo_ganho": 0.38,
     # faltas e cartões (§2.4): o duelo físico (condução/drible) pode virar falta,
     # ganho ou perdido; o passe interceptado sob pressão também (o bote atrasado).
@@ -135,7 +135,7 @@ CAL_MINUTO: Dict[str, float] = {
     "base_passe": 0.79, "base_apoio": 0.86, "w_apoio": 1.9, "max_apoios": 8, "max_acoes": 9,
     "w_chute": 0.15, "w_chute_centro": 0.40, "w_drible": 0.15, "base_conducao": 0.88,
     # mais cruzamento (a bola na área, os escanteios do desvio: eram 7,9 por jogo)
-    "w_cruzamento": 0.45,
+    "w_cruzamento": 0.9,  # ciclo 2 (09/12): 0,45 → 0,9 com a cabeçada 0,40 e a chegada 0,58 — cruzamento 4,7 → 6,1 por time nas posses; bateria de 1.000 e plano salvo dentro (1,2 desequilibrava o plano salvo: casa 46 → 51%)
     # o toque de lado leva 2,9 s (bola + domínio): bola rolando 55–58 min [OPTA]
     "s_apoio": 2.9,
     # mando de campo e urgência valem por posse: com 2–3 posses por minuto, o mando dava 54% de vitória da casa
@@ -189,7 +189,12 @@ BG: Dict[str, float] = {
 
 
 def _cal_da_partida(ligado: bool) -> Dict[str, float]:
-    return {**CAL, **CAL_MINUTO} if ligado and CAL_MINUTO else CAL
+    cal = {**CAL, **CAL_MINUTO} if ligado and CAL_MINUTO else CAL
+    # Régua/calibração (09/12): OLEFOOT_CAL="w_cruzamento=0.6,base_cabeceio=0.5" testa um ajuste sem mexer no padrão.
+    extra = os.environ.get("OLEFOOT_CAL", "").strip()
+    if extra:
+        cal = {**cal, **{k.strip(): float(v) for k, v in (p.split("=") for p in extra.split(",") if "=" in p)}}
+    return cal
 
 
 def _desfechos_minuto_inteiro(xg: float) -> Dict[str, float]:

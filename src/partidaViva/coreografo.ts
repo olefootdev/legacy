@@ -33,9 +33,14 @@ export { DT } from './fisica';
 
 /** FASE 6: a que distância da bola o 1º pressionador encosta (m; antes 1,6). */
 const DISTANCIA_DO_BOTE_M = Number(typeof process !== 'undefined' && process.env?.BOTE_M) || 1.0;
+/** Ciclo 2: o esforço de quem abre a linha de passe (0 = trote, 1 = teto). */
+const RAIOS_DA_ABERTURA = (typeof process !== 'undefined' && process.env?.RAIOS_ABRE ? process.env.RAIOS_ABRE.split(",").map(Number) : [3, 6, 9]);
+const ESFORCO_DA_ABERTURA = Number(typeof process !== 'undefined' && process.env?.ESF_ABRE) || 0.85;
 /** A linha de 4 (zagueiros e laterais). */
 /** FASE 5: quanto o de trás sem a bola pode sair da linha com a bola longe (m). */
 const FOLGA_DA_LINHA_M = Number(typeof process !== 'undefined' && process.env?.FOLGA_LINHA) || 4; // 6 → 4 (régua N=10: linha 66→68%, item 5 8,1→8,4; 3 não melhora)
+/** Ciclo 2: a que velocidade a linha de 4 recompõe junta (m/s). */
+const VEL_DA_LINHA = Number(typeof process !== 'undefined' && process.env?.VEL_LINHA) || 3.5; // ciclo 2: medido 6,5 · 4,5 · 3,5 — 3,5 é a que junta mais
 const LINHA_DE_4 = new Set(['zag1', 'zag2', 'le', 'ld']);
 type Ponto = { x: number; z: number };
 /** FASE 2 (09/12): quanto o passe pode demorar a mais pra quem recebe chegar. 0,3 s foi medido e piorou a construção (10 partidas): fica 1 s. */
@@ -343,11 +348,18 @@ export class Coreografo {
     this.minutoAtual = q.minuto;
     this.estiloCasa = q.estilo;
     this.ouvirComandos(q);
+    // CICLO 2 (09/12): o lance que só existe por causa do comando leva o selo no autor (item 8 da régua do legacy).
+    if (q.efeito && q.efeito.chave !== this.ultimoEfeito) {
+      this.ultimoEfeito = q.efeito.chave;
+      const autor = q.efeito.autorId ? this.corpos.find((c) => c.f.id === q.efeito!.autorId) : undefined;
+      this.efeitosMostrados++;
+      this.fita(T(`EFEITO DO SEU COMANDO · ${q.efeito.rotulo}`, `YOUR CALL DID THIS · ${q.efeito.rotulo}`), autor?.x ?? C / 2, autor?.z ?? L / 2, 2.8, true, autor);
+    }
     if (q.folego) this.aplicarFolego(q.folego);
     if (this.t < this.entradaAte) return; // a entrada em campo termina primeiro
     // (o lance do minuto SEGUINTE: guardado antes da jogada deste quadro, que já toca sabendo dele)
     const avc = q.aVista;
-    const preRoll = q.diretor?.tipo === 'preRoll';
+    const preRoll = q.diretor?.tipo === 'preRoll' && !q.diretor.construcao;
     if (avc && (avc.cedo || preRoll) && avc.chave !== this.lanceQueVem?.chave) { const p0 = origemDoLance(avc.cadeia); this.lanceQueVem = { x: p0.x, z: p0.z, chave: avc.chave }; }
     // 27/11: a SAÍDA DO 2º TEMPO — volta do intervalo (corte de TV) com a bola no centro e quem sai jogando nela.
     if (q.minuto >= 46 && !this.segundoTempo && !q.gol) { this.segundoTempo = true; this.saidaDoSegundoTempo(); }
@@ -513,6 +525,15 @@ export class Coreografo {
     if (!this.voo && !this.festa && this.fila.length === 0 && this.t >= this.proxToque && this.t >= this.entradaAte && this.posicionados.size === 0 && this.t >= this.reinicioAte) this.toqueAmbiente();
     this.lerOJogo();
     this.buscarBolaSolta();
+    // LEGACY BETA · CICLO 2 (09/12): a bola trocou de dono → quem PERDEU larga a ordem velha da jogada (o zagueiro que
+    // abria pro goleiro sair jogando seguia correndo pra lá com o rival atacando; régua: linha "aberta recompondo").
+    if (this.posse !== this.posseDasOrdens) {
+      const perdeu = this.posseDasOrdens;
+      this.posseDasOrdens = this.posse;
+      if (perdeu && !this.semRecomporJunto && !this.posicionados.size && !this.cobranca && !this.festa) {
+        for (const c of this.corpos) if (c.f.lado === perdeu && c.alvo && !this.envolvidos?.has(c) && c !== this.dono) c.alvo = null;
+      }
+    }
     for (const c of this.corpos) {
       // LEGACY BETA · FASE 5 (09/12): quem a jogada mandou pra um lugar (o lateral que subiu, o zagueiro na área) e já
       // chegou, com a bola a mais de 25 m e fora de lance/bola parada, VOLTA a jogar sem a bola — antes ficava parado
@@ -957,6 +978,42 @@ export class Coreografo {
       if (!this.semLinhaJunta) fundo = lado === 'home' ? Math.max(fundo, linha - 7) : Math.min(fundo, linha + 7);
       this.alturaDaLinha[lado] = lado === 'home' ? Math.min(linha, fundo) : Math.max(linha, fundo);
     }
+    if (!this.semLinhaJunta && !this.semRecomporJunto) this.recomporJunto();
+  }
+
+  /** Régua: sem a linha que recompõe junta (ciclo 2). */
+  semRecomporJunto = typeof process !== 'undefined' && !!process.env?.SEM_RECOMPOR;
+  private ultimoEfeito: string | null = null;
+  /** Régua: quantos selos de "efeito do seu comando" o campo mostrou. */
+  efeitosMostrados = 0;
+  private posseDasOrdens: 'home' | 'away' | null = null;
+  private linhaViva: Record<'home' | 'away', number | null> = { home: null, away: null };
+  private linhaVivaEm = -1;
+  private linhaVivaPosse: 'home' | 'away' | null = null;
+  /**
+   * LEGACY BETA · CICLO 2 (09/12) — A LINHA RECOMPÕE JUNTA. Perdida a bola, os 4 de trás estavam espalhados (o lateral
+   * lá na frente, o zagueiro atrás) e cada um corria pra altura certa no seu tempo: a linha ficava aberta 3–5 s depois
+   * de cada perda (régua: 18% do tempo "aberta recompondo"). Agora a altura que eles perseguem nasce na MÉDIA deles e
+   * vai até a certa a 6,5 m/s: os mais adiantados voltam, os de trás seguram — e a linha anda como uma. Com a bola a
+   * menos de 22 m da linha, vale a altura certa na hora (segurança primeiro).
+   */
+  private recomporJunto(): void {
+    const dt = this.linhaVivaEm < 0 ? 0 : Math.max(0, Math.min(0.5, this.t - this.linhaVivaEm));
+    this.linhaVivaEm = this.t;
+    const trocou = this.posse !== this.linhaVivaPosse;
+    this.linhaVivaPosse = this.posse;
+    for (const lado of ['home', 'away'] as const) {
+      const certa = this.alturaDaLinha[lado];
+      if (this.posse === lado) { this.linhaViva[lado] = null; continue; }
+      const quatro = this.corpos.filter((c) => c.f.lado === lado && LINHA_DE_4.has(c.f.slot) && !this.expulsos.has(c) && !this.pressionando.has(c) && c !== this.buscador);
+      if (trocou || this.linhaViva[lado] == null) this.linhaViva[lado] = quatro.length ? quatro.reduce((a, c) => a + c.x, 0) / quatro.length : certa;
+      let viva = this.linhaViva[lado]!;
+      const passo = VEL_DA_LINHA * dt;
+      viva += Math.max(-passo, Math.min(passo, certa - viva));
+      if (Math.abs(this.bola.x - certa) < 22) viva = certa;
+      this.linhaViva[lado] = viva;
+      this.alturaDaLinha[lado] = viva;
+    }
   }
 
   private cenaSemBola(): Cena {
@@ -1031,6 +1088,7 @@ export class Coreografo {
       ? alvoDoPapel(this.cenaSemBola(), c, papel, nf, this.alturaDaLinha[c.f.lado])
       : nf;
     if (papel && !this.envolvidos?.has(c) && !this.semLinhaJunta) alvo = this.mapaDaFuncao(c, papel, alvo, nf);
+    if (!this.envolvidos?.has(c)) alvo = this.abrirLinhaDePasse(c, alvo);
     return this.aDistancia(c, this.foraDoBolo(c, this.abrirBrecha(c, this.pendurado(c, alvo))));
   }
 
@@ -1041,7 +1099,11 @@ export class Coreografo {
    * o lance manda. O de trás sem a bola não sai mais de 6 m da linha (a linha de 4 sobe e desce junta).
    */
   private mapaDaFuncao(c: Corpo, papel: { tipo: string; colada?: boolean }, alvo: Ponto, nf: Ponto): Ponto {
-    if (papel.colada || Math.hypot(alvo.x - this.bola.x, alvo.z - this.bola.z) <= 15) return alvo;
+    // (ciclo 2: a COBERTURA de um dos 4 de trás é na altura da linha — a cobertura "7 m atrás da bola" tirava o zagueiro
+    // da linha com a bola a 40 m do gol; ele só sai pra cobrir com a bola a menos de 25 m da linha)
+    const coberturaDaLinha = !this.semRecomporJunto && papel.tipo === 'cobertura' && LINHA_DE_4.has(c.f.slot) && this.posse !== c.f.lado
+      && Math.abs(this.bola.x - this.alturaDaLinha[c.f.lado]) > 25;
+    if (!coberturaDaLinha && (papel.colada || Math.hypot(alvo.x - this.bola.x, alvo.z - this.bola.z) <= 15)) return alvo;
     let { x, z } = alvo;
     if (LINHA_DE_4.has(c.f.slot) && this.posse !== c.f.lado) {
       const al = this.alturaDaLinha[c.f.lado];
@@ -1051,6 +1113,60 @@ export class Coreografo {
     const dx = x - nf.x, dz = z - nf.z, d = Math.hypot(dx, dz);
     if (d > R) { x = nf.x + (dx / d) * R; z = nf.z + (dz / d) * R; }
     return { x, z };
+  }
+  /** Régua: sem procurar a linha de passe livre (ciclo 2). */
+  semAbrirLinha = typeof process !== 'undefined' && !!process.env?.SEM_ABRIR_LINHA;
+  private aberturas = new Map<Corpo, { em: number; dx: number; dz: number }>();
+  /** A bola sai de `de` e chega em `para`: algum rival a corta? (bate nele — 0,9 m da linha — ou chega antes dela). */
+  linhaLivre(de: Ponto, para: Ponto, lado: 'home' | 'away'): boolean {
+    const dx = para.x - de.x, dz = para.z - de.z, dd = Math.hypot(dx, dz);
+    if (dd < 1) return true;
+    for (const o of this.corpos) {
+      if (o.f.lado === lado || this.expulsos.has(o)) continue;
+      const ox = o.x - de.x, oz = o.z - de.z, proj = (ox * dx + oz * dz) / dd, perp = Math.abs(ox * dz - oz * dx) / dd;
+      if (proj > 0 && proj < dd && perp < 0.9) return false;
+      if (proj < -8 || proj > dd + 8 || perp > dd / 2 + 4) continue;
+      for (let sAt = 1; sAt <= dd; sAt += 1.5) {
+        const px = de.x + (dx / dd) * sAt, pz = de.z + (dz / dd) * sAt;
+        if (0.25 + Math.hypot(o.x - px, o.z - pz) / 7 <= sAt / 15) return false;
+      }
+    }
+    return true;
+  }
+  /**
+   * LEGACY BETA · CICLO 2 (09/12) — A LINHA DE PASSE LIVRE. Quem joga com a bola no time e está a 8–30 m do portador
+   * confere (a cada 0,25 s) se o passe nele passa; se não, procura o ponto mais perto — até 6 m do alvo do papel — onde
+   * passa. É o "≥ 2 opções reais" do plano (régua: 69% do tempo; o pressionador e os marcadores fechavam as linhas e
+   * ninguém se mexia pra abrir).
+   */
+  private abrirLinhaDePasse(c: Corpo, alvo: Ponto): Ponto {
+    // (com o passe no ar, a referência já é quem VAI receber, no ponto onde a bola chega: o apoio se arma ANTES da
+    // recepção — régua: metade das faltas de opção era no 1º segundo com a bola)
+    const v = this.voo;
+    const quem = this.dono ?? (v && v.para && !v.chute && !v.rola ? v.para : null);
+    if (this.semAbrirLinha || !quem || c === quem || c.f.lado !== quem.f.lado || c.f.slot === 'gol' || c.alvo || this.festa || this.posicionados.size) return alvo;
+    if (v && (v.chute || v.rola)) return alvo;
+    const d0: Ponto = this.dono ? this.dono : { x: v!.x1, z: v!.z1 };
+    const dd = Math.hypot(alvo.x - d0.x, alvo.z - d0.z);
+    if (dd < 8 || dd > 30) { this.aberturas.delete(c); return alvo; }
+    const ab = this.aberturas.get(c);
+    if (ab && this.t - ab.em < 0.25) return { x: lim(alvo.x + ab.dx, 2, C - 2), z: lim(alvo.z + ab.dz, 2, L - 2) };
+    let melhor = { dx: 0, dz: 0 };
+    if (!this.linhaLivre(d0, alvo, c.f.lado)) {
+      let achou = false;
+      for (const raio of RAIOS_DA_ABERTURA) {
+        for (let k = 0; k < 12 && !achou; k++) {
+          const a = (k / 12) * Math.PI * 2, ddx = Math.cos(a) * raio, ddz = Math.sin(a) * raio;
+          const p = { x: lim(alvo.x + ddx, 2, C - 2), z: lim(alvo.z + ddz, 2, L - 2) };
+          const dp = Math.hypot(p.x - d0.x, p.z - d0.z);
+          if (dp >= 8 && dp <= 30 && this.linhaLivre(d0, p, c.f.lado)) { melhor = { dx: ddx, dz: ddz }; achou = true; }
+        }
+        if (achou) break;
+      }
+      if (!achou && ab) melhor = { dx: ab.dx, dz: ab.dz };
+    }
+    this.aberturas.set(c, { em: this.t, ...melhor });
+    return { x: lim(alvo.x + melhor.dx, 2, C - 2), z: lim(alvo.z + melhor.dz, 2, L - 2) };
   }
   /** Régua: sem a linha junta da Fase 5 (09/12). */
   semLinhaJunta = typeof process !== 'undefined' && !!process.env?.SEM_LINHA_JUNTA;
@@ -1076,6 +1192,9 @@ export class Coreografo {
     if (papel === 'marca' && prof(this.bola.x) < 40) u = 1;
     // (recompor só vale com a bola no NOSSO campo: com o rival tocando lá atrás, o atacante não corre de volta)
     if (this.posse !== c.f.lado && prof(this.bola.x) < 55 && prof(c.x) > prof(this.bola.x) + 4) u = 1;
+    // (ciclo 2: quem está ABRINDO a linha de passe vai firme — trotando, chegava depois de a bola já ter saído)
+    const ab = this.aberturas.get(c);
+    if (ab && (ab.dx || ab.dz) && this.dono?.f.lado === c.f.lado) u = Math.max(u, ESFORCO_DA_ABERTURA);
     const fora = Math.hypot(alvo.x - c.x, alvo.z - c.z);
     // FASE 5 (09/12): muito fora do lugar volta CORRENDO (antes 0,6 a partir de 18 m — trotando, ficava "perdido" 10 s).
     if (fora > 12) u = Math.max(u, this.semLinhaJunta ? (fora > 18 ? 0.6 : 0) : 0.6 + 0.4 * suave(fora, 12, 20));

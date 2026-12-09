@@ -202,7 +202,10 @@ export class Diretor3D {
     // Só vale no gol que o último dono ATACA: um recuo forte pro próprio goleiro não é chute.
     const lado = vx > 0 ? 'home' : 'away';
     // Quem ataca: o time com a posse no campo (o lance diz, mesmo com a bola no ar) ou o último dono.
-    return Math.abs(zNaLinha - L / 2) < 9 && lado === (q.posse ?? this.ladoDoAtaque) ? lado : null;
+    // Ciclo 2 (09/12): quem TOCOU por último manda — no desarme seguido de chute (2 ações) a posse do quadro ainda era de
+    // quem perdeu a bola e o chute passava despercebido (câmera de transmissão a 68 m no gol; test:camera-3d).
+    const tocou = q.toque?.id ? q.jogadores.find((j) => j.f.id === q.toque!.id)?.f.lado : undefined;
+    return Math.abs(zNaLinha - L / 2) < 9 && lado === (tocou ?? q.posse ?? this.ladoDoAtaque) ? lado : null;
   }
 
   /** Multiplicador do tempo do jogo (0 = parado: decisão, replay, imagem congelada). */

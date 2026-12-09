@@ -25,6 +25,11 @@ export interface QuadroAoVivo {
   momento: number;
   /** Lance comum em destaque (null fora de lance). */
   lance: MatchPlanEvent | null;
+  /**
+   * LEGACY BETA · CICLO 2 (09/12) — O EFEITO DO SEU COMANDO. O lance (ou gol) em cena só existe COM o comando do manager
+   * (a prova de causa do servidor simulou com e sem: `so_com`). O campo põe o selo no autor, na hora do lance.
+   */
+  efeito?: { chave: string; rotulo: string; autorId?: string | null } | null;
   /** Gol que acabou de sair (comemoração em curso). */
   gol: { chave: string; nome: string; lado: 'home' | 'away'; actorId?: string; cadeia?: CadeiaDeLance; xg?: number } | null;
   /** Últimas linhas do feed, mais recente primeiro. */
@@ -77,6 +82,8 @@ export interface QuadroAoVivo {
     entrada?: boolean;
     inicio?: { x: number; z: number };
     orcamentos?: number[];
+    /** Ciclo 2: pré-roll de construção (sem lance depois). */
+    construcao?: boolean;
     /** Completa: há perigo neste minuto (fora dele, o time-lapse). */
     perigo?: boolean;
   } | null;

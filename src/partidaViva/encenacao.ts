@@ -106,7 +106,10 @@ export function encenarGol(co: Coreografo, lado: 'home' | 'away', actorId?: stri
     const autor = co.corpos.find((c) => c.f.id === deQuem) ?? co.maisPerto(lado, lado === 'home' ? C : 0, L / 2, true);
     // A festa espera a bola CHEGAR: o cronograma conta o tempo, mas o voo de verdade pode esticar (Etapa 4: a festa começava
     // com o chute de 40 m ainda no ar). Espera até 3 s a mais.
-    const festejar = (tentativas: number) => { if (co.voo?.chute && tentativas > 0) co.depois(0.1, () => festejar(tentativas - 1)); else comemorar(co, autor!, lado); };
+    // Ciclo 2 (09/12): e espera o chute SAIR — no desarme seguido de chute o roubo atrasava, a festa começava com o rival ainda
+    // com a bola e o 3D perdia o chute (test:camera-3d). A bola tem de estar no gol (a 2 m da linha) ou voando pra ele.
+    const naoChegou = () => co.voo?.chute || (lado === 'home' ? co.bola.x < C - 2 : co.bola.x > 2);
+    const festejar = (tentativas: number) => { if (naoChegou() && tentativas > 0) co.depois(0.1, () => festejar(tentativas - 1)); else comemorar(co, autor!, lado); };
     if (autor) co.depois(fim + 0.7, () => festejar(30));
     return;
   }
@@ -253,7 +256,8 @@ function comemorar(co: Coreografo, autor: Corpo, lado: 'home' | 'away'): void {
   co.festaAlvos.clear();
   // Corre pro canto, mas no máximo 17 m: o time precisa alcançá-lo enquanto a câmera ainda mostra.
   const canto = { x: lado === 'home' ? C - 4 : 4, z: autor.z < L / 2 ? 5 : L - 5 };
-  const dc = Math.hypot(canto.x - autor.x, canto.z - autor.z) || 1, kc = Math.min(1, 17 / dc);
+  // Ciclo 2 (09/12): 17 → 9 m — com a linha de 4 junta, os de trás ficam a 40 m e não alcançavam a roda (régua do espetáculo).
+  const dc = Math.hypot(canto.x - autor.x, canto.z - autor.z) || 1, kc = Math.min(1, (Number(typeof process !== "undefined" && process.env?.FESTA_M) || 9) / dc);
   const al = { x: autor.x + (canto.x - autor.x) * kc, z: autor.z + (canto.z - autor.z) * kc };
   co.festaAlvos.set(autor, { ...al, v: 7.2 });
   autor.vmax = Math.max(autor.vmax, 7.2);

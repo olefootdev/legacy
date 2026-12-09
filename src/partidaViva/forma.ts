@@ -73,6 +73,8 @@ export function formaDe(intencao: Intencao, esquema: FormationSchemeId): Forma {
  * a bola e a classe. `ancoraProf` é a profundidade da âncora (0–1 do próprio
  * gol); `centroProf` é a média das âncoras de linha do time.
  */
+/** Ciclo 2: quanto o bloco SEM a bola segue a profundidade da bola (antes 0,15, igual com e sem a bola). */
+const PUXA_DA_BOLA = Number(typeof process !== 'undefined' && process.env?.PUXA_BOLA) || 0.3; // ciclo 2: 0,15 → 0,3 (linha junta +3 pp)
 export function alvoNaForma(args: {
   lado: 'home' | 'away';
   ancoraProf: number;
@@ -91,7 +93,10 @@ export function alvoNaForma(args: {
   const { lado, ancoraProf, ancoraZ, centroProf, forma, bola, comBola, classe, ordem, oscilacao, bloco } = args;
   const profBola = profundidade(lado, bola.x);
   // Altura do bloco: a linha do time + um empurrão da bola.
-  const base = 0.12 + forma.alturaLinha * 0.62 + (profBola - 0.5) * 0.15;
+  // LEGACY BETA · CICLO 2 (09/12): sem a bola o bloco ACOMPANHA a bola (0,15 → PUXA_DA_BOLA): com o rival saindo do
+  // gol dele, a linha sobe; antes, perder a bola lá na frente fazia a linha de 4 correr 25 m pra trás (e ficar aberta).
+  const puxa = comBola ? 0.15 : PUXA_DA_BOLA;
+  const base = 0.12 + forma.alturaLinha * 0.62 + (profBola - 0.5) * puxa;
   const espalha = 1.3 - forma.compactacao * 0.7;
   let prof = base + (ancoraProf - centroProf) * espalha;
   // A FASE DO PLANO (Etapa 2): pressão alta sobe o bloco e mais ainda os da frente (vão em cima da saída); bloco

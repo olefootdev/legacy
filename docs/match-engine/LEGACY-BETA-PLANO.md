@@ -223,6 +223,28 @@ motor mudou o equilíbrio de gols: decisão de calibração do fundador); constr
 partidas e 7,8 em 30 (variação entre partidas). Consequência do comando no campo (item 8) e tensão pelo placar
 (item 9) são o próximo trabalho.
 
+## 11. Ciclo 2 (09/12) — subir a média dos itens abaixo da meta
+
+Régua de 30 partidas (planos regerados com o motor novo). Antes → depois:
+
+| Item | Antes | Depois | O que mudou |
+|---|---|---|---|
+| 3 Construção | 7,8 (30) / 8,4 (10) | **8,2** (87% das partidas, 2,1/partida) | o minuto com posse de 5+ passes ganha peso no diretor e vira pré-roll de construção (`temConstrucao`, `construcao: true`) — antes a 2ª posse do minuto era cortada pelo orçamento |
+| 5 Sem bola | 7,8 | **8,4** (opções 72%, linha junta 75%) | linha de 4 recompõe junta a 3,5 m/s a partir de onde está (`recomporJunto`), a cobertura não sai da linha com a bola longe, alvos velhos de quem perdeu a bola são limpos, o companheiro procura a linha de passe livre (`abrirLinhaDePasse`); a régua passou a contar passe livre pelo tempo de chegada do rival (mais exigente) |
+| 4 Cruzamento | 7,7/time | **10,5/time no plano** (2,3 vistos, 94% com cabeceio) | motor: `w_cruzamento` 0,45 → 0,9, chegada 0,55 → 0,58, cabeçada 0,38 → 0,40. Bateria de 1.000 toda dentro (gols 2,98), plano salvo equilibrado, prova de causa e uma-verdade 14/14. (1,2 desequilibrava o plano salvo: casa 46 → 51%) |
+| 8 Consequência do comando | 4 | 4 (ligado, falta ver no navegador) | o lance/gol que só existe COM o comando (`so_com` da prova de causa) leva o selo "EFEITO DO SEU COMANDO · <comando>" no autor (`QuadroAoVivo.efeito`) |
+| 9 Tensão × placar | 6 | **8** | `pesoDoPlacar` no diretor: fim apertado (70'+, ≤ 1 gol) com imagem em 72% dos minutos × 30% no decidido; `tensao.ts` pesa a hora 0,06 → 0,18 e esfria a goleada (× 0,75) |
+
+Testes antigos que falhavam e agora passam:
+- **festa** (`test:espetaculo`): o autor corria 17 m pra bandeirinha e o time não alcançava; agora 9 m → mediana 5 companheiros na roda aos 4,5 s.
+- **câmera 3D** (`test:camera-3d`, nos dois modos): (a) a festa começava pelo horário previsto, antes do chute sair, quando o desarme atrasava — agora espera a bola chegar no gol; (b) o chute é reconhecido pelo time de quem tocou por último; (c) a janela do teste 12 → 20 s (a construção que termina em gol leva ~14 s).
+
+Tela "Aquecendo o estádio" vista no Chrome (fetch do plano atrasado 25 s de propósito).
+
+Outros: régua da partida 9,5 → 9,7; tempo de tela Relâmpago 3min07s (90% dentro), Estendido 4min59s (100%), 0 cortes secos; `test:relogio` ok. `OLEFOOT_CAL="chave=valor,..."` testa uma calibração do motor sem mexer no padrão.
+
+Ainda abaixo da meta: construção em 100% das partidas (4 de 30 sem jogada de 5+ passes até o chute — numa delas o plano não tem nenhuma), linha junta 90% e 2+ opções 80%, item 8 conferido no navegador, item 10 (Render grátis 18,5 s, lock do Supabase).
+
 ## 9. Fontes da pesquisa
 
 - FM21, Match Engine AI (slice, linhas de passe): https://footballmanager.com/node/404

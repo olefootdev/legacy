@@ -1,8 +1,8 @@
 {
   "_leia": "Itens 8–10 da régua do LEGACY (docs/match-engine/LEGACY-BETA-PLANO.md §5): conferidos à mão no navegador, com a data. Atualizar a cada fase.",
   "itens": [
-    { "n": 8, "nome": "Momentos (decisão com contexto e consequência)", "nota": 4, "data": "09/12", "porque": "decisão aparece na hora certa e com contexto ('Duelo de corpo, ombro a ombro'), mas nenhuma consequência da escolha aparece no campo" },
-    { "n": 9, "nome": "Ritmo (tempo de tela, tensão variando)", "nota": 6, "data": "09/12", "porque": "Relâmpago ~3 min (estudo:diretor), mas a tensão não varia com o placar: todo minuto tem o mesmo peso na tela" },
-    { "n": 10, "nome": "Produção (até a bola rolar, erros, quadros)", "nota": 4, "data": "09/12", "porque": "logado, o plano levou 18,5 s no Render grátis; 1ª tentativa travou em 'Preparando o time' (lock do Supabase); narração IA sem crédito" }
+    { "n": 8, "nome": "Momentos (decisão com contexto e consequência)", "nota": 4, "data": "09/12", "porque": "decisão aparece na hora certa e com contexto; o selo 'EFEITO DO SEU COMANDO' (ciclo 2) está ligado no campo mas ainda não foi visto no navegador — a nota sobe quando for" },
+    { "n": 9, "nome": "Ritmo (tempo de tela, tensão variando)", "nota": 8, "data": "09/12", "porque": "ciclo 2: o placar pesa na tela — fim de jogo apertado (70'+, diferença ≤ 1) com imagem em 72% dos minutos × 30% no jogo decidido; a tensão da câmera/som/torcida sobe no fim apertado e esfria na goleada; Relâmpago 3min07s, Estendido 4min59s" },
+    { "n": 10, "nome": "Produção (até a bola rolar, erros, quadros)", "nota": 4, "data": "09/12", "porque": "'Aquecendo o estádio' visto no Chrome (frase nova a cada 6 s + barra); mas o plano levou 18,5 s no Render grátis, a 1ª tentativa travou no lock do Supabase e a narração IA está sem crédito" }
   ]
 }
