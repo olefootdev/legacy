@@ -45,7 +45,7 @@ import { redirecionarClipeAosPoucos } from './redirecionar';
 import { vestirAtleta, apagarAtleta, type Uniforme } from './uniforme3d';
 import { CorpoLeve3D } from './corpoLeve3d';
 import { RostoVivo, type Emocao } from './vida';
-import { animarSemAcumular, bracosDeAtleta, ikPerna, inclinarTronco, maoNoPeito, vivoNaFila, nivelarCabeca, olharPara, pesJuntos, posturaDeAtleta, relaxarMaos, type Olhar } from './postura';
+import { animarSemAcumular, bracosDeAtleta, ikPerna, inclinarDeLado, inclinarTronco, maoNoPeito, vivoNaFila, nivelarCabeca, olharPara, pesJuntos, posturaDeAtleta, relaxarMaos, type Olhar } from './postura';
 import type { Ficha } from '@/partidaViva/tipos';
 // Player Lab: jogador com visual aprovado e vinculado entra em campo com o rosto, o corpo, o cabelo e a pele dele.
 import { carregarVinculos, dnaDoJogador } from '@/player-lab/player-dna/vinculos';
@@ -176,6 +176,9 @@ function soTronco(clip: THREE.AnimationClip): THREE.AnimationClip {
 const pesoDaFracao = (f: number) => (f >= 0.95 ? 19 : f / (1 - f));
 /** Gesto do coreógrafo → clipe (o desarme e a falta variam pelo sorteio do jogador). */
 const CLIPE_DO_GESTO: Record<TipoDeGesto, (sorte: number) => Golpe> = {
+  // LEGACY 5 · F1: o bote em pé é a ESTOCADA do carrinho (o começo do clipe, até a perna chegar na bola, sem deitar —
+  // ver BOTE_EM_PE_MAX); o ombro a ombro não tem clipe (é a camada inclinarDeLado), fica no passo dele.
+  boteEmPe: () => 'carrinho', ombro: () => 'carrinho',
   desarme: (s) => (s % 2 ? 'carrinho' : 'carrinho2'), carrinho: (s) => (s % 2 ? 'carrinho2' : 'carrinho'), falta: () => 'carrinho2', tombo: () => 'tombo', dominio: (s) => (s % 2 ? 'dominio2' : 'dominio'), coxa: () => 'coxa', peito: () => 'peito',
 };
 /**
@@ -183,7 +186,11 @@ const CLIPE_DO_GESTO: Record<TipoDeGesto, (sorte: number) => Golpe> = {
  * (jogadaReal/encenacao, `CARRINHO_ANTES`); o clipe entra no ponto que põe o pé na bola/no tornozelo nessa hora.
  * Antes, todo golpe começava NO contato: o carrinho aparecia já deitado, depois do apito.
  */
-const ANTES_DO_CONTATO: Partial<Record<TipoDeGesto, number>> = { carrinho: 0.45, falta: 0.45 };
+const ANTES_DO_CONTATO: Partial<Record<TipoDeGesto, number>> = { carrinho: 0.45, falta: 0.45, boteEmPe: 0.2 };
+/** LEGACY 5 · F1: quanto do carrinho o bote em pé toca depois do contato (s) — a perna estica e volta, o quadril não desce. */
+const BOTE_EM_PE_MAX = 0.12;
+/** LEGACY 5 · F1: o ombro a ombro — quanto o tronco tomba (rad) e quanto dura (s). */
+const OMBRO_ANG = 0.32, OMBRO_S = 0.55;
 /**
  * MATCH DIRECTOR 2.0 (E1): quanto do clipe ANTES do contato pode aparecer (s). O PDF sugere 200–400 ms no passe,
  * 450–800 no chute; o limite real é o `contato` de cada clipe (o passe do pack só tem 0,22 s antes do toque).
@@ -239,6 +246,8 @@ interface Corpo {
   vAntes: number;
   golpe: THREE.AnimationAction | null;
   golpeAte: number;
+  /** LEGACY 5 · F1: o ombro a ombro em curso (o lado do rival: +1 = à direita do corpo). */
+  ombro?: { desde: number; lado: number };
   /** Qual golpe está tocando (o tombo encadeia o levantar). */
   golpeNome: Golpe | null;
   /** Quando o golpe começou e quanto dura a entrada dele (a locomoção sai no MESMO ritmo — ver emGolpe). */
@@ -639,7 +648,7 @@ export class Mixamo3D {
   }
 
   /** `inicio`: segundo do clipe em que começa (padrão: o contato). `fade`: quanto dura a entrada (padrão 0,06 s). */
-  private golpe(c: Corpo, g0: Golpe, inicio?: number, fade?: number): void {
+  private golpe(c: Corpo, g0: Golpe, inicio?: number, fade?: number, maxDepois?: number): void {
     const g: Golpe = c.clipes[g0] ? g0 : SUBSTITUTO[g0] ?? g0;
     const clip = c.clipes[g];
     if (!clip) return;
@@ -663,7 +672,7 @@ export class Mixamo3D {
     if (this.aoGolpe && c.dono) this.aoGolpe({ id: c.dono, g, inicio: a.time, contato: def.contato ?? 0, escala: a.getEffectiveTimeScale() });
     // O tombo segura o fim do clipe (no chão) até a hora de levantar.
     // (do início até o contato, e do contato o que o clipe tiver — no máximo `max`)
-    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
+    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, maxDepois ?? def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
   }
 
   /** Toques da agenda em que o corpo desistiu de esperar (não prepara de novo o mesmo). */
@@ -1496,10 +1505,21 @@ export class Mixamo3D {
         // tocá-la (a mira é dele) rouba EM PÉ — o carrinho e o tombo são de quem perde a bola.
         const comBola = q.dono?.id === j.f.id || q.mira?.id === j.f.id;
         if (comBola && (gs.g === 'tombo' || gs.g === 'falta')) continue;
+        // LEGACY 5 · F1: o ombro a ombro tomba o tronco pro lado do rival mais perto (a corrida segue por baixo).
+        if (gs.g === 'ombro') {
+          let lado = 0, md = Infinity;
+          for (const o of q.jogadores) {
+            if (o.f.lado === j.f.lado) continue;
+            const d = Math.hypot(o.x - j.x, o.z - j.z);
+            if (d < md) { md = d; lado = Math.sign(Math.sin(Math.atan2(o.x - j.x, o.z - j.z) - e.ang)) || 1; }
+          }
+          c.ombro = { desde: c.tempo, lado: -lado };
+          continue;
+        }
         const nomeG = comBola && gs.g === 'desarme' ? 'dominio' : CLIPE_DO_GESTO[gs.g](e.sorte);
         const antes = ANTES_DO_CONTATO[gs.g];
         // (o carrinho e a falta: do começo do clipe, menos o que sobra antes do contato — o deslize inteiro aparece)
-        this.golpe(c, nomeG, antes !== undefined ? Math.max(0, (CLIPES[nomeG].contato ?? 0) - antes) : undefined);
+        this.golpe(c, nomeG, antes !== undefined ? Math.max(0, (CLIPES[nomeG].contato ?? 0) - antes) : undefined, undefined, gs.g === 'boteEmPe' ? BOTE_EM_PE_MAX : undefined);
       }
       // No chão: levanta quando acaba o tempo — ou já, se o jogo o chamou (correndo pra algum lugar).
       // Com pressa (o jogo o chamou), o levantar rápido; no tempo dele, metade do elenco levanta devagar (levanta2).
@@ -1846,6 +1866,11 @@ export class Mixamo3D {
       const pontaG = this.gasp(c) && this.gaspAndar(c);
       this.travarPes(c, dtA, (!c.golpe || VIRADAS.has(c.golpeNome!)) && !this.semPes && fh === 0 && !(velD > 5.8 && this.gasp(c) && !pontaG), velD, pontaG);
       if (e.goleiro) this.maoNaBolaDoGoleiro(c, bola, dtA);
+      if (c.ombro) {
+        const p = (c.tempo - c.ombro.desde) / OMBRO_S;
+        if (p >= 1) c.ombro = undefined;
+        else inclinarDeLado(c.boneco, c.ombro.lado * OMBRO_ANG * Math.sin(Math.PI * p));
+      }
     }
 
     this.animados.clear();

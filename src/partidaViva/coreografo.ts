@@ -97,7 +97,12 @@ export interface QuadroDoPalco {
 }
 
 /** Gesto de um jogador que o 3D toca (o 2D ignora). */
-export type TipoDeGesto = 'desarme' | 'carrinho' | 'falta' | 'tombo' | 'dominio' | 'coxa' | 'peito';
+export type TipoDeGesto = 'desarme' | 'carrinho' | 'falta' | 'tombo' | 'dominio' | 'coxa' | 'peito'
+  // LEGACY 5 · F1 (10/12): o bote em pé (a estocada no pé da bola) e o ombro a ombro (lado a lado na corrida).
+  | 'boteEmPe' | 'ombro';
+
+/** LEGACY 5 · F1: a distância em que há contato de corpo (a queda e a roubada só acontecem aqui). */
+export const RAIO_DO_CONTATO = 1.2;
 
 /** Um quadro do filme do gol (pro replay). */
 export interface QuadroDoFilme { t: number; pos: number[]; bola: { x: number; z: number; h: number } }
@@ -540,7 +545,32 @@ export class Coreografo {
       // lá até o próximo corte (régua: todos os "perdidos" que sobravam eram esses, a 50–80 m da função).
       if (c.alvo && !this.semLinhaJunta && !this.envolvidos?.has(c) && !this.posicionados.size && !this.cobranca && c !== this.dono
         && Math.hypot(c.x - c.alvo.x, c.z - c.alvo.z) < 1.5 && Math.hypot(c.x - this.bola.x, c.z - this.bola.z) > 25) c.alvo = null;
-      const alvo = this.alvoDaForma(c);
+      let alvo = this.alvoDaForma(c);
+      // LEGACY 5 · F1 (10/12): com a bola nas MÃOS do goleiro ninguém o pressiona — o atacante que encostava ficava
+      // parado a 2 m dele (a régua contava 2/3 das "travas" aqui). Quem vier fica a 7 m, como no futebol.
+      const gk = this.dono && this.dono.f.slot === 'gol' && !this.voo ? this.dono : null;
+      if (gk && c.f.lado !== gk.f.lado && !this.festa) {
+        const k = Math.hypot(alvo.x - gk.x, alvo.z - gk.z);
+        if (k < 7) {
+          const ux = k > 0.01 ? (alvo.x - gk.x) / k : (gk.f.lado === 'home' ? 1 : -1), uz = k > 0.01 ? (alvo.z - gk.z) / k : 0;
+          alvo = { x: lim(gk.x + ux * 7, 1, C - 1), z: lim(gk.z + uz * 7, 1, L - 1) };
+        }
+      }
+      // LEGACY 5 · F1: o dono que ESPERA (a jogada o pôs no lugar e o toque ainda não saiu) com um rival encostado não
+      // fica estátua — PROTEGE: dá as costas pro rival e anda meio passo pra longe dele, devagar (a "trava" do fundador).
+      if (c === this.dono && !this.voo && !this.festa && !this.cobranca && c.f.slot !== 'gol' && Math.hypot(alvo.x - c.x, alvo.z - c.z) < 0.8) {
+        let r: Corpo | null = null, rd = 2.6;
+        for (const o of this.corpos) {
+          if (o.f.lado === c.f.lado || this.expulsos.has(o)) continue;
+          const d = Math.hypot(o.x - c.x, o.z - c.z);
+          if (d < rd) { rd = d; r = o; }
+        }
+        if (r) {
+          const ux = (c.x - r.x) / (rd || 1), uz = (c.z - r.z) / (rd || 1);
+          alvo = { x: lim(c.x + ux * 1.4, 2, C - 2), z: lim(c.z + uz * 1.4, 2, L - 2) };
+          c.vmax = Math.min(c.vmax, 2.2);
+        }
+      }
       // Cansaço (Fase 3): quem está no vermelho, longe da bola e sem nada pra fazer, ANDA — economiza.
       const vm = c.vmax;
       if (this.consequencias && c.f.fadiga >= 70 && !c.alvo && c !== this.dono && !this.expulsos.has(c) && c.f.slot !== 'gol'
@@ -1490,6 +1520,8 @@ export class Coreografo {
       const ladrao = this.maisPerto(outro, this.bola.x, this.bola.z, true);
       if (ladrao) {
         ladrao.alvo = { x: this.bola.x, z: this.bola.z };
+        // (LEGACY 5 · F1: com o bote antes da troca)
+        this.depois(0.3, () => { if (this.dono && this.dono.f.lado !== outro) this.gesto(ladrao, this.qualBote(ladrao, this.dono)); });
         this.depois(0.6, () => { ladrao.alvo = null; this.dono = ladrao; this.posse = outro; this.sons.push('roubada'); });
         this.proxToque = this.t + 1.8;
         return;
@@ -1976,6 +2008,85 @@ export class Coreografo {
   depois(seg: number, faz: () => void): void {
     this.fila.push({ em: this.t + seg, faz });
     this.fila.sort((a, b) => a.em - b.em);
+  }
+
+  /**
+   * LEGACY 5 · F1 (10/12) — O CONTATO DE VERDADE. O autor persegue a vítima (o alvo é refeito a cada décimo, onde ela
+   * vai estar) e `faz(true)` sai quando os dois se encostam (≤ RAIO_DO_CONTATO). Se não chegar em `max` segundos,
+   * `faz(false)`: o desfecho do motor acontece do mesmo jeito, mas ninguém cai sozinho (a régua via 95% das quedas
+   * com o rival a mais de 1,2 m — o tombo saía por relógio).
+   */
+  contato(autor: Corpo | null | undefined, vitima: Corpo | null | undefined, faz: (tocou: boolean) => void, max = 0.8): void {
+    if (!autor || !vitima || autor === vitima) { faz(false); return; }
+    const t0 = this.t;
+    // (o alvo da perseguição não fica pra trás: quem não alcançou volta pro que fazia — a linha não fica furada)
+    const fim = (tocou: boolean): void => { this.largarCaca(autor); faz(tocou); };
+    const tenta = (): void => {
+      if (this.expulsos.has(autor) || this.expulsos.has(vitima)) { fim(false); return; }
+      const d = Math.hypot(autor.x - vitima.x, autor.z - vitima.z);
+      if (d <= RAIO_DO_CONTATO) { fim(true); return; }
+      if (this.t - t0 >= max) { fim(false); return; }
+      this.cacar(autor, { x: vitima.x + vitima.vx * 0.25, z: vitima.z + vitima.vz * 0.25 });
+      this.depois(DT, tenta);
+    };
+    tenta();
+  }
+
+  /**
+   * LEGACY 5 · F1 — A PERSEGUIÇÃO: por `seg` segundos o autor corre pro ponto onde a vítima VAI estar (refeito a cada
+   * décimo), no máximo da corrida dele. Antes o alvo era o lugar dela no começo da ação: ela andava e a entrada chegava
+   * no vazio.
+   */
+  perseguir(autor: Corpo | null | undefined, vitima: Corpo | null | undefined, seg: number, encontro = false, firme = false): void {
+    if (!autor || !vitima || autor === vitima) return;
+    const ate = this.t + seg;
+    // ENCONTRO (a falta): quem entra acelera e quem conduz freia — a falta É contato (sem isso 4 de 5 faltas saíam
+    // sem ninguém encostar, régua F1). As velocidades voltam no fim.
+    if (encontro) {
+      const va = autor.vmax, vv = vitima.vmax;
+      autor.vmax = Math.max(va, vmaxDe(autor.f) * 1.15); vitima.vmax = Math.min(vv, 2.5);
+      this.depois(seg + 0.4, () => { autor.vmax = va; vitima.vmax = vv; });
+    }
+    const vai = (): void => {
+      const c = this.cacas.get(autor);
+      // (alguém — a jogada — mudou o alvo dele no meio: a perseguição acaba e o alvo novo fica; a FIRME — quem vai
+      // fazer a falta/o bote que o plano já decidiu — não larga: o encontro é a verdade do motor)
+      if (c && autor.alvo !== c.meu && !firme) { this.cacas.delete(autor); return; }
+      if (this.t > ate || this.expulsos.has(autor) || this.expulsos.has(vitima)) { this.largarCaca(autor); return; }
+      const d = Math.hypot(autor.x - vitima.x, autor.z - vitima.z);
+      const ant = Math.min(0.6, d / Math.max(4, autor.vmax));
+      this.cacar(autor, { x: vitima.x + vitima.vx * ant, z: vitima.z + vitima.vz * ant });
+      this.depois(DT, vai);
+    };
+    vai();
+  }
+
+  /** LEGACY 5 · F1: o alvo que o jogador tinha ANTES de sair caçando alguém (perseguir/contato), pra voltar a ele. */
+  private cacas = new Map<Corpo, { antes: Ponto | null; meu: Ponto }>();
+  private cacar(c: Corpo, p: Ponto): void {
+    const atual = this.cacas.get(c);
+    this.cacas.set(c, { antes: atual && c.alvo === atual.meu ? atual.antes : c.alvo, meu: p });
+    c.alvo = p;
+  }
+  private largarCaca(c: Corpo): void {
+    const k = this.cacas.get(c);
+    if (!k) return;
+    this.cacas.delete(c);
+    if (c.alvo === k.meu) c.alvo = k.antes;
+  }
+
+  /**
+   * LEGACY 5 · F1 — QUAL BOTE. Pela geometria do encontro: lado a lado com os dois correndo → ombro a ombro; por trás ou
+   * de lado com espaço e velocidade → carrinho; de frente / perto → o bote em pé (a estocada no pé da bola).
+   */
+  qualBote(ladrao: Corpo, dono: Corpo): 'boteEmPe' | 'ombro' | 'carrinho' {
+    const dx = ladrao.x - dono.x, dz = ladrao.z - dono.z, d = Math.hypot(dx, dz) || 0.01;
+    const v = Math.hypot(dono.vx, dono.vz), vl = Math.hypot(ladrao.vx, ladrao.vz);
+    if (v < 1.5) return 'boteEmPe';
+    const cos = (dono.vx * dx + dono.vz * dz) / (v * d); // 1 = o ladrão na frente, -1 = atrás
+    if (cos > -0.45 && cos < 0.45 && vl > 2.5 && d < 3) return 'ombro';
+    if (cos <= -0.2 && vl > 3.5 && d > 1.4) return 'carrinho';
+    return 'boteEmPe';
   }
 
   achar(lado: 'home' | 'away', slot: string): Corpo | null {

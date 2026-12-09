@@ -532,22 +532,27 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
         case 'desarme':
           if (de && para) {
             de.alvo = { x: para.x, z: para.z }; co.dono = para;
+            co.perseguir(de, para, passo * 0.7);
             // B8: o carrinho sai antes do contato (o pé chega na bola na hora); quem perde cai no contato
             if (ac.c === 'carrinho') co.depois(Math.max(0, passo * 0.7 - 0.45), () => co.gesto(de, 'carrinho'));
-            co.depois(passo * 0.7, () => {
+            // LEGACY 5 · F1: o bote em pé/ombro sai ANTES da troca (depois dela, o 3D o trocava por um domínio)
+            // (no chão — a bola está no pé dele — é bote; a interceptação de verdade é a bola no ar)
+            const dom = (ac.c === 'intercepta' || ac.c === 'recupera') && !!co.voo;
+            if (ac.c !== 'carrinho' && !dom) co.depois(Math.max(0, passo * 0.7 - 0.3), () => co.gesto(de, co.qualBote(de, para)));
+            co.depois(passo * 0.7, () => co.contato(dom ? null : de, para, (tocou) => {
               co.dono = de; de.alvo = { x: ac.x, z: ac.z };
-              if (ac.c === 'carrinho') co.gesto(para, 'tombo');
-              else co.gesto(de, ac.c === 'intercepta' || ac.c === 'recupera' ? 'dominio' : 'desarme');
+              if (ac.c === 'carrinho') { if (tocou) co.gesto(para, 'tombo'); }
+              else if (dom) co.gesto(de, 'dominio');
               co.sons.push('roubada'); co.fita(ac.c === 'carrinho' ? T('CARRINHO!', 'SLIDE TACKLE!') : ac.c === 'intercepta' ? T('INTERCEPTOU!', 'INTERCEPTED!') : T('ROUBOU!', 'WON IT!'), 0, 0, 1.4, true, de);
               // ETAPA 6: o GOLEIRO desarmado fora da área cai e fica (não corre colado em quem o roubou — o chute saía
               // de dentro do corpo dele).
-              if (para.f.slot === 'gol') {
+              if (para.f.slot === 'gol' && tocou) {
                 co.gesto(para, 'tombo');
                 para.alvo = { x: para.x, z: para.z };
                 if (!vmaxOriginal.has(para)) vmaxOriginal.set(para, para.vmax);
                 para.vmax = 0.6;
               }
-            });
+            }, 0.4));
           }
           break;
         case 'falta':
@@ -555,8 +560,9 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
           if (de) {
             de.alvo = { x: ac.x, z: ac.z };
             const contato = passo * 0.6;
+            co.perseguir(de, para, contato, true);
             co.depois(Math.max(0, contato - 0.45), () => co.gesto(de, 'falta'));
-            co.depois(contato, () => co.gesto(para, 'tombo'));
+            co.depois(contato, () => co.contato(de, para, (tocou) => { if (tocou) co.gesto(para, 'tombo'); }, 0.7));
             co.depois(contato + 0.25, () => { co.sons.push('apito'); co.fita(T('FALTA', 'FOUL'), ac.x, ac.z, 1.3); co.depois(0.5, () => { if (de.alvo && Math.hypot(de.alvo.x - ac.x, de.alvo.z - ac.z) < 2) de.alvo = null; }); });
           }
           break;

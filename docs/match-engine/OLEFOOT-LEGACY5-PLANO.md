@@ -1,0 +1,265 @@
+# OLEFOOT LEGACY 5 — plano de melhorias (10/12)
+
+Origem: o teste do fundador no Chrome depois do ciclo 2 (selo do comando no 2D e no 3D, diretor que põe na tela o lance
+que o comando causou). Ele viu evolução nítida e listou o que ainda incomoda. Este plano junta isso com três
+levantamentos feitos em 09/12: o diagnóstico do corpo 3D (código), a pesquisa de animações e bibliotecas (web e GitHub)
+e a auditoria da lógica do jogo (código e réguas).
+
+## 0. O que o fundador viu
+
+| # | Feedback | Fase deste plano |
+|---|---|---|
+| 1 | A evolução da última bateria foi nítida | (ponto de partida: régua do legacy 8,5) |
+| 2 | O pé no passe está muito ruim; buscar animação/pose melhor | F3 |
+| 3 | O goleiro defende o chute e mesmo assim pula; se já pegou, tem que segurar | F2 |
+| 4 | Jogador cai sozinho, como se tivesse se trombado | F1 |
+| 5 | Na roubada de bola o jogo meio que trava: sem carrinho, sem empurrão, sem tentativa | F1 |
+| 6 | O chute forte é o mesmo movimento do passe; precisa de intensidade | F4 |
+| 7 | Pesquisar bibliotecas para enriquecer a experiência visual | F5 e F6 |
+| 8 | Levantamento da lógica e inteligência: o que melhorou, o que inovar, o que evoluir | F7 (e §2) |
+| 9 | Plano de melhorias olefoot-legacy5 | este documento |
+
+## 1. Método (vale para toda fase)
+
+Cada fase só avança quando a régua dela passa duas vezes seguidas:
+
+1. **Implementar.** A menor mudança que ataca a causa medida (não o sintoma).
+2. **Testar.** Régua automática da fase (30–40 partidas) e as réguas de guarda: `regua:legacy`, `regua:partida`,
+   `estudo:diretor`, `test:relogio`, `test:camera-3d`, `test:espetaculo`. Nenhuma pode cair.
+3. **Melhorar.** O que a régua mostrou de pior.
+4. **Testar de novo.** Mesma régua, mesmas partidas (comparação justa).
+5. **Melhorar.** Ajuste final.
+6. **Avançar.** Só com a meta batida, as guardas intactas e a **conferência no Chrome** do notebook Windows (o que a
+   régua não vê, o olho vê). Commit no `legacy-beta`, nota da régua atualizada aqui.
+
+Toda régua nova nasce **antes** da correção, medindo o defeito atual: o número de partida fica registrado.
+
+## 2. O jogo hoje (levantamento da lógica e inteligência)
+
+### O que já funciona (e melhorou)
+- **Uma verdade só.** O placar sai do servidor (`motor_posses.py`, 1–3 posses por minuto, duelos por atributo,
+  espaço por célula, cartões com fair play e DNA); o aparelho só escolhe e encena. Custódia 31/31, uma-verdade 200/200.
+- **Camadas de inteligência no motor:** decisivo (82% acerto / 30% erro), prova de causa (10 posses com × sem o
+  comando), técnico rival por pontos esperados com histerese, psicologia (nervos, confiança, choque), skills, fora de
+  posição.
+- **No campo:** antecipação, papéis sem bola (apoio, profundidade, ultrapassagem, marcação, cobertura, linha), linha de
+  4 que recompõe junto, linha de passe aberta pelo tempo de chegada do rival, pressão, goleiro que lê o ataque.
+- **Ciclos 1 e 2 (09/12):** reação 3,0 s → 9,4; perdidos 9,1% → 0,1%; duelos 18 → 24,8; construção 7,8 → 8,2;
+  sem bola 7,8 → 8,4; cruzamentos 10,5 por time; tensão pelo placar (item 9: 6 → 8); selo do comando no 2D e 3D e o
+  diretor que põe na tela o lance causado (item 8: 4 → 9). **Régua do legacy 7,7 → 8,5.**
+
+### O que ainda é roteiro e não decisão
+- O sem bola ainda é regra de posição (apoio a +8 m na diagonal fixa, cobertura sempre 7 m atrás —
+  `semBola.ts:180/239`); a grade de controle de campo e a fatia de utilidade de 250 ms prometidas na Fase 5 não existem.
+- O motor enxerga o campo em 3×3: não distingue meia-lua de corredor.
+- Os **duelos não carregam a verdade no corpo**: a roubada troca o dono da bola por tempo, sem distância nem gesto
+  (`jogadaReal.ts:583-588`); a queda dispara por tempo, não por contato (`jogadaReal.ts:577/629`, `encenacao.ts:539-559`).
+  É exatamente o que o fundador viu em 4 e 5.
+- `cognitiveArchetype` existe no jogador e não é lido por ninguém. O técnico rival não aprende com o manager.
+- Abaixo da meta: construção em 87% das partidas (meta 100%), linha junta 75% (90%), 2+ opções 72% (80%),
+  item 10 produção 4 (plano em 18,5 s no Render grátis, lock do Supabase, narração IA sem crédito).
+
+## 3. Diagnóstico dos problemas que o fundador viu
+
+**(3) Goleiro pula na bola que ele pega.** A escolha do gesto (`mixamo3d.ts:1559-1564`) só pega a bola se o desvio
+lateral for < 1,2 m; com distância < 9 m vira `gkBloqueio`; senão mergulho. O 3D não sabe que o desfecho é `defesa`
+com a mão (o 2D já marca `co.jeito(goleiro,'mao')`, `encenacao.ts:813`), e o 2D ainda manda o goleiro andar para um
+`zAlvo` aleatório (±2,5 m, `encenacao.ts:788`) — longe da bola, o desvio cresce e ele mergulha. Depois do `pega` não
+há laço de bola presa: ele volta a `goleiroParado`.
+
+**(4) Cai sozinho.** Todo `tombo` vem de gesto do coreógrafo disparado por relógio (`encenacao.ts:539/545/559`,
+`jogadaReal.ts:577/629`); `seguir()` só põe alvo, não garante chegada. O 3D toca sem conferir (`mixamo3d.ts:1491-1503`)
+e segura no chão 1,3 s.
+
+**(5) Roubada trava.** Na retomada (`jogadaReal.ts:293-318`) o rival "protege parado", o ladrão anda até a bola e, no fim
+do tempo, a posse troca. O gesto `desarme` é mandado **depois** de `co.dono = rec`, então no 3D o ladrão já é o dono e
+o carrinho vira `dominio` (`mixamo3d.ts:1497-1499`). No drible perdido sem carrinho não vai gesto nenhum. Não existe
+clipe de bote em pé, ombro ou proteção (`soccer tackle (3)` está no disco e fora do pacote).
+
+**(2) Pé no passe.** O `passe` tem 0,22 s de preparo e, sem agenda, o golpe começa no quadro do contato — só se vê o
+fim do movimento. O pé de apoio fica **solto** durante todo chute (a trava dos pés desliga em golpe, `mixamo3d.ts:1847`)
+e não há IK no pé que bate: só a raiz é puxada até 35 cm. O passe bom (`passe2`, "Soccer Pass") só vai para metade do
+elenco e só parado (`mixamo3d.ts:697`).
+
+**(6) Chute = passe.** A escolha é só `chute`/`chuteCorrendo` (`mixamo3d.ts:686/1442`); a força (xG, distância) chega ao
+`chutar` mas só liga câmera lenta (`encenacao.ts:809`) — o quadro do palco não leva força. `passe` e `chute` são duas
+tomadas quase iguais do mesmo "kick soccerball".
+
+## 4. Fases
+
+### F1 — Duelo com corpo (itens 4 e 5) · primeiro, porque é o que mais quebra a ilusão
+**Implementar**
+- Queda só com contato: `tombo` só dispara quando o autor está a ≤ 1,2 m da vítima; se não chegou, espera até chegar
+  (máx. 0,6 s) ou vira tropeço leve (camada aditiva, sem ir ao chão). Mesma regra no 3D (confere a distância antes de
+  tocar `tombo`).
+- Roubada com gesto: o gesto sai **antes** da troca de dono; a troca acontece no quadro do contato do gesto (não por
+  relógio). Três botes, escolhidos por distância e velocidade relativa:
+  - frente a frente, < 1,2 m → **bote em pé** (cutucada; `soccer tackle (3)`);
+  - lado a lado em corrida → **ombro a ombro** (inclinação aditiva nos dois, tropeço no que perde);
+  - 2–4 m atrás/de lado em sprint → **carrinho** (`carrinho`/`carrinho2`), com a raiz puxada para o pé encontrar a bola.
+- O dono que protege não fica parado: gira de costas e conduz (proteção), até o bote.
+- O desfecho (ganhou, falta, errou) continua vindo do servidor; o corpo só encena.
+
+**Régua nova `regua:duelo-3d`** (30 partidas, roda no coreógrafo e no 3D sem navegador)
+- quedas sem contato (autor a > 1,2 m no quadro da queda): meta **0%**;
+- roubadas com gesto visível de bote: meta **100%**;
+- "trava" (ladrão a < 2 m da bola, sem gesto, por > 0,8 s): meta **0 por partida**;
+- variedade: os 3 botes aparecem em ≥ 80% das partidas.
+
+**Entregue (10/12)** — a régua virou a linha "CORPO NO DUELO" do `regua:legacy` (30 partidas, antes → depois, conjunto
+legacy; o v1.2 dá o mesmo):
+
+| | antes | depois | meta |
+|---|---|---|---|
+| quedas sem contato | 93% (199/215) | **0%** (0/53) | 0% |
+| roubadas no chão com bote visível | 1% (4/274) | **97%** | 100% |
+| bote que o 3D virava "domínio" | 120/355 | **0**/541 | 0 |
+| travas (dono parado, rival a < 2,5 m, > 1 s) | 0,8/partida | **0,2** | 0 |
+| os 3 botes na partida | 40% | **97%** | ≥ 80% |
+
+Como: `co.contato()` (a queda e a troca só no encosto), `co.perseguir()` (corre pra onde a vítima VAI estar; o
+faltoso sai antes, se dá pra chegar; o alvo antigo volta no fim), `co.qualBote()` (em pé / ombro / carrinho pela
+geometria), o bote sai antes da troca, o goleiro com a bola na mão não é pressionado (rivais a 7 m) e o dono que
+espera protege (meio passo pra longe do rival). No 3D: o bote em pé é a estocada do carrinho cortada antes de deitar,
+o ombro é uma camada (`inclinarDeLado`). Nota 8,5 → 8,5 (legacy) e 8,3 → 8,2 (v1.2): guardas iguais dentro do ruído.
+Visto no Chrome (Windows): botes saindo a 1,3–1,8 m do rival.
+
+**Ficou pra F7:** só ~1 em 4 faltas termina em queda. O motor escolhe o faltoso como o marcador da célula (3×3), e no
+2D ele está a 15–60 m de quem conduz, com 1–3 s até a falta: ninguém chega. Antes a vítima caía sozinha; agora só cai
+com contato. A correção é no motor (o faltoso mais perto de quem conduz), sem trocar o nome no 2D (o cartão é dele).
+
+### F2 — Goleiro que pega e segura (item 3)
+**Implementar**
+- O desfecho entra no 3D: quando o 2D marca defesa com a mão, o 3D escolhe **pegar** (nunca mergulhar).
+- O 2D para de mandar o goleiro a um ponto aleatório na defesa: ele vai **à linha da bola** (o ponto onde o chute cruza
+  o plano dele).
+- Seletor por zona de alcance (como nos jogos grandes): ponto do chute no corpo do goleiro → baixo central: `gkScoop`;
+  peito: `pega`/`pega2`; alto central: `gkPegaAlto`; a um passo: passo lateral + pega (`gkLadoE/D`); fora do passo:
+  mergulho — e o mergulho pega se a bola é fraca, espalma se é forte. **Regra: nunca mergulhar em bola dentro do alcance.**
+- Laço "bola presa" depois da pega (pose final do `pega` segurada + `goalkeeper catch (3)` / `goalkeeper placing ball`,
+  já no disco), até a reposição (`maoGoleiro`/`chutao`/`rolaGoleiro`).
+- IK das mãos na bola (já existe `maoNaBolaDoGoleiro`) até o fim da posse dele.
+
+**Régua `regua:goleiro` ampliada às defesas** (hoje só mede gols)
+- mergulho em bola dentro do alcance: meta **0%**;
+- defesa com a mão que termina com a bola nas mãos (distância mão–bola < 15 cm por 0,5 s): meta **≥ 95%**;
+- os gols seguem como estão (G1 = 0%).
+
+### F3 — O pé no passe (item 2)
+**Implementar** (a técnica que todos os jogos de futebol usam: alinhar o quadro de contato)
+- Cada clipe de chute/passe com o quadro do contato e o osso que bate (pé direito/esquerdo) marcados.
+- O golpe começa **antes**: velocidade do clipe ajustada (±15%) para o quadro do contato cair na chegada da bola, com o
+  preparo inteiro visível (hoje começa no contato).
+- **Pé de apoio travado** durante o golpe (ligar o `travarPes` só no pé de apoio).
+- **IK de duas juntas no pé que bate** nos últimos ~100 ms, para o peito do pé encontrar a bola; a bola sai no quadro do
+  contato, nunca antes.
+- `passe2` (Soccer Pass, parte interna) para todos nos passes curtos; `passe` para o passe tenso.
+- Pé bom: o jogador bate com o pé do lado da bola (espelhar o clipe quando preciso).
+
+**Régua `regua:corpo-3d` (já existe, C1–C6), metas novas**
+- C2 distância pé–bola no contato: meta **≤ 10 cm** em ≥ 90% dos toques;
+- C5 pé de apoio patinando durante o golpe: meta **≤ 3 cm**;
+- C1 preparo visível: **≥ 0,2 s** antes do contato em ≥ 90%.
+
+### F4 — Chute com intensidade (item 6)
+**Implementar**
+- A força viaja no quadro do palco: `toque.forca` (0–1) a partir de distância, xG e altura do alvo.
+- **Matriz de chute** (altura da bola no contato × força × ângulo corpo/alvo × velocidade × pé), no lugar do
+  "chute ou passe":
+  - passe curto (`passe2`), passe tenso (`passe`), lançamento (`lancamento`), cavadinha (`cavadinha`, já no disco);
+  - chute colocado (`chute`), **chute forte** (preparo longo: `cobranca` / "soccer penalty kick", braços abertos,
+    corpo por cima da bola), chute correndo (`chuteCorrendo`);
+  - **voleio** e meia-bicicleta (`Scissor Kick`, já no disco), bicicleta (`bicicleta`), cabeceio (`cabeceio`/`cabeceioAlto`).
+- Câmera e som acompanham a força (o chute forte tem estalo e tremor leve).
+
+**Régua `regua:chute`** (nova)
+- chute com xG ≥ 0,15 de fora da área usando o gesto de passe: meta **0%**;
+- ≥ 4 gestos de pé diferentes por partida em ≥ 90% das partidas;
+- coerência: gesto × força (tabela) sem contradição.
+
+### F5 — Fontes de animação (itens 2, 6, 7)
+O que temos: Mixamo (no `jogador.glb`), GASP só de locomoção (no `epic.glb`, fora do git) e clipes no disco ainda não
+empacotados (`soccer tackle (3)`, `goalkeeper catch (3)`, `goalkeeper placing ball`, `Scissor Kick`, `Receive`,
+`stall soccerball`, `kneeing soccerball`, `header soccerball (2)`, `fallen_idle`). **O GASP não tem chute, bote,
+empurrão nem reação de contato** — só locomoção, saltos, quedas de pulo e escalada. Não adianta buscar lá os gestos de
+bola.
+
+Caminhos, do mais barato ao mais caro:
+1. **Empacotar o que já está no disco** (F1–F4 usam boa parte). Custo zero.
+2. **Mixamo**: buscar "soccer", "goalkeeper", "header", "tackle" no site e baixar o que falta (pega de goleiro, bote,
+   chute de peito de pé). Grátis.
+3. **Gravar um jogador de verdade** com captura por vídeo (Rokoko Vision tem plano grátis; DeepMotion e Move.ai pagos):
+   ~40 tomadas curtas (passe interno, peito do pé, chute forte, voleio, bote em pé, ombro, proteção, pega e reposição do
+   goleiro), limpar no Blender e passar para o X Bot. **O resultado é nosso** — licença limpa.
+4. **Pacote pago**: "Ultimate Soccer-Football Motion Set" (Maxdesign-3D, Fab, 150+ clipes), Sport Motion Pack
+   (Reallusion/ActorCore, 70 clipes, goleiro forte), packs da Unity Asset Store. Fica fora do git como o `epic.glb`.
+5. **Estudo**: os dados de animação do Google Research Football (repositório Apache-2.0, `data/media/animations`
+   separados por passe, chute, carrinho, domínio, desvio, tropeço) — e principalmente o **seletor** deles
+   (`CrudeSelectionQuery`), que escolhe o clipe por tipo, pé, velocidade de entrada e direção da bola e ajusta o corpo
+   para o quadro do contato cair na bola. É o modelo para a matriz da F4.
+
+**Atenção de licença (decisão do fundador):** a pesquisa encontrou respostas da Epic dizendo que o conteúdo de amostra
+(GASP) só pode ser usado **dentro da Unreal** — no site, o navegador de cada visitante baixa o `epic.glb`. A Mixamo
+permite uso comercial no jogo mas não a redistribuição dos arquivos crus, e o `jogador.glb` com os clipes Mixamo está
+no repositório público. Sugestão: confirmar com a Epic antes do lançamento e, até lá, ter a locomoção gravada por nós
+(caminho 3) como reserva.
+
+### F6 — Bibliotecas para a experiência visual (item 7)
+Por ordem de impacto ÷ esforço:
+1. **IK próprio de duas juntas** (~60 linhas, sem dependência): pé na bola (F3), pé de apoio, mão do goleiro (F2).
+   O `CCDIKSolver` do three.js é a alternativa pronta.
+2. **Camadas aditivas do three.js** (`AnimationUtils.makeClipAdditive`): tropeço, ombro, inclinação na curva,
+   respiração — sem clipe novo (F1).
+3. **pmndrs/postprocessing** (SMAA, bloom, vinheta, profundidade de campo no replay, oclusão ambiente N8AO): o 3D ganha
+   cara de transmissão. Medir no celular.
+4. **Rapier (rapier.js)**, ragdoll ativo só nas quedas grandes (carrinho forte, choque): o corpo segue a animação, no
+   impacto vira física por ~0,5 s e volta pelo clipe de levantar. Depois da F1, só se a régua pedir.
+5. **Torcida instanciada** (`@three.ez/instanced-mesh`, animação gravada em textura) — estádio mais cheio sem custo.
+6. **Motion matching** (porte do `orangeduck/Motion-Matching`, MIT): curvas e arrancadas sem patinar. É o último passo:
+   só vale com uma base de locomoção própria (F5 caminho 3).
+
+### F7 — Inteligência (item 8: evoluir e inovar)
+**Evoluir (o que já existe e está abaixo da meta)**
+- Grade de controle de campo (21×14) no coreógrafo e fatia de decisão de 250 ms para o sem bola (prometidas na Fase 5):
+  apoio e cobertura escolhidos pelo espaço, não por distância fixa. Metas: 2+ opções **≥ 80%**, linha junta **≥ 90%**.
+- Construção em 100% das partidas (o motor garante pelo menos uma posse de 5+ passes por partida).
+- Motor em grade mais fina (meia-lua × corredor) para o passe procurar o espaço de verdade.
+
+**Inovar (ganchos que o código já tem)**
+1. **Mundo paralelo na tela**: a prova de causa já calcula o jogo sem o comando — mostrar o replay "sem você" lado a
+   lado. Nenhum jogo de manager pode fazer isso de forma honesta; o nosso é determinístico.
+2. **Narração que explica o porquê**: o `quickNarrate` já existe; alimentar com prova de causa, psicologia e a postura do
+   técnico rival ("o técnico deles foi para o tudo ou nada aos 80'"). Precisa de crédito de IA.
+3. **Personalidade dos jogadores**: ligar o `cognitiveArchetype` na psicologia (nervos, confiança, cartões) e na margem
+   do papel sem bola — o esquentado leva mais cartão, o líder segura o time depois do gol sofrido.
+4. **Técnico rival que aprende**: guardar o histórico de comandos do manager e o rival se ajustar (pressiona mais alto
+   em quem sempre pede posse).
+5. **Assistente antes da decisão**: um sussurro curto com os futuros da decisão (`leitura.futurosDaDecisao`), em câmera
+   lenta, com vibração no celular.
+6. **Arco do jogador no diretor**: o lance de redenção de quem errou no gol sofrido entra na tela.
+
+## 5. Ordem, esforço e meta de cada fase
+
+| Fase | O quê | Esforço | Régua (meta para avançar) |
+|---|---|---|---|
+| F1 ✓ | Duelo com corpo (quedas, roubada) | médio | quedas sem contato 0% · botes com gesto 100% · travas 0 — **entregue 10/12: 0% · 97% · 0,2** |
+| F2 | Goleiro pega e segura | baixo | mergulho em bola no alcance 0% · bola na mão ≥ 95% |
+| F3 | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s |
+| F4 | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida |
+| F5 | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 |
+| F6 | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome |
+| F7 | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 |
+
+F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
+alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.
+
+**Meta do LEGACY 5:** régua do legacy de **8,5 → 9,0+**, com as quatro réguas novas do corpo dentro e a conferência no
+Chrome de cada fase.
+
+## 6. Decisões do fundador
+
+1. **Fonte das animações novas** (F5): só Mixamo e o que temos no disco; gravar um jogador (nosso, licença limpa);
+   comprar um pacote (Fab/Reallusion); ou uma combinação.
+2. **GASP e Mixamo no site**: confirmar com a Epic o uso do GASP fora da Unreal e decidir se o `jogador.glb` sai do
+   repositório público.
+3. **Crédito da narração por IA** (F7 inovação 2 e item 10 da régua).

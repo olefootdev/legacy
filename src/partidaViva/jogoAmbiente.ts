@@ -62,6 +62,8 @@ function roubada(co: Coreografo, lado: 'home' | 'away', ator: string): void {
   if (!ladrao) { co.posse = lado; return; }
   ladrao.alvo = { x: co.bola.x, z: co.bola.z };
   co.reinicioAte = co.t + 1.2;
+  // (LEGACY 5 · F1: com o bote antes da troca, se a bola está no pé de alguém)
+  co.depois(0.3, () => { if (co.dono && co.dono.f.lado !== lado && !co.voo) co.gesto(ladrao, co.qualBote(ladrao, co.dono)); });
   co.depois(0.6, () => { ladrao.alvo = null; co.dono = ladrao; co.posse = lado; co.sons.push('roubada'); });
   co.proxToque = co.t + 1.6;
 }

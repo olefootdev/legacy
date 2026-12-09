@@ -45,6 +45,11 @@ const pct = (v: number[], p: number) => { if (!v.length) return 0; const o = [..
 /** Nota linear: `bom` vale 10, `ruim` vale 0 (funciona nos dois sentidos). */
 const nota = (v: number, bom: number, ruim: number) => Math.max(0, Math.min(10, 10 * (v - ruim) / (bom - ruim)));
 
+const FALTAS = { n: 0 };
+const ORIGEM = new Map<string, number>();
+const DFALTA: string[] = [];
+/** DEBUG_ROUBO=1: de onde vem a roubada sem bote. */
+const ROUBOS = new Map<string, number>();
 /** DEBUG_REACAO=1: de onde vem a reação lenta (> 0,25 s). */
 const DIAGS = new Map<string, [number, number]>();
 const DIAG = (k: string, t: number) => { if (!process.env.DEBUG_REACAO) return; const v = DIAGS.get(k) ?? [0, 0]; v[0]++; if (t > 0.25) v[1]++; DIAGS.set(k, v); };
@@ -52,6 +57,8 @@ interface M {
   reacoes: number[]; passesNaPosse: number[]; construcoes: number; cruzComCabeca: number; subtipos: number; perigosas: number; cruzamentos: number; cabecadas: number; cruzamentosNoPlano: number; cabeceiosNoPlano: number;
   amostrasDono: number; comDuasOpcoes: number; amostrasTime: number; perdidos: number; linhaJunta: number; amostrasLinha: number;
   duelos: number; saltos: number; parada: number; passosEmJogo: number; goleiroDeCostas: number; goleiroAmostras: number;
+  // LEGACY 5 · F1 (10/12) — o duelo com corpo: queda com contato, roubada com bote, sem trava.
+  tombos: number; tombosSemContato: number; botes: number; boteVirouDominio: number; roubadas: number; roubadasComBote: number; travas: number; tiposDeBote: Set<string>;
 }
 
 function tocar(e: Entrada, n: number): M {
@@ -62,7 +69,49 @@ function tocar(e: Entrada, n: number): M {
     ...montarFichas('away', e.away.map((p, i) => ({ id: p.id, nome: `Fora${i}`, pos: p.pos, fadiga: 20, classe: perfil(i + 3).classe }))),
   ].map((f, i) => ({ ...f, passe: perfil(i).passe, drible: perfil(i).drible }));
   const co = new Coreografo(fichas, '4-3-3', '4-3-3', e.plan.seed, true);
-  const m: M = { reacoes: [], passesNaPosse: [], construcoes: 0, cruzComCabeca: 0, subtipos: 0, perigosas: 0, cruzamentos: 0, cabecadas: 0, cruzamentosNoPlano: 0, cabeceiosNoPlano: 0, amostrasDono: 0, comDuasOpcoes: 0, amostrasTime: 0, perdidos: 0, linhaJunta: 0, amostrasLinha: 0, duelos: 0, saltos: 0, parada: 0, passosEmJogo: 0, goleiroDeCostas: 0, goleiroAmostras: 0 };
+  const m: M = { reacoes: [], passesNaPosse: [], construcoes: 0, cruzComCabeca: 0, subtipos: 0, perigosas: 0, cruzamentos: 0, cabecadas: 0, cruzamentosNoPlano: 0, cabeceiosNoPlano: 0, amostrasDono: 0, comDuasOpcoes: 0, amostrasTime: 0, perdidos: 0, linhaJunta: 0, amostrasLinha: 0, duelos: 0, saltos: 0, parada: 0, passosEmJogo: 0, goleiroDeCostas: 0, goleiroAmostras: 0, tombos: 0, tombosSemContato: 0, botes: 0, boteVirouDominio: 0, roubadas: 0, roubadasComBote: 0, travas: 0, tiposDeBote: new Set() };
+  // F1: cada gesto de contato é conferido na hora em que sai (o 3D toca o que o coreógrafo manda).
+  const BOTES = new Set(['desarme', 'carrinho', 'falta', 'boteEmPe', 'ombro']);
+  const botesRecentes: { t: number; id: string; lado: string; valido: boolean; falta?: boolean }[] = [];
+  if (process.env.DEBUG_ROUBO) {
+    let dono = co.dono;
+    Object.defineProperty(co, 'dono', { configurable: true, get: () => dono, set: (v) => { if (v && v !== dono) (co as unknown as { _origem?: string })._origem = (new Error().stack ?? '').split(/\r?\n/).slice(2, 4).map((l) => l.replace(/^.*[\\/]/, '').replace(/\)$/, '')).join(' < '); dono = v; } });
+  }
+  if (process.env.DEBUG_FALTA) {
+    const p0 = co.perseguir.bind(co);
+    co.perseguir = (au, vi, seg, enc) => {
+      const d0 = au && vi ? Math.hypot(au.x - vi.x, au.z - vi.z) : -1;
+      let trocou = 0; const t0 = co.t;
+      p0(au, vi, seg, enc);
+      const meu = au?.alvo;
+      co.depois(Math.min(seg, 0.5), () => { if (au && au.alvo !== meu) trocou = 1; });
+      co.depois(seg, () => DFALTA.push(`P seg=${seg.toFixed(1)} d0=${d0.toFixed(1)} dfim=${au && vi ? Math.hypot(au.x - vi.x, au.z - vi.z).toFixed(1) : '-'} trocou=${trocou} va=${au ? au.vmax.toFixed(1) : '-'} enc=${enc ? 1 : 0} gk=${au?.f.slot}`));
+    };
+    const c0 = co.contato.bind(co);
+    co.contato = (au, vi, faz, max) => {
+      const t0 = co.t, d0 = au && vi ? Math.hypot(au.x - vi.x, au.z - vi.z) : -1;
+      c0(au, vi, (tocou) => { if (new Error().stack?.includes('falta') || true) DFALTA.push(`${tocou ? 'T' : 'n'} d0=${d0.toFixed(1)} dfim=${au && vi ? Math.hypot(au.x - vi.x, au.z - vi.z).toFixed(1) : '-'} dt=${(co.t - t0).toFixed(1)} va=${au ? Math.hypot(au.vx, au.vz).toFixed(1) : '-'} vv=${vi ? Math.hypot(vi.vx, vi.vz).toFixed(1) : '-'} alvo=${au?.alvo ? Math.hypot(au.alvo.x - (vi?.x ?? 0), au.alvo.z - (vi?.z ?? 0)).toFixed(1) : 'null'}`); faz(tocou); }, max);
+    };
+  }
+  const gesto0 = co.gesto.bind(co);
+  co.gesto = (c, g) => {
+    if (medindo && c && !co.festa && !co.expulsos.has(c)) {
+      if (g === 'falta') { FALTAS.n++; if (process.env.DEBUG_ORIGEM) { const k = (new Error().stack ?? '').split(/\r?\n/).slice(2, 5).map((l) => l.replace(/^.*[\\/]/, '').replace(/:\d+\)?$/, '')).join('<'); ORIGEM.set(k, (ORIGEM.get(k) ?? 0) + 1); } }
+      if (g === 'tombo') {
+        m.tombos++;
+        const d = Math.min(...co.corpos.filter((o) => o.f.lado !== c.f.lado && !co.expulsos.has(o)).map((o) => Math.hypot(o.x - c.x, o.z - c.z)));
+        if (d > 1.2) m.tombosSemContato++;
+      } else if (BOTES.has(g)) {
+        m.botes++; m.tiposDeBote.add(g);
+        // (o 3D troca o bote de quem já é o dono por um domínio: mixamo3d.ts — o bote some)
+        const virou = g === 'desarme' && co.dono === c;
+        if (virou) m.boteVirouDominio++;
+        botesRecentes.push({ t: co.t, id: c.f.id, lado: c.f.lado, valido: !virou, falta: g === 'falta' });
+      }
+    }
+    gesto0(c, g);
+  };
+  const parados = new Map<string, number>();
 
   // No plano: cruzamentos e cabeceios (posse comum + cadeias dos lances).
   for (const j of e.plan.jogadas ?? []) for (const a of j.acoes ?? []) { if (a.t === 'cruzamento') m.cruzamentosNoPlano++; if (a.t === 'cabeceio') m.cabeceiosNoPlano++; }
@@ -121,7 +170,7 @@ function tocar(e: Entrada, n: number): M {
     }
     ultimo = { bola: { x: co.bola.x, z: co.bola.z }, pos: new Map(vivos.map((c) => [c.f.id, { x: c.x, z: c.z }])) };
     const perto = Math.min(...vivos.map((c) => Math.hypot(c.x - co.bola.x, c.z - co.bola.z)));
-    if (!co.voo && co.bola.h < 0.3 && perto > 2.5 && !vivos.some((c) => { const dx = co.bola.x - c.x, dz = co.bola.z - c.z, d = Math.hypot(dx, dz); return d < 25 && d > 0.01 && (c.vx * dx + c.vz * dz) / d > 2; })) m.parada++;
+    if (!co.voo && co.bola.h < 0.3 && perto > 2.5 && !vivos.some((c) => { const dx = co.bola.x - c.x, dz = co.bola.z - c.z, d = Math.hypot(dx, dz); return d < 25 && d > 0.01 && (c.vx * dx + c.vz * dz) / d > 2; })) { m.parada++; if (process.env.DEBUG_PARADA && m.parada % 20 === 1) console.log('PARADA', (globalThis as unknown as { __n?: number }).__n ?? '', co.t.toFixed(1), 'dono', co.dono?.f.slot ?? '-', co.dono?.f.lado ?? '', 'posse', co.posse, 'perto', perto.toFixed(1), 'cobr', co.cobranca?.tipo ?? '-', 'reinicio', (co.reinicioAte - co.t).toFixed(1), 'pos', co.posicionados.size, 'bola', co.bola.x.toFixed(0), co.bola.z.toFixed(0)); }
 
     // Voo novo: passe (reação de quem recebe, construção) ou bola de cabeça.
     if (co.voo && co.voo !== vooAntes) {
@@ -186,6 +235,28 @@ function tocar(e: Entrada, n: number): M {
         if (dd < 1.5 && (o.vx * dx + o.vz * dz) / Math.max(dd, 0.01) > 0.5) { if (co.t - (encontros.get(k) ?? -99) > 3) m.duelos++; encontros.set(k, co.t); }
       }
     }
+    // F1: a roubada no chão (o dono muda de time sem a bola voar) tem um bote visível do time que roubou (até 1,2 s antes)?
+    // (a reposição — lateral, tiro de meta — não é roubada: a bola estava parada fora do jogo)
+    if (donoAntes && co.dono && co.dono !== donoAntes && co.dono.f.lado !== donoAntes.f.lado && !co.voo && !vooAntes && !co.jeitos.has(co.dono) && co.t >= co.reinicioAte && !co.cobranca && !botesRecentes.some((b) => b.falta && co.t - b.t <= 1.5)) {
+      m.roubadas++;
+      const lado = co.dono.f.lado;
+      if (botesRecentes.some((b) => b.valido && b.lado === lado && co.t - b.t <= 1.25)) m.roubadasComBote++;
+      else if (process.env.DEBUG_ROUBO) { const k = (co as unknown as { _origem?: string })._origem ?? '?'; ROUBOS.set(k, (ROUBOS.get(k) ?? 0) + 1); }
+    }
+    while (botesRecentes.length && co.t - botesRecentes[0]!.t > 2) botesRecentes.shift();
+    // F1: a TRAVA — o dono quase parado (< 1 m/s) com um rival a menos de 2,5 m por mais de 1 s, sem bote nem troca
+    // (o que o fundador viu: o rival chega, os dois ficam ali, ninguém tenta nada).
+    if (co.dono && !co.voo) {
+      const d0 = co.dono;
+      for (const o of vivos) {
+        if (o.f.lado === d0.f.lado) continue;
+        const k = d0.f.id + '|' + o.f.id;
+        const colados = Math.hypot(o.x - d0.x, o.z - d0.z) < 2.5 && Math.hypot(d0.vx, d0.vz) < 1 && co.t >= co.reinicioAte && !co.cobranca && !co.festa && !botesRecentes.some((b) => co.t - b.t <= 1.2);
+        if (!colados) { parados.delete(k); continue; }
+        const t0 = parados.get(k) ?? co.t; parados.set(k, t0);
+        if (co.t - t0 > 1 && t0 > -1) { m.travas++; parados.set(k, -99); if (process.env.DEBUG_TRAVA) console.log('TRAVA', co.minuto ?? '', d0.f.slot, d0.f.lado, 'rival', o.f.slot, 'd', Math.hypot(o.x - d0.x, o.z - d0.z).toFixed(1), 'v', Math.hypot(d0.vx, d0.vz).toFixed(1), Math.hypot(o.vx, o.vz).toFixed(1), 'alvo', d0.alvo ? 'sim' : 'nao', 'rivalAlvo', o.alvo ? 'sim' : 'nao', 'jogada', co.jogadaAlvos.has(d0) ? 'J' : '-', 'fila', co.fila.length, 'prox', (co.proxToque - co.t).toFixed(1), 'dono-gk', d0.f.slot === 'gol' ? 1 : 0, 'encen', (co.encenandoAte - co.t).toFixed(1)); }
+      }
+    } else parados.clear();
     if (co.posse !== possePrev) { possePrev = co.posse; posseDesde = co.t; }
     // 5 SEM BOLA: perdidos (a mais de 25 m da âncora E da bola) e a linha de 4 junta (desvio ≤ 3 m), a cada 1 s.
     if (Math.round(co.t / DT) % 10 === 0 && co.posicionados.size === 0) {
@@ -325,6 +396,13 @@ console.log(`\nRÉGUA DO LEGACY — ${N} partidas no campo (docs/match-engine/LE
 for (const i of itens.sort((a, b) => a.n - b.n)) console.log(`${i.nota >= 8 ? '✓' : i.nota >= 6 ? '~' : '✗'} ${String(i.n).padStart(2)} ${i.nome.padEnd(42)} ${i.nota.toFixed(1).padStart(4)}  ${i.valor}  [meta ${i.meta}${i.fonte === 'manual' ? ' · manual' : ''}]`);
 const notaFinal = media(itens.map((i) => i.nota));
 const pior = Math.min(...itens.map((i) => i.nota));
+const tombos = soma('tombos'), botes = soma('botes'), roubadas = soma('roubadas');
+const tresBotes = todas.filter((x) => x.tiposDeBote.size >= 3).length / N;
+if (process.env.DEBUG_FALTA) console.log(DFALTA.slice(0, 40).join('\n'));
+if (process.env.DEBUG_ORIGEM) console.log([...ORIGEM]);
+console.log(`\nfaltas encenadas ${FALTAS.n} · quedas ${tombos}`);
+console.log(`CORPO NO DUELO (LEGACY 5 · F1): quedas sem contato ${(100 * soma('tombosSemContato') / Math.max(1, tombos)).toFixed(0)}% (${soma('tombosSemContato')}/${tombos}) · roubadas no chão com bote ${(100 * soma('roubadasComBote') / Math.max(1, roubadas)).toFixed(0)}% (${soma('roubadasComBote')}/${roubadas}) · bote que vira domínio no 3D ${soma('boteVirouDominio')}/${botes} · travas ${(soma('travas') / N).toFixed(1)}/partida · 3 tipos de bote em ${(tresBotes * 100).toFixed(0)}% das partidas  [meta 0% · 100% · 0 · 0 · ≥ 80%]`);
 console.log(`\nNOTA ${notaFinal.toFixed(1)} / 10 · pior item ${pior.toFixed(1)} · ${itens.length} itens${itens.length < 10 ? ' (faltam itens manuais)' : ''}`);
 console.log(notaFinal >= 8 && pior >= 6 ? '✓ nota 8 atingida (falta conferir 10 partidas assistidas)' : '✗ ainda não é nota 8');
+if (process.env.DEBUG_ROUBO) console.log('roubadas sem bote por origem:', [...ROUBOS]);
 if (process.env.DEBUG_REACAO) for (const [k, [n, l]] of [...DIAGS].sort((a, b) => b[1][1] - a[1][1])) console.log(`  ${k}: ${n} passes, ${l} lentos`);

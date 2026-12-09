@@ -218,6 +218,14 @@ export function tocarJogada(co: Coreografo, j: JogadaDoPlano, adiada = false, fa
       const e = ac.e;
       co.depois(Math.max(0, t - 3), () => { if (vale()) co.marcarEspaco(para, e, co.t + Math.min(3, t) + dur + 0.2); });
     }
+    // LEGACY 5 · F1 (10/12): quem vai fazer a FALTA (ou dar o bote) sai atrás de quem conduz ANTES — o plano escolhe o
+    // marcador da zona, que às vezes estava a 15–50 m (antes a vítima caía sozinha; com o contato exigido, ninguém caía:
+    // 2 quedas em 25 faltas). Até 3,5 s antes ele vai cortando o caminho; na ação, o encontro.
+    if ((ac.t === 'falta' || ac.t === 'desarme') && para && para.f.lado !== de.f.lado) {
+      const ini = Math.max(0, t - 5);
+      // (só se dá pra chegar: quem está longe demais segura a linha — correr à toa abria a defesa, régua 75% → 69%)
+      co.depois(ini, () => { if (vale() && Math.hypot(de.x - para.x, de.z - para.z) <= de.vmax * (t - ini) * 0.8 + 2) co.perseguir(de, para, t - ini, false, true); });
+    }
     // O corpo de quem vai tocar vira pro alvo antes da bola sair (corpo.ts: a "mira" do próximo passe).
     if (VOA.has(ac.t)) co.mirasAgendadas.push({ em: co.t + t, de, para: ac.t === 'passe' && !falhou ? para : null, x: ac.x, z: ac.z });
     // LEGACY BETA · FASE 4 (09/12): a construção que dá pra LER — cada subtipo do motor tem o seu desenho.
@@ -305,16 +313,23 @@ function retomar(co: Coreografo, lado: 'home' | 'away', de: Corpo, r: Retomada, 
       co.sons.push('passe');
     });
   } else {
-    // O rival protege a bola parado (não sai correndo com ela) e o nosso chega nela.
-    if (rival) seguir(co, rival, { x: rival.x, z: rival.z });
+    // O rival PROTEGE conduzindo devagar pro lado dele (LEGACY 5 · F1: parado, ele e o nosso ficavam colados sem
+    // ninguém fazer nada — a "trava" que o fundador viu) e o nosso chega nele.
+    if (rival) { const ax = rival.f.lado === 'home' ? 1 : -1; seguir(co, rival, { x: rival.x + ax * 1.8, z: rival.z + (rival.z < L / 2 ? -0.8 : 0.8) }); }
     seguir(co, rec, co.voo ? { x: co.voo.x1, z: co.voo.z1 } : { x: co.bola.x, z: co.bola.z });
     co.depois(t + Math.max(0, r.ate - 0.6), () => { if (vale() && !co.voo && rec.alvo) rec.alvo = { x: co.bola.x, z: co.bola.z }; });
   }
+  // LEGACY 5 · F1: o BOTE sai antes da troca (o 3D trocava o desarme de quem já era o dono por um domínio — o bote sumia).
+  // (o bote é em quem estiver com a bola na hora — o plano às vezes já trocou de pé dentro do time dele)
+  let deuBote = false;
+  if (r.modo === 'desarme') em(t + Math.max(0, r.ate - BOTE_ANTES), () => { const d = co.dono; if (!co.voo && d && d.f.lado !== lado) { deuBote = true; co.gesto(rec, co.qualBote(rec, d)); } });
   em(t + r.ate, () => {
     if (co.voo) return;
+    // (a bola chegou no pé do rival depois da hora do bote: a estocada sai junto com a troca)
+    if (!deuBote && co.dono && co.dono.f.lado !== lado) co.gesto(rec, 'boteEmPe');
     co.dono = rec; co.posse = lado;
     if (rival) { rival.alvo = null; co.passoNormal(rival); }
-    if (r.modo === 'desarme') { co.gesto(rec, 'desarme'); co.sons.push('roubada'); }
+    if (r.modo === 'desarme') co.sons.push('roubada');
   });
   if (r.ponte) {
     co.mirasAgendadas.push({ em: co.t + t + r.ate, de: rec, para: de, x: de.x, z: de.z });
@@ -326,6 +341,8 @@ function retomar(co: Coreografo, lado: 'home' | 'away', de: Corpo, r: Retomada, 
 /** Corre pra um ponto (e o alvo é solto quando a próxima jogada chegar). */
 /** B8 — o gesto de contato (carrinho, entrada da falta) sai este tanto ANTES do contato: o 3D começa o clipe aí e o pé chega na hora. */
 const CARRINHO_ANTES = 0.45;
+/** LEGACY 5 · F1: o bote (em pé / ombro) sai este tanto antes da bola trocar de pé — o 3D mostra a estocada inteira. */
+const BOTE_ANTES = 0.3;
 /** O apito vem depois do contato (o juiz vê a falta, depois apita). */
 const APITO_DEPOIS = 0.25;
 
@@ -555,6 +572,8 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
     }
     case 'conducao':
     case 'drible': {
+      // (LEGACY 5 · F1: se a bola estava no pé de um rival colado, quem vai conduzir a toma com a estocada)
+      if (!co.voo && co.dono && co.dono !== de && co.dono.f.lado !== de.f.lado) co.gesto(de, 'boteEmPe');
       if (!co.voo) co.dono = de;
       // Corre o que dá pra correr no tempo da ação, na direção do ponto do plano.
       const passo = aoPonto ? ate(ponto.x - de.x, ponto.z - de.z, Math.max(dur * 7, 12)) : ate(ponto.x - de.x, ponto.z - de.z, ac.t === 'drible' ? 6 : dur * 7);
@@ -569,22 +588,32 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
           // B5/B8: o CARRINHO — ele chega deslizando, o contato tira a bola (que espirra uns metros) e quem conduzia cai.
           // O gesto sai ANTES do contato (o 3D põe o pé na bola na hora), a bola só sai no contato.
           const contato = dur * 0.7;
+          co.perseguir(ladrao, de, contato);
           depois(Math.max(0, contato - CARRINHO_ANTES), () => { co.gesto(ladrao, 'carrinho'); });
-          depois(contato, () => {
+          // (LEGACY 5 · F1: quem conduzia só cai se o carrinho ENCOSTA — senão a bola espirra e ele segue de pé)
+          depois(contato, () => co.contato(ladrao, de, (tocou) => {
             const dx = fim.x - de.x, dz = fim.z - de.z, d = Math.hypot(dx, dz) || 1;
             co.levarBola({ x: lim(co.bola.x + (dx / d) * 3, 1, C - 1), z: lim(co.bola.z + (dz / d) * 3 + 1.2, 1, L - 1) }, 6);
             co.posse = ladrao.f.lado;
-            co.gesto(de, 'tombo');
+            if (tocou) co.gesto(de, 'tombo');
             co.sons.push('roubada');
             co.fita(T('CARRINHO!', 'SLIDE TACKLE!'), 0, 0, 1.2, false, ladrao);
-          });
+          }, 0.5));
           break;
         }
+        // LEGACY 5 · F1: o ladrão DÁ O BOTE (em pé, ombro ou carrinho, pela geometria) antes de ficar com a bola, e a bola
+        // só muda quando os dois se encostam (antes ela teletransportava pro pé dele, sem gesto nenhum).
+        // (a condução tem a bola em voos curtos entre os toques — o bote não espera ela pousar)
+        co.perseguir(ladrao, de, dur * 0.7);
+        depois(Math.max(0, dur * 0.7 - BOTE_ANTES), () => { if (ladrao) co.gesto(ladrao, co.qualBote(ladrao, de)); });
         depois(dur * 0.7, () => {
           if (!ladrao) return;
-          co.dono = ladrao; co.posse = ladrao.f.lado; co.voo = null;
-          co.sons.push('roubada');
-          co.fita(T('ROUBOU!', 'WON IT!'), 0, 0, 1.2, false, ladrao);
+          co.contato(ladrao, de, () => {
+            if (co.voo || (co.dono && co.dono !== de)) return;
+            co.dono = ladrao; co.posse = ladrao.f.lado;
+            co.sons.push('roubada');
+            co.fita(T('ROUBOU!', 'WON IT!'), 0, 0, 1.2, false, ladrao);
+          }, 0.3);
         });
       } else if (ac.t === 'drible' && ac.skill) {
         co.registrarSkill(ac.skill, ac.skill_nota ?? 0, de);
@@ -605,10 +634,23 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       // Antes do fim da ação (o passo arredonda até 0,1 s): a próxima ação não pode ser atropelada.
       // B6: a interceptação e a sobra são um domínio (a bola veio até ele); o desarme em pé é o bote; o carrinho já
       // foi encenado na ação perdida (a bola espirrou) — aqui ele só fica com ela.
-      const gestoDoRoubo = ac.c === 'intercepta' || ac.c === 'recupera' ? 'dominio' : ac.c === 'carrinho' ? null : 'desarme';
-      depois(Math.min(dur, 0.6) * 0.65, () => {
+      // LEGACY 5 · F1: o bote (pela geometria) sai ANTES da troca — o domínio da interceptação, depois.
+      // (a bola no pé do rival, no chão, é BOTE mesmo que o plano chame de interceptação/sobra — domínio é só a bola que
+      // veio pelo ar; o carrinho só não repete se acabou de acontecer)
+      // (decidido NA HORA do bote, com quem estiver com a bola — no começo da ação ela podia estar rolando ainda)
+      const naTroca = Math.min(dur, 0.6) * 0.65;
+      let deuBote = false;
+      depois(Math.max(0, naTroca - BOTE_ANTES), () => {
+        const roubado = co.dono && co.dono.f.lado !== de.f.lado && !co.voo ? co.dono : null;
+        if (!roubado) return;
+        deuBote = true;
+        co.gesto(de, ac.c === 'carrinho' ? 'carrinho' : co.qualBote(de, roubado));
+      });
+      depois(naTroca, () => {
+        const doPe = co.dono && co.dono.f.lado !== de.f.lado && !co.voo;
         co.voo = null; co.dono = de; co.posse = de.f.lado;
-        if (gestoDoRoubo) co.gesto(de, gestoDoRoubo);
+        if (doPe && !deuBote) co.gesto(de, 'boteEmPe');
+        else if (!doPe && !deuBote) co.gesto(de, 'dominio');
         if (ac.c !== 'carrinho') co.sons.push('roubada');
       });
       break;
@@ -617,6 +659,7 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       // Quem derruba chega em quem conduzia; o bote (o carrinho/a entrada) sai ANTES do contato, o corpo cai no contato e
       // o APITO vem depois (antes: apito, e só então o carrinho — o juiz apitava uma falta que ainda não tinha acontecido).
       if (para) seguir(co, de, { x: para.x, z: para.z });
+      co.perseguir(de, para, Math.min(dur, 0.6) * 0.65, true);
       // (o contato fica DENTRO da ação: empurrá-lo 0,45 s pra frente punha o apito depois da falta já armada — a bola
       // ia pro lugar com a barreira montada e quem defende a menos de 9 m; régua F1 62%, 08/12)
       const contato = Math.min(dur, 0.6) * 0.65;
@@ -626,7 +669,8 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       if (comBola) { co.vooEspera = null; co.dono = para; seguir(co, para!, ponto); }
       else co.levarBola(ponto, aoPonto ? 18 : 12);
       depois(Math.max(0, contato - CARRINHO_ANTES), () => { co.gesto(de, 'falta'); });
-      depois(contato, () => { co.gesto(para, 'tombo'); });
+      // (LEGACY 5 · F1: cai quando a entrada ENCOSTA — quem faz a falta persegue até lá)
+      depois(contato, () => co.contato(de, para, (tocou) => { if (tocou) co.gesto(para, 'tombo'); }, 0.7));
       depois(contato + APITO_DEPOIS, () => {
         co.sons.push('apito');
         co.fita(T('FALTA', 'FOUL'), 0, 0, 1.4, false, para ?? de);

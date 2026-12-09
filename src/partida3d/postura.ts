@@ -149,6 +149,25 @@ export function inclinarTronco(raiz: THREE.Object3D, ang: number): void {
   for (const o of col) girarNoMundo(o, esq, ang / col.length);
 }
 
+/**
+ * LEGACY 5 · F1 (10/12) — O OMBRO A OMBRO: o tronco tomba pro lado (`ang` > 0 = pra direita do corpo), dividido pela
+ * coluna. Não há clipe de carga de ombro no pack: é esta camada por cima da corrida, nos dois que se encostam.
+ */
+export function inclinarDeLado(raiz: THREE.Object3D, ang: number): void {
+  if (Math.abs(ang) < 0.003) return;
+  let col = cacheColuna.get(raiz);
+  if (!col) {
+    col = [];
+    raiz.traverse((x) => { if (/Spine[12]?$/.test(x.name)) col!.push(x); });
+    cacheColuna.set(raiz, col);
+  }
+  if (!col.length) return;
+  raiz.updateMatrixWorld(true);
+  raiz.getWorldQuaternion(qRaiz);
+  frente.set(0, 0, 1).applyQuaternion(qRaiz);
+  for (const o of col) girarNoMundo(o, frente, ang / col.length);
+}
+
 const pA = new THREE.Vector3(), pB = new THREE.Vector3(), dir = new THREE.Vector3();
 const cacheBracos = new WeakMap<THREE.Object3D, [THREE.Object3D, THREE.Object3D][]>();
 
