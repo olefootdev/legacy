@@ -29,7 +29,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # npm ci recusa o lock (dependência opcional fora de sincronia); install tolera
+      - run: npm install --no-audit --no-fund
       - name: build (Vite)
         run: npm run build
         env:
