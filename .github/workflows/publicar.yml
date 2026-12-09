@@ -1,0 +1,46 @@
+# Publica o site (olefoot-game → game.olefoot.ai) no Cloudflare a cada merge no main,
+# ou pelo botão "Run workflow" na aba Actions. É grátis no plano Free do Cloudflare.
+#
+# O servidor do motor (olefoot-server) NÃO sai daqui: roda no Render (plano Free),
+# montado do server/Dockerfile, em https://olefoot-server.onrender.com. As chaves dele
+# ficam no painel do Render (olefoot-server → Environment).
+#
+# Segredos do GitHub (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN   token do Cloudflare (modelo "Edit Cloudflare Workers")
+#   VITE_SUPABASE_URL      mesma do .env
+#   VITE_SUPABASE_ANON_KEY mesma do .env
+name: publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: build (Vite)
+        run: npm run build
+        env:
+          # o .env.production fica fora do git; os valores de produção moram aqui
+          VITE_OLEFOOT_API_URL: https://olefoot-server.onrender.com
+          VITE_QUICK_PLAN_ENABLED: '1'
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_OLEFOOT_MINT: HJ5DJ6T7SW4n2u3dPn5uKnFQF7SXTjxpzkkEi53SwdeP
+      - run: rm -rf dist/partida3d/mixamo
+      - name: publicar o olefoot-game
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
