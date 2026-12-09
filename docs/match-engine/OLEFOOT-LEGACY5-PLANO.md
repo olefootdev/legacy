@@ -145,6 +145,29 @@ com contato. A correção é no motor (o faltoso mais perto de quem conduz), sem
 - defesa com a mão que termina com a bola nas mãos (distância mão–bola < 15 cm por 0,5 s): meta **≥ 95%**;
 - os gols seguem como estão (G1 = 0%).
 
+**Entregue (10/12)** — régua nova `npx tsx scripts/medir-defesas.mts <planos>` (`ANTES=1` = como era, `VER=1` lista as falhas):
+
+| Medida | Antes | Agora (40 partidas · 2º conjunto, 30) | Meta |
+|---|---|---|---|
+| D1 mergulho numa bola no alcance | 15% | **0%** (0/159 · 0/108) | 0% |
+| D2 bola na mão no fim do voo (≤ 35 cm) | 77% | **100%** (244/244 · 166/166) | ≥ 95% |
+| D3 "voou"/"milagre" com mergulho | 41% | **100%** (89/89 · 61/61) | ≥ 80% |
+| G1 gols com a bola atravessando o goleiro | 0% | 0% | 0% |
+
+O que mudou:
+- O 2D manda o desfecho ao 3D (`QuadroDoPalco.defesa`: ponto, altura, se é de voo e **quanto falta** pra bola chegar).
+  O goleiro sempre reage à defesa (antes a reação dependia de um palpite que falhava, e ele ficava parado).
+- Seletor por alcance: no alcance ele **pega** (`pega`/`pega2`, `gkPegaAlto` no alto, `gkScoop`/bloqueio na rasteira);
+  mergulho só quando a narração diz que ele voou ("voou", "milagre", "espalmou").
+- O mergulho foi medido no clipe: a mão chega na bola em 0,9–1,0 s (o pacote dizia 0,35 s), a 1,95 m pro lado e 1,1 m
+  à frente num lado, 2,4 m e 0,75 m no outro. A bola vai exatamente aí; ele mergulha de frente pro campo; o contato do
+  clipe cai na hora da chegada; a mão segura a bola do contato até a queda (IK).
+- Bola presa: na pega as duas mãos seguram a bola (IK com rampa) enquanto ela é dele.
+- Guardas: relógio 87 ✓ · câmera nos gols ✓ · espetáculo ✓ · corpo 3D não piorou · RÉGUA DO LEGACY 8,4 (8,5 antes: ruído).
+- Chrome (notebook): o goleiro pega no peito e fica com a bola, sem pular.
+- Fica pra depois: no Chrome a tela 3D toca o lance alguns segundos atrás do 2D (o diretor), então o "congelar no
+  2D" não mostra o mesmo quadro — a régua mede pelo 3D, que é o que vale.
+
 ### F3 — O pé no passe (item 2)
 **Implementar** (a técnica que todos os jogos de futebol usam: alinhar o quadro de contato)
 - Cada clipe de chute/passe com o quadro do contato e o osso que bate (pé direito/esquerdo) marcados.
@@ -243,7 +266,7 @@ Por ordem de impacto ÷ esforço:
 | Fase | O quê | Esforço | Régua (meta para avançar) |
 |---|---|---|---|
 | F1 ✓ | Duelo com corpo (quedas, roubada) | médio | quedas sem contato 0% · botes com gesto 100% · travas 0 — **entregue 10/12: 0% · 97% · 0,2** |
-| F2 | Goleiro pega e segura | baixo | mergulho em bola no alcance 0% · bola na mão ≥ 95% |
+| F2 ✓ | Goleiro pega e segura | baixo | mergulho em bola no alcance 0% · bola na mão ≥ 95% — **entregue 10/12: 0% · 100%** |
 | F3 | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s |
 | F4 | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida |
 | F5 | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 |

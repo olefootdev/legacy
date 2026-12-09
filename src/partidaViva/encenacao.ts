@@ -30,6 +30,8 @@ const desfechoDe = (ev: MatchPlanEvent): Desfecho => {
   return k === 'save' ? 'defesa' : k === 'woodwork' ? 'trave' : k === 'goal' ? 'gol' : 'fora';
 };
 const grande = (ev: MatchPlanEvent) => ev.weight_tier === 'big' || ev.weight_tier === 'epic';
+/** LEGACY 5 · F2: a defesa que a narração conta como voo (o resto é a pega). */
+const deVoo = (ev: MatchPlanEvent) => /voou|milagre|espalm|voa |voando/i.test(ev.text ?? '');
 
 export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
   // EXPULSÃO (Fase 3): o vermelho aparece em quem foi expulso e ele sai de campo; o time se reorganiza.
@@ -47,6 +49,7 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
     // PÊNALTI MARCADO: a falta na área e os times se posicionando — a cobrança
     // vem depois, no lance do resultado (gol/defesa), com o batedor escolhido.
     const cobranca = base === 'penalty' ? ev.cadeia.acoes.findIndex((a) => a.t === 'cobranca') : -1;
+    co.defesaDeVoo = deVoo(ev);
     const total = encenarCadeia(co, ev.cadeia, ev.actor_side, desfechoDe(ev), ev.xg ?? 0.1, Infinity, cobranca >= 0 ? cobranca : undefined, ev.actor_id);
     if (grande(ev) || ev.cadeia.finalizacao || base === 'penalty') co.cinemaAte = co.t + total + 1.2;
     // CARTÃO: a falta acontece no campo e o cartão aparece em quem derrubou.
@@ -81,7 +84,7 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
   co.depois(0.8, () => { autor.alvo = { x, z }; if (marcador) marcador.alvo = { x: x + dir * 2, z: z + 2 }; });
   const k = ev.kind.replace(/_(home|away)$/, '');
   if (['shot', 'save', 'chance', 'woodwork', 'goal', 'penalty'].includes(k)) {
-    co.depois(1.5, () => chutar(co, autor, desfechoDe(ev), ev.xg ?? 0.1));
+    co.depois(1.5, () => { co.defesaDeVoo = deVoo(ev); chutar(co, autor, desfechoDe(ev), ev.xg ?? 0.1); });
     if (grande(ev)) co.cinemaAte = co.t + 2.8;
   }
 }
@@ -789,9 +792,31 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
     zAlvo = melhor.z;
   }
   let x1 = como === 'defesa' && goleiro ? goleiro.x : gx;
-  const z1 = lim(como === 'defesa' && goleiro ? goleiro.z : zAlvo, 0, L);
+  // LEGACY 5 · F2 — A DEFESA NA LINHA DA BOLA. Pega: a bola vem no corpo dele (até 0,6 m pro lado) e ele fica nela. Voo:
+  // a bola vai a 2,7–3,3 m dele, pro lado do gol mais aberto, e ele só dá o primeiro passo — o mergulho (3D) faz o resto
+  // e a bola acaba na mão (ele segura: jeito 'mao').
+  const defesa = como === 'defesa' && goleiro && !co.semDefesaNaLinha;
+  const voo = defesa && co.defesaDeVoo;
+  co.defesaDeVoo = false;
+
+  let zDef = goleiro?.z ?? L / 2;
+  let mergulhoAqui: { lado: number; frente: number } | null = null;
+  if (defesa) {
+    const g = goleiro!;
+    const lado = Math.abs(g.z - L / 2) > 0.4 ? -Math.sign(g.z - L / 2) : co.rnd() < 0.5 ? -1 : 1;
+    // (o clipe do mergulho leva o corpo pro lado sozinho, de frente pro campo: no contato a mão está a 1,95 m pro lado e
+    // 1,1 m à frente num, 2,4 m e 0,75 m no outro — medido nos clipes; o 3D escolhe pelo lado: home com a bola em z menor
+    // = defesaEsq)
+    const esq = g.f.lado === 'home' ? lado < 0 : lado > 0;
+    mergulhoAqui = voo ? { lado: lado * (esq ? 1.95 : 2.4), frente: esq ? 1.1 : 0.75 } : null;
+    zDef = voo ? g.z + mergulhoAqui!.lado : g.z + (co.rnd() - 0.5) * 1.2;
+    zDef = lim(zDef, L / 2 - 3.4, L / 2 + 3.4);
+  }
+  const z1 = lim(como === 'defesa' && goleiro ? zDef : zAlvo, 0, L);
   if (como === 'trave') x1 = autor.f.lado === 'home' ? C : 0;
-  if (goleiro && como !== 'fora') goleiro.alvo = { x: goleiro.x, z: batido ? goleiro.z + (zAlvo - goleiro.z) * 0.35 : lim(zAlvo, L / 2 - 4, L / 2 + 4) };
+  if (goleiro && como !== 'fora') goleiro.alvo = defesa
+    ? { x: goleiro.x, z: voo ? goleiro.z : zDef }
+    : { x: goleiro.x, z: batido ? goleiro.z + (zAlvo - goleiro.z) * 0.35 : lim(zAlvo, L / 2 - 4, L / 2 + 4) };
   // ETAPA 6 (régua do goleiro, 07/12): batido e NA LINHA da bola (sem canto com folga: ângulo fechado, ou o goleiro
   // fora da área, desarmado ali mesmo), o passo de 15% na bola fechava o resto e ela passava raspando o corpo (−1 a −3
   // cm). Ele foi enganado: sai da linha da bola pro lado dele, até 2,3 m dela.
@@ -811,6 +836,16 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
   // A bola sai de onde está (no pé de quem chuta, ou chegando nele), no tempo que a distância pede.
   const voa = Math.max(0.45, tempoDeVoo('chute', Math.hypot(x1 - co.bola.x, z1 - co.bola.z)));
   co.voo = { x0: co.bola.x, z0: co.bola.z, x1, z1, t: 0, dur: voa, altura: 0.9, para: como === 'defesa' ? (goleiro ?? null) : null, de: autor, chute: true };
+  // (LEGACY 5 · F2: a defesa chega na altura das mãos — a pega no peito, o voo a meia altura; antes pousava no chão e
+  // a bola "na mão" subia do pé dele depois)
+  if (defesa) co.voo.h1 = voo ? 0.85 + co.rnd() * 0.45 : 0.9 + co.rnd() * 0.35;
+  if (voo && goleiro) {
+    // (o voo do 2D acompanha o mergulho do 3D: nos últimos 0,4 s ele vai até a bola — chega nela no pouso)
+    // (o 2D NÃO anda: o clipe do mergulho já leva o corpo até a bola; ela cai com ele, no chão, e ele levanta com ela)
+    co.voo.mergulho = mergulhoAqui ?? { lado: zDef - goleiro.z, frente: 1 };
+    const g = goleiro;
+    co.depois(voa + 0.45, () => { if (co.dono === g && !co.voo) co.bola = { ...co.bola, h: 0.25 }; });
+  }
   co.dono = null;
   co.lento = { desde: co.t - 0.25, ate: co.t + voa + 0.15, fator: lim(1 - xg * 1.45, 0.32, 1) };
   // Etapa 6: a jogada encadeada pode chegar ao chute depois da janela contada — a câmera de cinema fica até a bola chegar.

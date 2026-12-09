@@ -53,6 +53,11 @@ export interface QuadroDoPalco {
   cerimonia?: boolean;
   /** O chute em voo vai ENTRAR (o 3D não deixa o goleiro chegar nele: nem corpo no caminho, nem mão na bola). */
   chuteEntra?: { x: number; z: number } | null;
+  /**
+   * LEGACY 5 · F2: o chute em voo é uma DEFESA — onde e em que altura a bola chega no goleiro, e se é de mergulho (a
+   * narração conta "voou"). O 3D escolhe o gesto por isto, não pela estimativa do começo do voo (que errava o lado).
+   */
+  defesa?: { x: number; z: number; h: number; voo: boolean; /** quanto falta (s) pra bola chegar nele */ falta: number } | null;
   jogadores: { f: Ficha; x: number; z: number; vx: number; vz: number; apagado: boolean }[];
   bola: { x: number; z: number; h: number };
   rastro: { x: number; z: number; h: number }[];
@@ -153,6 +158,14 @@ export class Coreografo {
   voo: Voo | null = null;
   /** Régua do goleiro: true = como era antes (o goleiro ia pro ponto exato do gol). */
   semGoleiroBatido = false;
+  /**
+   * LEGACY 5 · F2 (10/12): a próxima defesa é de MERGULHO (a narração diz "voou"/"milagre") — a bola vai longe dele.
+   * Sem isso a defesa é de PEGA: a bola vem no alcance e ele fica na linha dela (antes ele saía pra um ponto sorteado
+   * a até 2,5 m e o 3D o fazia mergulhar numa bola que acabava na mão dele).
+   */
+  defesaDeVoo = false;
+  /** Régua (F2): desligar a defesa na linha da bola (antes × depois). */
+  semDefesaNaLinha = false;
   posse: 'home' | 'away' = 'home';
   /** Momento do plano (0–100, casa) — zona do jogo ambiente e pressão. */
   momento = 50;
@@ -664,6 +677,7 @@ export class Coreografo {
       mira: this.miraAgora(),
       toque: this.toque,
       recebe: this.voo?.para ? { id: this.voo.para.f.id, x: this.voo.x1, z: this.voo.z1 } : null,
+      defesa: this.voo?.chute && this.voo.para?.f.slot === 'gol' ? { x: this.voo.x1, z: this.voo.z1, h: this.voo.h1 ?? 0, voo: !!this.voo.mergulho, falta: Math.max(0, this.voo.dur - this.voo.t) } : null,
       chuteEntra: this.voo?.chute && !this.voo.para && (this.voo.x1 > C + 0.5 || this.voo.x1 < -0.5) && Math.abs(this.voo.z1 - L / 2) < 3.66 ? { x: this.voo.x1, z: this.voo.z1 } : null,
       cobranca: this.cobranca && this.posicionados.size ? this.cobranca : null,
       gestos: this.gestos,
@@ -1889,7 +1903,10 @@ export class Coreografo {
         for (const [c, j] of this.jeitos) if (Math.hypot(c.x - v.x0, c.z - v.z0) < 2.5) j.ate = Math.min(j.ate, this.t + 0.5);
       }
       v.t += DT;
-      if (v.para && !v.fixo) { v.x1 = v.para.x; v.z1 = v.para.z; }
+      if (v.para && !v.fixo && !v.mergulho) { v.x1 = v.para.x; v.z1 = v.para.z; }
+      // (o mergulho: a bola vai aonde a mão do clipe chega, relativo ao goleiro — ele mergulha de frente pro campo — e fica no
+      // lado dela, onde a mão dele chega)
+      else if (v.para && v.mergulho) { v.x1 = v.para.x + (v.para.f.lado === 'home' ? 1 : -1) * v.mergulho.frente; v.z1 = lim(v.para.z + v.mergulho.lado, 0.5, L - 0.5); }
       // Quem recebe não larga o passe no meio (a posse seguinte limpava os alvos e ele parava a 10 m do pouso): sem
       // alvo com a bola no ar, volta a correr pro ponto onde ela cai.
       else if (v.para && v.fixo && !v.para.alvo && !v.chute && !this.expulsos.has(v.para) && v.t < v.dur) {
