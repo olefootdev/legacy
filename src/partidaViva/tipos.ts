@@ -145,3 +145,6 @@ export interface Ficha {
 export const FASES_FORA_DO_CAMPO: ReadonlySet<FaseDoPlayer> = new Set([
   'halftime', 'sub', 'shootout', 'done',
 ]);
+
+/** A fita que o coreógrafo cola no autor do lance que só existiu por causa do comando (CICLO 2). No 3D ela vira o selo grande do palco. */
+export const SELO_DO_COMANDO = /^(EFEITO DO SEU COMANDO|YOUR CALL DID THIS) · /;

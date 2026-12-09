@@ -38,7 +38,7 @@ import { iniciais } from './escalacao';
 import { entregarQuadro, type Entrega } from './gravacao';
 import { acelerarAte, FATOR_PULANDO, velocidadeDaHora, type RelogioDaPartida, type Velocidade } from './relogio';
 import type { CanalAoVivo } from './canal';
-import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo } from './tipos';
+import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo, SELO_DO_COMANDO } from './tipos';
 import { lembrarVisao, visaoLembrada, type Visao } from '@/partida3d/momentos3d';
 import { MapaDeTensao, movimentoReduzido } from './tensao';
 import { desligarSom, ligarSom, pararSom, somLigado, tiqueDoSom, tocar } from './som';
@@ -251,6 +251,8 @@ export function PartidaVivaPalco(p: Props) {
   const acoesDoCardRef = useRef<{ voltar: () => void; replay: () => void } | null>(null);
   /** Contagem antes do apito (3, 2, 1) — os times já estão na posição. */
   const [contagem, setContagem] = useState<number | null>(null);
+  /** O selo do comando (coreografo.ts, "EFEITO DO SEU COMANDO") quando o lance está no 3D: o 2D, que cola a fita, descansa. */
+  const [seloNo3d, setSeloNo3d] = useState<string | null>(null);
   const pularFilmeRef = useRef(false);
   const [som, setSom] = useState(somLigado());
   const { w, h } = useViewport();
@@ -385,6 +387,7 @@ export function PartidaVivaPalco(p: Props) {
       };
       let errosNoLaco = 0;
       let contagemVista: number | null = null;
+      let seloVisto: string | null = null;
       const laco = (agora: number) => {
         raf = requestAnimationFrame(laco);
         try { umQuadro(agora); } catch (e) {
@@ -542,6 +545,9 @@ export function PartidaVivaPalco(p: Props) {
           caos: caosRef.current,
           duelo: dueloRef.current ? { nosso: dueloRef.current.nosso.id, deles: dueloRef.current.deles.id } : null,
         }) ?? false;
+        // O selo do comando no 3D: o mesmo texto da fita do coreógrafo, por cima da imagem, enquanto a fita vive.
+        const selo = no3d ? q.fitas.find((f) => SELO_DO_COMANDO.test(f.texto))?.texto ?? null : null;
+        if (selo !== seloVisto) { seloVisto = selo; setSeloNo3d(selo); }
         const corr = ult?.decisao?.tipo === 'analista' ? ult.decisao.corredores : undefined;
         if (!no3d) palco.desenhar(
           q,
@@ -863,6 +869,9 @@ export function PartidaVivaPalco(p: Props) {
         {/* CENTRO — só o campo (+ faixas de cinema nos lances grandes) */}
         <div className="relative min-w-0 overflow-hidden">
           <div ref={campoRef} onPointerDown={tocarNoCampo} className="absolute inset-0 cursor-pointer transition-[filter] duration-200" />
+          {seloNo3d && !noFilme && (
+            <div role="status" className="pointer-events-none absolute left-1/2 top-[18%] z-[5] -translate-x-1/2 -rotate-2 bg-rua px-3 py-1 font-impact text-[clamp(16px,2.6vh,24px)] leading-tight text-asfalto-27 shadow-[4px_4px_0_var(--color-asfalto-27)]">{seloNo3d}</div>
+          )}
           {avisoDaCabine && (
             <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-[5] -translate-x-1/2 bg-asfalto-27 px-2 py-1 font-prova text-[11px] text-papel">{avisoDaCabine}</div>
           )}
