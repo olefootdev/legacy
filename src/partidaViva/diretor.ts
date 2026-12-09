@@ -193,6 +193,19 @@ export interface OpcoesDoRoteiro {
   beats?: readonly number[];
   /** A curva de momento do plano (a chamada antes do lance depende dela). */
   momento?: readonly number[];
+  /**
+   * Os lances que só existem por causa de cada comando (o `so_com` de cada prova de causa, um grupo por comando).
+   * O diretor põe na tela pelo menos um de cada grupo — é nele que o campo cola o selo "EFEITO DO SEU COMANDO".
+   */
+  doComando?: readonly (readonly MomentoDoComando[])[];
+}
+
+/** Um lance da janela do comando (prova_de_causa.py: minuto, tipo base, lado, autor). */
+export interface MomentoDoComando { m: number; k: string; lado: string; a?: string | null }
+
+/** O evento é este momento do comando? (a mesma chave do selo: minuto, tipo e lado — QuickPlanPlayer.efeitoDoComando) */
+export function ehDoComando(e: MatchPlanEvent, x: MomentoDoComando): boolean {
+  return e.minute === x.m && base(e) === x.k && e.actor_side === x.lado;
 }
 
 /**
@@ -248,6 +261,18 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
 
   // 2) As chances, pela nota, com quota e espaçamento, enquanto cabem no orçamento (o mínimo do modo entra sempre).
   const placar = placarAntes(evs);
+  // 2a) O comando que mudou o jogo aparece: de cada prova, o melhor lance que só existe COM o comando (e tem jogada pra
+  //     mostrar) entra ANTES das chances comuns — ele ocupa o lugar de uma delas no orçamento, não soma por cima. Sem
+  //     ele o selo do comando ("EFEITO DO SEU COMANDO") nunca chega à tela.
+  const doComando = new Set<MatchPlanEvent>();
+  for (const grupo of opts.doComando ?? []) {
+    const doGrupo = (e: MatchPlanEvent) => grupo.some((x) => ehDoComando(e, x));
+    if ([...ja, ...escolhidos].some(doGrupo)) { for (const e of escolhidos) if (doGrupo(e)) doComando.add(e); continue; }
+    const melhor = futuro.filter((e) => doGrupo(e) && e.cadeia?.acoes.length)
+      .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
+      .sort((a, b) => b.nota - a.nota || a.e.minute - b.e.minute)[0]?.e;
+    if (melhor) { escolhidos.push(melhor); doComando.add(melhor); }
+  }
   const cands = futuro.filter((e) => candidato(e) && !escolhidos.includes(e))
     .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) * (em3d.has(chaveDoMomento(e)) ? 3 : 1) }))
     .sort((a, b) => b.nota - a.nota || a.e.minute - b.e.minute);
@@ -269,13 +294,19 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
   while (aperto < APERTO_MAX && custo() > orc * 1.08) aperto++;
   // Ainda não coube (jogo de muitos gols): os gols já são as chances — sai a chance de nota mais baixa, até `CHANCES_MIN_COM_GOLS`,
   //    sem deixar um time sem lance.
-  while (chances() > CHANCES_MIN_COM_GOLS && custo() > orc * 1.08) {
-    const tira = escolhidos.filter(ehChance)
-      .filter((e) => [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1)
+  //    O lance do comando é chance também: com ele, as comuns podem sair até sobrar só ele; e, se ainda não couber, sai
+  //    o lance de comando de nota mais baixa — mas um fica (o selo do comando é o que o manager veio ver).
+  const minimo = () => (doComando.size ? 1 : CHANCES_MIN_COM_GOLS);
+  while (chances() > minimo() && custo() > orc * 1.08) {
+    const podeSair = (e: MatchPlanEvent) => [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1;
+    const pior = (xs: MatchPlanEvent[]) => xs.filter(podeSair)
       .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
-      .sort((a, b) => a.nota - b.nota)[0];
+      .sort((a, b) => a.nota - b.nota)[0]?.e;
+    const tira = pior(escolhidos.filter(ehChance).filter((e) => !doComando.has(e)))
+      ?? (doComando.size > 1 ? pior(escolhidos.filter((e) => doComando.has(e) && ehChance(e))) : undefined);
     if (!tira) break;
-    escolhidos.splice(escolhidos.indexOf(tira.e), 1);
+    escolhidos.splice(escolhidos.indexOf(tira), 1);
+    doComando.delete(tira);
   }
   // 4) Sobrou orçamento (partida magra): o jogo com perigo aparece no lugar da ponte — a construção que viraria chance.
   let atual = custo();

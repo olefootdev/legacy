@@ -753,17 +753,24 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   // futuro a partir do minuto atual — o que já passou fica como foi mostrado.
   const modoDeAssistirRef = useRef(modoDeAssistir);
   modoDeAssistirRef.current = modoDeAssistir;
-  const roteiroRef = useRef<{ evs: MatchPlanEvent[]; modo: ModoDeAssistir; versao: number; r: Roteiro } | null>(null);
+  /** Fase 3 — as provas que voltaram com os replans, esperando a janela de 10 posses fechar. */
+  const provasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
+  /** As provas já fechadas (o analista do intervalo lê qual comando mais mudou o jogo). */
+  const provasFechadasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
+  const roteiroRef = useRef<{ evs: MatchPlanEvent[]; modo: ModoDeAssistir; versao: number; provas: number; r: Roteiro } | null>(null);
   const roteiroAgora = (): Roteiro | null => {
     const modo = modoDeAssistirRef.current;
     if (!modoCampoRef.current || !modo) return null;
     const evs = eventsRef.current;
     const c = roteiroRef.current;
-    if (c && c.evs === evs && c.modo === modo && c.versao === jogadasVersaoRef.current) return c.r;
+    // (a prova do comando chega junto com o replan: o roteiro refaz pra pôr na tela o lance que só existe com ele)
+    const provas = provasRef.current.length + provasFechadasRef.current.length;
+    if (c && c.evs === evs && c.modo === modo && c.versao === jogadasVersaoRef.current && c.provas === provas) return c.r;
     const r = roteiroDaPartida(evs, [...jogadasDoMinutoRef.current.values()].flat(), modo, {
       desde: minuteRef.current, anterior: c?.r, beats: (plan.analyst_beats ?? []).map((b) => b.minute), momento: momentumRef.current,
+      doComando: [...provasRef.current, ...provasFechadasRef.current].map((p) => p.prova.so_com),
     });
-    roteiroRef.current = { evs, modo, versao: jogadasVersaoRef.current, r };
+    roteiroRef.current = { evs, modo, versao: jogadasVersaoRef.current, provas, r };
     return r;
   };
   /** O lance entra em cena? Fora do roteiro (Relâmpago/Estendido), ele só vai pro feed e pros números. */
@@ -1610,10 +1617,6 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
    * 1º tempo nenhum replan começa depois do 45': o do intervalo leva tudo.
    * Um pedido por vez; comando durante o voo refaz quando o atual pousa.
    */
-  /** Fase 3 — as provas que voltaram com os replans, esperando a janela de 10 posses fechar. */
-  const provasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
-  /** As provas já fechadas (o analista do intervalo lê qual comando mais mudou o jogo). */
-  const provasFechadasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
   const motivoPendenteRef = useRef<{ causa: CausaDoReplan; rotulo: string } | undefined>(undefined);
   const replanAoVivo = (motivo?: { causa: CausaDoReplan; rotulo: string }) => {
     if (!pedirReplan) return;
