@@ -96,7 +96,7 @@ export interface QuadroDoPalco {
    * frente). `em` no relógio do jogo (o mesmo de `t`); `certo` = a bola sai nessa hora (jogada gravada, com hora); sem
    * `certo`, sai quando o pé chegar — o 3D prepara e segura no contato até o `toque`. Só leitura: nada aqui muda o jogo.
    */
-  agenda?: { id: string; em: number; g: 'passe' | 'chute' | 'cabeceio'; x: number; z: number; certo: boolean }[];
+  agenda?: { id: string; em: number; g: 'passe' | 'chute' | 'cabeceio'; x: number; z: number; certo: boolean; /** LEGACY 5 · F3: a altura em que a bola chega nele (o cruzamento) */ h?: number }[];
   /** O relógio do jogo NESTE quadro (interpolado entre o passo anterior e o atual), na mesma conta de `agenda.em`. */
   t?: number;
 }
@@ -108,6 +108,8 @@ export type TipoDeGesto = 'desarme' | 'carrinho' | 'falta' | 'tombo' | 'dominio'
 
 /** LEGACY 5 · F1: a distância em que há contato de corpo (a queda e a roubada só acontecem aqui). */
 export const RAIO_DO_CONTATO = 1.2;
+/** LEGACY 5 · F3: quanto o toque da fila espera com o pé na bola, com o 3D em cena (o preparo do passe é 0,22 s). */
+const PREPARO_DO_PE_S = 0.4;
 
 /** Um quadro do filme do gol (pro replay). */
 export interface QuadroDoFilme { t: number; pos: number[]; bola: { x: number; z: number; h: number } }
@@ -731,7 +733,9 @@ export class Coreografo {
       // (a ponte agenda o toque sem saber de quem: o palpite só vale perto da hora)
       const de = p.de ?? (p.em - this.t < 0.5 ? this.quemBateAgendado() : null);
       if (!de || this.expulsos.has(de)) continue;
-      out.push({ id: de.f.id, em: p.em, g: p.g ?? 'passe', x: p.para ? p.para.x : p.x, z: p.para ? p.para.z : p.z, certo: this.gravando && !!p.de });
+      // (o cabeceio de quem a bola no ar procura: a altura em que ela chega — o 3D escolhe de pé ou com salto)
+      const h = p.g === 'cabeceio' && this.voo && this.voo.para === de && this.voo.h1 !== undefined ? this.voo.h1 : undefined;
+      out.push({ id: de.f.id, em: p.em, g: p.g ?? 'passe', x: p.para ? p.para.x : p.x, z: p.para ? p.para.z : p.z, certo: this.gravando && !!p.de, h });
     }
     // O chute da fila com quem vai bater JÁ na bola: sai no próximo passo.
     const e = this.chutes[0];
@@ -739,7 +743,7 @@ export class Coreografo {
       const quem = e.escolhido ?? this.quemBate(e);
       if (quem && Math.hypot(quem.x - this.bola.x, quem.z - this.bola.z) <= PE_NA_BOLA) {
         const d = this.destino(e.v);
-        out.push({ id: quem.f.id, em: this.t + DT, g: e.v.chute ? 'chute' : 'passe', x: d.x, z: d.z, certo: false });
+        out.push({ id: quem.f.id, em: Math.max(this.t + DT, (e.naBolaDesde ?? this.t) + (this.preparoDoCorpo ? PREPARO_DO_PE_S : 0)), g: e.v.chute ? 'chute' : 'passe', x: d.x, z: d.z, certo: false });
       }
     }
     return out.length ? out.sort((a, b) => a.em - b.em) : undefined;
@@ -1718,7 +1722,7 @@ export class Coreografo {
    * O voo sai de onde a bola estiver na hora (x0/z0 são refeitos).
    */
   /** Os chutes pedidos que esperam o pé (em ORDEM: a ponte antes do passe, o passe antes do chute). */
-  chutes: { v: Voo; quem: Corpo | null; desde: number; buscou?: Corpo; pe: number; espera: number; escolhido?: Corpo | null }[] = [];
+  chutes: { v: Voo; quem: Corpo | null; desde: number; buscou?: Corpo; pe: number; espera: number; escolhido?: Corpo | null; /** LEGACY 5 · F3: quando quem bate chegou na bola */ naBolaDesde?: number }[] = [];
   /** O próximo chute esperando (null = nenhum). Atribuir null cancela todos. */
   get vooEspera(): { v: Voo; quem: Corpo | null; desde: number; buscou?: Corpo; pe: number; espera: number } | null { return this.chutes[0] ?? null; }
   set vooEspera(v: null) { for (const c of this.chutes) if (c.buscou) c.buscou.alvo = null; this.chutes = []; }
@@ -1733,6 +1737,9 @@ export class Coreografo {
       const t = d > PE_NA_BOLA ? this.tempoAte(quem, this.bola) : 0;
       if (d > PE_NA_BOLA && t <= ESPERA_DO_PE_NO_GOL_S) { pe = PE_NA_BOLA; espera = t + 0.15; }
     }
+    // LEGACY 5 · F3: com o 3D em cena, o toque com hora de quem JÁ está na bola também passa pela fila — espera o preparo
+    // do pé (PREPARO_DO_PE_S) com a agenda mostrando o toque (antes saía no mesmo passo: o passe sem preparo).
+    if (pe === Infinity && this.preparoDoCorpo && quem && !v.rola && !this.expulsos.has(quem) && Math.hypot(quem.x - this.bola.x, quem.z - this.bola.z) <= PE_NA_BOLA && !globalThis.process?.env?.SEM_F3_FILA) { pe = PE_NA_BOLA; espera = PREPARO_DO_PE_S + 0.1; }
     // espera = quanto o chute aguarda o pé (o lance encenado tem tempo contado: 0,5 s, e não espera quem está longe).
     // CORPO PRONTO PRO CHUTE (P1 27/11): fora da jogada com hora, quem vai bater e ainda não tinha a mira (o corpo
     // virado pra outro lado) ganha um décimo na fila — a mira chega nele e o 3D vira o corpo antes do golpe.
@@ -1850,6 +1857,12 @@ export class Coreografo {
         quem.vmax = Math.max(quem.vmax, Math.min(this.sprint(), vmaxDe(quem.f) * 1.3));
       }
       return;
+    }
+    // LEGACY 5 · F3: com o 3D em cena, quem chegou na bola segura o toque PREPARO_DO_PE_S — a agenda já mostra o toque e o
+    // corpo faz o preparo inteiro (antes a bola saía no passo seguinte: o 3D sabia 0,07 s antes e o pé batia no vazio).
+    if (this.preparoDoCorpo && e.pe !== Infinity && quem && this.peNaBola(quem, e.pe)) {
+      if (e.naBolaDesde === undefined) e.naBolaDesde = this.t;
+      if (this.t - e.naBolaDesde < PREPARO_DO_PE_S - 1e-6) return;
     }
     if (e.buscou) { e.buscou.alvo = null; this.passoNormal(e.buscou); }
     this.chutes.shift();

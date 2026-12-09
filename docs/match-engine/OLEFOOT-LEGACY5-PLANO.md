@@ -184,6 +184,34 @@ O que mudou:
 - C5 pé de apoio patinando durante o golpe: meta **≤ 3 cm**;
 - C1 preparo visível: **≥ 0,2 s** antes do contato em ≥ 90%.
 
+**Ciclo 1 (10/12) — parcial.** `npx tsx scripts/medir-corpo-3d.mts <planos>` (linhas `C5g` e `LEGACY 5 · F3`):
+
+| Medida | Antes | Agora | Meta | |
+|---|---|---|---|---|
+| folga pé–bola ≤ 10 cm no contato (osso a ≤ 21 cm do centro), com o 2D na bola (≤ 1 m) | 22% | **90,6%** | ≥ 90% | ✓ |
+| idem, todos os toques (inclui o chute fantasma do 2D, quem toca a > 2 m) | 18% | 82% | — | |
+| preparo ≥ 0,2 s, com o 2D na bola | 72% | 78% | ≥ 90% | ✗ |
+| pé de apoio no golpe de pé (P50) | 63 cm | 29 cm | ≤ 3 cm | ✗ |
+
+O que entrou:
+- **IK de duas juntas no pé que bate** (`peNaBola`): de 0,12 s antes do contato a 0,1 s depois, a ponta do pé vai à bola.
+- **Mãos na bola no lateral** (o mesmo IK do goleiro).
+- **Cabeceio pela altura de chegada**: a agenda leva a altura em que o cruzamento chega (`h1`); alta = com salto.
+- Deslize da raiz até a bola 0,35 → 0,7 m (no preparo).
+- O toque da fila, com o 3D em cena, segura 0,4 s com o pé na bola e a agenda mostra a hora certa; quem desistiu de
+  esperar prepara de novo a 2,5 m da bola (era 1,6).
+- **Pé de apoio travado** na janela do golpe (o pé mais longe da bola).
+
+O que falta (ciclo 2):
+- **Preparo**: a maior parte dos toques sem preparo é o corpo que preparou na hora do plano, a bola atrasou (o pé
+  ainda chegando) e ele desistiu; quando o toque sai, a agenda já não o mostra. A agenda tem que acompanhar a hora
+  real do toque (trabalho no 2D).
+- **Pé de apoio**: frear o corpo desenhado no golpe derrubou o contato (61%) e o 2D desacelerar quem vai tocar não
+  mudou nada — o deslize vem do próprio clipe (os golpes do pacote são "no lugar": o corpo anda dentro do clipe e o pé
+  plantado escorrega). A saída é a da virada: o corpo desenhado anda o que o clipe anda no pé plantado (root motion
+  extraído do clipe).
+- Chrome: sem erros; a câmera de jogo é aberta demais para ver centímetro de pé — o contato fica pela régua.
+
 ### F4 — Chute com intensidade (item 6)
 **Implementar**
 - A força viaja no quadro do palco: `toque.forca` (0–1) a partir de distância, xG e altura do alvo.
@@ -267,7 +295,7 @@ Por ordem de impacto ÷ esforço:
 |---|---|---|---|
 | F1 ✓ | Duelo com corpo (quedas, roubada) | médio | quedas sem contato 0% · botes com gesto 100% · travas 0 — **entregue 10/12: 0% · 97% · 0,2** |
 | F2 ✓ | Goleiro pega e segura | baixo | mergulho em bola no alcance 0% · bola na mão ≥ 95% — **entregue 10/12: 0% · 100%** |
-| F3 | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s |
+| F3 ◐ | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s — **ciclo 1 (10/12): 90,6% ✓ · 29 cm · 78%** |
 | F4 | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida |
 | F5 | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 |
 | F6 | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome |
