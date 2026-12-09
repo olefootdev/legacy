@@ -7,6 +7,7 @@
 #
 # Segredos do GitHub (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   token do Cloudflare (modelo "Edit Cloudflare Workers")
+#   CLOUDFLARE_ACCOUNT_ID  id da conta (painel do Cloudflare → Workers & Pages → Account ID)
 #   VITE_SUPABASE_URL      mesma do .env
 #   VITE_SUPABASE_ANON_KEY mesma do .env
 name: publicar
@@ -45,3 +46,5 @@ jobs:
         run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # com o id da conta o wrangler não precisa listar as contas do token (/memberships)
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
