@@ -57,6 +57,7 @@ const FOLGA = 5;
 /** Na defesa a folga é menor: o marcador preso no atacante antigo deixava o novo livre e a leitura da linha perdia o aviso (test:leitura). */
 const FOLGA_DEF = 2;
 /** Régua: sem a zona da linha (o zagueiro segue o atacante pra onde for, como antes de 06/12). */
+const SEM_LINHA_JUNTA = typeof process !== 'undefined' && !!process.env?.SEM_LINHA_JUNTA;
 const SEM_ZONA = typeof process !== 'undefined' && !!process.env?.SEM_ZONA;
 const dist = (a: Ponto, b: Ponto) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Profundidade no sentido do ataque de `lado` (0 = próprio gol, 105 = gol rival). */
@@ -225,6 +226,11 @@ export function alvoDoPapel(cena: Cena, c: Corpo, papel: Papel, naForma: Ponto, 
       if (DE_TRAS.has(c.f.slot) && !papel.colada && !SEM_ZONA && Math.hypot(cena.bola.x - at.x, cena.bola.z - at.z) > 12) {
         const doGol = (v: number) => Math.abs(v - gol.x), teto = doGol(alturaDaLinha) + 3;
         if (doGol(x) > teto) x = gol.x + (x > gol.x ? teto : -teto);
+        // LEGACY BETA · FASE 5 (09/12): e não AFUNDA mais que 2 m atrás da linha com a bola longe — o atacante que entra
+        // nas costas fica impedido, a linha não desce atrás dele (antes: atacante no ombro do último → zagueiro atrás
+        // dele → linha atrás do zagueiro → atacante mais fundo… a linha de 4 ia parar a 9 m do gol, bola no meio-campo).
+        const piso = Math.max(4, doGol(alturaDaLinha) - 2);
+        if (!SEM_LINHA_JUNTA && doGol(x) < piso && Math.hypot(cena.bola.x - at.x, cena.bola.z - at.z) > 20) x = gol.x + (x >= gol.x ? piso : -piso);
       }
       return { x: lim(x, 2, C - 2), z: lim(z, 2, L - 2) };
     }

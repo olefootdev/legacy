@@ -504,7 +504,11 @@ def _saida(acs: List[Dict[str, Any]], pontos: Dict[int, Tuple[float, float]]) ->
                       # B6: como a bola foi roubada (desarme em pé, carrinho, interceptação, sobra) e de onde o chute saiu
                       **({"c": a["c"]} if a.get("c") else {}), **({"ox": o[0], "oz": o[1]} if o else {}),
                       # B6: na ação perdida, QUEM tirou a bola (o campo não inventa mais o "mais perto") e como
-                      **({"r": a["r"]["id"]} if a.get("r") else {})})
+                      **({"r": a["r"]["id"]} if a.get("r") else {}),
+                      # LEGACY BETA · FASE 3: o cruzamento no ar — "z" a zaga cortou, "d" o atacante perdeu a disputa (só visual)
+                      **({"ar": a["ar"]} if a.get("ar") else {}),
+                      # LEGACY BETA · FASE 4: o subtipo do passe (enfiada, tabela, inversao, recuo, apoio, atras) — só visual
+                      **({"st": a["st"]} if a.get("st") else {})})
     return saida
 
 
@@ -1063,8 +1067,10 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     p["fatigue"] = min(100.0, float(p.get("fatigue", 0.0)) + quanto)
 
             def registrar(t: str, de: Jogador, para: Optional[Jogador], onde: Celula, ok: bool = True, prof: Optional[float] = None, zr: Optional[float] = None, e: int = 0,
-                          bp_: Optional[Tuple[float, float]] = None, c: Optional[str] = None) -> None:
+                          bp_: Optional[Tuple[float, float]] = None, c: Optional[str] = None, st: Optional[str] = None) -> None:
                 a = {"t": t, "de": de, "para": para, "cell": onde, "ok": ok, "prof": prof, "zr": zr, "e": e}
+                if st:  # LEGACY BETA · FASE 4 (09/12): o subtipo do passe, só pro campo desenhar (não sorteia nada)
+                    a["st"] = st
                 if bp_ is not None:  # B1: o ponto exato que o motor decidiu
                     a.update({"prof": bp_[0], "zr": bp_[1], "exato": True})
                 if c:
@@ -1129,7 +1135,14 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 fim_info["zr_canto"] = 0.0 if zr_corredor < 0.5 else 1.0
                 chegou = _duelo(rng, CAL["base_cruzamento"], _efetivo(cobrador, "passe") + sk(cobrador, "cruzamento", 2) + pe_bom + linha_de_fundo + (4 if origem_t == "escanteio" else 0), d_fis, mando)
                 bp = cai
+                # LEGACY BETA · FASE 3 (09/12): o RESULTADO no ar, só pro campo desenhar (`ar` na saída) — antes o cruzamento
+                # saía "certo" e, quando a zaga ganhava, a bola sumia. Nada aqui sorteia nem muda a lista de ações: o motor lê
+                # `len(acoes)`/`para` adiante (construção, autor do lance) e o placar tem de ficar idêntico (test:uma-verdade).
+                cruz = acoes[-1]
                 if not chegou:
+                    cruz["ar"] = "z"  # a zaga cortou pelo alto antes de chegar
+                    if zag is not None:
+                        cruz["r"] = zag
                     # A zaga afasta: pra fora (escanteio, o desvio entra na próxima posse) ou alívio.
                     if rng.random() < 0.30:
                         fim = "escanteio"
@@ -1140,6 +1153,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 if _duelo(rng, CAL["base_cabeceio"], _efetivo(cabeca, "cabeceio", 55) + sk(cabeca, "cabeceio", 2), d_mar, mando):
                     chutar(cabeca, "cabeceio", canal)
                 else:
+                    cruz["ar"] = "d"  # chegou, o atacante subiu e perdeu a disputa aérea
+                    if zag is not None:
+                        cruz["r"] = zag
                     fim = "escanteio" if rng.random() < 0.35 else "perda"
                     fim_info.update({"recuperador": zag, "cell": area, "bp": cai, "como": "recupera"})
 
@@ -1874,11 +1890,11 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     marc = marcador_em(alvo)
                     d = (0.4 * _efetivo(marc, "marcacao") + 0.6 * _efetivo(marc, "tatico")) if marc else 35.0
                     if _duelo(rng, base, _efetivo(portador, "passe") + _efetivo(portador, "tatico") / 4.0 - 10.0 + sk(portador, "lancamento", t), d, mando):
-                        registrar("lancamento", portador, receptor, alvo, bp_=ponto)
+                        registrar("lancamento", portador, receptor, alvo, bp_=ponto, st="inversao" if acao == "inversao" else None)
                         portador, bp = receptor, ponto
                         passes += 1
                     else:
-                        registrar("lancamento", portador, receptor, alvo, False, bp_=ponto)
+                        registrar("lancamento", portador, receptor, alvo, False, bp_=ponto, st="inversao" if acao == "inversao" else None)
                         cansa(marc, CAL["fad_marcar"])
                         perdeu(marc, portador, alvo, ponto, acao)
                 elif acao == "enfiada":
@@ -1897,11 +1913,11 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     a_enf = 0.6 * _efetivo(portador, "passe") + 0.25 * _efetivo(portador, "tatico") + 0.15 * _efetivo(receptor, "velocidade") + sk(portador, "lancamento", t) + abriu
                     d_enf = 0.6 * linha_de_passe((2, 1)) + 0.4 * ((0.5 * _efetivo(marc, "tatico") + 0.5 * _efetivo(marc, "velocidade")) if marc else 45.0)
                     if _duelo(rng, BG["base_enfiada"] + 0.04 * max(0.0, sobra((2, 1), t)), a_enf, d_enf, mando):
-                        registrar("passe", portador, receptor, alvo, e=1, bp_=ponto)
+                        registrar("passe", portador, receptor, alvo, e=1, bp_=ponto, st="enfiada")
                         portador, bp = receptor, ponto
                         livre = True  # rompeu a linha: cara a cara
                     else:
-                        registrar("passe", portador, receptor, alvo, False, e=1, bp_=ponto)
+                        registrar("passe", portador, receptor, alvo, False, e=1, bp_=ponto, st="enfiada")
                         cansa(marc, CAL["fad_marcar"])
                         perdeu(marc, portador, alvo, ponto, "passe")
                         fim_info["como"] = acoes[-1]["c"] = "intercepta"
@@ -1918,11 +1934,11 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     ponto = (0.86 + rng.random() * 0.03, 0.42 + rng.random() * 0.16)
                     marc = marcador_em((2, 1))
                     if _duelo(rng, BG["base_atras"], _efetivo(portador, "passe") + 0.3 * _efetivo(portador, "tatico") - 18.0, 0.8 * linha_de_passe((2, 1)), mando):
-                        registrar("passe", portador, receptor, (2, 1), e=1, bp_=ponto)
+                        registrar("passe", portador, receptor, (2, 1), e=1, bp_=ponto, st="atras")
                         portador, bp = receptor, ponto
                         livre = True
                     else:
-                        registrar("passe", portador, receptor, (2, 1), False, bp_=ponto)
+                        registrar("passe", portador, receptor, (2, 1), False, bp_=ponto, st="atras")
                         perdeu(marc, portador, (2, 1), ponto, "passe")
                 elif acao == "cruzamento":
                     segundos += 5
@@ -1953,14 +1969,14 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     circula = CAL["posse_circula"] * dz(dna_a, "posse") + circula_forca
                     if _duelo(rng, CAL["base_apoio"] + BG["passe_t"][t] + (BG["passe_de_tras"] if t == 0 else 0.0) - BG["passe_press_k"] * (press_zona(t) / (BG["bote_t0"], BG["bote_t1"], BG["bote_t2"])[t] - 1.0),
                               _efetivo(portador, "passe") + circula, 0.8 * linha_de_passe(cell), mando, BG["teto_atras"] if t == 0 else 0.97):
-                        registrar("passe", portador, receptor, cell, e=brecha(cell, t), bp_=ponto)
+                        registrar("passe", portador, receptor, cell, e=brecha(cell, t), bp_=ponto, st="apoio")
                         veio_de = portador["id"]
                         portador, bp = receptor, ponto
                         livre = False
                         trocas += 1
                         terco_max = max(terco_max, cell[0])
                         continue  # (o `continue` preserva `trocas`)
-                    registrar("passe", portador, receptor, cell, False, bp_=ponto)
+                    registrar("passe", portador, receptor, cell, False, bp_=ponto, st="apoio")
                     cansa(marc, CAL["fad_marcar"])
                     perdeu(marc, portador, cell, ponto, "apoio")
                 elif acao == "tabela":
@@ -1976,20 +1992,20 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     a_tab = (_efetivo(portador, "passe") + _efetivo(parede, "passe")) / 2.0 + _efetivo(portador, "tatico") / 4.0 - 8.0
                     a_tab = d + 0.6 * (a_tab - d) + abriu
                     parede_bp = _ponto_em(rng, cell, bp, (0.0, 0.05), 0.15)
-                    registrar("passe", portador, parede, cell, bp_=parede_bp)
+                    registrar("passe", portador, parede, cell, bp_=parede_bp, st="tabela")
                     passes += 1
                     volta = (min(0.93, bp[0] + 0.06 + rng.random() * 0.06), bp[1] + (rng.random() - 0.5) * 0.08)
                     if _duelo(rng, CAL["base_tabela"], a_tab, d, mando):
-                        registrar("passe", parede, portador, _cel(volta), bp_=volta)
+                        registrar("passe", parede, portador, _cel(volta), bp_=volta, st="tabela")
                         passes += 1
                         bp = volta
                         if t == 2:
                             livre = True
                     elif marc and rng.random() < p_falta_de(marc) * CAL["falta_duelo_perdido"]:
-                        registrar("passe", parede, portador, cell, False, bp_=volta)
+                        registrar("passe", parede, portador, cell, False, bp_=volta, st="tabela")
                         falta_sofrida(portador, marc, cell, False)
                     else:
-                        registrar("passe", parede, portador, cell, False, bp_=volta)
+                        registrar("passe", parede, portador, cell, False, bp_=volta, st="tabela")
                         perdeu(marc, parede, cell, volta, "tabela")
                 elif acao == "recuo_gk":
                     segundos += 3
@@ -1998,7 +2014,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     gk_tocou = True
                     gk = goleiro(lado)
                     ponto = (0.05 + rng.random() * 0.03, 0.44 + rng.random() * 0.12)
-                    registrar("passe", portador, gk, (0, 1), bp_=ponto)
+                    registrar("passe", portador, gk, (0, 1), bp_=ponto, st="recuo")
                     veio_de = portador["id"]
                     portador, bp = gk, ponto  # type: ignore[assignment]
                     livre = False
@@ -2012,7 +2028,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         continue
                     p_hi = _faixa_prof(alvo[0])[1]
                     ponto = _ponto_em(rng, alvo, (min(bp[0], p_hi), bp[1]), (-0.12, -0.02), 0.15)
-                    registrar("passe", portador, receptor, alvo, bp_=ponto)
+                    registrar("passe", portador, receptor, alvo, bp_=ponto, st="recuo")
                     portador, bp = receptor, ponto
                     livre = False
                     passes += 1

@@ -147,6 +147,17 @@ export interface AcaoDeLance {
   c?: 'desarme' | 'carrinho' | 'intercepta' | 'recupera';
   /** B6: na ação perdida, quem tirou a bola (o campo não inventa o "mais perto"). */
   r?: string;
+  /**
+   * LEGACY BETA · FASE 3 (09/12): o cruzamento no ar, como o motor decidiu (só visual) — "z" a zaga cortou de cabeça
+   * antes de chegar; "d" chegou e o atacante perdeu a disputa aérea (r = o zagueiro). Sem `ar`: chegou e virou lance.
+   */
+  ar?: 'z' | 'd';
+  /**
+   * LEGACY BETA · FASE 4 (09/12): o subtipo do passe que o motor escolheu (só visual) — o campo encena cada um: a tabela
+   * (passa e acompanha), a enfiada (a corrida nas costas antes do passe), a inversão (o lado de lá abre), o recuo
+   * (os zagueiros abrem pro goleiro), o apoio (o toque de lado) e o passe pra trás da área (`atras`).
+   */
+  st?: 'enfiada' | 'tabela' | 'inversao' | 'recuo' | 'apoio' | 'atras';
   /** B6: de onde o chute saiu (m, mesmo referencial de x/z) — o ponto da ação é onde a bola termina. */
   ox?: number;
   oz?: number;

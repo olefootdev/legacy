@@ -20,6 +20,7 @@
  */
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EsperaDoEstadio } from '@/components/match/EsperaDoEstadio';
 import { Link, useNavigate } from 'react-router-dom';
 import { overallFromAttributes } from '@/entities/player';
 import { Hashtag } from '@/components/ui';
@@ -920,7 +921,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
         </div>
 
         {phase === 'loading' && (
-          <p className="py-20 text-center font-voz text-[30px] leading-none text-suave animate-pulse">{L('Preparando o time…', 'Preparing the team…')}</p>
+          <EsperaDoEstadio />
         )}
 
         {phase === 'error' && (

@@ -27,7 +27,7 @@ export interface Corpo {
 }
 
 /** `fixo`: a bola vai ao PONTO (jogada contada), não persegue o receptor. */
-export interface Voo { x0: number; z0: number; x1: number; z1: number; t: number; dur: number; altura: number; para: Corpo | null; fixo?: boolean; /** A ponte de antes do lance (pode correr mais). */ ponte?: boolean; /** Não é chute: a bola rolando pro lugar da falta/cobrança. */ rola?: boolean; /** Altura de onde a bola sai (lateral com a mão, goleiro). */ h0?: number; /** Quem chuta (diagnóstico da régua). */ de?: Corpo | null; /** Desvio de rota aplicado até agora (a bola encontra o pé). */ ox?: number; oz?: number; /** Finalização (chega no gol na hora: não entra na trava do passo). */ chute?: boolean }
+export interface Voo { x0: number; z0: number; x1: number; z1: number; t: number; dur: number; altura: number; para: Corpo | null; fixo?: boolean; /** A ponte de antes do lance (pode correr mais). */ ponte?: boolean; /** Não é chute: a bola rolando pro lugar da falta/cobrança. */ rola?: boolean; /** Altura de onde a bola sai (lateral com a mão, goleiro). */ h0?: number; /** Quem chuta (diagnóstico da régua). */ de?: Corpo | null; /** Desvio de rota aplicado até agora (a bola encontra o pé). */ ox?: number; oz?: number; /** Finalização (chega no gol na hora: não entra na trava do passo). */ chute?: boolean; /** FASE 3 (09/12): altura em que a bola CHEGA (a cabeça, no cruzamento disputado). */ h1?: number }
 
 export function semente(str: string): () => number {
   let h = 1779033703 ^ str.length;

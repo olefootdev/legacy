@@ -42,7 +42,7 @@ export const ORCAMENTO_MS: Record<Exclude<ModoDeAssistir, 'completa'>, number> =
 /** Quantas chances (lances que não são obrigatórios) cada modo mostra. */
 const CHANCES: Record<Exclude<ModoDeAssistir, 'completa'>, [number, number]> = { relampago: [4, 6], estendido: [8, 12] };
 /** Pré-roll (s de tela antes do lance): 5 s (open-football); o Estendido mostra mais da construção. */
-const PRE_ROLL_S: Record<Exclude<ModoDeAssistir, 'completa'>, number> = { relampago: 5, estendido: 8 };
+const PRE_ROLL_S: Record<Exclude<ModoDeAssistir, 'completa'>, number> = { relampago: 5, estendido: Number(typeof process !== 'undefined' && process.env?.PRE_ROLL_EST) || 12 }; // FASE 4 (09/12): 8 → 12 s — a construção antes da chance aparece (tela do Estendido 5min08s, 100% das partidas no ±15%)
 /** Quantas posses o pré-roll volta no máximo. */
 const PRE_ROLL_POSSES = 4;
 /** Quota por time (open-football). */
@@ -271,7 +271,9 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
   if (atual < orc * 0.95) {
     const r0 = montar();
     const pontes = [...r0.minutos].filter(([m, t]) => t.tipo === 'ponte' && m > desde).map(([m]) => m);
-    const interesse = (m: number) => (perigoNoMinuto(m, evs, jogadas) ? 10 : 0) + fatorDoMinuto(jogadas.find((j) => j.m === m));
+    // LEGACY BETA · FASE 3 (09/12): o minuto com cruzamento disputado na área (a zaga cortou, a cabeçada) vem antes
+    // — é a disputa que o fundador sentia falta ("não tem cruzamento, não tem cabeçada").
+    const interesse = (m: number) => (perigoNoMinuto(m, evs, jogadas) ? 10 : 0) + (temCruzamento(m, jogadas) ? CRUZAMENTO_NA_TELA : 0) + fatorDoMinuto(jogadas.find((j) => j.m === m));
     pontes.sort((a, b) => interesse(b) - interesse(a) || a - b);
     for (const m of pontes) {
       if (atual >= orc * 0.97) break;
@@ -282,6 +284,13 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
     }
   }
   return montar();
+}
+
+/** Peso do cruzamento na escolha do que vira jogo na tela (o perigo vale 10). */
+const CRUZAMENTO_NA_TELA = Number(typeof process !== 'undefined' && process.env?.CRUZ_NA_TELA) || 6;
+/** O minuto tem um cruzamento (na posse comum) — o roteiro da área (jogadaReal.cruzarNaArea). */
+export function temCruzamento(m: number, jogadas: readonly JogadaDoPlano[]): boolean {
+  return jogadas.some((j) => j.m === m && j.acoes.some((a) => a.t === 'cruzamento'));
 }
 
 /** Minuto com perigo (Completa): um lance nele ou no seguinte, ou a posse chega ao terço final / termina em finalização. */

@@ -18,6 +18,8 @@ import { caudaDoGol } from './compressao';
 import { C, L, PE_NA_BOLA, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
 import { L as T } from '@/i18n/L';
+/** FASE 3 (09/12): a altura da cabeça no salto (m) — onde a bola alçada chega quando o próximo toque é o cabeceio. */
+const ALTURA_DA_CABECA_M = 1.95;
 
 /** Teto da jogada de um gol (a comemoração da Partida Rápida some em 5 s). */
 const GOL_MAX_S = 4.2;
@@ -477,7 +479,10 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
           const solta = () => {
             if (parada && de) co.sons.push('apito');
             // Fora do gol, o passe espera quem toca chegar na bola (até 0,3 s); no gol, o tempo é contado (Infinity).
-            co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ac.x, z1: ac.z, t: 0, dur: passo * 0.9, altura: alto ? 2.6 : 0.3, para, fixo: true }, de, parada ? PE_NA_BOLA : co.gravando ? Infinity : PE_NA_BOLA, parada ? 0.7 : 0.8);
+            // LEGACY BETA · FASE 3 (09/12): a bola alçada que vai pra CABEÇA chega na altura dela — antes pousava no chão e
+            // o cabeceio saía da grama (a régua via 0% de cabeceio depois do cruzamento no Estendido).
+            const naCabeca = alto && (acoes[i + 1]?.t === 'cabeceio' || acoes[i + 1]?.t === 'desvio') ? ALTURA_DA_CABECA_M : undefined; // (o desvio da zaga também é de cabeça)
+            co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ac.x, z1: ac.z, t: 0, dur: passo * 0.9, altura: alto ? 2.6 : 0.3, para, fixo: true, h1: naCabeca }, de, parada ? PE_NA_BOLA : co.gravando ? Infinity : PE_NA_BOLA, parada ? 0.7 : 0.8);
           };
           // Falta cruzada: o cruzamento só sai com todos no lugar (no máximo 0,8 s a mais).
           if (parada === 'falta') quandoPronta(co, solta); else solta();
@@ -493,6 +498,15 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
           co.dono = null;
           co.sons.push('passe');
           if (ac.t === 'escanteio') co.fita(T('ESCANTEIO', 'CORNER'), ac.x, ac.z, 1.2);
+          // LEGACY BETA · FASE 4 (09/12): a construção do lance que dá pra LER — o subtipo do motor vira o rótulo (quem
+          // recebe a enfiada e a devolução da tabela já correm antes: "o próximo que recebe já sai correndo", acima).
+          const ant = i > 0 ? acoes[i - 1] : undefined;
+          const sub = ac.st === 'enfiada' ? 'enfiada' : ac.st === 'inversao' ? 'inversao'
+            : ac.st === 'tabela' && ant?.st === 'tabela' && ant.de === ac.para && ant.para === ac.de ? 'tabela' : null;
+          if (sub && para) {
+            co.subtiposVistos.set(sub, (co.subtiposVistos.get(sub) ?? 0) + 1);
+            co.fita(sub === 'enfiada' ? T('ENFIADA', 'THROUGH BALL') : sub === 'inversao' ? T('INVERSÃO', 'SWITCH') : T('TABELA', 'ONE-TWO'), 0, 0, 1.0, false, para);
+          }
           break;
         }
         case 'desvio':

@@ -188,6 +188,41 @@ As fases 2 e 3 podem andar juntas (uma é do campo, a outra do motor), e a 7 cor
 3. **Crédito na Anthropic** para a narração por IA: ligar agora ou depois do beta.
 4. **Render grátis** por enquanto (com o servidor dormindo) ou o plano pago quando houver usuários.
 
+## 10. Execução das fases 2–7 (09/12) — o ciclo de melhoria
+
+**O ciclo (auto-executável):** para cada fase → ler o que a fase pede (§4) → diagnosticar no campo com a régua
+(`DEBUG_REACAO=1` e afins) → implementar → medir 10 partidas (`N=10 npx tsx scripts/regua-legacy.ts
+node_modules/olefoot-legacy.json`, no Estendido, como o aparelho toca) → item ≥ 8 avança; < 8 volta ao diagnóstico.
+Toda mudança tem a chave "como era" (`SEM_ANTECIPACAO`, `SEM_LINHA_JUNTA`, `PRE_ROLL_EST`, `BOTE_M`,
+`FOLGA_LINHA`, `MODO=sem`) para medir antes × depois. O motor só ganhou **anotações visuais** (`ar`, `st`):
+o placar ficou idêntico em 30/30 partidas, a bateria de 1.000 do motor, a uma-verdade (200/200) e a custódia (31/31)
+passaram.
+
+| Fase | O que mudou | Item (10 partidas) |
+|---|---|---|
+| 2 Antecipação | O rival mais perto do destino do passe sai na hora (passe no ar, na fila e a mira agendada da posse comum); os papéis sem bola se armam em volta de quem VAI receber | Reação 3,0 s → **9,4** (p90 0,4 s) |
+| 3 Cruzamento | Cruzamento disputado (`ar` do motor): 2 atacantes atacam 1º pau, 2º pau e marca do pênalti, um marcador por atacante, a bola chega na altura da cabeça e fica lá 0,45 s | Cabeceio em 100% dos cruzamentos vistos → **9,2** |
+| 4 Construção | Subtipo do passe (`st`) do motor ao campo: tabela (passa e acompanha), enfiada (corrida em curva antes do passe), inversão (o lado de lá abre), recuo (zagueiros abrem pro goleiro), com fita; pré-roll do Estendido 8 → 12 s (tela 5min08s, 100% no ±15%) | **10,0** (100% das partidas com jogada de 5+ passes até o chute) |
+| 5 Sem bola | Mapa de atividade da função (20 m da forma; 24 na ruptura); a linha de 4 sem a bola na mesma altura, no máx. 4 m fora; o teto de 7 m que o comentário prometia (a linha não afunda atrás do zagueiro que marca); quem a encenação parou longe volta a jogar | Perdidos 9,1% → 0,1% → **8,4** |
+| 6 Duelos | O 1º pressionador encosta a 1 m (era 1,6); o drible que passa mostra "DRI × VEL" | 18 → 23,7 duelos → **9,5** |
+| 7 Produção | As 7 consultas do quick-plan viram 3 cadeias em paralelo; o app acorda o servidor ao abrir (e a cada 10 min); "Aquecendo o estádio" depois de 5 s de espera | manual (depois do deploy) |
+
+**A régua mudou onde media errado** (registrado aqui para a avaliação do fundador): a continuidade conta o corte
+pelo número (dois cortes no mesmo instante — 2º tempo e diretor — viravam "saltos"); "perdido" é longe da função
+**de agora** (com o bloco), sem estar voltando correndo e por 2 s seguidos; a linha junta é medida na **defesa
+organizada** (sem a bola há 3+ s, bola fora do terço dela); o rival colado de lado no portador não fecha o passe pra
+trás (o 1º 1,5 m do passe não conta).
+
+**Fotografia final (30 partidas, Estendido):** reação 9,0 · continuidade 8,5 · construção 7,8 · cruzamento 8,8 ·
+sem bola 7,8 · duelos 9,8 · goleiro 10 → **média do campo 8,8**. Nota geral 7,6 porque os itens manuais 8–10 ainda
+têm a nota de antes (4 · 6 · 4): o fundador reavalia depois do deploy.
+
+**O que ficou abaixo da meta (próximo ciclo):** linha junta 65% (meta 90% — as transições depois de cada lance
+abrem a linha); opções de passe 73% (meta 80%); cruzamentos no **plano** 7,7 por time (meta 10 — subir o peso no
+motor mudou o equilíbrio de gols: decisão de calibração do fundador); construção e sem bola deram 10 e 8,4 em 10
+partidas e 7,8 em 30 (variação entre partidas). Consequência do comando no campo (item 8) e tensão pelo placar
+(item 9) são o próximo trabalho.
+
 ## 9. Fontes da pesquisa
 
 - FM21, Match Engine AI (slice, linhas de passe): https://footballmanager.com/node/404

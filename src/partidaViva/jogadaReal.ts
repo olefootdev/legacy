@@ -220,6 +220,8 @@ export function tocarJogada(co: Coreografo, j: JogadaDoPlano, adiada = false, fa
     }
     // O corpo de quem vai tocar vira pro alvo antes da bola sair (corpo.ts: a "mira" do próximo passe).
     if (VOA.has(ac.t)) co.mirasAgendadas.push({ em: co.t + t, de, para: ac.t === 'passe' && !falhou ? para : null, x: ac.x, z: ac.z });
+    // LEGACY BETA · FASE 4 (09/12): a construção que dá pra LER — cada subtipo do motor tem o seu desenho.
+    if (!falhou && ac.st && para) encenarSubtipo(co, ac, acoes[i + 1] ?? null, de, para, t, vale);
     // ETAPA 3.2 no 2D: a ÚLTIMA ação antes de um lance leva a bola até onde o lance começa (lido na hora: o lance que
     // vem é avisado no mesmo quadro, depois da jogada).
     const ultima = i === acoes.length - 1;
@@ -338,6 +340,128 @@ function ate(dx: number, dz: number, max: number): { x: number; z: number } {
   return d <= max || d === 0 ? { x: dx, z: dz } : { x: (dx / d) * max, z: (dz / d) * max };
 }
 
+/**
+ * LEGACY BETA · FASE 4 (09/12) — O SUBTIPO ENCENADO. O motor sempre soube se o passe era tabela, enfiada, inversão ou
+ * recuo; o campo desenhava tudo igual ("não tem construção de jogada"). Só visual: os corpos se mexem ANTES/durante o
+ * passe como o subtipo pede; a bola e quem recebe continuam sendo os do plano.
+ */
+function encenarSubtipo(co: Coreografo, ac: AcaoDaJogada, prox: AcaoDaJogada | null, de: Corpo, para: Corpo, t: number, vale: () => boolean): void {
+  const lado = de.f.lado, dir = lado === 'home' ? 1 : -1;
+  const conta = (k: string) => co.subtiposVistos.set(k, (co.subtiposVistos.get(k) ?? 0) + 1);
+  switch (ac.st) {
+    case 'tabela': {
+      // PASSA E ACOMPANHA: quem toca na parede arranca na hora pro ponto da devolução.
+      if (!prox || prox.t !== 'passe' || prox.para !== ac.de || prox.ok === 0) return;
+      co.depois(t + 0.05, () => { if (!vale()) return; seguir(co, de, { x: prox.x, z: prox.z }); conta('tabela'); });
+      return;
+    }
+    case 'enfiada': {
+      // A CORRIDA NAS COSTAS: quem recebe já parte 0,7 s antes do passe, em curva (abre e ataca o espaço).
+      co.depois(Math.max(0, t - 0.7), () => {
+        if (!vale()) return;
+        const curva = { x: para.x + (ac.x - para.x) * 0.5 - dir * 1.5, z: para.z + (ac.z - para.z) * 0.5 + (para.z < ac.z ? -2 : 2) };
+        seguir(co, para, curva);
+        co.depois(0.35, () => { if (vale()) seguir(co, para, { x: ac.x, z: ac.z }); });
+        conta('enfiada');
+      });
+      co.depois(t, () => { if (vale()) co.fita(T('ENFIADA', 'THROUGH BALL'), 0, 0, 1.0, false, para); });
+      return;
+    }
+    case 'inversao': {
+      // O LADO DE LÁ ABRE: quem recebe a inversão vai pra linha lateral antes da bola atravessar.
+      co.depois(Math.max(0, t - 1.0), () => {
+        if (!vale()) return;
+        seguir(co, para, { x: ac.x, z: ac.z < L / 2 ? Math.max(3, ac.z - 2) : Math.min(L - 3, ac.z + 2) });
+        conta('inversao');
+      });
+      co.depois(t, () => { if (vale()) co.fita(T('INVERSÃO', 'SWITCH'), 0, 0, 1.0, false, para); });
+      return;
+    }
+    case 'recuo': {
+      // RECUO AO GOLEIRO: os dois zagueiros abrem nas pontas da área pra sair jogando.
+      if (para.f.slot !== 'gol') return;
+      co.depois(t, () => {
+        if (!vale()) return;
+        const gx = lado === 'home' ? 0 : C;
+        for (const [slot, lz] of [['zag1', L / 2 - 17], ['zag2', L / 2 + 17]] as const) {
+          const z = co.achar(lado, slot);
+          if (z && z !== de && !co.expulsos.has(z)) seguir(co, z, { x: gx + dir * 6, z: lz });
+        }
+        conta('recuo');
+      });
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+/** Altura da cabeça no salto (m): onde o cruzamento disputado chega. */
+const CABECA_M = 1.95;
+
+/**
+ * LEGACY BETA · FASE 3 (09/12) — O CRUZAMENTO DE VERDADE. Antes era um lançamento comum: a bola caía, alguém dominava
+ * no peito e, quando a zaga ganhava, ela sumia. Agora:
+ *  - o ROTEIRO DA ÁREA: até 2 companheiros atacam 1º pau, 2º pau ou a marca do pênalti, e um zagueiro acompanha cada um
+ *    pelo lado do gol (a disputa aparece, não só a bola);
+ *  - a bola faz a parábola e chega na ALTURA DA CABEÇA;
+ *  - o resultado que o motor decidiu (`ar`): a zaga corta de cabeça ("z"), ou o atacante sobe com o zagueiro e perde ("d")
+ *    — a bola sai da cabeça de quem ganhou. Sem `ar` (chegou e virou finalização), o lance do gol/chance segue como antes.
+ * Devolve false quando não há a quem cruzar (o caso cai no lançamento comum).
+ */
+function cruzarNaArea(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | null, ponto: { x: number; z: number }, dur: number,
+  doMotor: Corpo | null, depois: (seg: number, faz: () => void) => void): boolean {
+  if (!para) return false;
+  const lado = de.f.lado, rival = lado === 'home' ? 'away' : 'home';
+  const gx = lado === 'home' ? C : 0, dir = lado === 'home' ? 1 : -1;
+  const meio = L / 2, doLado = de.z < meio ? -1 : 1;
+  // Onde a bola cai fica onde o motor mandou; os outros pontos da área são ocupados por quem chega.
+  const pontos = [
+    { x: gx - dir * 5.5, z: meio + doLado * 3 },   // 1º pau
+    { x: gx - dir * 6.5, z: meio - doLado * 4.5 }, // 2º pau
+    { x: gx - dir * 11, z: meio },                  // marca do pênalti
+  ].filter((p) => Math.hypot(p.x - ponto.x, p.z - ponto.z) > 4);
+  const usados = new Set<Corpo>([de, para]);
+  const livres = (lad: string) => co.corpos.filter((c) => c.f.lado === lad && c.f.slot !== 'gol' && !usados.has(c) && !co.expulsos.has(c));
+  const quemAtaca: { c: Corpo; p: { x: number; z: number } }[] = [];
+  for (const p of pontos.slice(0, 2)) {
+    const c = livres(lado).map((k) => ({ k, d: Math.hypot(k.x - p.x, k.z - p.z) })).filter((o) => o.d < 32).sort((a, b) => a.d - b.d)[0]?.k;
+    if (!c) continue;
+    usados.add(c); quemAtaca.push({ c, p });
+    seguir(co, c, p);
+  }
+  // Quem defende: o zagueiro do motor (`r`) vai na bola; os outros marcam quem ataca, no lado do gol.
+  const zag = doMotor ?? co.maisPerto(rival, ponto.x, ponto.z, true);
+  if (zag) usados.add(zag);
+  for (const { c, p } of [{ c: para, p: ponto }, ...quemAtaca]) {
+    const m = c === para && zag ? zag : livres(rival).map((k) => ({ k, d: Math.hypot(k.x - p.x, k.z - p.z) })).filter((o) => o.d < 28).sort((a, b) => a.d - b.d)[0]?.k;
+    if (!m) continue;
+    usados.add(m);
+    seguir(co, m, { x: p.x + dir * 1.2, z: p.z + (meio - p.z) * 0.08 });
+  }
+  // A bola: parábola até a cabeça de quem ganha (o zagueiro, se a zaga cortou antes; senão quem o motor mandou).
+  const zagaCorta = ac.ar === 'z' && zag;
+  const cabeca = zagaCorta ? zag : para;
+  seguir(co, cabeca, ponto);
+  co.ultimoPassador = de;
+  const dist = Math.hypot(ponto.x - co.bola.x, ponto.z - co.bola.z);
+  const voa = lim(dist / 24, 0.7, Math.max(0.7, dur));
+  co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ponto.x, z1: ponto.z, t: 0, dur: voa, altura: 2.6, para: cabeca, fixo: true, h1: ac.ar ? CABECA_M : undefined }, de);
+  co.sons.push('passe');
+  if (!ac.ar) return true; // chegou: o lance (chute/cabeceio) é do evento do minuto
+  // Quem ganhou pelo alto testa a bola PRA LONGE do gol dele: cabeceio de primeira (o 3D sobe com os dois).
+  const ganhou = zag ?? cabeca;
+  // (curto: quem ganhou testa pra frente e vai na sobra — a próxima posse do motor começa com ELE recuperando)
+  const sai = { x: lim(ponto.x - dir * (6 + (ponto.z % 2)), 2, C - 2), z: lim(ponto.z + (meio - ponto.z) * 0.2, 2, L - 2) };
+  co.mirasAgendadas.push({ em: co.t + voa, de: cabeca, para: null, x: sai.x, z: sai.z, g: 'cabeceio' });
+  if (ac.ar === 'd' && zag && zag !== cabeca) co.mirasAgendadas.push({ em: co.t + voa, de: zag, para: null, x: sai.x, z: sai.z, g: 'cabeceio' });
+  // (na fila: sai assim que a bola chega na cabeça — sem domínio no peito antes)
+  co.lancar({ x0: ponto.x, z0: ponto.z, x1: sai.x, z1: sai.z, t: 0, dur: 0.7, altura: 1.2, para: ganhou, fixo: true }, cabeca);
+  depois(voa + 0.3, () => { co.posse = rival; });
+  depois(voa, () => { co.fita(ac.ar === 'z' ? T('CORTOU DE CABEÇA', 'HEADED CLEAR') : T('GANHOU PELO ALTO', 'WON IN THE AIR'), 0, 0, 1.1, false, ganhou); });
+  return true;
+}
+
 /** Voo de um passe rasteiro (ou meio alto, se longo) ao PÉ de quem recebe — a bola persegue o corpo. */
 function tocarPara(co: Coreografo, de: Corpo, recebe: Corpo, teto: number): number {
   const dist = Math.hypot(recebe.x - co.bola.x, recebe.z - co.bola.z);
@@ -413,8 +537,10 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       depois(d1 + 0.1, () => { if (co.dono === meio || !co.voo) tocarPara(co, meio, para, dur * 0.4); });
       break;
     }
-    case 'lancamento':
-    case 'cruzamento': {
+    case 'cruzamento':
+      if (!falhou && cruzarNaArea(co, ac, de, para, ponto, dur, doMotor, depois)) break;
+    // falls through
+    case 'lancamento': {
       // Bola longa: vai ao PONTO (o do plano) e quem recebe ataca o ponto. Falhou: o rival mais perto dali corta.
       const recebe = falhou ? doMotor ?? co.maisPerto(rival, ponto.x, ponto.z, true) : para;
       if (recebe) seguir(co, recebe, ponto);
@@ -462,6 +588,15 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
         });
       } else if (ac.t === 'drible' && ac.skill) {
         co.registrarSkill(ac.skill, ac.skill_nota ?? 0, de);
+      }
+      // LEGACY BETA · FASE 6 (09/12) — O DUELO MOSTRA QUEM GANHOU E POR QUÊ: o drible que passou leva o atributo que
+      // decidiu ("DRI 85" × a velocidade de quem marcava), no meio da corrida, quando os dois se cruzam.
+      if (ac.t === 'drible' && !falhou && !ac.skill) {
+        const marc = para && para.f.lado === rival ? para : co.maisPerto(rival, de.x, de.z, true);
+        if (marc && Math.hypot(marc.x - de.x, marc.z - de.z) < 8) {
+          const dri = Math.round(de.f.drible ?? de.f.velocidade), vel = Math.round(marc.f.velocidade);
+          depois(dur * 0.5, () => co.fita(`${T('PASSOU', 'BEAT HIM')} · DRI ${dri} × VEL ${vel}`, 0, 0, 1.1, false, de));
+        }
       }
       break;
     }

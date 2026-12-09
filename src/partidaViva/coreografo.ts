@@ -31,7 +31,17 @@ import type { Ficha, QuadroAoVivo } from './tipos';
 
 export { DT } from './fisica';
 
+/** FASE 6: a que distância da bola o 1º pressionador encosta (m; antes 1,6). */
+const DISTANCIA_DO_BOTE_M = Number(typeof process !== 'undefined' && process.env?.BOTE_M) || 1.0;
+/** A linha de 4 (zagueiros e laterais). */
+/** FASE 5: quanto o de trás sem a bola pode sair da linha com a bola longe (m). */
+const FOLGA_DA_LINHA_M = Number(typeof process !== 'undefined' && process.env?.FOLGA_LINHA) || 4; // 6 → 4 (régua N=10: linha 66→68%, item 5 8,1→8,4; 3 não melhora)
+const LINHA_DE_4 = new Set(['zag1', 'zag2', 'le', 'ld']);
 type Ponto = { x: number; z: number };
+/** FASE 2 (09/12): quanto o passe pode demorar a mais pra quem recebe chegar. 0,3 s foi medido e piorou a construção (10 partidas): fica 1 s. */
+const FOLGA_DO_PASSE_S = Number(typeof process !== 'undefined' && process.env?.FOLGA_PASSE) || 1.0;
+/** FASE 2 (09/12): de quanto em quanto tempo os papéis sem bola se redistribuem. 0,25 s foi medido e piorou reação e duelos: fica 0,5 s. */
+const CICLO_DOS_PAPEIS_S = Number(typeof process !== 'undefined' && process.env?.CICLO_PAPEIS) || 0.5;
 
 export interface QuadroDoPalco {
   /** CERIMÔNIA (Noite de Final): quem anda olha pra onde vai, parado olha pra bola. Sem isso, quem acelerava saindo do túnel virava pra bola escondida atrás e andava de costas. */
@@ -254,15 +264,27 @@ export class Coreografo {
   private forma: Record<'home' | 'away', Forma> = { home: formaDe('bloco_medio', '4-3-3'), away: formaDe('bloco_medio', '4-3-3') };
   private possePrev: 'home' | 'away' = 'home';
   private transicaoAte = -1;
-  private pressionando = new Set<Corpo>();
+  pressionando = new Set<Corpo>();
   /** B7 (08/12): o 2º e o 3º da pressão não correm na bola — cada um fecha a linha de passe de um receptor. */
   private fechando = new Map<Corpo, Corpo>();
+  /**
+   * LEGACY BETA · FASE 2 (09/12) — ANTECIPAÇÃO: o campo já sabe pra onde vai o próximo passe (o voo no ar ou o passe
+   * agendado nos próximos 0,6 s). O rival mais perto do ponto sai pra ele ANTES — no lado do próprio gol, pronto pro
+   * bote na recepção. Antes ninguém mexia até a bola chegar (o atraso que o fundador viu: "a reação mata a beleza").
+   */
+  antecipa = new Map<Corpo, Ponto>();
+  /** FASE 4 (09/12): os subtipos de passe encenados no campo (a régua conta a construção que dá pra LER). */
+  readonly subtiposVistos = new Map<string, number>();
+  /** FASE 3: até quando a bola fica na altura da cabeça, esperando o cabeceio. */
+  naCabecaAte = -1;
+  /** Régua: sem a antecipação (como antes de 09/12). */
+  semAntecipacao = typeof process !== 'undefined' && !!process.env?.SEM_ANTECIPACAO;
   private ultimaPosse: string | null = null;
   private posseTrocouEm = -99;
   /** Fora do lance: quem pode ficar a menos de 8 m da bola (os mais perto de cada time). Vazio = sem limite. */
   private naBola = new Set<Corpo>();
   /** O jogo sem a bola (semBola.ts): o papel de quem está perto da jogada, redistribuído a cada meio segundo. */
-  private papeis = new Map<Corpo, Papel>();
+  papeis = new Map<Corpo, Papel>();
   /** A fase que o MOTOR deu à posse em curso (Etapa 2, `jogadas[].fase`): quem ataca, a fase dele e a postura de quem defende. */
   faseDoPlano: { ataca: 'home' | 'away'; comBola: string; semBola: string; desde: number } | null = null;
   /** Régua: sem ler a fase do plano (o 2D infere sozinho, como antes de 06/12). */
@@ -276,7 +298,7 @@ export class Coreografo {
   private papeisDe: Corpo | null = null;
   /** O último a ter a bola: enquanto ela voa, os papéis continuam valendo em relação a ele. */
   private referencia: Corpo | null = null;
-  private alturaDaLinha: Record<'home' | 'away', number> = { home: 25, away: C - 25 };
+  alturaDaLinha: Record<'home' | 'away', number> = { home: 25, away: C - 25 };
   proxToque = 2;
   /** Quem deu o último passe (o jogo ambiente não devolve pra ele — sem pingue-pongue). */
   ultimoPassador: Corpo | null = null;
@@ -492,15 +514,25 @@ export class Coreografo {
     this.lerOJogo();
     this.buscarBolaSolta();
     for (const c of this.corpos) {
+      // LEGACY BETA · FASE 5 (09/12): quem a jogada mandou pra um lugar (o lateral que subiu, o zagueiro na área) e já
+      // chegou, com a bola a mais de 25 m e fora de lance/bola parada, VOLTA a jogar sem a bola — antes ficava parado
+      // lá até o próximo corte (régua: todos os "perdidos" que sobravam eram esses, a 50–80 m da função).
+      if (c.alvo && !this.semLinhaJunta && !this.envolvidos?.has(c) && !this.posicionados.size && !this.cobranca && c !== this.dono
+        && Math.hypot(c.x - c.alvo.x, c.z - c.alvo.z) < 1.5 && Math.hypot(c.x - this.bola.x, c.z - this.bola.z) > 25) c.alvo = null;
       const alvo = this.alvoDaForma(c);
       // Cansaço (Fase 3): quem está no vermelho, longe da bola e sem nada pra fazer, ANDA — economiza.
       const vm = c.vmax;
       if (this.consequencias && c.f.fadiga >= 70 && !c.alvo && c !== this.dono && !this.expulsos.has(c) && c.f.slot !== 'gol'
-        && Math.hypot(c.x - this.bola.x, c.z - this.bola.z) > 28) c.vmax = Math.min(vm, 2.2);
+        && Math.hypot(c.x - this.bola.x, c.z - this.bola.z) > 28) {
+        // FASE 5 (09/12): cansado anda — mas fora do lugar (> 10 m) TROTA de volta (andando a 2,2 m/s, ficava "perdido"
+        // 15 s depois de cada perda; régua: 1/3 dos perdidos eram cansados parados longe da função).
+        const longe = !this.semLinhaJunta && Math.hypot(alvo.x - c.x, alvo.z - c.z) > 10;
+        c.vmax = Math.min(vm, longe ? 4.0 : 2.2);
+      }
       // ESFORÇO PELA URGÊNCIA (06/12, bateria de 50 partidas: quem estava sem a bola andava a 5 m/s de média — o time
       // inteiro correndo sem parar). Sem tarefa da jogada, o jogador corre no que o lance pede: perto da bola, na
       // ruptura/ultrapassagem, voltando atrás da linha da bola na perda, ou muito fora do lugar; longe, TROTA pra forma.
-      if (!this.semEsforco && !c.alvo && c !== this.dono && c !== this.buscador && !this.pressionando.has(c) && !this.expulsos.has(c)
+      if (!this.semEsforco && !c.alvo && c !== this.dono && c !== this.buscador && !this.pressionando.has(c) && !this.antecipa.has(c) && !this.expulsos.has(c)
         && c.f.slot !== 'gol' && !this.festa && !this.envolvidos?.has(c)) c.vmax = Math.min(c.vmax, this.tetoDoEsforco(c, alvo));
       // Pendurado perto de um atacante (sem a jogada mandar nele): freia, não entra no duelo.
       if (this.amarelados.has(c) && !c.alvo && this.posse !== c.f.lado && this.cobranca?.tipo !== 'falta'
@@ -756,6 +788,7 @@ export class Coreografo {
     this.pressionando.clear();
     this.fechando.clear();
     this.lerSemBola();
+    this.lerAntecipacao();
     // (falta armada: ninguém pressiona o cobrador — quem defende vai pros 9 m)
     if (this.envolvidos || this.festa || !this.dono || this.cobranca?.tipo === 'falta') return;
     const defende = this.posse === 'home' ? 'away' : 'home';
@@ -840,9 +873,45 @@ export class Coreografo {
     }
   }
 
+  /** FASE 2 — quem antecipa o próximo passe (ver `antecipa`). */
+  private lerAntecipacao(): void {
+    this.antecipa.clear();
+    if (this.semAntecipacao || this.festa || this.posicionados.size || this.t < this.entradaAte || this.t < this.reinicioAte || this.cobranca?.tipo === 'falta') return;
+    let ponto: Ponto | null = null, ataca: 'home' | 'away' | null = null;
+    const v = this.voo;
+    if (v && !v.chute && !v.rola && v.para && v.t < v.dur) { ponto = { x: v.x1, z: v.z1 }; ataca = v.para.f.lado; }
+    else if (!v && this.chutes[0] && !this.chutes[0].v.chute && !this.chutes[0].v.rola) {
+      // o passe na fila (esperando o pé de quem bate): o destino já é conhecido
+      const e = this.chutes[0]; const d = this.destino(e.v);
+      ponto = { x: d.x, z: d.z }; ataca = e.v.para?.f.lado ?? e.quem?.f.lado ?? this.posse;
+    } else if (!v) {
+      const p = this.passesAgendados.find((x) => x.em > this.t - 0.05 && x.em - this.t <= 0.6 && !this.expulsos.has(x.de));
+      if (p) { ponto = { x: p.x, z: p.z }; ataca = p.de.f.lado; }
+      // (o passe da posse comum: a mira agendada de quem vai tocar — jogadaReal — também avisa pra onde a bola vai)
+      else {
+        const mi = this.mirasAgendadas.find((x) => x.de && x.g !== 'chute' && x.g !== 'cabeceio' && x.em > this.t - 0.05 && x.em - this.t <= 0.6 && !this.expulsos.has(x.de));
+        if (mi?.de) { ponto = mi.para ? { x: mi.para.x, z: mi.para.z } : { x: mi.x, z: mi.z }; ataca = mi.de.f.lado; }
+      }
+    }
+    if (!ponto || !ataca) return;
+    const defende = ataca === 'home' ? 'away' : 'home';
+    const golDef = defende === 'home' ? 0 : C;
+    const quem = this.corpos
+      .filter((c) => c.f.lado === defende && c.f.slot !== 'gol' && !c.alvo && !this.expulsos.has(c))
+      .map((c) => ({ c, d: Math.hypot(c.x - ponto!.x, c.z - ponto!.z) }))
+      .filter((o) => o.d > 1 && o.d < 25)
+      .sort((a, b) => a.d - b.d)[0];
+    if (!quem) return;
+    // No lado do próprio gol, a 1,5 m do ponto: chega pro bote sem deixar o atacante girar.
+    const gx = golDef - ponto.x, gz = L / 2 - ponto.z, g = Math.max(0.01, Math.hypot(gx, gz));
+    this.antecipa.set(quem.c, { x: lim(ponto.x + (gx / g) * 1.5, 1, C - 1), z: lim(ponto.z + (gz / g) * 1.5, 1, L - 1) });
+  }
+
   /** O jogo sem a bola: quem tem papel (apoio, profundidade, marcação, cobertura, linha) e a altura da linha de trás. */
   private lerSemBola(): void {
     if (this.dono) this.referencia = this.dono;
+    // FASE 2 (09/12): com o passe no ar, o jogo sem a bola se arma em volta de QUEM VAI RECEBER (antes era quem passou).
+    else if (!this.semAntecipacao && this.voo?.para && !this.voo.chute && !this.voo.rola && !this.expulsos.has(this.voo.para)) this.referencia = this.voo.para;
     const ref = this.referencia;
     // REINÍCIO CURTO (Etapa 2): com a bola voltando ao jogo e nada armado, os papéis CONGELAM — o marcador segue no
     // atacante. Apagar e redistribuir dali a pouco fazia o papel ir e voltar (A→sem papel→A, 5% das trocas).
@@ -857,7 +926,7 @@ export class Coreografo {
       const tras = this.corpos.filter((c) => c.f.lado === lado && ['zag1', 'zag2', 'le', 'ld'].includes(c.f.slot));
       if (tras.length) this.alturaDaLinha[lado] = tras.reduce((s, c) => s + this.naForma(c).x, 0) / tras.length;
     }
-    if (ref !== this.papeisDe || this.t - this.papeisEm >= 0.5) {
+    if (ref !== this.papeisDe || this.t - this.papeisEm >= (this.semAntecipacao ? 0.5 : CICLO_DOS_PAPEIS_S)) {
       const trocouDePe = ref !== this.papeisDe;
       this.papeisDe = ref; this.papeisEm = this.t;
       const antes = this.papeis;
@@ -882,7 +951,10 @@ export class Coreografo {
       const marcando = this.corpos.filter((c) => c.f.lado === lado && ['zag1', 'zag2', 'le', 'ld'].includes(c.f.slot) && this.papeis.get(c)?.tipo === 'marca');
       if (!marcando.length) continue;
       const linha = this.alturaDaLinha[lado];
-      const fundo = lado === 'home' ? Math.min(...marcando.map((c) => c.x)) : Math.max(...marcando.map((c) => c.x));
+      let fundo = lado === 'home' ? Math.min(...marcando.map((c) => c.x)) : Math.max(...marcando.map((c) => c.x));
+      // FASE 5 (09/12): o "até 7 m além da forma" que o comentário prometia — sem o teto, um zagueiro colado no 9 deles
+      // dentro da área levava a linha de 4 inteira pra 9 m do gol com a bola no meio-campo (régua: linha aberta).
+      if (!this.semLinhaJunta) fundo = lado === 'home' ? Math.max(fundo, linha - 7) : Math.min(fundo, linha + 7);
       this.alturaDaLinha[lado] = lado === 'home' ? Math.min(linha, fundo) : Math.max(linha, fundo);
     }
   }
@@ -933,6 +1005,8 @@ export class Coreografo {
     if (c.alvo) return this.aDistancia(c, c.alvo);
     const dir = c.f.lado === 'home' ? 1 : -1;
     if (c.f.slot === 'gol') return this.lugarDoGoleiro(c);
+    const ant = this.antecipa.get(c);
+    if (ant) { c.vmax = Math.max(c.vmax, Math.min(this.sprint(), vmaxDe(c.f) * 1.1)); return ant; }
     // Quem pressiona fecha a linha entre o portador e o próprio gol.
     const fecha = this.fechando.get(c);
     if (fecha) {
@@ -940,15 +1014,48 @@ export class Coreografo {
       c.vmax = Math.max(c.vmax, vmaxDe(c.f) * 0.95);
       return { x: this.bola.x + (fecha.x - this.bola.x) * 0.55 - dir * 0.8, z: this.bola.z + (fecha.z - this.bola.z) * 0.55 };
     }
-    if (this.pressionando.has(c)) return { x: this.bola.x - dir * 1.6, z: this.bola.z + (c.z > this.bola.z ? 1 : -1) };
+    // LEGACY BETA · FASE 6 (09/12) — O BOTE: o 1º que pressiona ENCOSTA no portador (a 1 m, do lado do gol) em vez de
+    // parar a 1,6 m da bola olhando — o duelo aparece (régua: 18 duelos/partida, meta ≥ 25).
+    if (this.pressionando.has(c)) { const k = this.fechando.has(c) ? 1.6 : DISTANCIA_DO_BOTE_M; return { x: this.bola.x - dir * k, z: this.bola.z + (c.z > this.bola.z ? 1 : -1) * Math.min(1, k * 0.6) }; }
     const papel = this.papeis.get(c);
+    // LEGACY BETA · FASE 5 (09/12) — A LINHA SOBE E DESCE JUNTA. Sem a bola, o de trás que não tem marcação, cobertura
+    // nem lance pra fazer fica na ALTURA DA LINHA (a mesma dos outros), não no x da forma dele: antes, sem papel (no
+    // reinício) cada um ia pro seu x e a linha de 4 ficava aberta (régua: junta 48% do tempo sem a bola).
+    if (!this.semLinhaJunta && this.posse !== c.f.lado && LINHA_DE_4.has(c.f.slot) && (!papel || papel.tipo === 'linha') && !this.envolvidos?.has(c)) {
+      const nf = this.naForma(c);
+      return this.aDistancia(c, this.foraDoBolo(c, { x: this.alturaDaLinha[c.f.lado], z: nf.z }));
+    }
     // Quem está num lance encenado segue a encenação; os outros jogam sem a bola.
-    const alvo = papel && !(this.envolvidos?.has(c))
-      ? alvoDoPapel(this.cenaSemBola(), c, papel, this.naForma(c), this.alturaDaLinha[c.f.lado])
-      : this.naForma(c);
+    const nf = this.naForma(c);
+    let alvo = papel && !(this.envolvidos?.has(c))
+      ? alvoDoPapel(this.cenaSemBola(), c, papel, nf, this.alturaDaLinha[c.f.lado])
+      : nf;
+    if (papel && !this.envolvidos?.has(c) && !this.semLinhaJunta) alvo = this.mapaDaFuncao(c, papel, alvo, nf);
     return this.aDistancia(c, this.foraDoBolo(c, this.abrirBrecha(c, this.pendurado(c, alvo))));
   }
 
+  /**
+   * LEGACY BETA · FASE 5 (09/12) — O MAPA DE ATIVIDADE DA FUNÇÃO. O papel escolhe o alvo; a função diz até onde ele
+   * pode ir: 20 m do lugar da forma (24 nas corridas de ruptura/ultrapassagem). Antes, o volante marcava o 10 deles
+   * até a outra ponta e o lateral virava centroavante ("perdidos", régua 3,1%). Perto da bola (≤ 15 m) vale tudo —
+   * o lance manda. O de trás sem a bola não sai mais de 6 m da linha (a linha de 4 sobe e desce junta).
+   */
+  private mapaDaFuncao(c: Corpo, papel: { tipo: string; colada?: boolean }, alvo: Ponto, nf: Ponto): Ponto {
+    if (papel.colada || Math.hypot(alvo.x - this.bola.x, alvo.z - this.bola.z) <= 15) return alvo;
+    let { x, z } = alvo;
+    if (LINHA_DE_4.has(c.f.slot) && this.posse !== c.f.lado) {
+      const al = this.alturaDaLinha[c.f.lado];
+      x = lim(x, al - FOLGA_DA_LINHA_M, al + FOLGA_DA_LINHA_M);
+    }
+    const R = papel.tipo === 'profundidade' || papel.tipo === 'ultrapassagem' ? 24 : 20;
+    const dx = x - nf.x, dz = z - nf.z, d = Math.hypot(dx, dz);
+    if (d > R) { x = nf.x + (dx / d) * R; z = nf.z + (dz / d) * R; }
+    return { x, z };
+  }
+  /** Régua: sem a linha junta da Fase 5 (09/12). */
+  semLinhaJunta = typeof process !== 'undefined' && !!process.env?.SEM_LINHA_JUNTA;
+  /** Régua (Fase 5): onde a FUNÇÃO põe este jogador agora (a forma com o bloco), pra medir quem está perdido. */
+  naFormaDe(c: Corpo): Ponto { return this.naForma(c); }
   /** Régua: sem o compromisso dos papéis (Etapa 2) — apaga no reinício, como antes de 06/12. */
   semCompromisso = typeof process !== 'undefined' && !!process.env?.SEM_COMPROMISSO;
   /** Régua: sem o esforço pela urgência (todo mundo no teto, como antes de 06/12). */
@@ -970,10 +1077,13 @@ export class Coreografo {
     // (recompor só vale com a bola no NOSSO campo: com o rival tocando lá atrás, o atacante não corre de volta)
     if (this.posse !== c.f.lado && prof(this.bola.x) < 55 && prof(c.x) > prof(this.bola.x) + 4) u = 1;
     const fora = Math.hypot(alvo.x - c.x, alvo.z - c.z);
-    if (fora > 18) u = Math.max(u, 0.6);
+    // FASE 5 (09/12): muito fora do lugar volta CORRENDO (antes 0,6 a partir de 18 m — trotando, ficava "perdido" 10 s).
+    if (fora > 12) u = Math.max(u, this.semLinhaJunta ? (fora > 18 ? 0.6 : 0) : 0.6 + 0.4 * suave(fora, 12, 20));
     // RECOMPOR A LINHA (Etapa 2, 06/12): o de trás com papel de linha a mais de 5 m dela CORRE. Trotando, ele ficava
     // 23 m atrás da altura da linha depois da perda e a linha de 4 tinha 6,8 m de desnível (medir-sem-bola).
     if (papel === 'linha' && Math.abs(alvo.x - c.x) > 5) u = 1;
+    // FASE 5 (09/12): a linha de 4 sem a bola acerta a altura correndo a partir de 1,5 m (trotando, ficava 3–8 m fora).
+    if (!this.semLinhaJunta && this.posse !== c.f.lado && LINHA_DE_4.has(c.f.slot) && (!papel || papel === 'linha') && Math.abs(alvo.x - c.x) > 1.5) u = 1;
     // TRANSIÇÃO DEFENSIVA (a fase do plano): nos primeiros 4 s depois de perder a bola, quem está à frente dela volta
     // correndo — o time inteiro, não só quem está perto.
     const f = this.faseDoPlano;
@@ -1336,7 +1446,10 @@ export class Coreografo {
   /** O último corte foi com a bola EM JOGO? (só bola parada / reinício podem cortar — a régua confere.) */
   corteEmJogo = false;
   montandoBolaParada = false;
+  /** Quantos cortes já houve (dois no mesmo instante — a saída do 2º tempo e a entrada do diretor — contam dois). */
+  cortesN = 0;
   marcarCorte(daPonte = false): void {
+    this.cortesN++;
     this.corteEm = this.t;
     this.corteEmJogo = !daPonte && !this.montandoBolaParada && this.posicionados.size === 0 && this.t >= this.reinicioAte;
   }
@@ -1595,7 +1708,8 @@ export class Coreografo {
           // onde ele alcança — e o próximo toque sai do pé dele, não de um gramado vazio.
           // Fora da jogada do gol, o passe pode demorar até 1 s a mais (um passe mais macio) pra quem recebe chegar
           // nele — a bateria de 27/11 mostrou o passe pousando com ele a 10+ m, correndo atrás.
-          const folga = this.comHora() ? 0 : 1.0;
+          // (FOLGA_DO_PASSE_S: medida na Fase 2, 09/12)
+          const folga = this.comHora() ? 0 : this.semAntecipacao ? 1.0 : FOLGA_DO_PASSE_S;
           const r = this.alcance(v.para, { x: v.x1, z: v.z1 }, v.dur + folga);
           const k = Math.hypot(r.x - v.x1, r.z - v.z1);
           // ...mas nunca PRA TRÁS de quem chuta (27/11: "o atacante de frente chutou uma bola que foi pra trás"):
@@ -1656,16 +1770,21 @@ export class Coreografo {
       const dx = nx - this.bola.x, dz = nz - this.bola.z, passo = Math.hypot(dx, dz), teto = (v.chute ? BOLA_CHUTE : v.ponte ? BOLA_PONTE : BOLA_MAX) * DT * 1.05;
       if (!v.chute && passo > teto && v.t > DT * 1.5) { nx = this.bola.x + (dx / passo) * teto; nz = this.bola.z + (dz / passo) * teto; }
       if (e >= 1) { v.x1 = nx; v.z1 = nz; }
-      this.bola = { x: nx, z: nz, h: Math.sin(Math.PI * e) * v.altura + (v.h0 ?? 0) * (1 - e) };
+      this.bola = { x: nx, z: nz, h: Math.sin(Math.PI * e) * v.altura + (v.h0 ?? 0) * (1 - e) + (v.h1 ?? 0) * e };
       if (v.altura > 0.6) { this.rastro.push({ ...this.bola }); if (this.rastro.length > 8) this.rastro.shift(); }
       if (e >= 1) {
         this.soltarAlvoDoPasse();
         this.pousouEm = this.t; this.pousouPara = v.para;
+        // FASE 3 (09/12): a bola que chegou na CABEÇA fica lá até o cabeceio sair (no máximo 0,45 s) — antes caía no pé
+        // no décimo seguinte e o cabeceio saía da grama.
+        if (v.h1 && v.h1 > 1) this.naCabecaAte = this.t + 0.45;
         this.voo = null; this.dono = v.para; if (v.para) this.posse = v.para.f.lado;
         // O domínio (3D): quem recebe mata a bola — no pé, na coxa ou no peito, pela altura do passe. De primeira
         // (um toque já esperando na fila) não domina: o próximo golpe já sai.
-        if (v.para && !v.rola && !v.ponte && v.para.f.slot !== 'gol' && !this.chutes.length) this.gesto(v.para, v.altura > 2 ? 'peito' : v.altura > 1.2 ? 'coxa' : 'dominio');
+        if (v.para && !v.rola && !v.ponte && v.para.f.slot !== 'gol' && !this.chutes.length && !v.h1) this.gesto(v.para, v.altura > 2 ? 'peito' : v.altura > 1.2 ? 'coxa' : 'dominio');
       }
+    } else if (this.dono && this.t < this.naCabecaAte) {
+      // (a bola na cabeça esperando o cabeceio: parada no ar, em cima de quem vai cabecear)
     } else if (this.dono) {
       const c = this.dono, s = Math.hypot(c.vx, c.vz);
       const dir = c.f.lado === 'home' ? 1 : -1;

@@ -49,6 +49,7 @@ import { EmergencyTransferWindow } from './components/EmergencyTransferWindow';
 import { useRecoverOrphanManager } from './onboarding/recoverOrphanManager';
 import { getSupabase, isSupabaseConfigured } from './supabase/client';
 import { destinoAposEntrar } from '@/supabase/expansaoConvite';
+import { despertarServidor } from '@/match/quickPlanClient';
 
 /**
  * SessionGuard — verifica no boot se há sessão válida no Supabase atual.
@@ -461,6 +462,8 @@ function GlobalLeagueHydrator() {
 }
 
 export default function App() {
+  // FASE 7 (09/12): acorda o servidor da partida (Render grátis) assim que o app abre.
+  useEffect(() => { despertarServidor(); }, []);
   useEffect(() => {
     console.log(`
 %c🚀 Hey Hacker 👋

@@ -24,8 +24,12 @@ const VOA = new Set(['passe', 'lancamento', 'cruzamento']);
  * o domínio — a tabela fixa (lançamento 1,1 s) não cabia o lançamento de 40 m a 26 m/s, e a posse estourava o minuto. Sem a
  * origem, a tabela.
  */
-export const espacoDaAcao = (ac: Pick<AcaoDaJogada, 't'> & Partial<Pick<AcaoDaJogada, 'x' | 'z'>>, de?: { x: number; z: number } | null): number =>
-  de && VOA.has(ac.t) && ac.x !== undefined && ac.z !== undefined ? tempoDeVoo(ac.t, Math.hypot(ac.x - de.x, ac.z - de.z)) + DOMINIO : ESPACO[ac.t] ?? 0.6;
+export const espacoDaAcao = (ac: Pick<AcaoDaJogada, 't'> & Partial<Pick<AcaoDaJogada, 'x' | 'z' | 'ar'>>, de?: { x: number; z: number } | null): number =>
+  (de && VOA.has(ac.t) && ac.x !== undefined && ac.z !== undefined ? tempoDeVoo(ac.t, Math.hypot(ac.x - de.x, ac.z - de.z)) + DOMINIO : ESPACO[ac.t] ?? 0.6)
+  // LEGACY BETA · FASE 3 (09/12): o cruzamento disputado tem o cabeceio depois (a bola sai da cabeça de quem ganhou).
+  + (ac.t === 'cruzamento' && ac.ar ? CABECEIO_DEPOIS_S : 0);
+/** O cabeceio de quem ganhou pelo alto, depois que o cruzamento chega (s). */
+export const CABECEIO_DEPOIS_S = 0.9;
 
 /** Reinício de uma posse do plano na tela (s): corte rápido — a bola sai, quem cobra aparece com ela. */
 export const PREPARO_DO_REINICIO: Partial<Record<JogadaDoPlano['inicio'], number>> = { lateral: 1.1, tiro_meta: 1.2, impedimento: 1.2, falta: 1.4 };

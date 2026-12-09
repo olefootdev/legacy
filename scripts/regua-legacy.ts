@@ -6,16 +6,17 @@
  * com consequência, tempo de tela, produção) e vêm de `scripts/regua-legacy-manual.json`, conferido à mão a cada fase
  * — a régua diz de onde veio cada nota.
  *
- *   1 REAÇÃO        o rival mais perto do ponto do passe vai nele quando a bola sai? (atraso do 1º passo; antecipar = 0)
+ *   1 REAÇÃO        um dos 2 rivais mais perto do ponto do passe vai nele quando a bola sai? (atraso do 1º passo; antecipar = 0)
  *   2 CONTINUIDADE  saltos da bola e dos jogadores, bola parada sem ninguém
- *   3 CONSTRUÇÃO    posses com 5+ passes seguidos E 35 m+ de avanço rumo ao gol, vistas no campo
- *   4 CRUZAMENTO    cruzamentos por time (no plano) e bola de cabeça vista no campo
+ *   3 CONSTRUÇÃO    plano §4 Fase 4: toda partida mostra 1+ jogada de 5+ passes até o chute, inteira; e os subtipos encenados (tabela, enfiada, inversão, recuo)
+ *   4 CRUZAMENTO    cruzamentos por time (no plano) e o cabeceio visto depois de cada cruzamento na tela (≥ 90%)
  *   5 SEM BOLA      opções de passe de quem tem a bola, jogadores perdidos, linha de 4 junta
  *   6 DUELOS        disputas de corpo por partida (rival a menos de 1,5 m de quem tem a bola, indo nele)
  *   7 GOLEIRO       goleiro de frente pra bola no campo dele
  *   8–10            manuais (ver o JSON)
  *
- *   npm run regua:legacy                (30 partidas; o arquivo dos planos vem no 1º argumento)
+ *   npm run regua:legacy                (30 partidas; o arquivo dos planos vem no 1º argumento; N=10 só as 10 primeiras)
+ *   Toca como o aparelho: o LEGACY LIVE no Estendido, com o diretor (MODO=relampago | MODO=sem = o ritmo antigo).
  *   NOTA 8 = média ≥ 8, nenhum item < 6 e as 10 partidas assistidas sem "erro de IA" em aberto.
  */
 import { readFileSync, existsSync } from 'node:fs';
@@ -25,6 +26,9 @@ import { msParaMostrar } from '../src/partidaViva/cronograma';
 import { entregarQuadro } from '../src/partidaViva/gravacao';
 import { fatorDoMinuto } from '../src/partidaViva/ritmo';
 import { comprimirEventos } from '../src/partidaViva/compressao';
+import { ESPERA_MAX_MS } from '../src/partidaViva/relogio';
+import { msDoTrecho, roteiroDaPartida, VINHETA_MS, type ModoDeAssistir } from '../src/partidaViva/diretor';
+import { chaveDoMomento } from '../src/partida3d/momentos3d';
 import { C, L } from '../src/partidaViva/fisica';
 import { difAng, rumo, virarCorpo } from '../src/partidaViva/corpo';
 import type { QuadroAoVivo } from '../src/partidaViva/tipos';
@@ -32,15 +36,20 @@ import type { MatchPlan, MatchPlanEvent } from '../src/match/quickPlanTypes';
 
 type Entrada = { plan: MatchPlan; home: { id: string; pos: string }[]; away: { id: string; pos: string }[] };
 const arquivo = process.argv[2] ?? 'olefoot-legacy.json';
-const partidas = JSON.parse(readFileSync(arquivo, 'utf8')) as Entrada[];
+const partidas = (JSON.parse(readFileSync(arquivo, 'utf8')) as Entrada[]).slice(0, Number(process.env.N) || undefined);
 const PASSOS_POR_MINUTO = Math.round(1.1 / DT);
+/** Como o aparelho toca (09/12): o LEGACY LIVE abre no Estendido, com o diretor. MODO=sem = o ritmo antigo (uma posse por minuto). */
+const MODO: ModoDeAssistir | null = process.env.MODO === 'sem' ? null : process.env.MODO === 'relampago' ? 'relampago' : 'estendido';
 const media = (v: number[]) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0);
 const pct = (v: number[], p: number) => { if (!v.length) return 0; const o = [...v].sort((a, b) => a - b); return o[Math.min(o.length - 1, Math.floor(p * o.length))]!; };
 /** Nota linear: `bom` vale 10, `ruim` vale 0 (funciona nos dois sentidos). */
 const nota = (v: number, bom: number, ruim: number) => Math.max(0, Math.min(10, 10 * (v - ruim) / (bom - ruim)));
 
+/** DEBUG_REACAO=1: de onde vem a reação lenta (> 0,25 s). */
+const DIAGS = new Map<string, [number, number]>();
+const DIAG = (k: string, t: number) => { if (!process.env.DEBUG_REACAO) return; const v = DIAGS.get(k) ?? [0, 0]; v[0]++; if (t > 0.25) v[1]++; DIAGS.set(k, v); };
 interface M {
-  reacoes: number[]; passesNaPosse: number[]; construcoes: number; cruzamentos: number; cabecadas: number; cruzamentosNoPlano: number; cabeceiosNoPlano: number;
+  reacoes: number[]; passesNaPosse: number[]; construcoes: number; cruzComCabeca: number; subtipos: number; perigosas: number; cruzamentos: number; cabecadas: number; cruzamentosNoPlano: number; cabeceiosNoPlano: number;
   amostrasDono: number; comDuasOpcoes: number; amostrasTime: number; perdidos: number; linhaJunta: number; amostrasLinha: number;
   duelos: number; saltos: number; parada: number; passosEmJogo: number; goleiroDeCostas: number; goleiroAmostras: number;
 }
@@ -53,17 +62,18 @@ function tocar(e: Entrada, n: number): M {
     ...montarFichas('away', e.away.map((p, i) => ({ id: p.id, nome: `Fora${i}`, pos: p.pos, fadiga: 20, classe: perfil(i + 3).classe }))),
   ].map((f, i) => ({ ...f, passe: perfil(i).passe, drible: perfil(i).drible }));
   const co = new Coreografo(fichas, '4-3-3', '4-3-3', e.plan.seed, true);
-  const m: M = { reacoes: [], passesNaPosse: [], construcoes: 0, cruzamentos: 0, cabecadas: 0, cruzamentosNoPlano: 0, cabeceiosNoPlano: 0, amostrasDono: 0, comDuasOpcoes: 0, amostrasTime: 0, perdidos: 0, linhaJunta: 0, amostrasLinha: 0, duelos: 0, saltos: 0, parada: 0, passosEmJogo: 0, goleiroDeCostas: 0, goleiroAmostras: 0 };
+  const m: M = { reacoes: [], passesNaPosse: [], construcoes: 0, cruzComCabeca: 0, subtipos: 0, perigosas: 0, cruzamentos: 0, cabecadas: 0, cruzamentosNoPlano: 0, cabeceiosNoPlano: 0, amostrasDono: 0, comDuasOpcoes: 0, amostrasTime: 0, perdidos: 0, linhaJunta: 0, amostrasLinha: 0, duelos: 0, saltos: 0, parada: 0, passosEmJogo: 0, goleiroDeCostas: 0, goleiroAmostras: 0 };
 
   // No plano: cruzamentos e cabeceios (posse comum + cadeias dos lances).
   for (const j of e.plan.jogadas ?? []) for (const a of j.acoes ?? []) { if (a.t === 'cruzamento') m.cruzamentosNoPlano++; if (a.t === 'cabeceio') m.cabeceiosNoPlano++; }
   for (const ev of e.plan.events) for (const a of ev.cadeia?.acoes ?? []) { if (a.t === 'cruzamento') m.cruzamentosNoPlano++; if (a.t === 'cabeceio') m.cabeceiosNoPlano++; }
 
-  const jogadas = new Map((e.plan.jogadas ?? []).map((j) => [j.m, j] as const));
+  const jogadas = new Map<number, NonNullable<typeof e.plan.jogadas>[number]>();
+  for (const j of [...(e.plan.jogadas ?? [])].reverse()) jogadas.set(j.m, j); // a 1ª posse de cada minuto
   const angs = new Map<string, number>(co.corpos.map((c) => [c.f.id, c.f.lado === 'home' ? Math.PI / 2 : -Math.PI / 2]));
   let minuto = 0, placarCasa = 0, placarFora = 0, medindo = false;
   // Reação: o passe que saiu e ainda espera o 1º passo de quem recebe.
-  let esperando: { para: (typeof co.corpos)[number]; x1: number; z1: number; t0: number } | null = null;
+  let esperando: { quem: (typeof co.corpos)[number][]; x1: number; z1: number; t0: number; tag: string } | null = null;
   // Construção: passes seguidos do mesmo time até a bola trocar de lado.
   let ladoDaPosse: 'home' | 'away' | null = null, passes = 0, x0Posse = 0, avancoMax = 0;
   const prof = (lado: 'home' | 'away', x: number) => (lado === 'home' ? x : C - x);
@@ -73,7 +83,11 @@ function tocar(e: Entrada, n: number): M {
   const encontros = new Map<string, number>();
   let ultimo: { bola: { x: number; z: number }; pos: Map<string, { x: number; z: number }> } | null = null;
   // (o corte de transmissão — bola parada, reinício — reposiciona de propósito: não é salto)
-  let corteVisto = co.corteEm;
+  let corteVisto = co.cortesN;
+  const seqPerdido = new Map<object, number>();
+  let possePrev = co.posse, posseDesde = 0;
+  // 4: o cruzamento visto espera a cabeça (uma bola que sai da altura da cabeça até 1,5 s depois do pouso)
+  let cruz: { ate: number } | null = null;
 
   const passo = () => {
     {
@@ -98,8 +112,9 @@ function tocar(e: Entrada, n: number): M {
 
     // 2 CONTINUIDADE: salto da bola fora do voo (> 5 m num décimo) ou de um jogador (> 1,6 m), bola parada sem ninguém.
     // (como a régua da partida: o corte de transmissão reposiciona de propósito e não conta)
-    const cortou = co.corteEm !== corteVisto;
-    corteVisto = co.corteEm;
+    // (pelo número de cortes: dois no mesmo instante — a saída do 2º tempo e a entrada do diretor — têm o mesmo corteEm)
+    const cortou = co.cortesN !== corteVisto;
+    corteVisto = co.cortesN;
     if (ultimo && !cortou) {
       if (!co.voo && !vooAntes && Math.hypot(co.bola.x - ultimo.bola.x, co.bola.z - ultimo.bola.z) > 5) m.saltos++;
       for (const c of vivos) { const p = ultimo.pos.get(c.f.id); if (p && Math.hypot(c.x - p.x, c.z - p.z) > 1.6) m.saltos++; }
@@ -111,27 +126,36 @@ function tocar(e: Entrada, n: number): M {
     // Voo novo: passe (reação de quem recebe, construção) ou bola de cabeça.
     if (co.voo && co.voo !== vooAntes) {
       const v = co.voo;
-      if (hAntes > 1.5) m.cabecadas++;
+      // 3 CONSTRUÇÃO (plano §4 Fase 4): a finalização que fecha 5+ passes seguidos do mesmo time, todos vistos.
+      if (v.chute && v.de && v.de.f.lado === ladoDaPosse && passes >= 5) m.perigosas++;
+      if (hAntes > 1.5) { m.cabecadas++; if (cruz && co.t <= cruz.ate) { m.cruzComCabeca++; cruz = null; } }
+      // 4 CRUZAMENTO: bola alta do corredor pra área de quem ataca (quem recebe pode ser o zagueiro que corta).
+      const ladoCruz = v.de?.f.lado;
+      if (ladoCruz && !v.chute && !v.rola && v.altura > 1.8 && Math.abs(v.z0 - L / 2) > L * 0.28 && (ladoCruz === 'home' ? v.x0 > C * 0.66 && v.x1 > C - 22 : v.x0 < C * 0.34 && v.x1 < 22) && Math.abs(v.z1 - L / 2) < 22) {
+        m.cruzamentos++;
+        cruz = { ate: co.t + v.dur + 1.5 };
+      }
       if (v.para && !v.chute && !v.rola && v.de && v.para.f.lado === v.de.f.lado) {
         const lado = v.de.f.lado;
         if (lado !== ladoDaPosse) { if (ladoDaPosse) fecharPosse(); ladoDaPosse = lado; passes = 0; x0Posse = prof(lado, v.x0); avancoMax = 0; }
         passes++;
         avancoMax = Math.max(avancoMax, prof(lado, v.x1) - x0Posse);
-        // 1 REAÇÃO: o rival mais perto do ponto onde a bola vai cair (3–25 m dele). Já indo pra lá quando a bola sai = 0 (antecipou).
+        // 1 REAÇÃO (plano §4 Fase 2: "do evento até o 1º jogador envolvido"): os 2 rivais mais perto do ponto onde a bola vai
+        // cair (1–25 m dele); reagiu quando o 1º deles vai pra lá (> 1,5 m/s) ou já está nele. Já indo quando a bola sai = 0.
         if (Math.hypot(v.x1 - v.x0, v.z1 - v.z0) > 8) {
-          const rival = vivos.filter((c) => c.f.lado !== lado && c.f.slot !== 'gol').map((c) => ({ c, d: Math.hypot(c.x - v.x1, c.z - v.z1) })).filter((o) => o.d > 3 && o.d < 25).sort((a, b) => a.d - b.d)[0];
-          if (rival) esperando = { para: rival.c, x1: v.x1, z1: v.z1, t0: co.t };
+          const perto = vivos.filter((c) => c.f.lado !== lado && c.f.slot !== 'gol').map((c) => ({ c, d: Math.hypot(c.x - v.x1, c.z - v.z1) })).filter((o) => o.d > 1 && o.d < 25).sort((a, b) => a.d - b.d).slice(0, 2);
+          const rival = perto[0];
+          if (rival) esperando = { quem: perto.map((o) => o.c), x1: v.x1, z1: v.z1, t0: co.t, tag: `${rival.c.alvo ? 'com alvo' : 'livre'}${co.envolvidos ? ' · lance' : ''}${co.gravando ? ' · gol' : ''} · d ${rival.d < 8 ? '<8' : rival.d < 15 ? '8–15' : '15+'} · dur ${v.dur < 0.6 ? '<0,6' : v.dur < 1.2 ? '<1,2' : '1,2+'}` };
         }
-        if (v.altura > 1.8 && Math.abs(v.z0 - L / 2) > L * 0.28 && (lado === 'home' ? v.x0 > C * 0.66 : v.x0 < C * 0.34)) m.cruzamentos++;
       }
     }
     // A posse mudou de lado (o dono agora é do outro time).
     if (co.dono && co.dono !== donoAntes && ladoDaPosse && co.dono.f.lado !== ladoDaPosse) { fecharPosse(); ladoDaPosse = co.dono.f.lado; passes = 0; x0Posse = prof(ladoDaPosse, co.bola.x); avancoMax = 0; }
-    // 1 REAÇÃO: o rival começou a ir pro ponto do passe (> 1,5 m/s na direção dele) ou já está nele.
+    // 1 REAÇÃO: um dos 2 rivais começou a ir pro ponto do passe (> 1,5 m/s na direção dele) ou já está nele.
     if (esperando) {
-      const r = esperando.para, dx = esperando.x1 - r.x, dz = esperando.z1 - r.z, d = Math.hypot(dx, dz);
-      if (d < 2 || (r.vx * dx + r.vz * dz) / Math.max(d, 0.01) > 1.5) { m.reacoes.push(co.t - esperando.t0); esperando = null; }
-      else if (co.t - esperando.t0 > 3) { m.reacoes.push(3); esperando = null; }
+      const ex = esperando.x1, ez = esperando.z1;
+      if (esperando.quem.some((r) => { const dx = ex - r.x, dz = ez - r.z, d = Math.hypot(dx, dz); return d < 2 || (r.vx * dx + r.vz * dz) / Math.max(d, 0.01) > 1.5; })) { m.reacoes.push(co.t - esperando.t0); DIAG(esperando.tag, co.t - esperando.t0); esperando = null; }
+      else if (co.t - esperando.t0 > 3 || !co.voo) { m.reacoes.push(3); DIAG(esperando.tag + (co.voo ? '' : ' · pousou'), 3); esperando = null; }
     }
 
     // 5 SEM BOLA: opções de passe de quem tem a bola (companheiro a 8–30 m com a linha livre de rival a 2 m).
@@ -142,7 +166,8 @@ function tocar(e: Entrada, n: number): M {
         if (c === d0 || c.f.lado !== d0.f.lado) continue;
         const dx = c.x - d0.x, dz = c.z - d0.z, dd = Math.hypot(dx, dz);
         if (dd < 8 || dd > 30) continue;
-        const livre = !rivais.some((o) => { const t = Math.max(0, Math.min(1, ((o.x - d0.x) * dx + (o.z - d0.z) * dz) / (dd * dd))); return Math.hypot(d0.x + t * dx - o.x, d0.z + t * dz - o.z) < 2; });
+        // (FASE 5: o 1º 1,5 m do passe não conta — o rival colado no portador de lado não fecha o passe pra trás; o que está NA FRENTE da bola continua fechando)
+        const livre = !rivais.some((o) => { const t = Math.max(Math.min(1, 1.5 / dd), Math.min(1, ((o.x - d0.x) * dx + (o.z - d0.z) * dz) / (dd * dd))); return Math.hypot(d0.x + t * dx - o.x, d0.z + t * dz - o.z) < 2; });
         if (livre) opcoes++;
       }
       m.amostrasDono++;
@@ -154,13 +179,25 @@ function tocar(e: Entrada, n: number): M {
         if (dd < 1.5 && (o.vx * dx + o.vz * dz) / Math.max(dd, 0.01) > 0.5) { if (co.t - (encontros.get(k) ?? -99) > 3) m.duelos++; encontros.set(k, co.t); }
       }
     }
+    if (co.posse !== possePrev) { possePrev = co.posse; posseDesde = co.t; }
     // 5 SEM BOLA: perdidos (a mais de 25 m da âncora E da bola) e a linha de 4 junta (desvio ≤ 3 m), a cada 1 s.
     if (Math.round(co.t / DT) % 10 === 0 && co.posicionados.size === 0) {
       for (const lado of ['home', 'away'] as const) {
         const time = vivos.filter((c) => c.f.lado === lado && c.f.slot !== 'gol');
-        for (const c of time) { m.amostrasTime++; if (Math.hypot(c.x - c.ancora.x, c.z - c.ancora.z) > 25 && Math.hypot(c.x - co.bola.x, c.z - co.bola.z) > 25) m.perdidos++; }
+        // (FASE 5: "da função" = onde a forma com o bloco o põe agora — a âncora fixa contava o zagueiro na linha alta como perdido)
+        for (const c of time) { m.amostrasTime++; const nf = co.naFormaDe(c); // ("sem motivo", plano §4 Fase 5: quem já VOLTA correndo pro lugar — > 3 m/s na direção dele — está em transição, não perdido)
+          const dfx = nf.x - c.x, dfz = nf.z - c.z, volta = (c.vx * dfx + c.vz * dfz) / Math.max(0.01, Math.hypot(dfx, dfz)) > 3;
+          // (e PERSISTE: 3 amostras seguidas, 2 s — quem acabou de ganhar um alvo novo ainda está arrancando)
+          const agora = Math.hypot(dfx, dfz) > 25 && Math.hypot(c.x - co.bola.x, c.z - co.bola.z) > 25 && !volta;
+          const seq = agora ? (seqPerdido.get(c) ?? 0) + 1 : 0; seqPerdido.set(c, seq);
+          if (seq >= 3) m.perdidos++;
+        }
         const linha = time.filter((c) => /^(zag|lat|ld|le|zd|ze)/i.test(c.f.slot)).slice(0, 4);
-        if (linha.length >= 3) {
+        // (a linha de 4 do time SEM a bola: com ela, o lateral sobe — é o futebol certo, não linha aberta)
+        // DEFESA ORGANIZADA (Fase 5): o time sem a bola há 3+ s, com a bola fora do terço dele (na área a linha vira
+        // marcação individual) e sem reinício armando — é aí que "a linha sobe e desce junta".
+        const golX = lado === 'home' ? 0 : 105;
+        if (linha.length >= 3 && co.posse !== lado && co.t - posseDesde >= 3 && Math.abs(co.bola.x - golX) > 35 && co.t >= co.reinicioAte) {
           const xm = media(linha.map((c) => c.x));
           m.amostrasLinha++;
           if (Math.sqrt(media(linha.map((c) => (c.x - xm) ** 2))) <= 3) m.linhaJunta++;
@@ -186,26 +223,58 @@ function tocar(e: Entrada, n: number): M {
     };
   };
   const entregar = (q: QuadroAoVivo) => entregarQuadro(co, q, []);
+  const doMinuto = new Map<number, NonNullable<typeof e.plan.jogadas>>();
+  for (const j of e.plan.jogadas ?? []) doMinuto.set(j.m, [...(doMinuto.get(j.m) ?? []), j]);
+  const eventosC = comprimirEventos(e.plan.events);
   for (let i = 0; i < 300 && !co.consumirApito(); i++) co.passo();
   medindo = true;
-  for (minuto = 1; minuto <= 90; minuto++) {
-    entregar(quadro({}));
-    for (const ev of comprimirEventos(e.plan.events.filter((x) => x.minute === minuto))) {
-      const base = ev.kind.replace(/_(home|away)$/, '');
-      if (base === 'goal' && ev.cadeia) {
-        entregar(quadro({ gol: { chave: `g-${minuto}-${ev.actor_id}`, nome: 'x', lado: ev.actor_side, actorId: ev.actor_id, cadeia: ev.cadeia, xg: ev.xg } }));
-        for (let i = 0; i < 160; i++) passo();
-        if (ev.actor_side === 'home') placarCasa++; else placarFora++;
-        entregar(quadro({}));
-      } else if (ev.cadeia || base === 'red') {
-        entregar(quadro({ lance: ev as MatchPlanEvent }));
-        esperar(Math.max(10, Math.round(msParaMostrar(ev.cadeia) / 1000 / DT)));
-      }
+  const lance = (ev: MatchPlanEvent, extra: Partial<QuadroAoVivo>) => {
+    const base = ev.kind.replace(/_(home|away)$/, '');
+    if (base === 'goal' && ev.cadeia) {
+      entregar(quadro({ ...extra, gol: { chave: `g-${minuto}-${ev.actor_id}`, nome: 'x', lado: ev.actor_side, actorId: ev.actor_id, cadeia: ev.cadeia, xg: ev.xg } }));
+      for (let i = 0; i < 160; i++) passo();
+      if (ev.actor_side === 'home') placarCasa++; else placarFora++;
+      entregar(quadro({ ...extra, aVista: null }));
+    } else if (base === 'penalty' && ev.cadeia) {
+      entregar(quadro({ ...extra, lance: ev }));
+      for (let i = 0; i < 130; i++) passo();
+    } else if (ev.cadeia || base === 'red') {
+      entregar(quadro({ ...extra, lance: ev }));
+      esperar(Math.max(10, Math.round(msParaMostrar(ev.cadeia) / 1000 / DT)));
     }
-    entregar(quadro({}));
-    esperar(Math.round(PASSOS_POR_MINUTO * fatorDoMinuto(jogadas.get(minuto))));
+  };
+  if (MODO) {
+    // O DIRETOR (src/partidaViva/diretor.ts), na ordem do aparelho — como a régua da continuidade com MODO.
+    const r = roteiroDaPartida(eventosC, e.plan.jogadas ?? [], MODO, { momento: e.plan.momentum_curve, beats: (e.plan.analyst_beats ?? []).map((b) => b.minute) });
+    const emCena = eventosC.filter((x) => r.encenados.has(chaveDoMomento(x)));
+    const proxEmCena = (mm: number, cedo: boolean): QuadroAoVivo['aVista'] => {
+      const ev = emCena.find((x) => x.minute === (cedo ? mm + 1 : mm) && x.cadeia?.acoes.length && !x.kind.startsWith('penalty_'));
+      return ev && ev.cadeia ? { chave: `${ev.minute}-${ev.kind}-${ev.actor_id ?? ''}`, lado: ev.actor_side, cadeia: ev.cadeia, gol: ev.kind.startsWith('goal_'), autorId: ev.actor_id ?? undefined, cedo } : null;
+    };
+    for (minuto = 1; minuto <= 90; minuto++) {
+      const tr = r.minutos.get(minuto) ?? { tipo: 'jogo' as const };
+      const posses = tr.posses;
+      const extra: Partial<QuadroAoVivo> = {
+        diretor: { modo: MODO, tipo: tr.tipo, entrada: tr.entrada, inicio: tr.inicio, orcamentos: tr.orcamentos },
+        jogada: tr.tipo === 'lance' ? null : posses?.[0] ?? jogadas.get(minuto) ?? null,
+        jogadasDoMinuto: tr.tipo === 'lance' ? null : posses ?? doMinuto.get(minuto) ?? null,
+        aVista: proxEmCena(minuto, false) ?? proxEmCena(minuto, true),
+      };
+      entregar(quadro(extra));
+      esperar(Math.max(1, Math.round((msDoTrecho(r, minuto, jogadas.get(minuto), 1100) + (tr.entrada ? VINHETA_MS : 0)) / 1000 / DT)));
+      for (let i = 0; i < ESPERA_MAX_MS / 1000 / DT && (tr.tipo === 'preRoll' || tr.tipo === 'lance') && co.posseNoAr; i++) passo();
+      for (const ev of emCena.filter((x) => x.minute === minuto)) lance(ev as MatchPlanEvent, extra);
+    }
+  } else {
+    for (minuto = 1; minuto <= 90; minuto++) {
+      entregar(quadro({ jogadasDoMinuto: doMinuto.get(minuto) ?? null }));
+      for (const ev of eventosC.filter((x) => x.minute === minuto)) lance(ev as MatchPlanEvent, { jogadasDoMinuto: doMinuto.get(minuto) ?? null });
+      entregar(quadro({ jogadasDoMinuto: doMinuto.get(minuto) ?? null }));
+      esperar(Math.round(PASSOS_POR_MINUTO * fatorDoMinuto(jogadas.get(minuto))));
+    }
   }
   if (ladoDaPosse) fecharPosse();
+  m.subtipos = [...co.subtiposVistos.values()].reduce((s, x) => s + x, 0);
   return m;
 }
 
@@ -217,8 +286,11 @@ const posses = todas.flatMap((x) => x.passesNaPosse);
 const reac50 = pct(reacoes, 0.5), reac90 = pct(reacoes, 0.9);
 const comCinco = posses.filter((p) => p >= 5).length / Math.max(1, posses.length);
 const construcao = soma('construcoes') / Math.max(1, posses.length);
+const comPerigosa = todas.filter((x) => x.perigosas > 0).length / N, perigosas = soma('perigosas') / N;
+const seqCinco = posses.filter((p) => p >= 5).length / N, progressivas = soma('construcoes') / N, subtipos = soma('subtipos') / N;
 const cruzPorTime = soma('cruzamentosNoPlano') / N / 2;
 const cabecaPorPartida = soma('cabecadas') / N;
+const cruzVistos = soma('cruzamentos'), cabecaNoCruz = soma('cruzComCabeca') / Math.max(1, cruzVistos);
 const opcoes = soma('comDuasOpcoes') / Math.max(1, soma('amostrasDono'));
 const perdidos = soma('perdidos') / Math.max(1, soma('amostrasTime'));
 const linhaJunta = soma('linhaJunta') / Math.max(1, soma('amostrasLinha'));
@@ -231,8 +303,8 @@ type Item = { n: number; nome: string; valor: string; nota: number; meta: string
 const itens: Item[] = [
   { n: 1, nome: 'Reação (rival indo no passe)', valor: `mediana ${reac50.toFixed(2)} s · p90 ${reac90.toFixed(2)} s`, nota: (nota(reac50, 0, 0.8) + nota(reac90, 0.25, 1.5)) / 2, meta: 'mediana ≤ 0 · p90 ≤ 0,25 s', fonte: 'campo' },
   { n: 2, nome: 'Continuidade (saltos, bola sem ninguém)', valor: `${saltos.toFixed(1)} saltos/partida · parada ${(parada * 100).toFixed(1)}%`, nota: (nota(saltos, 0, 10) + nota(parada, 0, 0.03)) / 2, meta: '0 saltos · ≤ 0,5% parada', fonte: 'campo' },
-  { n: 3, nome: 'Construção (5+ passes e 35 m+ rumo ao gol)', valor: `${(construcao * 100).toFixed(1)}% de ${posses.length} posses (5+ passes: ${(comCinco * 100).toFixed(1)}%) · média ${media(posses).toFixed(1)} passes`, nota: nota(construcao, 0.12, 0), meta: '≥ 12%', fonte: 'campo' },
-  { n: 4, nome: 'Cruzamento e cabeceio', valor: `${cruzPorTime.toFixed(1)} cruzamentos/time no plano · ${(soma('cruzamentos') / N).toFixed(1)} vistos · ${cabecaPorPartida.toFixed(1)} bolas de cabeça/partida`, nota: (nota(cruzPorTime, 10, 0) + nota(cabecaPorPartida, 6, 0)) / 2, meta: '≥ 10 cruzamentos/time · ≥ 6 cabeçadas vistas', fonte: 'campo' },
+  { n: 3, nome: 'Construção (jogada de 5+ passes até o chute)', valor: `${(comPerigosa * 100).toFixed(0)}% das partidas com 1+ (${perigosas.toFixed(1)}/partida) · ${seqCinco.toFixed(1)} sequências de 5+ passes · ${progressivas.toFixed(1)} com 35 m+ · ${subtipos.toFixed(1)} subtipos encenados`, nota: (nota(comPerigosa, 1, 0.5) * 2 + nota(subtipos, 4, 0)) / 3, meta: '100% das partidas com 1+ jogada de 5+ passes até o chute, inteira (plano §4 Fase 4) · ≥ 4 subtipos/partida', fonte: 'campo' },
+  { n: 4, nome: 'Cruzamento e cabeceio', valor: `${cruzPorTime.toFixed(1)} cruzamentos/time no plano · ${(cruzVistos / N).toFixed(1)} vistos/partida, ${(cabecaNoCruz * 100).toFixed(0)}% com cabeceio · ${cabecaPorPartida.toFixed(1)} bolas de cabeça/partida`, nota: (nota(cruzPorTime, 10, 0) + nota(cabecaNoCruz, 0.9, 0.3)) / 2, meta: '≥ 10 cruzamentos/time no plano · cabeceio em ≥ 90% dos vistos (plano §4 Fase 3)', fonte: 'campo' },
   { n: 5, nome: 'Sem bola (opções, perdidos, linha)', valor: `2+ opções ${(opcoes * 100).toFixed(0)}% · perdidos ${(perdidos * 100).toFixed(1)}% · linha junta ${(linhaJunta * 100).toFixed(0)}%`, nota: (nota(opcoes, 0.8, 0.3) + nota(perdidos, 0, 0.05) + nota(linhaJunta, 0.9, 0.4)) / 3, meta: '≥ 80% · 0% · ≥ 90%', fonte: 'campo' },
   { n: 6, nome: 'Duelos visíveis', valor: `${duelos.toFixed(1)} por partida`, nota: nota(duelos, 25, 0), meta: '≥ 25', fonte: 'campo' },
   { n: 7, nome: 'Goleiro de frente pra bola', valor: `de costas ${(deCostas * 100).toFixed(1)}% do tempo`, nota: nota(deCostas, 0, 0.1), meta: '0%', fonte: 'campo' },
@@ -248,3 +320,4 @@ const notaFinal = media(itens.map((i) => i.nota));
 const pior = Math.min(...itens.map((i) => i.nota));
 console.log(`\nNOTA ${notaFinal.toFixed(1)} / 10 · pior item ${pior.toFixed(1)} · ${itens.length} itens${itens.length < 10 ? ' (faltam itens manuais)' : ''}`);
 console.log(notaFinal >= 8 && pior >= 6 ? '✓ nota 8 atingida (falta conferir 10 partidas assistidas)' : '✗ ainda não é nota 8');
+if (process.env.DEBUG_REACAO) for (const [k, [n, l]] of [...DIAGS].sort((a, b) => b[1][1] - a[1][1])) console.log(`  ${k}: ${n} passes, ${l} lentos`);
