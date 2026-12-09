@@ -212,6 +212,40 @@ O que falta (ciclo 2):
   extraído do clipe).
 - Chrome: sem erros; a câmera de jogo é aberta demais para ver centímetro de pé — o contato fica pela régua.
 
+**Ciclo 2 (10/12).** Duas rodadas de planos (`olefoot-camera3d.json` · `olefoot-legacy.json`):
+
+| Medida | Ciclo 1 | Ciclo 2 | Meta | |
+|---|---|---|---|---|
+| folga pé–bola ≤ 10 cm, com o 2D na bola | 90,6% | **91,1% · 91,1%** | ≥ 90% | ✓ |
+| preparo ≥ 0,2 s **em tempo de tela**, com o 2D na bola | 39% | **89,4% · 90,8%** | ≥ 90% | ≈ (1 de 2) |
+| pé de apoio no golpe de pé (P50, sem o pé que bate) | 12 cm | **3,3 cm · 3,4 cm** | ≤ 3 cm | ≈ |
+
+A régua mudou em duas coisas — as duas deixavam o número melhor do que a tela:
+- **Preparo em tempo de tela.** A linha antiga contava o tempo do CLIPE (contato − início); quando a bola saía antes, o
+  clipe saltava pro contato e o salto contava como preparo. Medido de verdade, o ciclo 1 tinha 39% (não 78%). A linha
+  antiga segue impressa.
+- **O pé de apoio sem o pé que bate.** Na janela do contato a régua media o pé que bate (o IK o leva à bola) como apoio.
+
+O que entrou:
+- **Pé de apoio:** os dois pés travados o golpe de pé inteiro (não só o de apoio na janela) e, logo DEPOIS do contato,
+  o corpo desenhado não anda o que o ponto anda (o freio da virada, de +0,03 a +0,35 s do contato). Frear antes do
+  contato tirava o pé da bola (70–80%); o 2D desacelerar quem vai tocar não mudou nada (desfeito).
+- **Preparo — a agenda com a hora de verdade:**
+  - o 3D desconta um passo do 2D (0,1 s): o quadro é interpolado, o toque aparece um passo antes da hora da agenda;
+  - quem bate parado a até 1,6 m da bola, com o toque dele ainda na agenda, segura o gesto até 1,2 s (desistia em 0,25 s);
+  - o toque da fila substitui a mira com a hora do plano (o 3D pegava a primeira da lista, a velha);
+  - o toque da ponte / jogada com hora de quem já está na bola segura 0,4 s (saía no mesmo passo);
+  - o chute do lance (`noPe`) com a bola no pé segura 0,4 s com a agenda mostrando (`chuteNoPe`); a bola alta não espera;
+  - a bola no ar chegando em quem vai bater: a hora é a chegada; o cabeceio de finalização vai como cabeceio
+    (era chute, com a bola a 1,95 m).
+- Tentado e desfeito: segurar mais (SEGURA_MAX 0,5/0,8 piorou), o 2D frear quem vai tocar.
+
+O que sobra: o cabeceio de finalização com a cabeça a 0,3–0,5 m da bola (19 casos — é a mira da cabeça, F4) e o
+pé de apoio correndo a > 5 m/s (P50 ~20 cm: o clipe "no lugar"; root motion do golpe fica pra F5, com os clipes novos).
+Chrome (notebook): o chute segurado dispara (`chuteNoPe`), sem erros no console; a câmera do diretor toca o lance atrás
+do 2D — o centímetro fica pela régua. Guardas: diretor ✓, câmera ✓, espetáculo ✓, G1 0%, F2 0% · 99% · 99%,
+legacy NOTA 8,4 (igual), relógio 87 ✓.
+
 ### F4 — Chute com intensidade (item 6)
 **Implementar**
 - A força viaja no quadro do palco: `toque.forca` (0–1) a partir de distância, xG e altura do alvo.
@@ -295,7 +329,7 @@ Por ordem de impacto ÷ esforço:
 |---|---|---|---|
 | F1 ✓ | Duelo com corpo (quedas, roubada) | médio | quedas sem contato 0% · botes com gesto 100% · travas 0 — **entregue 10/12: 0% · 97% · 0,2** |
 | F2 ✓ | Goleiro pega e segura | baixo | mergulho em bola no alcance 0% · bola na mão ≥ 95% — **entregue 10/12: 0% · 100%** |
-| F3 ◐ | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s — **ciclo 1 (10/12): 90,6% ✓ · 29 cm · 78%** |
+| F3 ◐ | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s — **ciclo 2 (10/12): 91,1% ✓ · 3,3–3,4 cm ≈ · 89,4–90,8% (tela) ≈** |
 | F4 | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida |
 | F5 | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 |
 | F6 | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome |

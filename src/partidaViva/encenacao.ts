@@ -17,6 +17,7 @@ import { montarBolaParada, soltarBolaParada } from './bolaParada';
 import { caudaDoGol } from './compressao';
 import { C, L, PE_NA_BOLA, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
+import { PREPARO_DO_PE_S } from './coreografo';
 import { L as T } from '@/i18n/L';
 /** FASE 3 (09/12): a altura da cabeça no salto (m) — onde a bola alçada chega quando o próximo toque é o cabeceio. */
 const ALTURA_DA_CABECA_M = 1.95;
@@ -686,6 +687,7 @@ function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void 
   // O corpo dele já vira pro gol enquanto a bola chega (corpo.ts): o chute sai de frente.
   co.miraManual = { c: de, x: de.f.lado === 'home' ? C : 0, z: L / 2, ate: co.t + limite + 0.3 };
   let rolou = false;
+  let armado = -1;
   const tenta = (esperou: number) => {
     const d = Math.hypot(de.x - co.bola.x, de.z - co.bola.z);
     // A BOLA VAI A QUEM CHUTA (27/11, 2ª bateria: o chute saía de um gramado vazio, com o autor a 10 m): se um
@@ -721,7 +723,14 @@ function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void 
     }
     const chegou = !co.voo && !co.vooEspera && !co.cobrancaPendente && !longe && !colado;
     // (a falta cruzada ainda não saiu: espera mais — senão o cabeceio saía do lugar da falta, a 29 m do gol)
-    if (chegou || (!esperaNoGol && esperou >= limite + (co.cobrancaPendente ? 1.5 : 0) + (co.comHora() ? 0 : 1.6))) { chuta(); return; }
+    // LEGACY 5 · F3 ciclo 2: com o 3D em cena, quem chegou na bola segura o chute PREPARO_DO_PE_S (a agenda mostra a
+    // hora e o corpo arma o gesto) — antes saía no mesmo passo em que ele encostava: o chute do gol sem preparo.
+    // (a bola alta — o cabeceio, o voleio — não espera: ela não fica parada no ar)
+    if (chegou && co.preparoDoCorpo && !co.semAgendaNoAr && co.bola.h < 0.6 && (armado >= 0 || !co.dono || co.dono === de)) {
+      if (armado < 0) { armado = co.t; co.chuteNoPe = { de, em: co.t + PREPARO_DO_PE_S }; }
+      if (co.t - armado < PREPARO_DO_PE_S - 1e-6) { co.encenandoAte = Math.max(co.encenandoAte, co.t + 0.6); co.depois(0.1, () => tenta(esperou + 0.1)); return; }
+    }
+    if (chegou || (!esperaNoGol && esperou >= limite + (co.cobrancaPendente ? 1.5 : 0) + (co.comHora() ? 0 : 1.6))) { if (co.chuteNoPe?.de === de) co.chuteNoPe = null; chuta(); return; }
     const alvo = co.voo ? { x: co.voo.x1, z: co.voo.z1 } : { x: co.bola.x, z: co.bola.z };
     de.alvo = { ...alvo };
     de.vmax = Math.max(de.vmax, Math.min(co.sprint(), 8));
