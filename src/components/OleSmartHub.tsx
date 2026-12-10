@@ -35,6 +35,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGameStore } from '@/game/store';
+import { DecretoHub } from '@/components/hub/DecretoHub';
+import { track } from '@/analytics/track';
 import { useGameDispatch } from '@/game/store';
 import { formatOle } from '@/systems/economy';
 import { computeUsername, findProfileByUsername } from '@/supabase/managerUsername';
@@ -1355,8 +1357,9 @@ function CoachInlineChat() {
           {/* Histórico de mensagens */}
           <div
             ref={scrollRef}
+            data-chat-lista
             className="flex flex-col gap-1.5 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-            style={{ maxHeight: 180 }}
+            style={{ maxHeight: 'var(--chat-lista-max, 180px)' }}
           >
             {localMessages.slice(-12).map((m, i) => (
               <div
@@ -2201,31 +2204,96 @@ function HubCard({ children }: { children: React.ReactNode }) {
   );
 }
 
+type HubAba = 'agora' | 'rodada' | 'tecnico' | 'decreto';
+const HUB_ABAS: { id: HubAba; label: string; tecla: string }[] = [
+  { id: 'agora', label: L('Agora', 'Now'), tecla: 'A' },
+  { id: 'rodada', label: L('Rodada', 'Round'), tecla: 'R' },
+  { id: 'tecnico', label: L('Técnico', 'Coach'), tecla: 'T' },
+  { id: 'decreto', label: L('Decreto', 'Decree'), tecla: 'D' },
+];
+
+/** F2 dos 3 menus: a Smart Hub em ABAS (era tudo empilhado + chat espremido no pé).
+ *  AGORA = atalhos e o estado do XI; RODADA = forma, notícia, mercado; TÉCNICO = o
+ *  chat com altura inteira; DECRETO = o voto da semana, que mexe nos jogos. */
 function HubBody({ onClose }: { onClose?: () => void }) {
+  const [aba, setAba] = useState<HubAba>('agora');
+  const trocar = (id: HubAba) => {
+    if (id === aba) return;
+    track('hub_aba', { aba: id, de: aba });
+    setAba(id);
+  };
+  // Teclas A/R/T/D (só no painel fixo; fora de campos de texto).
+  useEffect(() => {
+    if (onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const hit = HUB_ABAS.find((x) => x.tecla.toLowerCase() === e.key.toLowerCase());
+      if (hit) trocar(hit.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba, onClose]);
+
   return (
     <div className="flex flex-col h-full overflow-hidden bg-asfalto-27 border-l border-linha">
       <HubHeader onClose={onClose} />
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
-        <HubQuickMenu />
-        <ScoutsStatusWidget />
-        <HubCard>
-          <RadarWidget />
-        </HubCard>
-        <HubCard>
-          <FormWidget />
-        </HubCard>
-        <HubCard>
-          <NewsWidget />
-        </HubCard>
-        <HubCard>
-          <MarketWidget />
-        </HubCard>
+      <div role="tablist" aria-label={L('Abas da Smart Hub', 'Smart Hub tabs')} className="mx-4 mb-3 grid shrink-0 grid-cols-4 gap-1">
+        {HUB_ABAS.map((x) => {
+          const ativa = x.id === aba;
+          return (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              aria-selected={ativa}
+              onClick={() => trocar(x.id)}
+              aria-keyshortcuts={x.tecla}
+              className={cn(
+                'min-w-0 truncate px-1 py-2 font-impact text-[14px] uppercase leading-none transition-colors',
+                ativa ? 'bg-rua text-asfalto-27' : 'border border-linha bg-concreto text-mudo hover:text-papel',
+              )}
+            >
+              {x.label}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="px-4 pb-4 shrink-0">
-        <ChatPanel />
-      </div>
+      {aba === 'tecnico' ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 [--chat-lista-max:calc(100vh-330px)]">
+          <ChatPanel />
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
+          {aba === 'agora' && (
+            <>
+              <HubQuickMenu />
+              <ScoutsStatusWidget />
+              <HubCard>
+                <RadarWidget />
+              </HubCard>
+            </>
+          )}
+          {aba === 'rodada' && (
+            <>
+              <HubCard>
+                <FormWidget />
+              </HubCard>
+              <HubCard>
+                <NewsWidget />
+              </HubCard>
+              <HubCard>
+                <MarketWidget />
+              </HubCard>
+            </>
+          )}
+          {aba === 'decreto' && <DecretoHub />}
+        </div>
+      )}
     </div>
   );
 }
