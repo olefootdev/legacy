@@ -36,6 +36,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useGameStore } from '@/game/store';
 import { DecretoHub } from '@/components/hub/DecretoHub';
+import { DropHub } from '@/components/hub/DropHub';
 import { track } from '@/analytics/track';
 import { useGameDispatch } from '@/game/store';
 import { formatOle } from '@/systems/economy';
@@ -2271,6 +2272,7 @@ function HubBody({ onClose }: { onClose?: () => void }) {
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
           {aba === 'agora' && (
             <>
+              <DropHub />
               <HubQuickMenu />
               <ScoutsStatusWidget />
               <HubCard>

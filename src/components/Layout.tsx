@@ -40,6 +40,7 @@ import { useTotalManagers } from '@/hooks/useTotalManagers';
 import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
 import { OleSmartHubPanel, OleSmartHubDrawer, OleSmartHubTrigger } from '@/components/OleSmartHub';
 import { Cabine, CabineProvider } from '@/components/cabine/Cabine';
+import { useLegendDrops } from '@/components/home/rua/useLegendDrops';
 import { usePendencias } from '@/hooks/usePendencias';
 
 /** Selo de pendência ao lado da porta do menu (F0 dos 3 menus): o menu diz onde tem coisa te esperando. */
@@ -125,6 +126,8 @@ export function Layout({ children }: { children: ReactNode }) {
     return () => clearInterval(iv);
   }, []);
   const pendencias = usePendencias(nowMs);
+  // F4: drop de lenda novo (últimos 14 dias) acende o selo do LEGENDS.
+  const dropNovo = useLegendDrops(6).some((l) => l.isNew);
   const oleBalance = useGameStore((s) => s.finance.ole);
   const totalManagers = useTotalManagers();
   const localManagerFirst = useGameStore((s) => s.userSettings?.managerProfile?.firstName?.trim() ?? '');
@@ -231,6 +234,7 @@ export function Layout({ children }: { children: ReactNode }) {
     if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
     if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
     if (path === '/competicao' && pendencias.diaDeJogo) return '●';
+    if (path === '/legend' && dropNovo) return L('NOVO', 'NEW');
     return null;
   };
   const hideMobileBottomNav =
