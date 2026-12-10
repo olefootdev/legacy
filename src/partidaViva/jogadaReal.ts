@@ -72,6 +72,10 @@ const ladoDe = (j: JogadaDoPlano): 'home' | 'away' => (j.lado === 'h' ? 'home' :
  * A posse do minuto chegou. Cancela o que sobrou da anterior e toca esta.
  * Lance do plano em cena ou bola parada montada: a posse muda em silêncio.
  */
+/** F7 ciclo 3: a partir daqui o portador da posse sem ações está longe demais pra "ficar com a bola" (quem vai é o mais perto). */
+const PORTADOR_LONGE_M = 15;
+const SEM_PORTADOR_PERTO = typeof process !== 'undefined' && !!process.env?.SEM_PORTADOR_PERTO;
+
 export function tocarJogada(co: Coreografo, j: JogadaDoPlano, adiada = false, faltaCobrada = false, parte = false): void {
   const lado = ladoDe(j);
   // PARTE DO MINUTO (Etapa 3): a 2ª/3ª posse de um minuto com várias não mede o relógio nem reinicia a chegada do minuto.
@@ -143,7 +147,13 @@ export function tocarJogada(co: Coreografo, j: JogadaDoPlano, adiada = false, fa
   co.posse = lado;
   if (!j.acoes.length) {
     const p = j.portador ? por(j.portador.id) : null;
-    if (p && co.dono !== p && !co.voo) co.dono = p;
+    // (F7 ciclo 3: o portador do plano a 80 m da bola não "fica com ela" de longe — a bola ficava parada no chão, sem
+    // ninguém, enquanto ele atravessava o campo. Longe, quem vai nela é o mais perto do time; o portador segue na forma.)
+    if (p && co.dono !== p && !co.voo) {
+      const longe = Math.hypot(p.x - co.bola.x, p.z - co.bola.z) > PORTADOR_LONGE_M;
+      if (!longe || SEM_PORTADOR_PERTO) co.dono = p;
+      else co.dono = null;
+    }
     return;
   }
 
@@ -652,11 +662,19 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       });
       depois(naTroca, () => {
         const doPe = co.dono && co.dono.f.lado !== de.f.lado && !co.voo;
+        // F7 ciclo 3: o desarme do plano com quem está LONGE da bola (o plano comprimido não sabe onde cada um está no
+        // campo) — antes ele "ganhava" a bola a 30–80 m dela e a bola ficava parada no chão até ele atravessar o campo.
+        // Longe, quem ganha é o companheiro dele mais perto da bola.
+        let ganha = de;
+        if (!SEM_PORTADOR_PERTO && Math.hypot(de.x - co.bola.x, de.z - co.bola.z) > PORTADOR_LONGE_M) {
+          const perto = co.maisPerto(de.f.lado, co.bola.x, co.bola.z, true);
+          if (perto && Math.hypot(perto.x - co.bola.x, perto.z - co.bola.z) < Math.hypot(de.x - co.bola.x, de.z - co.bola.z)) ganha = perto;
+        }
         // (LEGACY 5 · F5: quem tinha a bola no pé e foi roubado colado sente o tranco)
-        if (doPe && co.dono && Math.hypot(co.dono.x - de.x, co.dono.z - de.z) <= RAIO_DO_CONTATO) co.gesto(co.dono, 'tranco');
-        co.voo = null; co.dono = de; co.posse = de.f.lado;
-        if (doPe && !deuBote) co.gesto(de, 'boteEmPe');
-        else if (!doPe && !deuBote) co.gesto(de, 'dominio');
+        if (doPe && co.dono && Math.hypot(co.dono.x - ganha.x, co.dono.z - ganha.z) <= RAIO_DO_CONTATO) co.gesto(co.dono, 'tranco');
+        co.voo = null; co.dono = ganha; co.posse = ganha.f.lado;
+        if (doPe && !deuBote) co.gesto(ganha, 'boteEmPe');
+        else if (!doPe && !deuBote) co.gesto(ganha, 'dominio');
         if (ac.c !== 'carrinho') co.sons.push('roubada');
       });
       break;

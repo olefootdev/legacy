@@ -456,6 +456,30 @@ Guardas: diretor ✓, câmera ✓ (as duas entradas), espetáculo ✓, relógio 
 G1 0, C5 7,3 cm, F3 88,0% / 89,2%, F4 0 contradições e 0/37 de fora da área com gesto de passe, NOTA 8,5 → **8,7**
 (Estendido; Relâmpago 8,1).
 
+**Ciclo 3 — 10/12 · opções de passe + linha de defesa (pedido do fundador: "ataque os 3 pontos").**
+
+| Item | Antes | Agora | O que mudou |
+|---|---|---|---|
+| Linha junta (a de 4 com o desvio ≤ 3 m) | 82% | **91–93%** | **A linha anda como uma** (`coreografo.coeso`): com a bola a 30 m+ do gol, o de trás nunca vai a mais de 2,5 m da média dos outros da linha — vale pro alvo FINAL (marcação, cobertura, brecha e pendurado o tiravam 7–9 m dela). E com a bola a 35 m+ do gol quem pressiona é o meio-campo: o de trás só sai no portador a ≤ 6 m. |
+| 2+ opções de passe livres | 73% | **80%** (Relâmpago 79%) | **O time anda com a bola** (`forma.alvoNaForma`): o bloco de quem ataca acompanha a bola (0,15 → 0,6 do avanço no campo de ataque, 0,8 na saída) e o bloco sem a bola fica 7% do campo mais atrás. No terço final o portador tinha 2+ passes em 40% do tempo — o 9 na área e os meias 35–55 m atrás. Mais um apoio que recua 12 m no terço final (`semBola`, `recua`). |
+| Bola parada no chão, sem ninguém | 1,0% | 0,9% | o desarme do plano com quem está a 30–80 m da bola agora é ganho pelo companheiro dele mais perto (`jogadaReal`), idem o portador da posse sem ações; a bola que saiu já tem alguém indo nela |
+| Produção (código) | — | lock do Supabase | as chamadas dentro do `onAuthStateChange` (App, Layout) vão pra fora do callback — era o que travava a 1ª entrada em "Preparando o time". **Só vale depois do deploy.** |
+
+Testado e descartado (régua sem efeito, código removido): o apoio que "vem buscar", o espaço procurado em volta de quem vai
+ocupá-lo, a transição que abre correndo, largura com × sem a bola, quem defende indo na bola parada já cobrada.
+Puxão de 1,0 no ataque dava 81% de opções, mas a **leitura da cabine mentia** (`test:leitura`: linha rompida com 11% de
+perigo × 17% da fechada) — fica 0,6, com a leitura em 32% × 14%.
+
+Guardas: lint ✓, diretor ✓ (Relâmpago 94% no tempo, comandos 92%; Estendido 100%, 101/101), câmera ✓ (as duas entradas),
+espetáculo ✓, relógio 87 ✓, leitura ✓, D1 0% / D2 99% / D3 99%, G1 0, C5 7,0 cm, F3 88,6%, F4 0 contradições.
+Chrome (notebook, Legacy Live): partida rodando, 0 erro no console.
+
+**NOTA 8,7** (Estendido; Relâmpago 8,0 — duelos 12/partida no Relâmpago já eram 14,7 antes do ciclo). Os 7 itens medidos
+somam 66,6 de 70; com os manuais (9 + 8 + 4) dá 87,6. **A nota 9 não sai do campo**: falta o item 10 (produção, 4) — o
+plano em 18,5 s no Render grátis (medido 10/12: /health frio 12,8 s, quente 0,3 s; o despertador já existe), o lock do
+Supabase (corrigido no código, falta o deploy) e a narração IA sem crédito (conta da OpenAI). Com o item 10 em 7, a nota
+vai a 9,0.
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |
@@ -466,7 +490,7 @@ G1 0, C5 7,3 cm, F3 88,0% / 89,2%, F4 0 contradições e 0/37 de fora da área c
 | F4 ✓ | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida — **entregue 10/12: 0% ✓ · 0 contradições ✓ · 87–89% ≈** |
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
-| F7 (ciclos 1–2) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7** |
+| F7 (ciclos 1–3) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7 · ciclo 3 10/12: opções 73 → 80%, linha 82 → 91%, lock do Supabase corrigido no código; NOTA 8,7 — o 9 depende do item 10 depois do deploy** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.

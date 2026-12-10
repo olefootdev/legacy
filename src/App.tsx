@@ -448,8 +448,10 @@ function GlobalLeagueHydrator() {
     // abrisse o app deslogado e entrasse depois ficaria com a liga vazia até
     // dar F5 — o rehydrate só rodava no mount.
     const sb = getSupabase();
+    // (F7 ciclo 3: fora do callback — chamar o Supabase DENTRO do onAuthStateChange segura o lock da sessão e trava a
+    // próxima chamada; em produção a 1ª entrada parava em "Preparando o time". A doc do Supabase manda adiar.)
     const authSub = sb?.auth.onAuthStateChange((_e, session) => {
-      if (session?.user) void rehydrate();
+      if (session?.user) setTimeout(() => { if (!cancelled) void rehydrate(); }, 0);
     });
 
     return () => {

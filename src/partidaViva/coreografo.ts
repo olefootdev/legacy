@@ -42,6 +42,8 @@ const FOLGA_DA_LINHA_M = Number(typeof process !== 'undefined' && process.env?.F
 /** Ciclo 2: a que velocidade a linha de 4 recompõe junta (m/s). */
 const VEL_DA_LINHA = Number(typeof process !== 'undefined' && process.env?.VEL_LINHA) || 3.5; // ciclo 2: medido 6,5 · 4,5 · 3,5 — 3,5 é a que junta mais
 const LINHA_DE_4 = new Set(['zag1', 'zag2', 'le', 'ld']);
+/** F7 ciclo 3: quanto o de trás pode se afastar da média dos outros da linha (m). */
+const COESAO_M = Number(typeof process !== 'undefined' && process.env?.COESAO) || 2.5;
 type Ponto = { x: number; z: number };
 /** FASE 2 (09/12): quanto o passe pode demorar a mais pra quem recebe chegar. 0,3 s foi medido e piorou a construção (10 partidas): fica 1 s. */
 const FOLGA_DO_PASSE_S = Number(typeof process !== 'undefined' && process.env?.FOLGA_PASSE) || 1.0;
@@ -907,6 +909,9 @@ export class Coreografo {
       .filter((c) => c.f.lado === defende && c.f.slot !== 'gol' && !c.alvo && !this.expulsos.has(c) && !this.amarelados.has(c))
       .map((c) => ({ c, d: Math.hypot(c.x - this.bola.x, c.z - this.bola.z) }))
       .filter((o) => o.d < 18)
+      // LEGACY 5 · F7 ciclo 3 (10/12): com a bola a 35 m+ do gol, quem pressiona é o meio-campo — o de trás só sai no
+      // portador que está em cima dele (≤ 6 m). Antes o zagueiro saía da linha no meio-campo e a linha de 4 abria.
+      .filter((o) => this.semCoesao || o.d <= 6 || !LINHA_DE_4.has(o.c.f.slot) || Math.abs(this.bola.x - (defende === 'home' ? 0 : C)) <= 35)
       .sort((a, b) => a.d - b.d);
     // B7 (08/12) — pressão de 1 a 3, pelo estilo e pelo gatilho: o 1º vai no portador; o 2º e o 3º fecham as linhas de
     // passe dos receptores mais perto (sombra de cobertura), em vez de todo mundo correr na bola. Logo depois de perder
@@ -1182,7 +1187,7 @@ export class Coreografo {
     // reinício) cada um ia pro seu x e a linha de 4 ficava aberta (régua: junta 48% do tempo sem a bola).
     if (!this.semLinhaJunta && this.posse !== c.f.lado && LINHA_DE_4.has(c.f.slot) && (!papel || papel.tipo === 'linha') && !this.envolvidos?.has(c)) {
       const nf = this.naForma(c);
-      return this.aDistancia(c, this.foraDoBolo(c, { x: this.alturaDaLinha[c.f.lado], z: nf.z }));
+      return this.aDistancia(c, this.foraDoBolo(c, { x: this.coeso(c, this.alturaDaLinha[c.f.lado]), z: nf.z }));
     }
     // Quem está num lance encenado segue a encenação; os outros jogam sem a bola.
     const nf = this.naForma(c);
@@ -1191,7 +1196,11 @@ export class Coreografo {
       : nf;
     if (papel && !this.envolvidos?.has(c) && !this.semLinhaJunta) alvo = this.mapaDaFuncao(c, papel, alvo, nf);
     if (!this.envolvidos?.has(c)) alvo = this.abrirLinhaDePasse(c, alvo);
-    return this.aDistancia(c, this.foraDoBolo(c, this.abrirBrecha(c, this.pendurado(c, alvo))));
+    let fim = this.abrirBrecha(c, this.pendurado(c, alvo));
+    // (F7 ciclo 3: a coesão vale pro alvo FINAL do de trás — a marcação, a cobertura, a brecha e o pendurado o tiravam
+    // 7–9 m da média dos outros depois da trava da função)
+    if (LINHA_DE_4.has(c.f.slot) && !this.envolvidos?.has(c) && (!papel?.colada || Math.hypot(fim.x - this.bola.x, fim.z - this.bola.z) > 15)) fim = { x: this.coeso(c, fim.x), z: fim.z };
+    return this.aDistancia(c, this.foraDoBolo(c, fim));
   }
 
   /**
@@ -1209,12 +1218,32 @@ export class Coreografo {
     let { x, z } = alvo;
     if (LINHA_DE_4.has(c.f.slot) && this.posse !== c.f.lado) {
       const al = this.alturaDaLinha[c.f.lado];
-      x = lim(x, al - FOLGA_DA_LINHA_M, al + FOLGA_DA_LINHA_M);
+      x = this.coeso(c, lim(x, al - FOLGA_DA_LINHA_M, al + FOLGA_DA_LINHA_M));
     }
     const R = papel.tipo === 'profundidade' || papel.tipo === 'ultrapassagem' ? 24 : 20;
     const dx = x - nf.x, dz = z - nf.z, d = Math.hypot(dx, dz);
     if (d > R) { x = nf.x + (dx / d) * R; z = nf.z + (dz / d) * R; }
     return { x, z };
+  }
+  /** Régua (F7 ciclo 3): sem a coesão da linha de 4 nem o de trás fora da pressão no meio-campo. */
+  semCoesao = typeof process !== 'undefined' && !!process.env?.SEM_COESAO;
+  /**
+   * LEGACY 5 · F7 ciclo 3 (10/12) — A LINHA ANDA COMO UMA. Com a bola a 30 m+ do gol, o de trás nunca vai a mais de
+   * `COESAO_M` da média dos outros da linha (fora quem pressiona, está no lance ou tem alvo): quando a altura muda, o mais
+   * rápido não dispara — a linha sobe e desce no passo do mais lento. Antes cada um corria pro alvo no seu tempo
+   * (régua: o defensor mais longe da média estava NA altura certa — os outros é que ainda iam).
+   */
+  private coeso(c: Corpo, x: number): number {
+    if (this.semCoesao || this.posse === c.f.lado) return x;
+    if (Math.abs(this.bola.x - (c.f.lado === 'home' ? 0 : C)) <= 30) return x;
+    let s = 0, n = 0;
+    for (const o of this.corpos) {
+      if (o === c || o.f.lado !== c.f.lado || !LINHA_DE_4.has(o.f.slot) || this.expulsos.has(o) || this.pressionando.has(o) || o.alvo || this.envolvidos?.has(o)) continue;
+      s += o.x; n++;
+    }
+    if (n < 2) return x;
+    const xm = s / n;
+    return lim(x, xm - COESAO_M, xm + COESAO_M);
   }
   /** Régua: sem procurar a linha de passe livre (ciclo 2). */
   semAbrirLinha = typeof process !== 'undefined' && !!process.env?.SEM_ABRIR_LINHA;
@@ -1822,6 +1851,7 @@ export class Coreografo {
   pousouPara: Corpo | null = null;
   /** Quem corre pra bola solta (ninguém com ela, nada no ar): o mais perto do time que tem a posse. */
   buscador: Corpo | null = null;
+  private semBuscarFora = typeof process !== 'undefined' && !!process.env?.SEM_BUSCAR_FORA;
   /**
    * BOLA SOLTA NÃO FICA SOZINHA (27/11): bola em jogo, no chão, sem dono e sem chute pendente — o mais perto do
    * time da posse vai nela e fica com ela quando chega. (Com dono longe, o próprio dono vai: alvoDaForma.)
@@ -1831,7 +1861,14 @@ export class Coreografo {
     // (bola fora de jogo — reinício em curso: quem cobra já está indo nela)
     if (this.voo || this.dono || this.vooEspera || this.festa || this.t < this.entradaAte || this.posicionados.size || this.t < this.reinicioAte) return;
     const b = this.bola;
-    if (b.x < 0 || b.x > C || b.z < 0 || b.z > L) return; // fora do campo: é bola parada (quem cobra vai nela)
+    if (b.x < 0 || b.x > C || b.z < 0 || b.z > L) {
+      // F7 ciclo 3: a bola saiu e o reinício ainda não foi montado — o mais perto (o goleiro, no tiro de meta) já vai
+      // buscá-la, em vez de todo mundo parado olhando a bola atrás da linha.
+      if (this.semBuscarFora) return;
+      const f = this.corpos.filter((c) => !this.expulsos.has(c)).map((c) => ({ c, d: Math.hypot(c.x - b.x, c.z - b.z) })).sort((p, q) => p.d - q.d)[0];
+      if (f && f.d < 30 && f.d > 1.5) this.buscador = f.c;
+      return;
+    }
     const c = this.maisPerto(this.posse, b.x, b.z, Math.abs(b.x - (this.posse === 'home' ? 0 : C)) > 18);
     if (!c) return;
     if (Math.hypot(c.x - b.x, c.z - b.z) <= PE_NA_BOLA) { this.dono = c; return; }
