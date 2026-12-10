@@ -450,7 +450,7 @@ function CabineManager() {
 /** Qual cabine a rota pede (null = a cabine padrão). */
 export function cabineDaRota(pathname: string): ComponentType | null {
   if (pathname.startsWith('/clube')) return CabineClube;
-  if (pathname.startsWith('/competicao') || pathname.startsWith('/liga-global')) return CabineCompeticao;
+  if (['/ligas', '/competicao', '/liga-global', '/liga-ole', '/legends-cup', '/legacy-league'].some((r) => pathname.startsWith(r))) return CabineCompeticao;
   if (pathname.startsWith('/mercado')) return CabineMercado;
   if (pathname.startsWith('/wallet')) return CabineWallet;
   if (pathname.startsWith('/manager')) return CabineManager;

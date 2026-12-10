@@ -2153,7 +2153,7 @@ const QUICK_TILES: Array<{ label: string; to: string; Icon: React.ElementType }>
   { label: L('Elenco', 'Squad'), to: '/clube/elenco', Icon: Users },
   { label: L('Treino', 'Training'), to: '/clube/treino', Icon: Dumbbell },
   { label: L('Mercado', 'Market'), to: '/mercado', Icon: ArrowRightLeft },
-  { label: L('Competição', 'Competition'), to: '/competicao', Icon: Trophy },
+  { label: L('Ligas', 'Leagues'), to: '/ligas', Icon: Trophy },
   { label: 'Legends Cup', to: '/legends-cup', Icon: Crown },
   { label: 'Manager', to: '/manager', Icon: User },
   { label: 'Wallet', to: '/wallet', Icon: Wallet },

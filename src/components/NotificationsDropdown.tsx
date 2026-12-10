@@ -93,7 +93,7 @@ function NotificationItem({ notification, onClose }: NotificationItemProps) {
 
     switch (notification.category) {
       case 'COMPETIÇÃO':
-        return '/competicao';
+        return '/ligas';
       case 'PLANTEL':
         return '/clube/elenco';
       case 'TREINO':

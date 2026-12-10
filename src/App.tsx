@@ -131,7 +131,7 @@ const FundacaoElenco = lazy(() => import('./pages/FundacaoElenco'));
 const FundacaoEstreia = lazy(() => import('./pages/FundacaoEstreia'));
 const ClubHub = lazy(() => import('./pages/ClubHub').then((m) => ({ default: m.ClubHub })));
 const ClubeUniforme = lazy(() => import('./pages/ClubeUniforme'));
-const CompetitionHub = lazy(() => import('./pages/CompetitionHub').then((m) => ({ default: m.CompetitionHub })));
+const Ligas = lazy(() => import('./pages/Ligas'));
 const MarketHub = lazy(() => import('./pages/MarketHub').then((m) => ({ default: m.MarketHub })));
 const HelpHub = lazy(() => import('./pages/HelpHub').then((m) => ({ default: m.HelpHub })));
 const Legend = lazy(() => import('./pages/Legend').then((m) => ({ default: m.Legend })));
@@ -665,7 +665,9 @@ as a nice MVP. Let's Play Together! ⚽
             <Route element={<RequireSquad />}>
             {/* Hub pages */}
             <Route path="/clube" element={<ClubHub />} />
-            <Route path="/competicao" element={<CompetitionHub />} />
+            {/* LIGAS (fundador, 10/12): o menu que junta todas as competições + troféus, conquistas e badges. */}
+            <Route path="/ligas" element={<Ligas />} />
+            <Route path="/competicao" element={<Navigate to="/ligas" replace />} />
             <Route path="/mercado" element={<MarketHub />} />
             <Route path="/ajuda" element={<HelpHub />} />
 

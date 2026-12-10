@@ -45,6 +45,13 @@ import { track } from '@/analytics/track';
 import { usePendencias } from '@/hooks/usePendencias';
 
 /** Selo de pendência ao lado da porta do menu (F0 dos 3 menus): o menu diz onde tem coisa te esperando. */
+/** Item do menu aceso? LIGAS (10/12) junta as páginas de todas as competições. */
+const ROTAS_DAS_LIGAS = ['/competicao', '/liga-global', '/liga-ole', '/legends-cup', '/legacy-league', '/match/global', '/rewards'];
+function rotaAtiva(pathname: string, path: string): boolean {
+  if (pathname === path || pathname.startsWith(path + '/')) return true;
+  return path === '/ligas' && ROTAS_DAS_LIGAS.some((r) => pathname === r || pathname.startsWith(r + '/'));
+}
+
 function SeloNav({ texto, ativo }: { texto: string; ativo: boolean }) {
   return (
     <span
@@ -70,7 +77,7 @@ type NavItem = {
 const mainNavItems: NavItem[] = [
   { icon: Home, label: 'HOME', path: '/' },
   { icon: Users, label: L('CLUBE', 'CLUB'), path: '/clube' },
-  { icon: Trophy, label: L('COMPETIÇÃO', 'COMPETITION'), path: '/competicao' },
+  { icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
   { icon: Crown, label: 'LEGENDS', path: '/legend' },
   { icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
   { icon: User, label: 'MANAGER', path: '/manager' },
@@ -106,7 +113,7 @@ const bottomNavItems: BottomNavItem[] = [
   { kind: 'link', icon: Users, label: L('CLUBE', 'CLUB'), path: '/clube' },
   { kind: 'action', label: L('JOGAR', 'PLAY'), actionId: 'open-match-modes' },
   { kind: 'link', icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
-  { kind: 'link', icon: Trophy, label: L('COMPETIÇÃO', 'COMPETITION'), path: '/competicao' },
+  { kind: 'link', icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
 ];
 
 /** Item secundário — mora no rodapé do menu lateral, perto do SAIR.
@@ -234,7 +241,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const seloDe = (path: string): string | null => {
     if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
     if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
-    if (path === '/competicao' && pendencias.diaDeJogo) return '●';
+    if (path === '/ligas' && pendencias.diaDeJogo) return '●';
     if (path === '/legend' && dropNovo) return L('NOVO', 'NEW');
     return null;
   };
@@ -308,7 +315,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <nav className="flex-1 overflow-y-auto space-y-1 px-4">
           {mainNavItems.map((item) => {
             const isActive =
-              location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+              rotaAtiva(location.pathname, item.path);
             const isAccent = item.accent === true;
             return (
               <Link
@@ -377,7 +384,7 @@ export function Layout({ children }: { children: ReactNode }) {
             visual de footer link (não compete com nav principal) */}
         <div className="px-8 pt-1 pb-2">
           {secondaryNavItems.map((item) => {
-            const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+            const isActive = rotaAtiva(location.pathname, item.path);
             return (
               <Link
                 key={item.path}
@@ -574,7 +581,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
               <nav className="flex-1 overflow-y-auto py-4 space-y-1 px-4">
                 {mainNavItems.map((item) => {
-                  const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                  const isActive = rotaAtiva(location.pathname, item.path);
                   const isAccent = item.accent === true;
                   return (
                     <Link
@@ -625,7 +632,7 @@ export function Layout({ children }: { children: ReactNode }) {
               {/* Link "| Como jogar" em Inter regular */}
               <div className="px-8 pt-1 pb-2">
                 {secondaryNavItems.map((item) => {
-                  const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                  const isActive = rotaAtiva(location.pathname, item.path);
                   return (
                     <Link
                       key={item.path}
@@ -707,7 +714,7 @@ export function Layout({ children }: { children: ReactNode }) {
             }
 
             const isActive =
-              location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+              rotaAtiva(location.pathname, item.path);
             const Icon = item.icon;
             return (
               <Link
