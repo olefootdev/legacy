@@ -128,7 +128,7 @@ function luminancia(hex: string): number {
 
 const LOCOS: Loco[] = ['parado', 'frente', 'corrida', 'costas', 'esquerda', 'direita', 'goleiroParado', 'comemora', 'lamenta', 'goleiroOrganiza', 'sprint', 'conduz', 'comemora2', 'comemora3', 'comemora4', 'trote',
   'gkLadoE', 'gkLadoD', 'pedeBola', 'aponta', 'reclama', 'aplaude', 'frustra', 'torcida', 'frenteE', 'frenteD', 'costasE', 'costasD', 'andar',
-  'andarFE', 'andarFD', 'andarC', 'andarCE', 'andarCD', 'andarE', 'andarD', 'corre', 'correFE', 'correFD', 'correC', 'correCE', 'correCD', 'correE', 'correD', 'dispara', 'disparaFE', 'disparaFD', 'conduzG', 'passo', 'passoC'];
+  'andarFE', 'andarFD', 'andarC', 'andarCE', 'andarCD', 'andarE', 'andarD', 'corre', 'correFE', 'correFD', 'correC', 'correCE', 'correCD', 'correE', 'correD', 'dispara', 'disparaFE', 'disparaFD', 'conduzG', 'passo', 'passoC', 'comemora5', 'comemora6', 'ofegante', 'reclama2'];
 /** GASP: as 8 direções (F, FE, E, CE, C, CD, D, FD — a ordem do `oito`) andando e correndo; a disparada só pra frente e nas diagonais da frente. */
 const GASP_ANDA: Loco[] = ['andar', 'andarFE', 'andarE', 'andarCE', 'andarC', 'andarCD', 'andarD', 'andarFD'];
 const GASP_CORRE: Loco[] = ['corre', 'correFE', 'correE', 'correCE', 'correC', 'correCD', 'correD', 'correFD'];
@@ -139,7 +139,7 @@ const CORRIDA_GASP = new Set<Loco>([...GASP_ANDA, ...GASP_CORRE, 'dispara', 'dis
 const MIXAMO_MOVE: Loco[] = ['frente', 'corrida', 'costas', 'esquerda', 'direita', 'trote', 'sprint', 'frenteE', 'frenteD', 'costasE', 'costasD', 'passo', 'passoC'];
 /** Golpe opcional que não veio no pacote → o que toca no lugar. */
 const SUBSTITUTO: Partial<Record<Golpe, Golpe>> = { cabeceioAlto: 'cabeceio', levanta2: 'levanta', lancamento: 'passe', passe2: 'passe', dominio2: 'dominio', bicicleta: 'cabeceioAlto', gkPegaAlto: 'pega', gkBloqueio: 'pega', gkErra: 'defesaEsq', gkScoop: 'pega', pega2: 'pega', gkBloqueioE: 'gkBloqueio', gkBloqueioD: 'gkBloqueio', coxa2: 'coxa' };
-const COMEMORACOES: Loco[] = ['comemora', 'comemora2', 'comemora3', 'comemora4', 'torcida'];
+const COMEMORACOES: Loco[] = ['comemora', 'comemora2', 'comemora3', 'comemora4', 'torcida', 'comemora5', 'comemora6'];
 /** Rodada 3 (29/11): o COMPORTAMENTO — gestos que dão vida a quem não está com a bola (corpo inteiro parado, tronco correndo). */
 type Gesto = 'pedeBola' | 'aponta' | 'reclama' | 'aplaude' | 'frustra';
 const GESTOS: Gesto[] = ['pedeBola', 'aponta', 'reclama', 'aplaude', 'frustra'];
@@ -246,7 +246,10 @@ const INTERROMPIVEL = new Set<Golpe>(['dominio', 'dominio2', 'coxa', 'coxa2', 'p
 /** Quem caiu fica no chão este tanto (s) antes de levantar — levanta antes se o jogo o chamar (correndo). */
 const NO_CHAO_S = 1.3;
 /** ANIMAÇÕES · onda 2: no chão (do contato da queda em diante) o corpo fica plantado — até CHAO_TETO m do ponto do 2D. */
-const NO_CHAO_PLANTADO = new Set<Golpe>(['tombo', 'tomboRola', 'noChao']);
+const NO_CHAO_PLANTADO = new Set<Golpe>(['tombo', 'tomboRola', 'noChao', 'caiCorrendo', 'dor']);
+/** F8 · bateria (10/12): as quedas que terminam no chão (o caído vem depois) e o caído (Fallen Idle ou a dor). */
+const TOMBOS = new Set<Golpe>(['tombo', 'caiCorrendo']);
+const CAIDOS = new Set<Golpe>(['noChao', 'dor']);
 const CHAO_TETO = 2.5;
 
 interface Corpo {
@@ -707,7 +710,7 @@ export class Mixamo3D {
     a.time = inicio !== undefined ? THREE.MathUtils.clamp(inicio, 0, contato) : contato;
     a.paused = false;
     a.setEffectiveWeight(1);
-    c.golpeFade = fade ?? (g === 'levanta' || g === 'levanta2' ? (c.golpeNome === 'noChao' ? 0.12 : 0.02) : g === 'noChao' ? 0.45 : 0.06);
+    c.golpeFade = fade ?? (g === 'levanta' || g === 'levanta2' ? (c.golpeNome && CAIDOS.has(c.golpeNome) ? 0.12 : 0.02) : CAIDOS.has(g) ? 0.45 : 0.06);
     a.fadeIn(c.golpeFade);
     a.play();
     c.golpe = a;
@@ -717,7 +720,7 @@ export class Mixamo3D {
     if (this.aoGolpe && c.dono) this.aoGolpe({ id: c.dono, g, inicio: a.time, contato: def.contato ?? 0, escala: a.getEffectiveTimeScale() });
     // O tombo segura o fim do clipe (no chão) até a hora de levantar.
     // (do início até o contato, e do contato o que o clipe tiver — no máximo `max`)
-    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, maxDepois ?? def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
+    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, maxDepois ?? def.max ?? Infinity) + (TOMBOS.has(g) ? NO_CHAO_S : 0);
   }
 
   /** LEGACY 5 · F6: toca a reação `g` só no tronco (do contato menos 0,1 s até `max`). false = o clipe não veio no pacote. */
@@ -1566,6 +1569,8 @@ export class Mixamo3D {
   private chuteDe: { id: string; lado: 'home' | 'away'; t: number; chega?: number } | null = null;
   /** Chave: sem os momentos (cartão, chute defendido, chute pra fora) — o de antes. */
   semMomentos = typeof process !== 'undefined' && !!process.env?.SEM_MOMENTOS;
+  /** F8 · bateria do Mixamo (10/12): SEM_BATERIA=1 = sem o tropeço, a queda correndo, a dor, o ofegante e a reclamação nova. */
+  semBateria = typeof process !== 'undefined' && !!process.env?.SEM_BATERIA;
   /** O companheiro de linha mais perto de `id` (até `raio` m), ou null. */
   private companheiroPerto(q: QuadroDoPalco, id: string, raio: number): string | null {
     const eu = q.jogadores.find((p) => p.f.id === id);
@@ -1875,9 +1880,12 @@ export class Mixamo3D {
         }
         // LEGACY 5 · F6: correndo, o tranco é uma CAMADA de meio corpo — o tronco leva o tranco, as pernas seguem a corrida
         // (no corpo inteiro, o clipe anda no lugar e o pé patinava). Parado, continua o corpo inteiro.
-        if (gs.g === 'tranco' && vel > 1.8 && !this.semCamada && this.camadaDeReacao(c, e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')) continue;
+        // (F8 · bateria: correndo, um em três tropeça — o tronco cai pra frente e se recupera)
+        if (gs.g === 'tranco' && vel > 1.8 && !this.semCamada && this.camadaDeReacao(c, !this.semBateria && vel > 2.5 && e.sorte % 3 === 1 && c.clipes.tropeco ? 'tropeco' : e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')) continue;
         // (F5: o tranco pela velocidade de quem leva — parado, andando, e um em três andando gira)
+        // (F8 · bateria: derrubado correndo — acima de 4 m/s — cai de frente, embalado, em vez do tropeço do pack)
         const nomeG = comBola && gs.g === 'desarme' ? 'dominio'
+          : gs.g === 'tombo' && vel > 4 && !this.semBateria && c.clipes.caiCorrendo ? 'caiCorrendo'
           : gs.g === 'tranco' && vel > 1.8 ? (e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')
           : CLIPE_DO_GESTO[gs.g](e.sorte);
         const antes = ANTES_DO_CONTATO[gs.g];
@@ -1887,10 +1895,11 @@ export class Mixamo3D {
       // No chão: levanta quando acaba o tempo — ou já, se o jogo o chamou (correndo pra algum lugar).
       // Com pressa (o jogo o chamou), o levantar rápido; no tempo dele, metade do elenco levanta devagar (levanta2).
       // F5: acabou o tombo, fica caído mexendo (Fallen Idle) — o resto do tempo no chão.
-      if (c.golpeNome === 'tombo' && c.golpe && !this.semNoChao && !!c.clipes.noChao && c.tempo > c.golpeAte - NO_CHAO_S && vel <= 2.5) {
-        const fim = c.golpeAte; this.golpe(c, 'noChao', 0); c.golpeAte = fim;
+      if (c.golpeNome && TOMBOS.has(c.golpeNome) && c.golpe && !this.semNoChao && !!c.clipes.noChao && c.tempo > c.golpeAte - NO_CHAO_S && vel <= 2.5) {
+        // (F8 · bateria: metade fica se contorcendo de dor em vez do caído parado)
+        const fim = c.golpeAte; this.golpe(c, !this.semBateria && e.sorte % 2 === 0 && c.clipes.dor ? 'dor' : 'noChao', 0); c.golpeAte = fim;
       }
-      if ((c.golpeNome === 'tombo' || c.golpeNome === 'noChao') && c.golpe) {
+      if (c.golpeNome && (TOMBOS.has(c.golpeNome) || CAIDOS.has(c.golpeNome)) && c.golpe) {
         if (vel > 2.5 && c.tempo > c.golpeAte - NO_CHAO_S + 0.2) this.golpe(c, 'levanta');
         else if (c.tempo > c.golpeAte - 0.15) this.golpe(c, e.sorte % 2 ? 'levanta2' : 'levanta');
       }
@@ -2094,7 +2103,10 @@ export class Mixamo3D {
       const gesto = this.gestoAgora(j.f.id);
       const humor: Loco = festa
         ? (festa.lado === e.lado ? (j.f.id !== festa.id && e.sorte % 3 === 0 && c.loco.aplaude ? 'aplaude' : minhaFesta) : (e.sorte % 2 && c.loco.frustra ? 'frustra' : 'lamenta'))
-        : gesto && c.loco[gesto] ? gesto : organiza ? 'goleiroOrganiza' : e.goleiro ? 'goleiroParado' : 'parado';
+        : gesto && c.loco[gesto] ? (gesto === 'reclama' && !this.semBateria && e.sorte % 2 && c.loco.reclama2 ? 'reclama2' : gesto)
+        : organiza ? 'goleiroOrganiza' : e.goleiro ? 'goleiroParado'
+        // (F8 · bateria: depois do pique — fôlego alto —, parado, respira fundo)
+        : !this.semBateria && (c.folego ?? 0) > 0.8 && c.loco.ofegante ? 'ofegante' : 'parado';
       // Para a frente: trote até ~3,6 m/s, corrida a partir de ~5,4 m/s, sprint (se o clipe existir) de ~6,6 m/s.
       const sprint = THREE.MathUtils.smoothstep(velD, 3.6, 5.4);
       // Onda 2 — OITO DIREÇÕES: no trote (até ~4 m/s) a diagonal toca a corrida diagonal do pack, misturada só com a
@@ -2289,7 +2301,7 @@ export class Mixamo3D {
       if (c.tipo !== 'xbot') provedorDigital()?.quadro(c.boneco, j.f.id, c.tempo);
       // CABEÇA OLHA A BOLA (fecha o ímã do corpo.ts). Não na festa/lamento (a cabeça é do clipe), nem no chão,
       // no voo do goleiro ou no levantar; no meio de um chute/passe, só metade (o clipe já olha pra bola).
-      const noChao = c.golpeNome === 'tombo' || c.golpeNome === 'noChao' || c.golpeNome === 'tomboRola' || c.golpeNome === 'levanta' || c.golpeNome === 'levanta2' || c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir' || c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2';
+      const noChao = c.golpeNome === 'tombo' || c.golpeNome === 'noChao' || c.golpeNome === 'caiCorrendo' || c.golpeNome === 'dor' || c.golpeNome === 'tomboRola' || c.golpeNome === 'levanta' || c.golpeNome === 'levanta2' || c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir' || c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2';
       const forcaOlhar = festa || noChao || this.hino ? 0 : c.golpe ? 0.5 : 1;
       this.alvoOlhar.set(bola.x - C / 2, (bola.h ?? 0) + 0.11, bola.z - L / 2);
       olharPara(c.boneco, this.alvoOlhar, c.olhar, dtA, forcaOlhar);

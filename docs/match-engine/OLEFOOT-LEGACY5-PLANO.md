@@ -659,6 +659,38 @@ Guardas: câmera ✓ (os dois conjuntos), espetáculo ✓, leitura ✓, goleiro 
 tsc ✓. Chrome do notebook (`/dev/3d-partida?semEpic=1`): o site carrega o `jogador.glb` novo, lance jogado, console limpo.
 Ainda falta: a virada correndo e o parar do Mixamo (o P95 nas viradas, 11 × 8 cm) — os de lado ficaram com o jog.
 
+**Onda 4c · varredura do Mixamo e a bateria (10/12, "faz essa bateria de downloads").** Varredura pela busca do próprio site
+(~20 buscas temáticas: soccer, dribble, juke, dodge, shoulder, push, celebration, cheering, fist pump, angry, pain,
+stumble, side step, run stop, running turn, start running, breathing…). O que o Mixamo TEM de futebol já está no jogo (o
+Soccer Game Pack inteiro + pack2–5). O que ele NÃO tem (continua na lista de compra): fintas (corte seco, elástico, caneta,
+chapéu, pedalada), proteção de bola, disputa de ombro, voleio, árbitro, comemoração em grupo. Baixados 10 (FBX sem pele,
+fora do git em `mixamo/novos/pack6/`); entraram 7, cada um num gatilho que o jogo já tinha:
+
+| clipe (Mixamo) | nome | quando toca |
+|---|---|---|
+| Fist Pump (High Enthusiasm) · Cheering (Two Fists Pump) | `comemora5` · `comemora6` | na festa do gol, no sorteio das comemorações (7 agora) |
+| Idle (Male Fitness Idle With Breathing) | `ofegante` | parado depois do pique (fôlego > 0,8): 17% do tempo parado |
+| Angry Gesture (Angry Forward Gesture) | `reclama2` | metade das reclamações (cartão, falta no companheiro) |
+| Jogging Stumble | `tropeco` (camada) | tranco correndo (> 2,5 m/s), um em três — raro: 0 nas amostras |
+| Hit To The Legs (corte 0,3–2,3 s) | `caiCorrendo` | derrubado a mais de 4 m/s, no lugar do tropeção do pack: 3 em 12 partidas |
+| Writhing In Pain (corte 0–3 s) | `dor` | metade dos caídos depois da queda, no lugar do Fallen Idle |
+
+Ficaram FORA (no disco): Running Right Turn (+ espelhado) e Sprint Turn — giram só 38° em 0,77 s e 59° em 1 s, são curvas
+abertas, não cortes; o sistema de viradas (90–180°) não as usa e enfiar curva sem medida é arriscar o pé.
+Peso: `jogador.glb` 4,68 → 5,01 MB (+7%, 109 clipes; os longos cortados). Tempo por quadro igual (P50 1,4 ms nos
+lances, com e sem). Chave `SEM_BATERIA=1` = antes; a régua ganhou a linha "F8 · bateria do Mixamo".
+
+| (36 partidas, jogadas dos gols; lances = 12 partidas `LANCES=1`) | sem a bateria | com |
+|---|---|---|
+| pé patinando por apoio, P95 — site | 8,0 cm | 8,1 cm |
+| pé patinando, lances — site | 8,2 cm | 8,2 cm |
+| pé patinando — notebook (Epic) | 6,9 cm | 6,8 cm |
+| defesas com a mão na bola (≤ 25 cm) | 48 de 50 | 48 de 50 |
+
+Guardas: câmera ✓ (os dois conjuntos e `ENTRADA=dentro`), espetáculo ✓, leitura ✓, goleiro G1/G2 0% ✓, relógio 87 ✓, diretor
+✓ (90% · 98%), tsc ✓. Chrome do notebook (`?semEpic=1`): o site carrega o `jogador.glb` novo (5,01 MB), lance até o GOL,
+console sem erro.
+
 **Onda 5 · o que de verdade precisa comprar ou baixar** (sem clipe hoje, nada se resolve no código):
 | falta | onde aparece | hoje |
 |---|---|---|
@@ -687,7 +719,7 @@ Jogadas dos gols (régua padrão, 36 partidas), antes → depois: preparo ≥ 0,
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
 | F7 (ciclos 1–3) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7 · ciclo 3 10/12: opções 73 → 80%, linha 82 → 91%, lock do Supabase corrigido no código; produção medida: bola rolando em 8–10 s, item 10 4 → 6, NOTA 8,9** |
-| F8 ✓ (ondas 1–3, 5) | Evolução pesada das animações | médio | mão na bola na defesa ≥ 80% · clipes de contato tocando quando a ação acontece · gestos nos momentos — **10/12: 8 → 96% · tranco 0 → 7, tombo 0 → 6 · frustra 0 → 121, aplaude 0 → 75; onda 4: locomoção própria — pé no site P50 2,6 → 0 cm, P95 10,2 → 8,2 → 8,0 com o andar do Mixamo (frente/costas, P95 5,2/5,6; notebook 6,9); falta a virada correndo** |
+| F8 ✓ (ondas 1–3, 5) | Evolução pesada das animações | médio | mão na bola na defesa ≥ 80% · clipes de contato tocando quando a ação acontece · gestos nos momentos — **10/12: 8 → 96% · tranco 0 → 7, tombo 0 → 6 · frustra 0 → 121, aplaude 0 → 75; onda 4: locomoção própria — pé no site P50 2,6 → 0 cm, P95 10,2 → 8,2 → 8,0 com o andar do Mixamo (frente/costas, P95 5,2/5,6; notebook 6,9); bateria do Mixamo (7 clipes: comemorações, ofegante, reclamação, tropeço, queda correndo, dor) +7% de peso, pé igual; falta a virada correndo** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.

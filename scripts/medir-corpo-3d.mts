@@ -118,6 +118,8 @@ const DE_PASSE = new Set(['passe', 'passe2', 'lancamento']);
 const gestosPorPartida = new Map<number, Set<string>>();
 /** LEGACY 5 · F5: quantas vezes cada clipe tocou (os novos têm que aparecer). */
 const clipesTocados = new Map<string, number>();
+/** F8 · bateria: segundos em que cada laço novo tocou com peso > 0,5 */
+const tempoDeLaco: Record<string, number> = { ofegante: 0, reclama2: 0, comemora5: 0, comemora6: 0, reclama: 0, parado: 0 };
 const gestosEmitidos = new Map<string, number>();
 const gestosVistos = new WeakMap<object, number>();
 /** LEGACY 5 · F6: o pé apoiado durante as REAÇÕES (tranco, queda que levanta, roleta) — por clipe (m por apoio). */
@@ -354,6 +356,7 @@ for (const [n, e] of partidas.entries()) {
         }
       }
       for (const c of corpos) { rotAntes.set(c, donoAntes.get(c) === c.dono ? c.raiz.rotation.y : NaN); donoAntes.set(c, c.dono); }
+      for (const c of corpos) if (c.dono) for (const k of Object.keys(tempoDeLaco)) if (((c as unknown as { loco: Record<string, { getEffectiveWeight(): number } | undefined> }).loco[k]?.getEffectiveWeight() ?? 0) > 0.5) tempoDeLaco[k]! += 1 / FPS;
       return entrou;
     };
     for (const pq of preQuadros) { entregarQuadro(co, pq, []); for (let i = 0; i < (pq.minuto === 46 && pq.minuto !== ev.minute - 1 ? 4 : 2.2) * FPS; i++) umQuadro(); }
@@ -422,6 +425,7 @@ const pctAte = (xs: number[], lim: number) => ((xs.filter((d) => d <= lim).lengt
   console.log(`    LEGACY 5 · F4: ≥ 4 gestos de pé por partida: ${(com4 / Math.max(1, ns.length) * 100).toFixed(0)}% de ${ns.length} · nas partidas com ≥ 10 toques de pé vistos (a régua só vê as jogadas dos gols): ${(ricas4 / Math.max(1, ricas.length) * 100).toFixed(0)}% de ${ricas.length} (meta ≥ 90%) · mediana ${[...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)] ?? 0}`);
   { const ks = Object.keys(deslizeReacao).sort(); const tudo = ks.flatMap((k) => deslizeReacao[k]!); console.log(`    LEGACY 5 · F6: pé patinando nas reações (por apoio): P50 ${(pct(tudo, 0.5) * 100).toFixed(1)} cm · P95 ${(pct(tudo, 0.95) * 100).toFixed(1)} cm de ${tudo.length}${ks.length ? ' — ' + ks.map((k) => `${k} ${(pct(deslizeReacao[k]!, 0.5) * 100).toFixed(1)}/${(pct(deslizeReacao[k]!, 0.95) * 100).toFixed(1)} cm (${deslizeReacao[k]!.length})`).join(' · ') : ''} (meta P95 ≤ 7 cm, o da locomoção)`); }
   console.log(`    ANIMAÇÕES · onda 2: gestos que o 2D pediu: ${JSON.stringify(Object.fromEntries(gestosEmitidos))}`);
+  console.log(`    F8 · bateria do Mixamo: golpes tropeco ${clipesTocados.get('tropeco') ?? 0} · caiCorrendo ${clipesTocados.get('caiCorrendo') ?? 0} · dor ${clipesTocados.get('dor') ?? 0} · laços (s com peso > 0,5): ${Object.entries(tempoDeLaco).map(([k, s]) => `${k} ${s.toFixed(1)}`).join(' · ')}`);
   { const novos = ['noChao', 'tomboRola', 'coxa2', 'trancoParado', 'trancoAndando', 'trancoGiro', 'roleta']; console.log(`    LEGACY 5 · F5: clipes novos tocados: ${novos.map((k) => `${k} ${clipesTocados.get(k) ?? 0}`).join(' · ')} · tombo ${clipesTocados.get('tombo') ?? 0} · coxa ${clipesTocados.get('coxa') ?? 0}`); }
   console.log(`    LEGACY 5 · F4: gesto × força sem contradição: ${contradicoes.length} contradições (meta 0)${contradicoes.length ? ' — ' + contradicoes.slice(0, process.env.GESTOS ? 99 : 6).join(' · ') : ''}`);
   if (process.env.GESTOS) for (const [k, st] of gestosPorPartida) console.log(`GESTOS ${k} toques ${toquesDePe.get(k)} ${[...st].join(",")}`);
