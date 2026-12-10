@@ -19,6 +19,7 @@
 import type { AcaoDaJogada, JogadaDoPlano } from '@/match/quickPlanTypes';
 import { BOLA_PERTO, C, L, PE_NA_BOLA, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
+import { RAIO_DO_CONTATO } from './coreografo';
 import { lateral, tiroDeMeta } from './jogoAmbiente';
 import { armarFalta, jeitoDaFalta } from './bolaParada';
 import { L as T } from '@/i18n/L';
@@ -608,9 +609,10 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
         depois(Math.max(0, dur * 0.7 - BOTE_ANTES), () => { if (ladrao) co.gesto(ladrao, co.qualBote(ladrao, de)); });
         depois(dur * 0.7, () => {
           if (!ladrao) return;
-          co.contato(ladrao, de, () => {
+          co.contato(ladrao, de, (tocou) => {
             if (co.voo || (co.dono && co.dono !== de)) return;
             co.dono = ladrao; co.posse = ladrao.f.lado;
+            if (tocou) co.gesto(de, 'tranco');   // (LEGACY 5 · F5: quem perde no contato sente o tranco, sem cair)
             co.sons.push('roubada');
             co.fita(T('ROUBOU!', 'WON IT!'), 0, 0, 1.2, false, ladrao);
           }, 0.3);
@@ -622,6 +624,8 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       // decidiu ("DRI 85" × a velocidade de quem marcava), no meio da corrida, quando os dois se cruzam.
       if (ac.t === 'drible' && !falhou && !ac.skill) {
         const marc = para && para.f.lado === rival ? para : co.maisPerto(rival, de.x, de.z, true);
+        // LEGACY 5 · F5: a ROLETA (o giro de 360° com a bola) — o marcador colado, um drible em três (só o corpo; o 2D é o mesmo)
+        if (marc && Math.hypot(marc.x - de.x, marc.z - de.z) < 3 && Math.round(co.t * 10) % 3 === 0) depois(dur * 0.3, () => { if (co.dono === de) co.gesto(de, 'roleta'); });
         if (marc && Math.hypot(marc.x - de.x, marc.z - de.z) < 8) {
           const dri = Math.round(de.f.drible ?? de.f.velocidade), vel = Math.round(marc.f.velocidade);
           depois(dur * 0.5, () => co.fita(`${T('PASSOU', 'BEAT HIM')} · DRI ${dri} × VEL ${vel}`, 0, 0, 1.1, false, de));
@@ -648,6 +652,8 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       });
       depois(naTroca, () => {
         const doPe = co.dono && co.dono.f.lado !== de.f.lado && !co.voo;
+        // (LEGACY 5 · F5: quem tinha a bola no pé e foi roubado colado sente o tranco)
+        if (doPe && co.dono && Math.hypot(co.dono.x - de.x, co.dono.z - de.z) <= RAIO_DO_CONTATO) co.gesto(co.dono, 'tranco');
         co.voo = null; co.dono = de; co.posse = de.f.lado;
         if (doPe && !deuBote) co.gesto(de, 'boteEmPe');
         else if (!doPe && !deuBote) co.gesto(de, 'dominio');

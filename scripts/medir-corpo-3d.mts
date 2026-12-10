@@ -111,6 +111,8 @@ const deslizeGolpe: number[] = [];
 const GESTOS_DE_PE = new Set(['passe', 'passe2', 'lancamento', 'chute', 'chuteCorrendo', 'cobranca', 'bicicleta']);
 const DE_PASSE = new Set(['passe', 'passe2', 'lancamento']);
 const gestosPorPartida = new Map<number, Set<string>>();
+/** LEGACY 5 · F5: quantas vezes cada clipe tocou (os novos têm que aparecer). */
+const clipesTocados = new Map<string, number>();
 const toquesDePe = new Map<number, number>();
 const chutesF4: { fora: boolean; g: string }[] = [];
 const forcaPorGesto: Record<string, number[]> = {};
@@ -177,6 +179,7 @@ for (const [n, e] of partidas.entries()) {
     const contatos: { id: string; t: number; g: string; dist: number; preparo: number; real: number }[] = [];
     const emCurso = new Map<CorpoVisto, { g: string; contato: number; inicio: number; cruzou: boolean; real: number }>();
     mix.aoGolpe = (i) => {
+      clipesTocados.set(i.g, (clipesTocados.get(i.g) ?? 0) + 1);
       const c = corpos.find((k) => k.dono === i.id);
       if (!c) return;
       if (GOLPES_DE_BOLA.has(i.g)) { // (LEGACY 5 · F4: a troca de gesto NO contato — a força desmentiu o armado — herda o preparo que o corpo já mostrou)
@@ -390,6 +393,7 @@ const pctAte = (xs: number[], lim: number) => ((xs.filter((d) => d <= lim).lengt
   console.log(`    LEGACY 5 · F4: finalização de fora da área com gesto de passe: ${(foraPasse / Math.max(1, fora.length) * 100).toFixed(1)}% (${foraPasse}/${fora.length}) (meta 0%) · todas as finalizações: ${todosPasse}/${chutesF4.length}`);
   const ricas = [...gestosPorPartida.entries()].filter(([k]) => (toquesDePe.get(k) ?? 0) >= 10).map(([, x]) => x.size), ricas4 = ricas.filter((x) => x >= 4).length;
   console.log(`    LEGACY 5 · F4: ≥ 4 gestos de pé por partida: ${(com4 / Math.max(1, ns.length) * 100).toFixed(0)}% de ${ns.length} · nas partidas com ≥ 10 toques de pé vistos (a régua só vê as jogadas dos gols): ${(ricas4 / Math.max(1, ricas.length) * 100).toFixed(0)}% de ${ricas.length} (meta ≥ 90%) · mediana ${[...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)] ?? 0}`);
+  { const novos = ['noChao', 'tomboRola', 'coxa2', 'trancoParado', 'trancoAndando', 'trancoGiro', 'roleta']; console.log(`    LEGACY 5 · F5: clipes novos tocados: ${novos.map((k) => `${k} ${clipesTocados.get(k) ?? 0}`).join(' · ')} · tombo ${clipesTocados.get('tombo') ?? 0} · coxa ${clipesTocados.get('coxa') ?? 0}`); }
   console.log(`    LEGACY 5 · F4: gesto × força sem contradição: ${contradicoes.length} contradições (meta 0)${contradicoes.length ? ' — ' + contradicoes.slice(0, process.env.GESTOS ? 99 : 6).join(' · ') : ''}`);
   if (process.env.GESTOS) for (const [k, st] of gestosPorPartida) console.log(`GESTOS ${k} toques ${toquesDePe.get(k)} ${[...st].join(",")}`);
   console.log(`    força por gesto (P50 · n): ${Object.entries(forcaPorGesto).map(([g, f]) => `${g} ${pct(f, 0.5).toFixed(2)}·${f.length}`).join(' | ')}`);

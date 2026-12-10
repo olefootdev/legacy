@@ -318,6 +318,34 @@ permite uso comercial no jogo mas não a redistribuição dos arquivos crus, e o
 no repositório público. Sugestão: confirmar com a Epic antes do lançamento e, até lá, ter a locomoção gravada por nós
 (caminho 3) como reserva.
 
+**Entregue (10/12) — caminhos 1 e 2 (disco + Mixamo), decisão do fundador.** Sete clipes novos no `jogador.glb`
+(96 → 100 clipes, 4,3 → 4,4 MB); os FBX ficam fora do git (`novos/pack3`, `novos/pack4`).
+
+| Clipe | De onde | Quando toca |
+|---|---|---|
+| `noChao` ("Fallen Idle") | disco | depois do tombo, o caído mexe no chão (antes: congelado 1,3 s); está na pose do levantar, então a virada de 90° do tombo pro levantar agora é lenta, deitado (antes: um estalo de 0,02 s) |
+| `tomboRola` ("Soccer Tackle" 3 = *Running Fall Over A Slide Tackle*) | disco | metade das vítimas do carrinho: salta, cai e levanta sozinha em 2,3 s |
+| `coxa2` ("Kneeing Soccerball", esquerda) | disco | metade dos domínios de coxa |
+| `trancoParado` · `trancoAndando` · `trancoGiro` ("Shove Reaction" ×2, "Shoved Reaction With Spin") | Mixamo | quem perde a bola num bote em pé / ombro **com contato** sente o tranco (sem cair): parado, andando, e um em três andando gira |
+| `roleta` ("Soccer Spin") | Mixamo | o drible que passa com o marcador a < 3 m, um em três (só o corpo; o 2D é o mesmo) |
+
+Réguas (30 partidas; deu o mesmo nos dois conjuntos): **REAÇÃO NO CONTATO** (linha nova do `regua:legacy`) — tranco
+1,2/partida, **0 sem rival a ≤ 1,5 m**; roleta 0,1/partida. A régua do corpo ganhou a linha `F5: clipes novos tocados`
+(ela só vê as jogadas dos gols: o `tomboRola` aparece). F1 igual (0% de queda sem contato, 96% de bote visível,
+3 botes em 100%); F3/F4 iguais (92% · 89,7–90,8% · 2,1 cm · 0 · 0); guardas: diretor ✓, câmera ✓, espetáculo ✓, G1 0%,
+F2 0% · 99% · 99%, NOTA 8,4, relógio 87 ✓. Chrome (notebook): o tranco disparou num lance em 3D, sem erro no console.
+
+O que aprendemos:
+- Quatro FBX do pacote não abriam no three ("Unknown property type"): `scripts/reexportar-fbx.py` passa pelo Blender
+  (só o trecho da animação — sem isso o clipe vinha com 8,3 s). Conferido o pose no nosso boneco: os ossos batem.
+- O "Soccer Tackle" (3) parecia o salto por cima do carrinho que não encosta, mas ele **cai** — usado ali, quebrava a
+  regra da F1. Virou a outra queda da vítima (com contato).
+- O personagem logado no Mixamo exporta `mixamorig5`, `esqueleto de outro tamanho` (×1,18) — o empacotador já traduz.
+- **Não existe voleio** nem no disco nem no Mixamo (busca "volley": 0; "Scissor Kick" = a `bicicleta`). Fica pros
+  caminhos 3/4 (gravar ou pacote pago), junto com o bote em pé de verdade (hoje é a estocada do carrinho cortada).
+- "Dribble" do Mixamo é o `conduz` que já temos; os "Goalkeeper Placing Ball" (3,5 s e 8 s) não cabem no preparo de
+  0,4 s da reposição — ficaram de fora.
+
 ### F6 — Bibliotecas para a experiência visual (item 7)
 Por ordem de impacto ÷ esforço:
 1. **IK próprio de duas juntas** (~60 linhas, sem dependência): pé na bola (F3), pé de apoio, mão do goleiro (F2).
@@ -360,7 +388,7 @@ Por ordem de impacto ÷ esforço:
 | F2 ✓ | Goleiro pega e segura | baixo | mergulho em bola no alcance 0% · bola na mão ≥ 95% — **entregue 10/12: 0% · 100%** |
 | F3 ✓ | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s — **10/12: 92% ✓ · 2,1–2,2 cm ✓ · 89,7–90,8% (tela) ≈** |
 | F4 ✓ | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida — **entregue 10/12: 0% ✓ · 0 contradições ✓ · 87–89% ≈** |
-| F5 | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 |
+| F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome |
 | F7 | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 |
 

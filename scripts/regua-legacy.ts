@@ -58,7 +58,7 @@ interface M {
   amostrasDono: number; comDuasOpcoes: number; amostrasTime: number; perdidos: number; linhaJunta: number; amostrasLinha: number;
   duelos: number; saltos: number; parada: number; passosEmJogo: number; goleiroDeCostas: number; goleiroAmostras: number;
   // LEGACY 5 · F1 (10/12) — o duelo com corpo: queda com contato, roubada com bote, sem trava.
-  tombos: number; tombosSemContato: number; botes: number; boteVirouDominio: number; roubadas: number; roubadasComBote: number; travas: number; tiposDeBote: Set<string>;
+  tombos: number; tombosSemContato: number; botes: number; boteVirouDominio: number; roubadas: number; roubadasComBote: number; travas: number; tiposDeBote: Set<string>; trancos: number; trancosLonge: number; roletas: number;
 }
 
 function tocar(e: Entrada, n: number): M {
@@ -69,7 +69,7 @@ function tocar(e: Entrada, n: number): M {
     ...montarFichas('away', e.away.map((p, i) => ({ id: p.id, nome: `Fora${i}`, pos: p.pos, fadiga: 20, classe: perfil(i + 3).classe }))),
   ].map((f, i) => ({ ...f, passe: perfil(i).passe, drible: perfil(i).drible }));
   const co = new Coreografo(fichas, '4-3-3', '4-3-3', e.plan.seed, true);
-  const m: M = { reacoes: [], passesNaPosse: [], construcoes: 0, cruzComCabeca: 0, subtipos: 0, perigosas: 0, cruzamentos: 0, cabecadas: 0, cruzamentosNoPlano: 0, cabeceiosNoPlano: 0, amostrasDono: 0, comDuasOpcoes: 0, amostrasTime: 0, perdidos: 0, linhaJunta: 0, amostrasLinha: 0, duelos: 0, saltos: 0, parada: 0, passosEmJogo: 0, goleiroDeCostas: 0, goleiroAmostras: 0, tombos: 0, tombosSemContato: 0, botes: 0, boteVirouDominio: 0, roubadas: 0, roubadasComBote: 0, travas: 0, tiposDeBote: new Set() };
+  const m: M = { reacoes: [], passesNaPosse: [], construcoes: 0, cruzComCabeca: 0, subtipos: 0, perigosas: 0, cruzamentos: 0, cabecadas: 0, cruzamentosNoPlano: 0, cabeceiosNoPlano: 0, amostrasDono: 0, comDuasOpcoes: 0, amostrasTime: 0, perdidos: 0, linhaJunta: 0, amostrasLinha: 0, duelos: 0, saltos: 0, parada: 0, passosEmJogo: 0, goleiroDeCostas: 0, goleiroAmostras: 0, tombos: 0, tombosSemContato: 0, botes: 0, boteVirouDominio: 0, roubadas: 0, roubadasComBote: 0, travas: 0, tiposDeBote: new Set(), trancos: 0, trancosLonge: 0, roletas: 0 };
   // F1: cada gesto de contato é conferido na hora em que sai (o 3D toca o que o coreógrafo manda).
   const BOTES = new Set(['desarme', 'carrinho', 'falta', 'boteEmPe', 'ombro']);
   const botesRecentes: { t: number; id: string; lado: string; valido: boolean; falta?: boolean }[] = [];
@@ -97,6 +97,8 @@ function tocar(e: Entrada, n: number): M {
   co.gesto = (c, g) => {
     if (medindo && c && !co.festa && !co.expulsos.has(c)) {
       if (g === 'falta') { FALTAS.n++; if (process.env.DEBUG_ORIGEM) { const k = (new Error().stack ?? '').split(/\r?\n/).slice(2, 5).map((l) => l.replace(/^.*[\\/]/, '').replace(/:\d+\)?$/, '')).join('<'); ORIGEM.set(k, (ORIGEM.get(k) ?? 0) + 1); } }
+      if (g === 'roleta') m.roletas++;
+      if (g === 'tranco') { m.trancos++; const d = Math.min(...co.corpos.filter((o) => o.f.lado !== c.f.lado && !co.expulsos.has(o)).map((o) => Math.hypot(o.x - c.x, o.z - c.z))); if (d > 1.5) m.trancosLonge++; }
       if (g === 'tombo') {
         m.tombos++;
         const d = Math.min(...co.corpos.filter((o) => o.f.lado !== c.f.lado && !co.expulsos.has(o)).map((o) => Math.hypot(o.x - c.x, o.z - c.z)));
@@ -401,6 +403,7 @@ const tresBotes = todas.filter((x) => x.tiposDeBote.size >= 3).length / N;
 if (process.env.DEBUG_FALTA) console.log(DFALTA.slice(0, 40).join('\n'));
 if (process.env.DEBUG_ORIGEM) console.log([...ORIGEM]);
 console.log(`\nfaltas encenadas ${FALTAS.n} · quedas ${tombos}`);
+console.log(`REAÇÃO NO CONTATO (LEGACY 5 · F5): tranco ${soma('trancos')} (${(soma('trancos') / N).toFixed(1)}/partida, sem rival a ≤ 1,5 m: ${soma('trancosLonge')}) · roleta ${soma('roletas')} (${(soma('roletas') / N).toFixed(1)}/partida)  [meta: tranco ≥ 1/partida, 0 sem rival perto]`);
 console.log(`CORPO NO DUELO (LEGACY 5 · F1): quedas sem contato ${(100 * soma('tombosSemContato') / Math.max(1, tombos)).toFixed(0)}% (${soma('tombosSemContato')}/${tombos}) · roubadas no chão com bote ${(100 * soma('roubadasComBote') / Math.max(1, roubadas)).toFixed(0)}% (${soma('roubadasComBote')}/${roubadas}) · bote que vira domínio no 3D ${soma('boteVirouDominio')}/${botes} · travas ${(soma('travas') / N).toFixed(1)}/partida · 3 tipos de bote em ${(tresBotes * 100).toFixed(0)}% das partidas  [meta 0% · 100% · 0 · 0 · ≥ 80%]`);
 console.log(`\nNOTA ${notaFinal.toFixed(1)} / 10 · pior item ${pior.toFixed(1)} · ${itens.length} itens${itens.length < 10 ? ' (faltam itens manuais)' : ''}`);
 console.log(notaFinal >= 8 && pior >= 6 ? '✓ nota 8 atingida (falta conferir 10 partidas assistidas)' : '✗ ainda não é nota 8');

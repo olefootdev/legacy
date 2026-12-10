@@ -548,6 +548,7 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
               co.dono = de; de.alvo = { x: ac.x, z: ac.z };
               if (ac.c === 'carrinho') { if (tocou) co.gesto(para, 'tombo'); }
               else if (dom) co.gesto(de, 'dominio');
+              else if (tocou) co.gesto(para, 'tranco');   // (LEGACY 5 · F5: quem perde no contato sente o tranco, sem cair)
               co.sons.push('roubada'); co.fita(ac.c === 'carrinho' ? T('CARRINHO!', 'SLIDE TACKLE!') : ac.c === 'intercepta' ? T('INTERCEPTOU!', 'INTERCEPTED!') : T('ROUBOU!', 'WON IT!'), 0, 0, 1.4, true, de);
               // ETAPA 6: o GOLEIRO desarmado fora da área cai e fica (não corre colado em quem o roubou — o chute saía
               // de dentro do corpo dele).
