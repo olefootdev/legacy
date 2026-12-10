@@ -33,7 +33,8 @@ export function estiloDoPlano(current: string | undefined | null): TacticalInten
   return current && VALIDOS.has(current as TacticalIntensityLevel) ? (current as TacticalIntensityLevel) : 'possession';
 }
 
-export function PlanoDeJogo({ opponentName }: { opponentName: string | null }) {
+/** `compacto`: na cabine da direita (320–360 px) os rótulos encolhem pra caber os 5. */
+export function PlanoDeJogo({ opponentName, compacto = false }: { opponentName: string | null; compacto?: boolean }) {
   const dispatch = useGameDispatch();
   const current = useGameStore((s) => s.quickMatchIntensity?.current);
   const estilo = estiloDoPlano(current);
@@ -60,7 +61,9 @@ export function PlanoDeJogo({ opponentName }: { opponentName: string | null }) {
               aria-pressed={ativo}
               onClick={() => escolher(e.id)}
               className={cn(
-                'min-h-[48px] min-w-0 truncate px-1 font-impact text-[clamp(13px,3.6vw,17px)] uppercase leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rua',
+                'min-w-0 truncate px-1 font-impact uppercase leading-none',
+                compacto ? 'min-h-[42px] text-[12px]' : 'min-h-[48px] text-[clamp(13px,3.6vw,17px)]',
+                ' transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rua',
                 ativo ? 'bg-rua text-asfalto-27' : 'border-2 border-linha bg-concreto text-papel hover:border-papel',
               )}
             >

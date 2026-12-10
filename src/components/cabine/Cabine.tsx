@@ -7,7 +7,8 @@
  *   · Na HOME a direita é a Ole Smart Hub (decisão do fundador: a Smart Hub
  *     abre só na home). Nas outras páginas, esta cabine.
  *   · Aparece a partir de 1024 px (lg), 320 px; 360 px a partir de 1280 (xl).
- *   · Cada página pode pôr o próprio assunto aqui com <NaCabine> (F3). Sem isso,
+ *   · Cada seção do menu tem a sua cabine (F3, components/cabine/CabinesDaRota.tsx);
+ *     uma página ainda pode pôr o próprio assunto com <NaCabine>. Sem nada disso,
  *     entra a cabine padrão: o próximo jogo e as pendências reais do clube.
  *
  * O conteúdo da página chega por PORTAL no slot: a página continua dona do
@@ -23,7 +24,8 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { cabineDaRota } from '@/components/cabine/CabinesDaRota';
 import { useNextGlobalFixture } from '@/hooks/useNextGlobalFixture';
 import type { Pendencias } from '@/hooks/usePendencias';
 import { L, LOCALE } from '@/i18n/L';
@@ -151,6 +153,9 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
 /** A coluna da direita fora da home (lg+). */
 export function Cabine({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; nowMs: number; onJogar: () => void }) {
   const ctx = useContext(Ctx);
+  // F3: cada seção do menu esquerdo tem a sua cabine; sem uma, a padrão.
+  const { pathname } = useLocation();
+  const DaRota = cabineDaRota(pathname);
   return (
     <aside
       aria-label={L('Cabine do manager', 'Manager booth')}
@@ -166,7 +171,14 @@ export function Cabine({ pendencias, nowMs, onJogar }: { pendencias: Pendencias;
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-5">
         <div ref={ctx?.setAlvo} className="flex flex-col gap-5" />
-        {!ctx?.ocupada && <CabinePadrao pendencias={pendencias} nowMs={nowMs} onJogar={onJogar} />}
+        {!ctx?.ocupada &&
+          (DaRota ? (
+            <div key={pathname.split('/')[1]} className="flex flex-col gap-5">
+              <DaRota />
+            </div>
+          ) : (
+            <CabinePadrao pendencias={pendencias} nowMs={nowMs} onJogar={onJogar} />
+          ))}
       </div>
     </aside>
   );
