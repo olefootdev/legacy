@@ -480,6 +480,13 @@ plano em 18,5 s no Render grátis (medido 10/12: /health frio 12,8 s, quente 0,3
 Supabase (corrigido no código, falta o deploy) e a narração IA sem crédito (conta da OpenAI). Com o item 10 em 7, a nota
 vai a 9,0.
 
+**Produção medida — 10/12, game.olefoot.ai logado (Chrome do notebook).** O site publicado ainda é o `main` (sem o ciclo 3:
+o pacote não tem o lock adiado). Duas entradas: a bola rolou em **10,5 s** (Partida rápida) e **8,3 s** (Legacy ao vivo), sem
+travar em "Preparando o time" — antes 18,5 s e a 1ª travou. O tempo é do plano no Render grátis (7,0–7,4 s com o servidor
+acordado; aqui o motor leva 58 ms — o resto é servidor/banco). `/health` frio: 14 s. Narração IA: 502 (sem crédito). Console:
+4 erros do `walletBackup` (checksum). **Item 10: 4 → 6, NOTA 8,9.** O que falta pro 9: o plano em ≤ 3 s no Render (medir
+onde vão os 7 s — conferência das fichas no Supabase × Python) ou o crédito da narração.
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |
@@ -490,7 +497,7 @@ vai a 9,0.
 | F4 ✓ | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida — **entregue 10/12: 0% ✓ · 0 contradições ✓ · 87–89% ≈** |
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
-| F7 (ciclos 1–3) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7 · ciclo 3 10/12: opções 73 → 80%, linha 82 → 91%, lock do Supabase corrigido no código; NOTA 8,7 — o 9 depende do item 10 depois do deploy** |
+| F7 (ciclos 1–3) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7 · ciclo 3 10/12: opções 73 → 80%, linha 82 → 91%, lock do Supabase corrigido no código; produção medida: bola rolando em 8–10 s, item 10 4 → 6, NOTA 8,9** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.

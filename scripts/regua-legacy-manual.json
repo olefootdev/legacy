@@ -1,8 +1,26 @@
 {
   "_leia": "Itens 8–10 da régua do LEGACY (docs/match-engine/LEGACY-BETA-PLANO.md §5): conferidos à mão no navegador, com a data. Atualizar a cada fase.",
   "itens": [
-    { "n": 8, "nome": "Momentos (decisão com contexto e consequência)", "nota": 9, "data": "09/12", "porque": "decisão na hora certa e com contexto; o diretor agora põe na tela 1 lance 'só com o comando' de cada prova (diretor.ts, doComando) e o selo vai também no 3D. No Chrome, Relâmpago na Cabine 3D: 3 comandos, 3 selos (Ataque 23', Posse 29', Pressão 66'). Estudo do diretor: comandos com lance na tela 41–46% → 90–97% (Relâmpago), 48–59% → 100% (Estendido), tempo de tela dentro. Falta: o comando cuja janela não tem lance novo com jogada (só desarmes) não ganha selo" },
-    { "n": 9, "nome": "Ritmo (tempo de tela, tensão variando)", "nota": 8, "data": "09/12", "porque": "ciclo 2: o placar pesa na tela — fim de jogo apertado (70'+, diferença ≤ 1) com imagem em 72% dos minutos × 30% no jogo decidido; a tensão da câmera/som/torcida sobe no fim apertado e esfria na goleada; Relâmpago 3min07s, Estendido 4min59s" },
-    { "n": 10, "nome": "Produção (até a bola rolar, erros, quadros)", "nota": 4, "data": "09/12", "porque": "'Aquecendo o estádio' visto no Chrome (frase nova a cada 6 s + barra); mas o plano levou 18,5 s no Render grátis, a 1ª tentativa travou no lock do Supabase e a narração IA está sem crédito" }
+    {
+      "n": 8,
+      "nome": "Momentos (decisão com contexto e consequência)",
+      "nota": 9,
+      "data": "09/12",
+      "porque": "decisão na hora certa e com contexto; o diretor agora põe na tela 1 lance 'só com o comando' de cada prova (diretor.ts, doComando) e o selo vai também no 3D. No Chrome, Relâmpago na Cabine 3D: 3 comandos, 3 selos (Ataque 23', Posse 29', Pressão 66'). Estudo do diretor: comandos com lance na tela 41–46% → 90–97% (Relâmpago), 48–59% → 100% (Estendido), tempo de tela dentro. Falta: o comando cuja janela não tem lance novo com jogada (só desarmes) não ganha selo"
+    },
+    {
+      "n": 9,
+      "nome": "Ritmo (tempo de tela, tensão variando)",
+      "nota": 8,
+      "data": "09/12",
+      "porque": "ciclo 2: o placar pesa na tela — fim de jogo apertado (70'+, diferença ≤ 1) com imagem em 72% dos minutos × 30% no jogo decidido; a tensão da câmera/som/torcida sobe no fim apertado e esfria na goleada; Relâmpago 3min07s, Estendido 4min59s"
+    },
+    {
+      "n": 10,
+      "nome": "Produção (até a bola rolar, erros, quadros)",
+      "nota": 6,
+      "data": "10/12",
+      "porque": "game.olefoot.ai logado, 2 entradas: a bola rolou em 10,5 s (Partida rápida) e 8,3 s (Legacy ao vivo), sem travar em Preparando o time (antes 18,5 s e a 1ª travou); o plano leva 7,0–7,4 s no Render grátis com o servidor acordado (/health frio 14 s — o despertador cobre quem passa pelo menu); narração IA 502 (sem crédito); console com 4 erros do walletBackup (checksum). O site ainda é o main — o ciclo 3 (lock do Supabase) entra quando a PR #10 for pro main"
+    }
   ]
 }
