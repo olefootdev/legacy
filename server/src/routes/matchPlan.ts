@@ -602,19 +602,29 @@ matchPlanRoutes.post('/api/match/quick-plan', rateLimit(20), async (c) => {
   // cliente. Sem sessão ou sem time inscrito, a casa usa o que o cliente
   // mandou (limpo); o adversário só joga com DNA se o dono dele tiver um.
   // Nunca o próprio DNA dos dois lados (amistoso contra si mesmo).
-  const dnaCasaBanco = dono ? await dnaDoUsuario(dono) : undefined;
-  body.home_team.dna = dnaCasaBanco ?? limparDna(body.home_team.dna);
-  const donoRival = await resolverDnaDoRival(body, dono);
-  // Fase 4: o adversário ausente joga pelo plano salvo dele (o que ele decidiu na última partida).
-  const planoFora = await planoSalvoDoRival(donoRival);
-  (body as QuickPlanRequestBody & { plano_fora?: RegraDoPlano[] }).plano_fora = planoFora;
-  const conferencia = await conferirContraAsFichas(dono, body);
+  // LEGACY BETA · FASE 7 (09/12) — AS CONSULTAS EM PARALELO. Logado, o plano levava 18,5 s no Render grátis: sete
+  // idas ao banco uma atrás da outra. São três cadeias independentes (cada uma mexe em campos diferentes do pedido):
+  //   DNA → rival → plano salvo dele (home/away.dna, plano_fora) · fichas → lendas (lineup, banco, strength) · custódia.
+  const cadeiaDoDna = (async () => {
+    const dnaCasaBanco = dono ? await dnaDoUsuario(dono) : undefined;
+    body.home_team.dna = dnaCasaBanco ?? limparDna(body.home_team.dna);
+    const donoRival = await resolverDnaDoRival(body, dono);
+    // Fase 4: o adversário ausente joga pelo plano salvo dele (o que ele decidiu na última partida).
+    const planoFora = await planoSalvoDoRival(donoRival);
+    (body as QuickPlanRequestBody & { plano_fora?: RegraDoPlano[] }).plano_fora = planoFora;
+  })();
+  const cadeiaDasFichas = (async () => {
+    const conferencia = await conferirContraAsFichas(dono, body);
+    // Fase 4 — LENDA COMO AGENTE: as lendas em campo decidem como os atletas delas (sem resposta do técnico).
+    // (depois da conferência: ela pode trocar a escalação que as lendas leem)
+    const agentes = await agentesDasLendas(body);
+    (body as QuickPlanRequestBody & { agentes?: Record<string, Record<string, number>> }).agentes = agentes;
+    return conferencia;
+  })();
   // UMA VERDADE SÓ: o estado do replan vem da cadeia de planos + escolhas (não do celular).
-  const estado = await estadoDaCustodia(dono, body);
+  const [, conferencia, estado] = await Promise.all([cadeiaDoDna, cadeiaDasFichas, estadoDaCustodia(dono, body)]);
   if (estado.recusa) return c.json({ ok: false, error: estado.recusa }, 409);
-  // Fase 4 — LENDA COMO AGENTE: as lendas em campo decidem como os atletas delas (sem resposta do técnico).
-  const agentes = await agentesDasLendas(body);
-  (body as QuickPlanRequestBody & { agentes?: Record<string, Record<string, number>> }).agentes = agentes;
+  const { agentes, plano_fora: planoFora } = body as QuickPlanRequestBody & { agentes?: Record<string, Record<string, number>>; plano_fora?: RegraDoPlano[] };
 
   const cacheKey = JSON.stringify({
     lg: body.lang,

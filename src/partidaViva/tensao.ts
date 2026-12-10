@@ -68,7 +68,10 @@ export class MapaDeTensao {
     const hora = dif <= 1 ? sm(70, 90, ctx.minuto ?? 0) : 0;
     this.parcelas = { gol, espaco, numero, ritmo, chute, hora };
     // O gol manda; espaço, número e ritmo só pesam com a jogada andando pra frente.
-    let v = gol * (0.46 + 0.16 * espaco + 0.12 * numero + 0.14 * ritmo) + 0.2 * ritmo * (0.4 + 0.6 * espaco) + 0.06 * hora;
+    // CICLO 2 (09/12): o placar pesa — o fim de jogo apertado prende o ar (0,06 → 0,18 da hora) e a goleada esfria o
+    // estádio (3+ gols de diferença: × 0,75). Câmera, som, luz e torcida leem este número.
+    let v = gol * (0.46 + 0.16 * espaco + 0.12 * numero + 0.14 * ritmo) + 0.2 * ritmo * (0.4 + 0.6 * espaco) + 0.18 * hora;
+    if (dif >= 3) v *= 0.75;
     // Contra-ataque: a bola roubada com campo aberto já nasce quente.
     if (this.desdeAVirada < 4) v += 0.2 * (1 - this.desdeAVirada / 4) * sm(8, 30, d) * (0.3 + 0.7 * numero) * sm(1, 6, pra);
     if (q.cinema) v = Math.max(v, 0.5 + 0.35 * gol);

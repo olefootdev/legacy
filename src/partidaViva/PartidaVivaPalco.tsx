@@ -30,7 +30,22 @@ import { camisaDoGoleiro, type CamisaDoClube } from '@/club/camisa';
 import { chaveDoLance, Coreografo, DT } from './coreografo';
 import { PalcoPixi } from './palco';
 import { deitarTela, ehIOS, ladoDoEntalhe, levantarTela, podeTelaCheia, pontoLocal, semBarras } from './orientacao';
-import { duelosPossiveis, pontosDoDuelo, type Duelo } from './leitura';
+import { duelosPossiveis, pontosDoDuelo, sussurroDaDecisao, type Duelo, type FatoDaDecisao } from './leitura';
+
+/** F7 inovar 5: o fato de cada opção, numa frase curta (só posições — nunca o desfecho). */
+function frasesDoSussurro(fatos: FatoDaDecisao[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const x of fatos) {
+    const f = ((): string | null => {
+    if (x.tipo === 'chute') return x.aberto ? L(`chute de ${x.m} m · goleiro ${x.extra} m fora do gol`, `${x.m} m shot · keeper ${x.extra} m off his line`) : L(`chute de ${x.m} m`, `${x.m} m shot`);
+    if (x.tipo === 'drible') return L(`${x.m} m livres por fora`, `${x.m} m of space outside`);
+    if (x.tipo === 'toque') return x.aberto ? L(`${x.extra} solto a ${x.m} m`, `${x.extra} free ${x.m} m away`) : L(`${x.extra} marcado a ${x.m} m`, `${x.extra} marked ${x.m} m away`);
+    return null;
+    })();
+    if (f) out[x.id] = f;
+  }
+  return out;
+}
 import { CartaoFicha, EscolhaDoDuelo, PlacarDoDuelo, JanelaDeOuro, OURO_EM, OURO_MS, LambeDoGol, Narracao, PainelCamera, PainelSubstituicao, NumerosNoTrilho, PainelDecisao, PainelPrancheta, PainelTatica, SkillNoTrilho } from './trilhos';
 import type { SkillEmCampo } from './skills';
 import { corredorEmMetros, lerPrancheta } from './prancheta';
@@ -38,7 +53,7 @@ import { iniciais } from './escalacao';
 import { entregarQuadro, type Entrega } from './gravacao';
 import { acelerarAte, FATOR_PULANDO, velocidadeDaHora, type RelogioDaPartida, type Velocidade } from './relogio';
 import type { CanalAoVivo } from './canal';
-import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo } from './tipos';
+import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo, SELO_DO_COMANDO } from './tipos';
 import { lembrarVisao, visaoLembrada, type Visao } from '@/partida3d/momentos3d';
 import { MapaDeTensao, movimentoReduzido } from './tensao';
 import { desligarSom, ligarSom, pararSom, somLigado, tiqueDoSom, tocar } from './som';
@@ -78,6 +93,8 @@ interface Props {
   onFimDoFilme?: () => void;
   /** Fase 7: de que lado está quem assiste (o adversário vê o time DELE em amarelo). */
   ladoDeQuemAssiste?: 'home' | 'away';
+  /** LEGACY LIVE (09/12): a visão de quem nunca escolheu — o LIVE abre na cabine 3D. */
+  visaoInicial?: Visao;
   /** O apito inicial soou no campo (todos na posição de saída): a Rápida pode começar. */
   onApito?: () => void;
   /** Fase 8: a Câmera do Craque já abre seguindo este jogador (a lenda do atleta). */
@@ -169,7 +186,7 @@ export function PartidaVivaPalco(p: Props) {
   const respostaRef = useRef(0);
   const clarao = useRef<HTMLDivElement>(null);
   /** CABINE (30/11): o 3D de longe no jogo corrido, ou o campo 2D (lembrado no aparelho). */
-  const [visao, setVisao] = useState<Visao>(visaoLembrada);
+  const [visao, setVisao] = useState<Visao>(() => visaoLembrada(p.visaoInicial));
   const visaoRef = useRef(visao);
   visaoRef.current = visao;
   const [avisoDaCabine, setAvisoDaCabine] = useState<string | null>(null);
@@ -249,6 +266,8 @@ export function PartidaVivaPalco(p: Props) {
   const acoesDoCardRef = useRef<{ voltar: () => void; replay: () => void } | null>(null);
   /** Contagem antes do apito (3, 2, 1) — os times já estão na posição. */
   const [contagem, setContagem] = useState<number | null>(null);
+  /** O selo do comando (coreografo.ts, "EFEITO DO SEU COMANDO") quando o lance está no 3D: o 2D, que cola a fita, descansa. */
+  const [seloNo3d, setSeloNo3d] = useState<string | null>(null);
   const pularFilmeRef = useRef(false);
   const [som, setSom] = useState(somLigado());
   const { w, h } = useViewport();
@@ -383,6 +402,7 @@ export function PartidaVivaPalco(p: Props) {
       };
       let errosNoLaco = 0;
       let contagemVista: number | null = null;
+      let seloVisto: string | null = null;
       const laco = (agora: number) => {
         raf = requestAnimationFrame(laco);
         try { umQuadro(agora); } catch (e) {
@@ -540,6 +560,9 @@ export function PartidaVivaPalco(p: Props) {
           caos: caosRef.current,
           duelo: dueloRef.current ? { nosso: dueloRef.current.nosso.id, deles: dueloRef.current.deles.id } : null,
         }) ?? false;
+        // O selo do comando no 3D: o mesmo texto da fita do coreógrafo, por cima da imagem, enquanto a fita vive.
+        const selo = no3d ? q.fitas.find((f) => SELO_DO_COMANDO.test(f.texto))?.texto ?? null : null;
+        if (selo !== seloVisto) { seloVisto = selo; setSeloNo3d(selo); }
         const corr = ult?.decisao?.tipo === 'analista' ? ult.decisao.corredores : undefined;
         if (!no3d) palco.desenhar(
           q,
@@ -648,11 +671,21 @@ export function PartidaVivaPalco(p: Props) {
   const autorDoGol = gol ? coreoRef.current?.corpos.find((c) => c.f.id === gol.actorId)?.f ?? fichas.find((f) => f.id === gol.actorId) : undefined;
   const segmentos = Math.round(((quadro?.momento ?? 50) / 100) * 10);
   const xgDoLance = quadro?.lance?.xg ?? gol?.xg;
+  // F7 inovar 5 — O ASSISTENTE ANTES DA DECISÃO: o sussurro (o que se vê no campo, opção por opção) lido UMA vez, quando
+  // a decisão chega, das posições do coreógrafo.
+  const chaveDoSussurro = decisao?.tipo === 'decisivo' && decisao.duelo ? decisao.chave : null;
+  const sussurro = useMemo(() => {
+    const co = coreoRef.current;
+    if (!chaveDoSussurro || !co || decisao?.tipo !== 'decisivo' || !decisao.duelo) return null;
+    const f = frasesDoSussurro(sussurroDaDecisao(co.quadro(1), decisao.duelo, decisao.opcoes.map((o) => o.id)));
+    return Object.keys(f).length ? f : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveDoSussurro]);
   // Momento decisivo: a faixa de baixo chama a decisão (o campo congelado não é trava).
   const narracaoMostrada = mostrado.narracao;
   const golNaTela = !!gol && mostrado.golVisto === gol.chave && !(decisao && !noFilme);
   const legenda = decisao?.tipo === 'decisivo' && !noFilme
-    ? L('SUA DECISÃO ← escolha no painel', 'YOUR CALL ← choose on the left')
+    ? (sussurro ? `${L('SUA DECISÃO', 'YOUR CALL')} · ${Object.values(sussurro).slice(0, 3).join(' · ')}` : L('SUA DECISÃO ← escolha no painel', 'YOUR CALL ← choose on the left'))
     : narracaoMostrada[0]?.texto.replace(/^\d+'\s*—\s*/, '') ?? '';
   // Toque + vibração quando a decisão chega.
   const decisivoChave = decisao?.tipo === 'decisivo' ? decisao.chave : null;
@@ -763,7 +796,7 @@ export function PartidaVivaPalco(p: Props) {
           {noFilme && <span className="self-start bg-cal px-1.5 py-0.5 font-prova text-[11px] text-asfalto-27">{L('Filme', 'Film')}</span>}
           {!golNaTela && !painel && <SkillNoTrilho skill={skill} />}
           {decisao && !noFilme ? (
-            <PainelDecisao decisao={decisao} protagonista={protagonista} onResponder={canal.responder} />
+            <PainelDecisao decisao={decisao} protagonista={protagonista} onResponder={canal.responder} sussurro={sussurro ?? undefined} />
           ) : ofereceDuelo ? (
             <EscolhaDoDuelo duelos={duelos} onDispensar={() => setDueloDispensado(true)} onEscolher={(id) => { const d = duelos.find((x) => x.id === id); if (d) { setDuelo(d); jogadaDoDuelo.current = jogadaAgora; track('duelo_escolhido', { qual: id }); } }} />
           ) : ouro && !painel && !gol && !fichaSel ? (
@@ -861,6 +894,9 @@ export function PartidaVivaPalco(p: Props) {
         {/* CENTRO — só o campo (+ faixas de cinema nos lances grandes) */}
         <div className="relative min-w-0 overflow-hidden">
           <div ref={campoRef} onPointerDown={tocarNoCampo} className="absolute inset-0 cursor-pointer transition-[filter] duration-200" />
+          {seloNo3d && !noFilme && (
+            <div role="status" className="pointer-events-none absolute left-1/2 top-[18%] z-[5] -translate-x-1/2 -rotate-2 bg-rua px-3 py-1 font-impact text-[clamp(16px,2.6vh,24px)] leading-tight text-asfalto-27 shadow-[4px_4px_0_var(--color-asfalto-27)]">{seloNo3d}</div>
+          )}
           {avisoDaCabine && (
             <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-[5] -translate-x-1/2 bg-asfalto-27 px-2 py-1 font-prova text-[11px] text-papel">{avisoDaCabine}</div>
           )}

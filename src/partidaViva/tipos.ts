@@ -25,6 +25,16 @@ export interface QuadroAoVivo {
   momento: number;
   /** Lance comum em destaque (null fora de lance). */
   lance: MatchPlanEvent | null;
+  /**
+   * LEGACY BETA · CICLO 2 (09/12) — O EFEITO DO SEU COMANDO. O lance (ou gol) em cena só existe COM o comando do manager
+   * (a prova de causa do servidor simulou com e sem: `so_com`). O campo põe o selo no autor, na hora do lance.
+   */
+  efeito?: { chave: string; rotulo: string; autorId?: string | null } | null;
+  /**
+   * LEGACY 5 · F7 INOVAR 6 (10/12) — O ARCO DO JOGADOR. O lance em cena é a volta de quem errou no gol sofrido
+   * (`arco.ts`): o campo cola "REDENÇÃO · nome" nele (2D e 3D, como o selo do comando).
+   */
+  redencao?: { chave: string; nome: string; autorId: string } | null;
   /** Gol que acabou de sair (comemoração em curso). */
   gol: { chave: string; nome: string; lado: 'home' | 'away'; actorId?: string; cadeia?: CadeiaDeLance; xg?: number } | null;
   /** Últimas linhas do feed, mais recente primeiro. */
@@ -77,6 +87,8 @@ export interface QuadroAoVivo {
     entrada?: boolean;
     inicio?: { x: number; z: number };
     orcamentos?: number[];
+    /** Ciclo 2: pré-roll de construção (sem lance depois). */
+    construcao?: boolean;
     /** Completa: há perigo neste minuto (fora dele, o time-lapse). */
     perigo?: boolean;
   } | null;
@@ -138,3 +150,6 @@ export interface Ficha {
 export const FASES_FORA_DO_CAMPO: ReadonlySet<FaseDoPlayer> = new Set([
   'halftime', 'sub', 'shootout', 'done',
 ]);
+
+/** A fita que o coreógrafo cola no autor do lance que só existiu por causa do comando (CICLO 2). No 3D ela vira o selo grande do palco. */
+export const SELO_DO_COMANDO = /^(EFEITO DO SEU COMANDO|YOUR CALL DID THIS|REDENÇÃO|REDEMPTION) · /;

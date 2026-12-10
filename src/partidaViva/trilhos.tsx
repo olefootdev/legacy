@@ -42,8 +42,10 @@ function Prazo({ chave, ms }: { chave: string; ms: number }) {
   );
 }
 
-export function PainelDecisao({ decisao, protagonista, onResponder }: {
+export function PainelDecisao({ decisao, protagonista, onResponder, sussurro }: {
   decisao: DecisaoNoCampo; protagonista?: Ficha; onResponder: (id: string) => void;
+  /** F7 inovar 5: o que o campo mostra de cada opção (só posições, nunca o desfecho). */
+  sussurro?: Record<string, string>;
 }) {
   const forte = decisao.tipo === 'decisivo' || decisao.tipo === 'lesao' || decisao.tipo === 'expulsao' || decisao.tipo === 'penalti';
   return (
@@ -76,6 +78,7 @@ export function PainelDecisao({ decisao, protagonista, onResponder }: {
         >
           {o.rotulo}
           {o.detalhe && <span className="block text-mudo">{o.detalhe}</span>}
+          {sussurro?.[o.id] && <span className="block text-[10px] text-rua" data-sussurro>{sussurro[o.id]}</span>}
         </button>
       ))}
     </div>

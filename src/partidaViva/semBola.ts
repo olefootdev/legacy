@@ -24,6 +24,8 @@ export interface Papel {
   /** apoio: 1 = na frente em diagonal, 0 = segurança (ao lado/atrás). Lado do campo: +1 = z maior. */
   frente?: boolean;
   ladoZ?: 1 | -1;
+  /** apoio (F7 ciclo 3): o terceiro apoio no terço final — recua pra circular a jogada (12 m atrás da bola). */
+  recua?: boolean;
   /** marca: o motor viu esse atacante marcado em cima (passe pra faixa fechada) — corpo a corpo. */
   colada?: boolean;
 }
@@ -57,7 +59,10 @@ const FOLGA = 5;
 /** Na defesa a folga é menor: o marcador preso no atacante antigo deixava o novo livre e a leitura da linha perdia o aviso (test:leitura). */
 const FOLGA_DEF = 2;
 /** Régua: sem a zona da linha (o zagueiro segue o atacante pra onde for, como antes de 06/12). */
+const SEM_LINHA_JUNTA = typeof process !== 'undefined' && !!process.env?.SEM_LINHA_JUNTA;
 const SEM_ZONA = typeof process !== 'undefined' && !!process.env?.SEM_ZONA;
+/** Régua (F7 ciclo 3): sem o terceiro apoio que recua no terço final. */
+const SEM_RECUA = typeof process !== 'undefined' && !!process.env?.SEM_RECUA;
 const dist = (a: Ponto, b: Ponto) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Profundidade no sentido do ataque de `lado` (0 = próprio gol, 105 = gol rival). */
 const adiante = (lado: 'home' | 'away', x: number) => (lado === 'home' ? x : C - x);
@@ -100,6 +105,15 @@ export function distribuirPapeis(cena: Cena): Map<Corpo, Papel> {
     const ladoA = ladoDe(a!);
     papeis.set(a!, { tipo: 'apoio', frente: aNaFrente, ladoZ: ladoA });
     if (b) papeis.set(b, { tipo: 'apoio', frente: !aNaFrente, ladoZ: ladoDe(b) === ladoA ? (-ladoA as 1 | -1) : ladoDe(b) });
+    // LEGACY 5 · F7 ciclo 3 (10/12) — O APOIO QUE RECUA. No terço final a defesa deles está toda ali: a diagonal da frente
+    // e os da profundidade ficam no meio dela, e o portador tinha 2+ passes livres em 40% do tempo (régua; 76–96% no
+    // meio e atrás). Um terceiro se oferece 12 m atrás da bola, do lado oposto ao da segurança — o volante que circula.
+    if (!SEM_RECUA && profBola > C * 0.62) {
+      const seg = [...papeis].find(([, p]) => p.tipo === 'apoio' && !p.frente);
+      const lz: 1 | -1 = seg ? (-(seg[1].ladoZ ?? 1) as 1 | -1) : 1;
+      const terceiro = meus.filter(livre).map((c) => ({ c, k: dist(c, d) - folga(c, 'apoio') })).filter((o) => o.k < 34 && adiante(ataca, o.c.x) < profBola + 4).sort((x, y) => x.k - y.k)[0]?.c;
+      if (terceiro) papeis.set(terceiro, { tipo: 'apoio', frente: false, recua: true, ladoZ: lz });
+    }
   }
 
   // ── DEFESA ────────────────────────────────────────────────────────────────
@@ -176,7 +190,7 @@ export function alvoDoPapel(cena: Cena, c: Corpo, papel: Papel, naForma: Ponto, 
     case 'apoio': {
       const lz = papel.ladoZ ?? 1;
       // Na frente: diagonal curta. Segurança: ao lado e um pouco atrás (a bola sempre tem pra onde voltar).
-      const p = papel.frente ? { x: d.x + dir * 8, z: d.z + lz * 9 } : { x: d.x - dir * 4.5, z: d.z + lz * 10 };
+      const p = papel.recua ? { x: d.x - dir * 12, z: d.z + lz * 6 } : papel.frente ? { x: d.x + dir * 8, z: d.z + lz * 9 } : { x: d.x - dir * 4.5, z: d.z + lz * 10 };
       // Bola colada na lateral: o apoio daquele lado vem por dentro.
       if (p.z < 3 || p.z > L - 3) p.z = d.z - lz * 8;
       return fugir(p);
@@ -225,6 +239,11 @@ export function alvoDoPapel(cena: Cena, c: Corpo, papel: Papel, naForma: Ponto, 
       if (DE_TRAS.has(c.f.slot) && !papel.colada && !SEM_ZONA && Math.hypot(cena.bola.x - at.x, cena.bola.z - at.z) > 12) {
         const doGol = (v: number) => Math.abs(v - gol.x), teto = doGol(alturaDaLinha) + 3;
         if (doGol(x) > teto) x = gol.x + (x > gol.x ? teto : -teto);
+        // LEGACY BETA · FASE 5 (09/12): e não AFUNDA mais que 2 m atrás da linha com a bola longe — o atacante que entra
+        // nas costas fica impedido, a linha não desce atrás dele (antes: atacante no ombro do último → zagueiro atrás
+        // dele → linha atrás do zagueiro → atacante mais fundo… a linha de 4 ia parar a 9 m do gol, bola no meio-campo).
+        const piso = Math.max(4, doGol(alturaDaLinha) - 2);
+        if (!SEM_LINHA_JUNTA && doGol(x) < piso && Math.hypot(cena.bola.x - at.x, cena.bola.z - at.z) > 20) x = gol.x + (x >= gol.x ? piso : -piso);
       }
       return { x: lim(x, 2, C - 2), z: lim(z, 2, L - 2) };
     }

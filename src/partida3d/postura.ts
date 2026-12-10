@@ -149,6 +149,25 @@ export function inclinarTronco(raiz: THREE.Object3D, ang: number): void {
   for (const o of col) girarNoMundo(o, esq, ang / col.length);
 }
 
+/**
+ * LEGACY 5 · F1 (10/12) — O OMBRO A OMBRO: o tronco tomba pro lado (`ang` > 0 = pra direita do corpo), dividido pela
+ * coluna. Não há clipe de carga de ombro no pack: é esta camada por cima da corrida, nos dois que se encostam.
+ */
+export function inclinarDeLado(raiz: THREE.Object3D, ang: number): void {
+  if (Math.abs(ang) < 0.003) return;
+  let col = cacheColuna.get(raiz);
+  if (!col) {
+    col = [];
+    raiz.traverse((x) => { if (/Spine[12]?$/.test(x.name)) col!.push(x); });
+    cacheColuna.set(raiz, col);
+  }
+  if (!col.length) return;
+  raiz.updateMatrixWorld(true);
+  raiz.getWorldQuaternion(qRaiz);
+  frente.set(0, 0, 1).applyQuaternion(qRaiz);
+  for (const o of col) girarNoMundo(o, frente, ang / col.length);
+}
+
 const pA = new THREE.Vector3(), pB = new THREE.Vector3(), dir = new THREE.Vector3();
 const cacheBracos = new WeakMap<THREE.Object3D, [THREE.Object3D, THREE.Object3D][]>();
 
@@ -457,6 +476,28 @@ export function vivoNaFila(raiz: THREE.Object3D, t: number, fase: number, forca 
   gira(c.cabeca, 1, 0, 0, jeitoX + 0.012 * resp);
   gira(c.cabeca, 0, 1, 0, jeitoY + 0.03 * Math.sin(t * 0.31 + fase * 9));
   gira(c.cabeca, 0, 0, 1, jeitoZ);
+}
+
+/**
+ * LEGACY 5 · F6 — A RESPIRAÇÃO EM JOGO (camada procedural, sem clipe): quem espera parado respira — calmo, ~4 s por
+ * respiração; depois do pique (`folego` 0–1) mais rápido e mais fundo, com os ombros subindo. `forca` some no movimento.
+ */
+const cacheResp = new WeakMap<THREE.Object3D, { peito: THREE.Object3D; ombros: THREE.Object3D[] } | null>();
+export function respirar(raiz: THREE.Object3D, t: number, fase: number, folego: number, forca = 1): void {
+  let c = cacheResp.get(raiz);
+  if (c === undefined) {
+    let peito: THREE.Object3D | undefined; const ombros: THREE.Object3D[] = [];
+    raiz.traverse((o) => { if (!peito && o.name.endsWith('Spine2')) peito = o; if (/(Left|Right)Shoulder$/.test(o.name)) ombros.push(o); });
+    c = peito ? { peito, ombros } : null;
+    cacheResp.set(raiz, c);
+  }
+  if (!c || forca <= 0.01) return;
+  raiz.getWorldQuaternion(vQr);
+  const hz = 1.55 + 2.6 * folego;                                       // ~4 s calmo → ~1,5 s ofegante
+  const r = Math.sin(t * hz + fase * 6.28);
+  const fundo = (0.014 + 0.03 * folego) * forca;
+  girarOssoNoMundo(c.peito, vQ.setFromAxisAngle(vEixo.set(1, 0, 0).applyQuaternion(vQr), -fundo * r));
+  for (const o of c.ombros) girarOssoNoMundo(o, vQ.setFromAxisAngle(vEixo.set(0, 0, o.name.includes('Left') ? 1 : -1).applyQuaternion(vQr), 0.5 * fundo * Math.max(0, r)));
 }
 
 /**

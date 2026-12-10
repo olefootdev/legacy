@@ -43,6 +43,24 @@ CORRENTES: Dict[int, List[Dict[str, str]]] = {
     -1: [{"estilo": "counter"}, {"estilo": "defend", "grito": "acalmar"}],
 }
 # Chave: `tecnico_fora: false` na entrada, ou OLEFOOT_TECNICO=0, desliga (o adversário volta a jogar só no DNA).
+
+# ── O TÉCNICO QUE APRENDE (LEGACY 5 · F7 inovar 4, 10/12) ──
+# Ele lê o histórico de comandos do manager (a lista `comandos` inteira, por isso o replan não apaga o que ele viu):
+# o estilo que o manager SEGURA há `APRENDE_MIN` minutos ganha a resposta — quem sempre pede posse leva pressão alta;
+# quem vai pra cima leva contra-ataque nas costas.
+# Só com a postura neutra (o placar manda mais que o hábito: com a corrente ligada, o técnico segue o placar).
+# Chave: `aprende: false` ou OLEFOOT_APRENDE=0. Régua: estudo_aprende.py.
+APRENDE_MIN = 15
+RESPOSTA_AO_HABITO = {"possession": "press", "attack": "counter"}
+# (a retranca respondida com posse dava +8 pp de vitória ao MANAGER — estudo_aprende, 200, 10/12: atalho; fica sem resposta)
+
+
+def habito(comandos_casa, minuto: int) -> Optional[str]:
+    """O estilo que o manager segura há APRENDE_MIN minutos (ou None)."""
+    est = next((c for c in reversed(comandos_casa or []) if c.get("tipo") == "estilo" and c["minuto"] <= minuto), None)
+    if est is None or minuto - est["minuto"] < APRENDE_MIN:
+        return None
+    return est.get("estilo")
 MAX_GOLS = 10
 
 
@@ -90,13 +108,15 @@ class Tecnico:
         self.degrau = 0
         self._placar: Optional[tuple] = None
         self._expulsos: Optional[tuple] = None
+        self.aprendido: Optional[str] = None
 
     def momento(self, minuto: int, placar: tuple, expulsos: tuple) -> bool:
         mudou = self._placar is not None and (placar != self._placar or expulsos != self._expulsos)
         self._placar, self._expulsos = placar, expulsos
         return minuto >= PRIMEIRO_MINUTO and (minuto % 5 == 0 or minuto in MOMENTOS or mudou or minuto == self.primeira_leitura)
 
-    def no_minuto(self, minuto: int, dele: int, outro: int, diff_dele: float, expulsos: tuple = (0, 0)) -> List[Dict[str, Any]]:
+    def no_minuto(self, minuto: int, dele: int, outro: int, diff_dele: float, expulsos: tuple = (0, 0),
+                  comandos_casa: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
         if not self.momento(minuto, (dele, outro), expulsos):
             return []
         p = postura(minuto, dele, outro, diff_dele)
@@ -104,6 +124,22 @@ class Tecnico:
         sinal = 1 if p > 0 else -1
         alvo = 2 if abs(p) >= DEGRAU_2 else 1 if abs(p) >= DEGRAU_1 else 0
         if not alvo:
+            # postura neutra: o hábito do manager (o técnico que aprende)
+            h = habito(comandos_casa, minuto) if comandos_casa is not None and self.degrau == 0 else None
+            r = RESPOSTA_AO_HABITO.get(h or "")
+            if r and h != self.aprendido:
+                self.aprendido = h
+                c = {"minuto": minuto, "tipo": "estilo", "estilo": r, "postura": round(p, 3), "aprendeu": h}
+                # no replan o técnico nasce de novo: se o hábito já era firme antes, ele só reaplica (sem narrar de novo)
+                # (o plano de antes narrou no 1º momento de reação — múltiplo de 5 — depois do hábito firme; se esse momento
+                # ainda não passou, quem narra é este plano)
+                if 0 < self.primeira_leitura == minuto:
+                    firme = next(x["minuto"] for x in reversed(comandos_casa) if x.get("tipo") == "estilo" and x["minuto"] <= minuto) + APRENDE_MIN
+                    narrou = max(PRIMEIRO_MINUTO, -(-firme // 5) * 5)
+                    if narrou < minuto:
+                        c["ja_lido"] = True
+                self.comandos.append(c)
+                return [c]
             return []
         if sinal != self.corrente:
             self.corrente, self.degrau = sinal, 0  # o jogo virou: a outra corrente, do começo

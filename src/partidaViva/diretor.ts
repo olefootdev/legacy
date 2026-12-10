@@ -23,12 +23,14 @@
  *    onde o lance começa — o lance nasce da bola na tela (o fio da Etapa 3).
  *  - `lance`: o minuto abre com o lance (o relógio só pisca).
  */
+import type { Arco } from './arco';
 import type { JogadaDoPlano, MatchPlanEvent } from '@/match/quickPlanTypes';
 import { lanceDoEvento } from '../../server/src/lib/partida/placar';
 import { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS } from '@/match/temposDoLance';
 import { classifyTransition } from '@/match/quickBeatDirector';
 import { escolhaAutomatica } from '@/match/placarAoVivo';
 import { msParaMostrar } from './cronograma';
+import { temConstrucaoNoLance } from './compressao';
 import { CARD_CTA_MS, CARD_SAIDA_MS, ESPERA_CARD_3D_MS } from './filme';
 import { fatorDoMinuto, msDoMinuto, PREPARO_DO_REINICIO, tempoNatural } from './ritmo';
 import { chaveDoMomento, escolherMomentos3D } from '@/partida3d/momentos3d';
@@ -42,7 +44,7 @@ export const ORCAMENTO_MS: Record<Exclude<ModoDeAssistir, 'completa'>, number> =
 /** Quantas chances (lances que não são obrigatórios) cada modo mostra. */
 const CHANCES: Record<Exclude<ModoDeAssistir, 'completa'>, [number, number]> = { relampago: [4, 6], estendido: [8, 12] };
 /** Pré-roll (s de tela antes do lance): 5 s (open-football); o Estendido mostra mais da construção. */
-const PRE_ROLL_S: Record<Exclude<ModoDeAssistir, 'completa'>, number> = { relampago: 5, estendido: 8 };
+const PRE_ROLL_S: Record<Exclude<ModoDeAssistir, 'completa'>, number> = { relampago: 5, estendido: Number(typeof process !== 'undefined' && process.env?.PRE_ROLL_EST) || 12 }; // FASE 4 (09/12): 8 → 12 s — a construção antes da chance aparece (tela do Estendido 5min08s, 100% das partidas no ±15%)
 /** Quantas posses o pré-roll volta no máximo. */
 const PRE_ROLL_POSSES = 4;
 /** Quota por time (open-football). */
@@ -80,6 +82,8 @@ export interface TrechoDoMinuto {
   orcamentos?: number[];
   /** O primeiro minuto de imagem depois de uma ponte: a tela entra pela vinheta e o campo corta pra posse. */
   entrada?: boolean;
+  /** Ciclo 2: pré-roll SEM lance depois — a construção (5+ passes até o chute) toca inteira, a última ação não vai pro lance. */
+  construcao?: boolean;
   /** Entrada: onde a bola está quando a imagem volta (onde a posse anterior deixou a bola) e a posse que começa ali. */
   inicio?: { x: number; z: number };
   posseDaEntrada?: JogadaDoPlano;
@@ -183,6 +187,8 @@ export const CARD_DO_GOL_MS: Record<ModoDeAssistir, number> = { relampago: 3500,
 const golDepoisMs = (modo: ModoDeAssistir) => ESPERA_CARD_3D_MS + CARD_CTA_MS + CARD_DO_GOL_MS[modo] + CARD_SAIDA_MS;
 
 export interface OpcoesDoRoteiro {
+  /** F7 inovar 6 (10/12): os arcos do manager (`arco.ts`) — a redenção de quem errou no gol sofrido entra na tela. */
+  arcos?: readonly Arco[];
   ctx?: Contexto;
   /** Replan: o minuto em que a tela está. O que veio antes fica como o roteiro `anterior` mostrou. */
   desde?: number;
@@ -191,6 +197,19 @@ export interface OpcoesDoRoteiro {
   beats?: readonly number[];
   /** A curva de momento do plano (a chamada antes do lance depende dela). */
   momento?: readonly number[];
+  /**
+   * Os lances que só existem por causa de cada comando (o `so_com` de cada prova de causa, um grupo por comando).
+   * O diretor põe na tela pelo menos um de cada grupo — é nele que o campo cola o selo "EFEITO DO SEU COMANDO".
+   */
+  doComando?: readonly (readonly MomentoDoComando[])[];
+}
+
+/** Um lance da janela do comando (prova_de_causa.py: minuto, tipo base, lado, autor). */
+export interface MomentoDoComando { m: number; k: string; lado: string; a?: string | null }
+
+/** O evento é este momento do comando? (a mesma chave do selo: minuto, tipo e lado — QuickPlanPlayer.efeitoDoComando) */
+export function ehDoComando(e: MatchPlanEvent, x: MomentoDoComando): boolean {
+  return e.minute === x.m && base(e) === x.k && e.actor_side === x.lado;
 }
 
 /**
@@ -222,11 +241,20 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
   const ocupados = () => [...ja, ...escolhidos].map((e) => e.minute);
   const porTime = (lado: 'home' | 'away') => [...ja, ...escolhidos].filter((e) => !obrigatorio(e) && e.actor_side === lado).length;
   const visiveis = new Set<number>();
+  const construidos = new Set<number>();
   let aperto = 0;
   const montar = (): Roteiro => {
     const minutos = new Map<number, TrechoDoMinuto>();
     const encenados = new Set([...ja, ...escolhidos].map(chaveDoMomento));
     montarMinutos(minutos, evs, jogadas, encenados, modo, { desde, beats: opts.beats ?? [], visiveis, aperto });
+    // CICLO 2 (09/12): o minuto da construção toca as posses dele INTEIRAS (como o pré-roll) — como jogo corrido, o
+    // orçamento do minuto cortava a 2ª posse (a régua viu a posse de 7 passes até o chute nunca tocar).
+    for (const m of construidos) {
+      const t = minutos.get(m);
+      if (t && t.tipo !== 'jogo' && t.tipo !== 'ponte') continue;
+      const posses = jogadas.filter((j) => j.m === m).sort((a, b) => ordem(a) - ordem(b));
+      if (posses.length) minutos.set(m, { tipo: 'preRoll', posses, orcamentos: posses.map((j) => orcamentoDaPosse(j) * FOLGA_DA_CONSTRUCAO), construcao: true });
+    }
     if (passado) for (let m = 1; m <= desde; m++) { const t = passado.minutos.get(m); if (t) minutos.set(m, t); }
     // (as entradas por último: com replan, o minuto antes do futuro é o que a tela mostrou)
     marcarEntradas(minutos, jogadas, desde);
@@ -237,6 +265,18 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
 
   // 2) As chances, pela nota, com quota e espaçamento, enquanto cabem no orçamento (o mínimo do modo entra sempre).
   const placar = placarAntes(evs);
+  // 2a) O comando que mudou o jogo aparece: de cada prova, o melhor lance que só existe COM o comando (e tem jogada pra
+  //     mostrar) entra ANTES das chances comuns — ele ocupa o lugar de uma delas no orçamento, não soma por cima. Sem
+  //     ele o selo do comando ("EFEITO DO SEU COMANDO") nunca chega à tela.
+  const doComando = new Set<MatchPlanEvent>();
+  for (const grupo of opts.doComando ?? []) {
+    const doGrupo = (e: MatchPlanEvent) => grupo.some((x) => ehDoComando(e, x));
+    if ([...ja, ...escolhidos].some(doGrupo)) { for (const e of escolhidos) if (doGrupo(e)) doComando.add(e); continue; }
+    const melhor = futuro.filter((e) => doGrupo(e) && e.cadeia?.acoes.length)
+      .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
+      .sort((a, b) => b.nota - a.nota || a.e.minute - b.e.minute)[0]?.e;
+    if (melhor) { escolhidos.push(melhor); doComando.add(melhor); }
+  }
   const cands = futuro.filter((e) => candidato(e) && !escolhidos.includes(e))
     .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) * (em3d.has(chaveDoMomento(e)) ? 3 : 1) }))
     .sort((a, b) => b.nota - a.nota || a.e.minute - b.e.minute);
@@ -253,35 +293,112 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
     const melhor = cands.find((c) => c.e.actor_side === lado)?.e ?? futuro.find((e) => e.actor_side === lado && e.cadeia?.acoes.length);
     if (melhor) escolhidos.push(melhor);
   }
+  // LEGACY 5 · F7 ciclo 2 (10/12) — A CONSTRUÇÃO APARECE: o plano tem um lance que nasce de 5+ passes até o chute e
+  // nenhum dos escolhidos é assim — o melhor deles entra (como o lance de cada time, mesmo perto de outro). Sem isso a
+  // régua do legacy (item 3) via partidas inteiras sem uma jogada construída na tela, com ela no plano.
+  if (![...ja, ...escolhidos].some(temConstrucaoNoLance)) {
+    const melhor = cands.find((c) => temConstrucaoNoLance(c.e))?.e ?? futuro.find((e) => !escolhidos.includes(e) && !obrigatorio(e) && temConstrucaoNoLance(e));
+    if (melhor) {
+      escolhidos.push(melhor);
+      // (ela TROCA de lugar com a chance comum de nota mais baixa quando não cabe — não soma por cima: somada, o Relâmpago
+      // saía do tempo em mais partidas e o lance de um comando caía no aperto)
+      if (custo() > orc) {
+        const troca = escolhidos.filter((e) => e !== melhor && ehChance(e) && !doComando.has(e)
+          && [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1)
+          .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
+          .sort((a, b) => a.nota - b.nota)[0]?.e;
+        if (troca) escolhidos.splice(escolhidos.indexOf(troca), 1);
+      }
+    }
+  }
+  // LEGACY 5 · F7 INOVAR 6 (10/12) — O ARCO DO JOGADOR. Quem errou no gol sofrido e faz o lance de volta: o melhor
+  // desses lances entra (um por partida, como a construção — trocando com a chance comum de nota mais baixa se não cabe).
+  const redencoes = (opts.arcos ?? []).map((a) => a.redencao).filter((e): e is MatchPlanEvent => !!e && e.minute > desde);
+  if (redencoes.length && ![...ja, ...escolhidos].some((e) => (opts.arcos ?? []).some((a) => a.redencao === e))) {
+    const melhor = redencoes.find((e) => evs.includes(e));
+    if (melhor && !escolhidos.includes(melhor)) {
+      escolhidos.push(melhor);
+      if (custo() > orc) {
+        const troca = escolhidos.filter((e) => e !== melhor && ehChance(e) && !doComando.has(e) && !temConstrucaoNoLance(e)
+          && [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1)
+          .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
+          .sort((a, b) => a.nota - b.nota)[0]?.e;
+        if (troca) escolhidos.splice(escolhidos.indexOf(troca), 1);
+      }
+    }
+  }
+  // (ela não fica protegida no aperto: protegida, o aperto tirava o lance de um comando no lugar — 101 → 100 de 101 no
+  // Estendido, Relâmpago no tempo 94% → 92% — e a régua do legacy não ganhava nada: 97% × 97%)
   // 3) Não coube nem com o mínimo de chances (muitos gols, pênaltis, lesões): o diretor aperta em degraus — sem o
   //    pós-roll, depois com o pré-roll mais curto, depois com ponte também nas lacunas de 2 minutos.
   while (aperto < APERTO_MAX && custo() > orc * 1.08) aperto++;
   // Ainda não coube (jogo de muitos gols): os gols já são as chances — sai a chance de nota mais baixa, até `CHANCES_MIN_COM_GOLS`,
   //    sem deixar um time sem lance.
-  while (chances() > CHANCES_MIN_COM_GOLS && custo() > orc * 1.08) {
-    const tira = escolhidos.filter(ehChance)
-      .filter((e) => [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1)
+  //    O lance do comando é chance também: com ele, as comuns podem sair até sobrar só ele; e, se ainda não couber, sai
+  //    o lance de comando de nota mais baixa — mas um fica (o selo do comando é o que o manager veio ver).
+  const minimo = () => (doComando.size ? 1 : CHANCES_MIN_COM_GOLS);
+  while (chances() > minimo() && custo() > orc * 1.08) {
+    const podeSair = (e: MatchPlanEvent) => [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1;
+    const pior = (xs: MatchPlanEvent[]) => xs.filter(podeSair)
       .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
-      .sort((a, b) => a.nota - b.nota)[0];
+      .sort((a, b) => a.nota - b.nota)[0]?.e;
+    const tira = pior(escolhidos.filter(ehChance).filter((e) => !doComando.has(e)))
+      ?? (doComando.size > 1 ? pior(escolhidos.filter((e) => doComando.has(e) && ehChance(e))) : undefined);
     if (!tira) break;
-    escolhidos.splice(escolhidos.indexOf(tira.e), 1);
+    escolhidos.splice(escolhidos.indexOf(tira), 1);
+    doComando.delete(tira);
   }
   // 4) Sobrou orçamento (partida magra): o jogo com perigo aparece no lugar da ponte — a construção que viraria chance.
   let atual = custo();
   if (atual < orc * 0.95) {
     const r0 = montar();
     const pontes = [...r0.minutos].filter(([m, t]) => t.tipo === 'ponte' && m > desde).map(([m]) => m);
-    const interesse = (m: number) => (perigoNoMinuto(m, evs, jogadas) ? 10 : 0) + fatorDoMinuto(jogadas.find((j) => j.m === m));
+    // LEGACY BETA · FASE 3 (09/12): o minuto com cruzamento disputado na área (a zaga cortou, a cabeçada) vem antes
+    // — é a disputa que o fundador sentia falta ("não tem cruzamento, não tem cabeçada").
+    const interesse = (m: number) => (perigoNoMinuto(m, evs, jogadas) ? 10 : 0) + (temCruzamento(m, jogadas) ? CRUZAMENTO_NA_TELA : 0) + (temConstrucao(m, jogadas) ? CONSTRUCAO_NA_TELA : 0) + pesoDoPlacar(m, evs) + fatorDoMinuto(jogadas.find((j) => j.m === m));
     pontes.sort((a, b) => interesse(b) - interesse(a) || a - b);
     for (const m of pontes) {
       if (atual >= orc * 0.97) break;
+      const constr = temConstrucao(m, jogadas);
       visiveis.add(m);
+      if (constr) construidos.add(m);
       const novo = custo();
-      if (novo > orc * 1.03) { visiveis.delete(m); continue; }
+      if (novo > orc * 1.03) { visiveis.delete(m); construidos.delete(m); continue; }
       atual = novo;
     }
   }
   return montar();
+}
+
+/** Ciclo 2 (09/12): peso da jogada construída (5+ passes até o chute) na escolha do que vira jogo na tela. */
+/**
+ * CICLO 2 (09/12) — A TENSÃO PELO PLACAR (item 9 da régua do legacy: "todo minuto tem o mesmo peso na tela"). O jogo
+ * apertado (diferença ≤ 1) do 70' em diante pesa mais pra virar jogo na tela — mais ainda do 85' —; o jogo decidido
+ * (3+ gols de diferença) pesa menos: vira ponte. O perigo vale 10.
+ */
+export function pesoDoPlacar(m: number, evs: readonly MatchPlanEvent[]): number {
+  let h = 0, a = 0;
+  for (const e of evs) { if (e.minute >= m) break; if (ehGol(e)) { if (e.actor_side === 'home') h++; else a++; } }
+  const dif = Math.abs(h - a);
+  if (dif >= 3) return -PESO_DO_PLACAR;
+  if (dif <= 1 && m >= 85) return PESO_DO_PLACAR * 1.6;
+  if (dif <= 1 && m >= 70) return PESO_DO_PLACAR;
+  return 0;
+}
+const PESO_DO_PLACAR = Number(typeof process !== 'undefined' && process.env?.PESO_PLACAR) || 12; // medido 6 · 12 · 20: apertado 70+ com imagem 66% → 72% (12 = 20)
+/** Ciclo 2: folga no orçamento da posse da construção (o campo cortava passes do começo pra caber). */
+const FOLGA_DA_CONSTRUCAO = Number(typeof process !== 'undefined' && process.env?.FOLGA_CONSTR) || 1; // medido 1 · 1,4 · 2 em 30 partidas: 1 falha menos
+const CONSTRUCAO_NA_TELA = Number(typeof process !== 'undefined' && process.env?.CONSTR_NA_TELA) || 8;
+/** O minuto tem uma posse de 5+ passes certos que termina em finalização — a construção inteira que vale mostrar. */
+export function temConstrucao(m: number, jogadas: readonly JogadaDoPlano[]): boolean {
+  return jogadas.some((j) => j.m === m && (j.fim === 'defesa' || j.fim === 'fora' || j.fim === 'gol')
+    && j.acoes.filter((a) => (a.t === 'passe' || a.t === 'lancamento' || a.t === 'cruzamento') && a.ok !== 0).length >= 5);
+}
+/** Peso do cruzamento na escolha do que vira jogo na tela (o perigo vale 10). */
+const CRUZAMENTO_NA_TELA = Number(typeof process !== 'undefined' && process.env?.CRUZ_NA_TELA) || 6;
+/** O minuto tem um cruzamento (na posse comum) — o roteiro da área (jogadaReal.cruzarNaArea). */
+export function temCruzamento(m: number, jogadas: readonly JogadaDoPlano[]): boolean {
+  return jogadas.some((j) => j.m === m && j.acoes.some((a) => a.t === 'cruzamento'));
 }
 
 /** Minuto com perigo (Completa): um lance nele ou no seguinte, ou a posse chega ao terço final / termina em finalização. */

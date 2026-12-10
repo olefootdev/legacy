@@ -25,6 +25,20 @@ const API_BASE =
 
 export const QUICK_PLAN_ENABLED = ENV?.VITE_QUICK_PLAN_ENABLED === '1';
 
+/**
+ * LEGACY BETA · FASE 7 (09/12) — O DESPERTADOR. O servidor no Render grátis dorme depois de 15 min e a 1ª partida
+ * esperava ~50 s. Chamado quando o app abre (e de novo a cada 10 min com a aba aberta): um GET no /health, sem esperar
+ * nada — o servidor acorda enquanto a pessoa ainda está no menu. Uma vez por sessão de página, nunca em teste.
+ */
+let despertado = false;
+export function despertarServidor(): void {
+  if (despertado || typeof window === 'undefined' || !QUICK_PLAN_ENABLED) return;
+  despertado = true;
+  const bater = () => { if (document.visibilityState === 'visible') fetch(`${API_BASE}/health`, { method: 'GET', cache: 'no-store' }).catch(() => {}); };
+  bater();
+  window.setInterval(bater, 10 * 60_000);
+}
+
 export interface QuickPlanPlayerPayload {
   id: string;
   name: string;

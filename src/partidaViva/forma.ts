@@ -73,6 +73,19 @@ export function formaDe(intencao: Intencao, esquema: FormationSchemeId): Forma {
  * a bola e a classe. `ancoraProf` é a profundidade da âncora (0–1 do próprio
  * gol); `centroProf` é a média das âncoras de linha do time.
  */
+/** Ciclo 2: quanto o bloco SEM a bola segue a profundidade da bola (antes 0,15, igual com e sem a bola). */
+const PUXA_DA_BOLA = Number(typeof process !== 'undefined' && process.env?.PUXA_BOLA) || 0.3; // ciclo 2: 0,15 → 0,3 (linha junta +3 pp)
+const envN = (k: string, d: number) => Number(typeof process !== 'undefined' && process.env?.[k]) || d;
+/**
+ * F7 ciclo 3 (10/12): quanto o bloco de quem TEM a bola acompanha o avanço dela — no campo de ataque (PUXA_COM_BOLA) e
+ * no próprio (PUXA_COM_ATRAS) — e quanto o bloco SEM a bola fica atrás de onde ficava (fração do campo).
+ * Régua do legacy (N=30): 2+ opções de passe 73% → 80%, linha junta 82% → 91%. Com mais puxão no ataque (1,0) as opções
+ * iam a 81%, mas a leitura da cabine mentia: "linha rompida" deixava de avisar perigo (test:leitura 11% × 17% fechada).
+ */
+const PUXA_COM_BOLA = envN('PUXA_COM', 0.6);
+const PUXA_COM_ATRAS = envN('PUXA_ATRAS', 0.8);
+const RECUO_SEM = envN('RECUO_SEM', 0.07);
+
 export function alvoNaForma(args: {
   lado: 'home' | 'away';
   ancoraProf: number;
@@ -91,7 +104,15 @@ export function alvoNaForma(args: {
   const { lado, ancoraProf, ancoraZ, centroProf, forma, bola, comBola, classe, ordem, oscilacao, bloco } = args;
   const profBola = profundidade(lado, bola.x);
   // Altura do bloco: a linha do time + um empurrão da bola.
-  const base = 0.12 + forma.alturaLinha * 0.62 + (profBola - 0.5) * 0.15;
+  // LEGACY BETA · CICLO 2 (09/12): sem a bola o bloco ACOMPANHA a bola (0,15 → PUXA_DA_BOLA): com o rival saindo do
+  // gol dele, a linha sobe; antes, perder a bola lá na frente fazia a linha de 4 correr 25 m pra trás (e ficar aberta).
+  const puxa = comBola ? 0.15 : PUXA_DA_BOLA;
+  let base = 0.12 + forma.alturaLinha * 0.62 + (profBola - 0.5) * puxa;
+  // LEGACY 5 · F7 ciclo 3 (10/12) — O TIME ANDA COM A BOLA. O bloco de quem ataca acompanha a bola (antes só 0,15 do
+  // avanço dela): com o 9 na área os meias estavam 35–55 m atrás e o portador não tinha a quem passar (régua: 2+ opções
+  // em 40% do tempo no terço final); na saída de bola, o time vem curto pra perto dela. Mexer só em quem ataca
+  // (vem buscar, segurar o espaço, largura) não mudava nada — era o time inteiro longe da bola.
+  if (comBola) base += (profBola - 0.5) * ((profBola > 0.5 ? PUXA_COM_BOLA : PUXA_COM_ATRAS) - 0.15);
   const espalha = 1.3 - forma.compactacao * 0.7;
   let prof = base + (ancoraProf - centroProf) * espalha;
   // A FASE DO PLANO (Etapa 2): pressão alta sobe o bloco e mais ainda os da frente (vão em cima da saída); bloco
@@ -123,6 +144,8 @@ export function alvoNaForma(args: {
 
   // Ninguém se planta na pequena área sem lance: no máximo na altura do pênalti.
   prof = Math.min(prof, 0.9);
+  // (F7 ciclo 3: e o bloco SEM a bola fica RECUO_SEM atrás de onde ficava — um bloco médio, não em cima dos meias deles)
+  if (!comBola) prof -= RECUO_SEM;
   const x = lado === 'home' ? prof * C : (1 - prof) * C;
   // Bloco tem limite: sem lance, ninguém mora na linha de fundo.
   return { x: lim(x + oscilacao.x, 6, C - 6), z: lim(z + oscilacao.z, 2.5, L - 2.5) };

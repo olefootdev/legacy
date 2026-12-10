@@ -10,7 +10,7 @@
  * Abre com o MERGULHO (de cima, como o 2D) e sai com um esmaecer quando o lance
  * termina, ou quando o 2D começa o giz da jogada (o giz é do 2D).
  */
-import type { QuadroAoVivo } from '@/partidaViva/tipos';
+import { SELO_DO_COMANDO, type QuadroAoVivo } from '@/partidaViva/tipos';
 import type { QuadroDoPalco } from '@/partidaViva/coreografo';
 import { Palco3D, type CoresDoTime, type ResumoDoMomento } from './palco3d';
 import { futurosDaDecisao, lerEspaco, lerLinha, type Futuro } from '@/partidaViva/leitura';
@@ -246,9 +246,10 @@ export class Momentos3DNaPartida {
       if (d) por(d.x, 2.7, d.z, d.f.nome, d.f.lado === 'home', '12px');
       const r = q.recebe && q.recebe.id !== q.dono?.id ? q.jogadores.find((j) => j.f.id === q.recebe!.id) : null;
       if (r) por(r.x, 2.7, r.z, r.f.nome, false, '11px');
-      for (const f of q.fitas.slice(-2)) if (f.texto !== d?.f.nome && f.texto !== r?.f.nome) por(f.x, 4.6, f.z, f.texto, f.forte, '13px');
+      // (o selo do comando não vira etiqueta: o palco o mostra grande — PartidaVivaPalco)
+      for (const f of q.fitas.filter((x) => !SELO_DO_COMANDO.test(x.texto)).slice(-2)) if (f.texto !== d?.f.nome && f.texto !== r?.f.nome) por(f.x, 4.6, f.z, f.texto, f.forte, '13px');
     } else if (!filme) {
-      for (const f of q.fitas.slice(0, 3)) por(f.x, 2.9, f.z, f.texto, f.forte, '12px');
+      for (const f of q.fitas.filter((x) => !SELO_DO_COMANDO.test(x.texto)).slice(0, 3)) por(f.x, 2.9, f.z, f.texto, f.forte, '12px');
     }
     for (const e of this.etiquetas) if (e.dataset.opcao) { delete e.dataset.opcao; e.removeAttribute('role'); Object.assign(e.style, { pointerEvents: 'none', cursor: '', padding: '1px 6px' }); }
     for (let i = n; i < this.etiquetas.length; i++) this.etiquetas[i]!.style.display = 'none';

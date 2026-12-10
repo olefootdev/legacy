@@ -46,12 +46,14 @@ npm run test:player-lab         # Player Lab: DNA, migração, semente, fábrica
 npm run test:uniforme           # uniforme: shader antigo idêntico (hash), tecido/estampa montam, DNA, cores da estampa, caimento atlético sem a coxa furar
 python3 server/smartfield/estudo_espaco.py --n 400   # decisão com espaço: o passe procura a célula mais livre (sem ver × vendo)
 npm run estudo:tecnico      # Etapa 7 — técnico do adversário (tecnico.py): reage, histerese 0, faz sentido, pesa, não vira atalho
+npm run estudo:aprende      # F7 inovar 4 — o técnico deles lê o hábito do manager (tecnico.habito): posse → pressão, ataque → contra-ataque; pesa pro lado prometido, vitória ±6 pp, sem hábito nada
 npm run estudo:psicologia   # Etapa 7 — nervos no começo, confiança de quem marcou, equilíbrio ±2 pp (2.000; com 600 é ruído)
 npm run estudo:skills       # Etapa 7 — skill no duelo (skills.py): dispara 5–60 por partida, mexe só em quem tem, sem atalho
 npm run estudo:posicao      # Etapa 7 — fora de posição (posicao.py): na posição dele nada muda, outra linha custa mais que outro lado
 npm run estudo:niveis       # Etapa 8 — instantânea × completa: mesmo placar, plano 174 → 2 KB, tempo (meta < 5 ms não sai cortando peças)
 npm run test:so-placar      # Etapa 8 — SÓ PLACAR (soPlacar.ts) = curva do motor (niveis_curva.json, --curva regrava), fio por partida, liga inteira; mede o runMatchMinute e a fórmula da Liga Global
 npm run estudo:comandos     # nenhum comando vira atalho + cada comando mexe no jogo pro lado que promete (rodar com 1.000; 300 é ruído de ±4 pp)
+npm run regua:legacy        # RÉGUA DO LEGACY (09/12): a nota 0–10 da partida no campo (docs/match-engine/LEGACY-BETA-PLANO.md §5); itens 8–10 manuais em scripts/regua-legacy-manual.json
 npm run regua:partida       # RÉGUA DA PARTIDA (26/11): continuidade (saltos da bola/jogadores), BOLA FANTASMA (G1–G3, 27/11), CORPO/GOLEIRO/FALTA (H1–H4, F1, 27/11 — corpo.ts), posse encadeada, consequência dos eventos, comando do manager, tempo de tela (o do diretor: Relâmpago ≤ 4 min) — nota 0–10
 npm run test:custodia       # custódia exata (placar/gols/finalizações = planos + escolhas)
 npm run estudo:fase0        # equilíbrio antes × depois (1.000 partidas; N=200 pra rápido)

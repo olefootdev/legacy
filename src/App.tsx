@@ -49,6 +49,7 @@ import { EmergencyTransferWindow } from './components/EmergencyTransferWindow';
 import { useRecoverOrphanManager } from './onboarding/recoverOrphanManager';
 import { getSupabase, isSupabaseConfigured } from './supabase/client';
 import { destinoAposEntrar } from '@/supabase/expansaoConvite';
+import { despertarServidor } from '@/match/quickPlanClient';
 
 /**
  * SessionGuard — verifica no boot se há sessão válida no Supabase atual.
@@ -181,6 +182,7 @@ const ArenaDoLance = lazy(() => import('./pages/ArenaDoLance'));
 const LegacyLeague = lazy(() => import('./pages/LegacyLeague'));
 const FilmeDaLenda = lazy(() => import('./pages/FilmeDaPartida').then((m) => ({ default: m.FilmeDaLenda })));
 const MatchAoVivo = lazy(() => import('./pages/MatchQuick').then((m) => ({ default: m.MatchAoVivo })));
+const MatchClassic = lazy(() => import('./pages/MatchQuick').then((m) => ({ default: m.MatchClassic })));
 const LegendsCup = lazy(() => import('./pages/LegendsCup').then((m) => ({ default: m.LegendsCup })));
 const QuickPlanPreview = lazy(() => import('./pages/QuickPlanPreview').then((m) => ({ default: m.default })));
 const MatchPenaltyV2 = lazy(() => import('./pages/MatchPenaltyV2').then((m) => ({ default: m.MatchPenaltyV2 })));
@@ -446,8 +448,10 @@ function GlobalLeagueHydrator() {
     // abrisse o app deslogado e entrasse depois ficaria com a liga vazia até
     // dar F5 — o rehydrate só rodava no mount.
     const sb = getSupabase();
+    // (F7 ciclo 3: fora do callback — chamar o Supabase DENTRO do onAuthStateChange segura o lock da sessão e trava a
+    // próxima chamada; em produção a 1ª entrada parava em "Preparando o time". A doc do Supabase manda adiar.)
     const authSub = sb?.auth.onAuthStateChange((_e, session) => {
-      if (session?.user) void rehydrate();
+      if (session?.user) setTimeout(() => { if (!cancelled) void rehydrate(); }, 0);
     });
 
     return () => {
@@ -460,6 +464,8 @@ function GlobalLeagueHydrator() {
 }
 
 export default function App() {
+  // FASE 7 (09/12): acorda o servidor da partida (Render grátis) assim que o app abre.
+  useEffect(() => { despertarServidor(); }, []);
   useEffect(() => {
     console.log(`
 %c🚀 Hey Hacker 👋
@@ -771,6 +777,18 @@ as a nice MVP. Let's Play Together! ⚽
                 </ErrorBoundary>
               }
             />
+            {/* LEGACY CLASSIC: a partida só no painel (docs/match-engine/LEGACY-BETA-PLANO.md §3) */}
+            <Route
+              path="/match/classic"
+              element={
+                <ErrorBoundary
+                  FallbackComponent={MatchQuickErrorFallback}
+                  onReset={() => window.location.href = '/match/classic'}
+                >
+                  <MatchClassic />
+                </ErrorBoundary>
+              }
+            />
             {/* PARTIDA VIVA (beta): a Partida Rápida vista em campo — docs/PARTIDA-VIVA-PLANO.md */}
             <Route
               path="/match/ao-vivo"
@@ -812,7 +830,6 @@ as a nice MVP. Let's Play Together! ⚽
             </Route>{/* /RequireSquad */}
             </Route>{/* /GameShell */}
             {/* Fullscreen match modes — sem GameShell (sem nav global) */}
-            <Route path="/match/classic" element={<Navigate to="/match/quick" replace />} />
           </Route>
           {import.meta.env.DEV && (
             <>

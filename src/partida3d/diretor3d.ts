@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import type { QuadroDoPalco } from '@/partidaViva/coreografo';
 import { MapaDeTensao, movimentoReduzido } from '@/partidaViva/tensao';
+import { CHUTE_FORTE_2D } from '@/partidaViva/forca';
 
 const C = 105;
 const L = 68;
@@ -108,6 +109,7 @@ export class Diretor3D {
   private velBola = { x: 0, z: 0, h: 0 };
   private bolaDoImpacto: { x: number; z: number; h: number; t: number } | null = null;
   private seqDoImpacto = 0;
+  private seqDoChute = -1;
   private saida: Pose = { pos: new THREE.Vector3(), olhar: new THREE.Vector3(), fov: 45, rolo: 0 };
   plano: Plano = 'mergulho';
   /**
@@ -202,7 +204,10 @@ export class Diretor3D {
     // Só vale no gol que o último dono ATACA: um recuo forte pro próprio goleiro não é chute.
     const lado = vx > 0 ? 'home' : 'away';
     // Quem ataca: o time com a posse no campo (o lance diz, mesmo com a bola no ar) ou o último dono.
-    return Math.abs(zNaLinha - L / 2) < 9 && lado === (q.posse ?? this.ladoDoAtaque) ? lado : null;
+    // Ciclo 2 (09/12): quem TOCOU por último manda — no desarme seguido de chute (2 ações) a posse do quadro ainda era de
+    // quem perdeu a bola e o chute passava despercebido (câmera de transmissão a 68 m no gol; test:camera-3d).
+    const tocou = q.toque?.id ? q.jogadores.find((j) => j.f.id === q.toque!.id)?.f.lado : undefined;
+    return Math.abs(zNaLinha - L / 2) < 9 && lado === (tocou ?? q.posse ?? this.ladoDoAtaque) ? lado : null;
   }
 
   /** Multiplicador do tempo do jogo (0 = parado: decisão, replay, imagem congelada). */
@@ -495,6 +500,8 @@ export class Diretor3D {
       } else this.velBola = { x: 0, z: 0, h: 0 };
     }
     if (!a || t - a.t > 0.03) this.bolaDoImpacto = { ...q.bola, t };
+    // LEGACY 5 · F4: o chute forte dá o tranco pela força (não só pelo salto de velocidade da bola, que no 2D sobe aos poucos)
+    if (q.toque && q.toque.seq !== this.seqDoChute) { this.seqDoChute = q.toque.seq; const f = q.toque.forca ?? 0; if (q.toque.chute && f >= CHUTE_FORTE_2D && !q.cobranca) this.impacto = Math.max(this.impacto, 0.35 + (0.4 * (f - CHUTE_FORTE_2D)) / (1 - CHUTE_FORTE_2D)); }
     for (const g of q.gestos ?? []) if (g.seq > this.seqDoImpacto) { this.seqDoImpacto = g.seq; if (g.g === 'desarme' || g.g === 'falta') this.impacto = Math.max(this.impacto, 0.4); }
   }
 

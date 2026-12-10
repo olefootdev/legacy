@@ -17,7 +17,11 @@ import { montarBolaParada, soltarBolaParada } from './bolaParada';
 import { caudaDoGol } from './compressao';
 import { C, L, PE_NA_BOLA, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
+import { PREPARO_DO_PE_S } from './coreografo';
+import { forcaDoToque, CHUTE_FORTE_2D } from './forca';
 import { L as T } from '@/i18n/L';
+/** FASE 3 (09/12): a altura da cabeça no salto (m) — onde a bola alçada chega quando o próximo toque é o cabeceio. */
+const ALTURA_DA_CABECA_M = 1.95;
 
 /** Teto da jogada de um gol (a comemoração da Partida Rápida some em 5 s). */
 const GOL_MAX_S = 4.2;
@@ -28,6 +32,8 @@ const desfechoDe = (ev: MatchPlanEvent): Desfecho => {
   return k === 'save' ? 'defesa' : k === 'woodwork' ? 'trave' : k === 'goal' ? 'gol' : 'fora';
 };
 const grande = (ev: MatchPlanEvent) => ev.weight_tier === 'big' || ev.weight_tier === 'epic';
+/** LEGACY 5 · F2: a defesa que a narração conta como voo (o resto é a pega). */
+const deVoo = (ev: MatchPlanEvent) => /voou|milagre|espalm|voa |voando/i.test(ev.text ?? '');
 
 export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
   // EXPULSÃO (Fase 3): o vermelho aparece em quem foi expulso e ele sai de campo; o time se reorganiza.
@@ -45,6 +51,7 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
     // PÊNALTI MARCADO: a falta na área e os times se posicionando — a cobrança
     // vem depois, no lance do resultado (gol/defesa), com o batedor escolhido.
     const cobranca = base === 'penalty' ? ev.cadeia.acoes.findIndex((a) => a.t === 'cobranca') : -1;
+    co.defesaDeVoo = deVoo(ev);
     const total = encenarCadeia(co, ev.cadeia, ev.actor_side, desfechoDe(ev), ev.xg ?? 0.1, Infinity, cobranca >= 0 ? cobranca : undefined, ev.actor_id);
     if (grande(ev) || ev.cadeia.finalizacao || base === 'penalty') co.cinemaAte = co.t + total + 1.2;
     // CARTÃO: a falta acontece no campo e o cartão aparece em quem derrubou.
@@ -79,7 +86,7 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
   co.depois(0.8, () => { autor.alvo = { x, z }; if (marcador) marcador.alvo = { x: x + dir * 2, z: z + 2 }; });
   const k = ev.kind.replace(/_(home|away)$/, '');
   if (['shot', 'save', 'chance', 'woodwork', 'goal', 'penalty'].includes(k)) {
-    co.depois(1.5, () => chutar(co, autor, desfechoDe(ev), ev.xg ?? 0.1));
+    co.depois(1.5, () => { co.defesaDeVoo = deVoo(ev); chutar(co, autor, desfechoDe(ev), ev.xg ?? 0.1); });
     if (grande(ev)) co.cinemaAte = co.t + 2.8;
   }
 }
@@ -104,7 +111,10 @@ export function encenarGol(co: Coreografo, lado: 'home' | 'away', actorId?: stri
     const autor = co.corpos.find((c) => c.f.id === deQuem) ?? co.maisPerto(lado, lado === 'home' ? C : 0, L / 2, true);
     // A festa espera a bola CHEGAR: o cronograma conta o tempo, mas o voo de verdade pode esticar (Etapa 4: a festa começava
     // com o chute de 40 m ainda no ar). Espera até 3 s a mais.
-    const festejar = (tentativas: number) => { if (co.voo?.chute && tentativas > 0) co.depois(0.1, () => festejar(tentativas - 1)); else comemorar(co, autor!, lado); };
+    // Ciclo 2 (09/12): e espera o chute SAIR — no desarme seguido de chute o roubo atrasava, a festa começava com o rival ainda
+    // com a bola e o 3D perdia o chute (test:camera-3d). A bola tem de estar no gol (a 2 m da linha) ou voando pra ele.
+    const naoChegou = () => co.voo?.chute || (lado === 'home' ? co.bola.x < C - 2 : co.bola.x > 2);
+    const festejar = (tentativas: number) => { if (naoChegou() && tentativas > 0) co.depois(0.1, () => festejar(tentativas - 1)); else comemorar(co, autor!, lado); };
     if (autor) co.depois(fim + 0.7, () => festejar(30));
     return;
   }
@@ -251,7 +261,8 @@ function comemorar(co: Coreografo, autor: Corpo, lado: 'home' | 'away'): void {
   co.festaAlvos.clear();
   // Corre pro canto, mas no máximo 17 m: o time precisa alcançá-lo enquanto a câmera ainda mostra.
   const canto = { x: lado === 'home' ? C - 4 : 4, z: autor.z < L / 2 ? 5 : L - 5 };
-  const dc = Math.hypot(canto.x - autor.x, canto.z - autor.z) || 1, kc = Math.min(1, 17 / dc);
+  // Ciclo 2 (09/12): 17 → 9 m — com a linha de 4 junta, os de trás ficam a 40 m e não alcançavam a roda (régua do espetáculo).
+  const dc = Math.hypot(canto.x - autor.x, canto.z - autor.z) || 1, kc = Math.min(1, (Number(typeof process !== "undefined" && process.env?.FESTA_M) || 9) / dc);
   const al = { x: autor.x + (canto.x - autor.x) * kc, z: autor.z + (canto.z - autor.z) * kc };
   co.festaAlvos.set(autor, { ...al, v: 7.2 });
   autor.vmax = Math.max(autor.vmax, 7.2);
@@ -477,7 +488,10 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
           const solta = () => {
             if (parada && de) co.sons.push('apito');
             // Fora do gol, o passe espera quem toca chegar na bola (até 0,3 s); no gol, o tempo é contado (Infinity).
-            co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ac.x, z1: ac.z, t: 0, dur: passo * 0.9, altura: alto ? 2.6 : 0.3, para, fixo: true }, de, parada ? PE_NA_BOLA : co.gravando ? Infinity : PE_NA_BOLA, parada ? 0.7 : 0.8);
+            // LEGACY BETA · FASE 3 (09/12): a bola alçada que vai pra CABEÇA chega na altura dela — antes pousava no chão e
+            // o cabeceio saía da grama (a régua via 0% de cabeceio depois do cruzamento no Estendido).
+            const naCabeca = alto && (acoes[i + 1]?.t === 'cabeceio' || acoes[i + 1]?.t === 'desvio') ? ALTURA_DA_CABECA_M : undefined; // (o desvio da zaga também é de cabeça)
+            co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ac.x, z1: ac.z, t: 0, dur: passo * 0.9, altura: alto ? 2.6 : 0.3, para, fixo: true, h1: naCabeca }, de, parada ? PE_NA_BOLA : co.gravando ? Infinity : PE_NA_BOLA, parada ? 0.7 : 0.8);
           };
           // Falta cruzada: o cruzamento só sai com todos no lugar (no máximo 0,8 s a mais).
           if (parada === 'falta') quandoPronta(co, solta); else solta();
@@ -493,6 +507,15 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
           co.dono = null;
           co.sons.push('passe');
           if (ac.t === 'escanteio') co.fita(T('ESCANTEIO', 'CORNER'), ac.x, ac.z, 1.2);
+          // LEGACY BETA · FASE 4 (09/12): a construção do lance que dá pra LER — o subtipo do motor vira o rótulo (quem
+          // recebe a enfiada e a devolução da tabela já correm antes: "o próximo que recebe já sai correndo", acima).
+          const ant = i > 0 ? acoes[i - 1] : undefined;
+          const sub = ac.st === 'enfiada' ? 'enfiada' : ac.st === 'inversao' ? 'inversao'
+            : ac.st === 'tabela' && ant?.st === 'tabela' && ant.de === ac.para && ant.para === ac.de ? 'tabela' : null;
+          if (sub && para) {
+            co.subtiposVistos.set(sub, (co.subtiposVistos.get(sub) ?? 0) + 1);
+            co.fita(sub === 'enfiada' ? T('ENFIADA', 'THROUGH BALL') : sub === 'inversao' ? T('INVERSÃO', 'SWITCH') : T('TABELA', 'ONE-TWO'), 0, 0, 1.0, false, para);
+          }
           break;
         }
         case 'desvio':
@@ -514,22 +537,28 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
         case 'desarme':
           if (de && para) {
             de.alvo = { x: para.x, z: para.z }; co.dono = para;
+            co.perseguir(de, para, passo * 0.7);
             // B8: o carrinho sai antes do contato (o pé chega na bola na hora); quem perde cai no contato
             if (ac.c === 'carrinho') co.depois(Math.max(0, passo * 0.7 - 0.45), () => co.gesto(de, 'carrinho'));
-            co.depois(passo * 0.7, () => {
+            // LEGACY 5 · F1: o bote em pé/ombro sai ANTES da troca (depois dela, o 3D o trocava por um domínio)
+            // (no chão — a bola está no pé dele — é bote; a interceptação de verdade é a bola no ar)
+            const dom = (ac.c === 'intercepta' || ac.c === 'recupera') && !!co.voo;
+            if (ac.c !== 'carrinho' && !dom) co.depois(Math.max(0, passo * 0.7 - 0.3), () => co.gesto(de, co.qualBote(de, para)));
+            co.depois(passo * 0.7, () => co.contato(dom ? null : de, para, (tocou) => {
               co.dono = de; de.alvo = { x: ac.x, z: ac.z };
-              if (ac.c === 'carrinho') co.gesto(para, 'tombo');
-              else co.gesto(de, ac.c === 'intercepta' || ac.c === 'recupera' ? 'dominio' : 'desarme');
+              if (ac.c === 'carrinho') { if (tocou) co.gesto(para, 'tombo'); }
+              else if (dom) co.gesto(de, 'dominio');
+              else if (tocou) co.gesto(para, 'tranco');   // (LEGACY 5 · F5: quem perde no contato sente o tranco, sem cair)
               co.sons.push('roubada'); co.fita(ac.c === 'carrinho' ? T('CARRINHO!', 'SLIDE TACKLE!') : ac.c === 'intercepta' ? T('INTERCEPTOU!', 'INTERCEPTED!') : T('ROUBOU!', 'WON IT!'), 0, 0, 1.4, true, de);
               // ETAPA 6: o GOLEIRO desarmado fora da área cai e fica (não corre colado em quem o roubou — o chute saía
               // de dentro do corpo dele).
-              if (para.f.slot === 'gol') {
+              if (para.f.slot === 'gol' && tocou) {
                 co.gesto(para, 'tombo');
                 para.alvo = { x: para.x, z: para.z };
                 if (!vmaxOriginal.has(para)) vmaxOriginal.set(para, para.vmax);
                 para.vmax = 0.6;
               }
-            });
+            }, 0.4));
           }
           break;
         case 'falta':
@@ -537,8 +566,9 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
           if (de) {
             de.alvo = { x: ac.x, z: ac.z };
             const contato = passo * 0.6;
+            co.perseguir(de, para, contato, true);
             co.depois(Math.max(0, contato - 0.45), () => co.gesto(de, 'falta'));
-            co.depois(contato, () => co.gesto(para, 'tombo'));
+            co.depois(contato, () => co.contato(de, para, (tocou) => { if (tocou) co.gesto(para, 'tombo'); }, 0.7));
             co.depois(contato + 0.25, () => { co.sons.push('apito'); co.fita(T('FALTA', 'FOUL'), ac.x, ac.z, 1.3); co.depois(0.5, () => { if (de.alvo && Math.hypot(de.alvo.x - ac.x, de.alvo.z - ac.z) < 2) de.alvo = null; }); });
           }
           break;
@@ -659,6 +689,7 @@ function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void 
   // O corpo dele já vira pro gol enquanto a bola chega (corpo.ts): o chute sai de frente.
   co.miraManual = { c: de, x: de.f.lado === 'home' ? C : 0, z: L / 2, ate: co.t + limite + 0.3 };
   let rolou = false;
+  let armado = -1;
   const tenta = (esperou: number) => {
     const d = Math.hypot(de.x - co.bola.x, de.z - co.bola.z);
     // A BOLA VAI A QUEM CHUTA (27/11, 2ª bateria: o chute saía de um gramado vazio, com o autor a 10 m): se um
@@ -694,7 +725,14 @@ function noPe(co: Coreografo, de: Corpo, chuta: () => void, limite = 1.3): void 
     }
     const chegou = !co.voo && !co.vooEspera && !co.cobrancaPendente && !longe && !colado;
     // (a falta cruzada ainda não saiu: espera mais — senão o cabeceio saía do lugar da falta, a 29 m do gol)
-    if (chegou || (!esperaNoGol && esperou >= limite + (co.cobrancaPendente ? 1.5 : 0) + (co.comHora() ? 0 : 1.6))) { chuta(); return; }
+    // LEGACY 5 · F3 ciclo 2: com o 3D em cena, quem chegou na bola segura o chute PREPARO_DO_PE_S (a agenda mostra a
+    // hora e o corpo arma o gesto) — antes saía no mesmo passo em que ele encostava: o chute do gol sem preparo.
+    // (a bola alta — o cabeceio, o voleio — não espera: ela não fica parada no ar)
+    if (chegou && co.preparoDoCorpo && !co.semAgendaNoAr && co.bola.h < 0.6 && (armado >= 0 || !co.dono || co.dono === de)) {
+      if (armado < 0) { armado = co.t; co.chuteNoPe = { de, em: co.t + PREPARO_DO_PE_S }; }
+      if (co.t - armado < PREPARO_DO_PE_S - 1e-6) { co.encenandoAte = Math.max(co.encenandoAte, co.t + 0.6); co.depois(0.1, () => tenta(esperou + 0.1)); return; }
+    }
+    if (chegou || (!esperaNoGol && esperou >= limite + (co.cobrancaPendente ? 1.5 : 0) + (co.comHora() ? 0 : 1.6))) { if (co.chuteNoPe?.de === de) co.chuteNoPe = null; chuta(); return; }
     const alvo = co.voo ? { x: co.voo.x1, z: co.voo.z1 } : { x: co.bola.x, z: co.bola.z };
     de.alvo = { ...alvo };
     de.vmax = Math.max(de.vmax, Math.min(co.sprint(), 8));
@@ -765,9 +803,31 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
     zAlvo = melhor.z;
   }
   let x1 = como === 'defesa' && goleiro ? goleiro.x : gx;
-  const z1 = lim(como === 'defesa' && goleiro ? goleiro.z : zAlvo, 0, L);
+  // LEGACY 5 · F2 — A DEFESA NA LINHA DA BOLA. Pega: a bola vem no corpo dele (até 0,6 m pro lado) e ele fica nela. Voo:
+  // a bola vai a 2,7–3,3 m dele, pro lado do gol mais aberto, e ele só dá o primeiro passo — o mergulho (3D) faz o resto
+  // e a bola acaba na mão (ele segura: jeito 'mao').
+  const defesa = como === 'defesa' && goleiro && !co.semDefesaNaLinha;
+  const voo = defesa && co.defesaDeVoo;
+  co.defesaDeVoo = false;
+
+  let zDef = goleiro?.z ?? L / 2;
+  let mergulhoAqui: { lado: number; frente: number } | null = null;
+  if (defesa) {
+    const g = goleiro!;
+    const lado = Math.abs(g.z - L / 2) > 0.4 ? -Math.sign(g.z - L / 2) : co.rnd() < 0.5 ? -1 : 1;
+    // (o clipe do mergulho leva o corpo pro lado sozinho, de frente pro campo: no contato a mão está a 1,95 m pro lado e
+    // 1,1 m à frente num, 2,4 m e 0,75 m no outro — medido nos clipes; o 3D escolhe pelo lado: home com a bola em z menor
+    // = defesaEsq)
+    const esq = g.f.lado === 'home' ? lado < 0 : lado > 0;
+    mergulhoAqui = voo ? { lado: lado * (esq ? 1.95 : 2.4), frente: esq ? 1.1 : 0.75 } : null;
+    zDef = voo ? g.z + mergulhoAqui!.lado : g.z + (co.rnd() - 0.5) * 1.2;
+    zDef = lim(zDef, L / 2 - 3.4, L / 2 + 3.4);
+  }
+  const z1 = lim(como === 'defesa' && goleiro ? zDef : zAlvo, 0, L);
   if (como === 'trave') x1 = autor.f.lado === 'home' ? C : 0;
-  if (goleiro && como !== 'fora') goleiro.alvo = { x: goleiro.x, z: batido ? goleiro.z + (zAlvo - goleiro.z) * 0.35 : lim(zAlvo, L / 2 - 4, L / 2 + 4) };
+  if (goleiro && como !== 'fora') goleiro.alvo = defesa
+    ? { x: goleiro.x, z: voo ? goleiro.z : zDef }
+    : { x: goleiro.x, z: batido ? goleiro.z + (zAlvo - goleiro.z) * 0.35 : lim(zAlvo, L / 2 - 4, L / 2 + 4) };
   // ETAPA 6 (régua do goleiro, 07/12): batido e NA LINHA da bola (sem canto com folga: ângulo fechado, ou o goleiro
   // fora da área, desarmado ali mesmo), o passo de 15% na bola fechava o resto e ela passava raspando o corpo (−1 a −3
   // cm). Ele foi enganado: sai da linha da bola pro lado dele, até 2,3 m dela.
@@ -787,13 +847,24 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
   // A bola sai de onde está (no pé de quem chuta, ou chegando nele), no tempo que a distância pede.
   const voa = Math.max(0.45, tempoDeVoo('chute', Math.hypot(x1 - co.bola.x, z1 - co.bola.z)));
   co.voo = { x0: co.bola.x, z0: co.bola.z, x1, z1, t: 0, dur: voa, altura: 0.9, para: como === 'defesa' ? (goleiro ?? null) : null, de: autor, chute: true };
+  // (LEGACY 5 · F2: a defesa chega na altura das mãos — a pega no peito, o voo a meia altura; antes pousava no chão e
+  // a bola "na mão" subia do pé dele depois)
+  if (defesa) co.voo.h1 = voo ? 0.85 + co.rnd() * 0.45 : 0.9 + co.rnd() * 0.35;
+  if (voo && goleiro) {
+    // (o voo do 2D acompanha o mergulho do 3D: nos últimos 0,4 s ele vai até a bola — chega nela no pouso)
+    // (o 2D NÃO anda: o clipe do mergulho já leva o corpo até a bola; ela cai com ele, no chão, e ele levanta com ela)
+    co.voo.mergulho = mergulhoAqui ?? { lado: zDef - goleiro.z, frente: 1 };
+    const g = goleiro;
+    co.depois(voa + 0.45, () => { if (co.dono === g && !co.voo) co.bola = { ...co.bola, h: 0.25 }; });
+  }
   co.dono = null;
   co.lento = { desde: co.t - 0.25, ate: co.t + voa + 0.15, fator: lim(1 - xg * 1.45, 0.32, 1) };
   // Etapa 6: a jogada encadeada pode chegar ao chute depois da janela contada — a câmera de cinema fica até a bola chegar.
   if (co.cinemaAte > co.t - 2) co.cinemaAte = Math.max(co.cinemaAte, co.t + voa + 1.2);
   // Defesa encaixada: o goleiro fica com a bola NA MÃO — a reposição dele sai lançada ou no chutão (3D).
   if (como === 'defesa' && goleiro) co.jeito(goleiro, 'mao', voa + 8);
-  co.sons.push('chute');
+  // (LEGACY 5 · F4: o chute forte tem o estalo — a mesma força que escolhe o gesto no 3D)
+  co.sons.push(forcaDoToque(co.bola.x, co.bola.z, x1, z1, true) >= CHUTE_FORTE_2D ? 'chuteForte' : 'chute');
   co.depois(voa, () => {
     if (como === 'gol') { co.congelarPedido = true; co.sons.push('gol'); }
     else if (como === 'trave') { co.sons.push('trave'); co.fita(T('NA TRAVE', 'OFF THE POST'), x1, z1, 1.4, true); }

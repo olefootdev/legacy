@@ -20,6 +20,7 @@
  */
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EsperaDoEstadio } from '@/components/match/EsperaDoEstadio';
 import { Link, useNavigate } from 'react-router-dom';
 import { overallFromAttributes } from '@/entities/player';
 import { Hashtag } from '@/components/ui';
@@ -93,7 +94,7 @@ const PartidaVivaPalco = lazy(() =>
 
 type Phase = 'loading' | 'kickoff' | 'playing' | 'finished' | 'error';
 
-export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }: { aoVivoInicial?: boolean; ligaPartida?: string } = {}) {
+export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, classico = false }: { aoVivoInicial?: boolean; ligaPartida?: string; /** LEGACY CLASSIC (09/12): só o painel, nunca vai a campo. */ classico?: boolean } = {}) {
   const navigate = useNavigate();
   const dispatch = useGameDispatch();
   const players = useGameStore((s) => s.players);
@@ -860,7 +861,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
     return (
       <main className="min-h-screen bg-black flex items-center justify-center px-5">
         <div className="flex w-full max-w-sm flex-col items-start gap-5">
-          <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {aoVivo ? 'Legacy' : L('Partida rápida', 'Quick match')}</p>
+          <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {aoVivo ? 'Legacy Live' : classico ? 'Legacy Classic' : L('Partida rápida', 'Quick match')}</p>
           {buscandoAdversario ? (
             <p className="font-voz text-[34px] leading-[1.02] text-papel animate-pulse">
               {L('Procurando adversário…', 'Finding an opponent…')}
@@ -893,14 +894,14 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
         <div className="flex min-w-0 items-center justify-between gap-3 mb-4">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-              — {aoVivo ? 'Legacy' : L('Partida rápida', 'Quick match')}
+              — {aoVivo ? 'Legacy Live' : classico ? 'Legacy Classic' : L('Partida rápida', 'Quick match')}
             </span>
             {isDerbyMatch && (
               <SeloRua tom="corre" className="-rotate-2">{L('Clássico', 'Derby')}</SeloRua>
             )}
           </span>
           <span className="flex shrink-0 items-center gap-2">
-            {(phase === 'kickoff' || phase === 'playing') && !aoVivo && (
+            {(phase === 'kickoff' || phase === 'playing') && !aoVivo && !classico && (
               <button
                 type="button"
                 onClick={abrirCampo}
@@ -920,7 +921,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
         </div>
 
         {phase === 'loading' && (
-          <p className="py-20 text-center font-voz text-[30px] leading-none text-suave animate-pulse">{L('Preparando o time…', 'Preparing the team…')}</p>
+          <EsperaDoEstadio />
         )}
 
         {phase === 'error' && (
@@ -942,7 +943,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
             <ConvocacaoRua
               homeName={club.name}
               awayName={opponent!.name}
-              rotuloEsq={aoVivo ? 'Legacy' : L('Partida rápida', 'Quick match')}
+              rotuloEsq={aoVivo ? 'Legacy Live' : classico ? 'Legacy Classic' : L('Partida rápida', 'Quick match')}
               rotuloDir={isDerbyMatch ? L('Clássico', 'Derby') : L('Agora', 'Now')}
               frase={L('Quem chega com respeito, entra.', 'Walk in with respect.')}
             />
@@ -1033,6 +1034,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida }
         {aoVivo && (phase === 'playing' || phase === 'kickoff') && plan && fichasAoVivo.length >= 14 && (
           <Suspense fallback={null}>
             <PartidaVivaPalco
+              visaoInicial={aoVivoInicial ? 'cabine' : undefined}
               canal={canalRef.current}
               camisaCasa={camisaDoClube(club)}
               fichas={fichasAoVivo}

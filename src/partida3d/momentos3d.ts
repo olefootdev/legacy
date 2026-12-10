@@ -68,13 +68,15 @@ export function escolherMomentos3D(events: readonly MatchPlanEvent[]): Momentos3
  * momentos. Fica lembrado no aparelho. Sem escolha: `VITE_CABINE=1` abre na cabine; senão, no campo. `?visao=` força (lab).
  */
 export type Visao = 'cabine' | 'campo';
-export function visaoLembrada(): Visao {
+export function visaoLembrada(padrao?: Visao): Visao {
   try {
     const u = new URLSearchParams(window.location.search).get('visao');
     if (u === 'cabine' || u === 'campo') return u;
     const g = localStorage.getItem('olefoot:visao');
     if (g === 'cabine' || g === 'campo') return g;
   } catch { /* sem storage */ }
+  // LEGACY LIVE (09/12, docs/match-engine/LEGACY-BETA-PLANO.md §3): abre na cabine quem nunca escolheu.
+  if (padrao) return padrao;
   return import.meta.env.VITE_CABINE === '1' ? 'cabine' : 'campo';
 }
 export function lembrarVisao(v: Visao): void { try { localStorage.setItem('olefoot:visao', v); } catch { /* sem storage */ } }

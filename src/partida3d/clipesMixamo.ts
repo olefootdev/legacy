@@ -30,7 +30,11 @@ export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' |
   // Rodada 5 (29/11, do fundador): o passe de chapa com preparo ("Soccer Pass") e o domínio curto no lugar ("Receive").
   | 'passe2' | 'dominio2'
   // Onda 2 (06/12), goleiro: bola rasteira nele (abaixa e recolhe), a outra pegada no peito e os bloqueios baixos pro lado.
-  | 'gkScoop' | 'pega2' | 'gkBloqueioE' | 'gkBloqueioD';
+  | 'gkScoop' | 'pega2' | 'gkBloqueioE' | 'gkBloqueioD'
+  // LEGACY 5 · F5 (10/12), do disco (reexportados pelo Blender, novos/pack3): caído no chão, a queda por cima do carrinho que levanta sozinha, a outra coxa.
+  | 'noChao' | 'tomboRola' | 'coxa2'
+  // F5, do Mixamo (10/12, novos/pack4): o tranco de quem perde a bola no contato (parado, andando, com giro) e a roleta do drible.
+  | 'trancoParado' | 'trancoAndando' | 'trancoGiro' | 'roleta';
 
 /**
  * Arquivo (no pack, ou na raiz de public/partida3d/mixamo/ com `foraDoPack`) +
@@ -178,6 +182,17 @@ export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?
   pega2: { arq: 'goalkeeper catch', contato: 0.8, max: 1.4 },
   gkBloqueioE: { arq: 'goalkeeper body block (3)', contato: 1.0, max: 2.0 },
   gkBloqueioD: { arq: 'goalkeeper body block (2)', contato: 0.8, max: 1.8 },
+  // F5: "Fallen Idle" (na pose de começo do "Standing Up": a virada de 90° do tombo pro levantar acontece aqui, devagar),
+  // "Soccer Tackle" (3) = "Running Fall Over A Soccer Slide Tackle" (salta, cai e levanta em 2,3 s: a outra queda da vítima do carrinho) e "Kneeing Soccerball" (esquerda). O FBX original não abre no three: scripts/reexportar-fbx.py.
+  noChao: { arq: 'novos/pack3/queda', foraDoPack: true, opcional: true, contato: 0 },
+  tomboRola: { arq: 'novos/pack3/tomboRola', foraDoPack: true, opcional: true, contato: 0.3 },
+  coxa2: { arq: 'novos/pack3/coxa2', foraDoPack: true, opcional: true, contato: 0 },
+  // "Shove Reaction" (Standing Reaction To Shove / Getting Shoved While Walking), "Shoved Reaction With Spin" e "Soccer
+  // Spin" (a roleta, 360°). `contato` = o tranco chega (o pico da cabeça, medido).
+  trancoParado: { arq: 'novos/pack4/trancoParado', foraDoPack: true, opcional: true, contato: 0.3, max: 1.2 },
+  trancoAndando: { arq: 'novos/pack4/trancoAndando', foraDoPack: true, opcional: true, contato: 0.7, max: 1.3 },
+  trancoGiro: { arq: 'novos/pack4/trancoGiro', foraDoPack: true, opcional: true, contato: 1.4, max: 1.8 },
+  roleta: { arq: 'novos/pack4/giro360', foraDoPack: true, opcional: true, contato: 0, max: 1.25 },
 };
 
 /**

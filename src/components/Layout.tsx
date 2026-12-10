@@ -130,10 +130,15 @@ export function Layout({ children }: { children: ReactNode }) {
     if (!sb) {
       return () => { cancelled = true; };
     }
+    // (F7 ciclo 3: adiado pra fora do callback — o Supabase dentro do onAuthStateChange travava o lock da sessão em
+    // produção: a 1ª entrada na partida parava em "Preparando o time")
     const { data: { subscription } } = sb.auth.onAuthStateChange(() => {
-      void run();
-      void applyPendingCredits();
-      syncWalletDurability();
+      setTimeout(() => {
+        if (cancelled) return;
+        void run();
+        void applyPendingCredits();
+        syncWalletDurability();
+      }, 0);
     });
     return () => {
       cancelled = true;

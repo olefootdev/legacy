@@ -146,3 +146,47 @@ export function pontosDoDuelo(j: JogadaDoPlano, d: Pick<Duelo, 'nosso' | 'deles'
   }
   return [n, t];
 }
+
+// ── O sussurro da decisão (LEGACY 5 · F7 inovar 5, 10/12) ──────────────────────
+/**
+ * Um fato curto por opção, montado SÓ de posições (como os futuros): a distância do chute e onde está o goleiro, quanto
+ * campo há por fora do rival colado, quem está solto pro toque e a que distância. Nunca o desfecho — `medir-leitura`
+ * confere que o sussurro é o mesmo seja qual for o resultado de cada opção.
+ */
+export interface FatoDaDecisao { id: string; tipo: 'chute' | 'drible' | 'toque' | 'cerco'; m: number; extra?: string | number; aberto?: boolean }
+export function sussurroDaDecisao(q: QuadroDoPalco, duelo: { nosso: { id: string }; deles: { id: string } }, opcoes: readonly string[]): FatoDaDecisao[] {
+  const n = q.jogadores.find((j) => j.f.id === duelo.nosso.id);
+  if (!n) return [];
+  const r = q.jogadores.find((j) => j.f.id === duelo.deles.id);
+  const s = n.f.lado === 'home' ? 1 : -1, gx = s > 0 ? C : 0;
+  const rivais = q.jogadores.filter((j) => j.f.lado !== n.f.lado && j.f.slot !== 'gol');
+  const out: FatoDaDecisao[] = [];
+  for (const id of opcoes) {
+    if (id === 'chutar') {
+      const gk = q.jogadores.find((j) => j.f.lado !== n.f.lado && j.f.slot === 'gol');
+      const adiantado = gk ? Math.abs(gk.x - gx) : 0;
+      out.push({ id, tipo: 'chute', m: Math.round(dist(n, { x: gx, z: L / 2 })), extra: Math.round(adiantado * 10) / 10, aberto: adiantado > 3 });
+    } else if (id === 'driblar') {
+      const ref = r ?? rivais.sort((a, b) => dist(a, n) - dist(b, n))[0];
+      const lado = ref && ref.z > n.z ? -1 : 1;
+      // campo livre por fora: até o rival mais perto do caminho (ou a linha lateral)
+      const alvo = { x: lim(n.x + s * 8, 1.5, C - 1.5), z: lim(n.z + lado * 5.5, 2, L - 2) };
+      const livre = Math.min(12, ...rivais.filter((x) => x !== ref).map((x) => dist(x, alvo)));
+      out.push({ id, tipo: 'drible', m: Math.round(livre), extra: ref ? Math.round(dist(ref, n) * 10) / 10 : undefined });
+    } else if (id === 'tocar') {
+      let m: J | null = null, mv = -1e9, folgaM = 0;
+      for (const j of q.jogadores) {
+        if (j.f.lado !== n.f.lado || j.f.id === n.f.id || j.f.slot === 'gol') continue;
+        const d = dist(j, n);
+        if (d < 4 || d > 32) continue;
+        const folga = Math.min(...rivais.map((x) => dist(x, j)), 12), v = folga + 0.25 * s * (j.x - n.x) - 0.18 * d;
+        if (v > mv) { mv = v; m = j; folgaM = folga; }
+      }
+      if (m) out.push({ id, tipo: 'toque', m: Math.round(dist(m, n)), extra: m.f.nome, aberto: folgaM >= 5 });
+    } else {
+      const alvo = r ?? n;
+      out.push({ id, tipo: 'cerco', m: Math.round(dist(alvo, n) * 10) / 10 });
+    }
+  }
+  return out;
+}

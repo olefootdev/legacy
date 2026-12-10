@@ -14,7 +14,7 @@
  * Tudo aqui nunca lança.
  */
 
-export type EventoDeSom = 'chute' | 'gol' | 'trave' | 'defesa' | 'roubada' | 'apito' | 'passe' | 'alerta' | 'resposta';
+export type EventoDeSom = 'chute' | 'chuteForte' | 'gol' | 'trave' | 'defesa' | 'roubada' | 'apito' | 'passe' | 'alerta' | 'resposta';
 
 interface Motor {
   ctx: AudioContext;
@@ -140,6 +140,18 @@ function batida(forte: boolean): void {
   o.start(t); o.stop(t + 0.16);
 }
 
+/** O estalo seco do chute forte: um ruído curto e agudo por cima da batida. */
+function estalo(): void {
+  if (!motor) return;
+  const { ctx, mestre } = motor, t = ctx.currentTime, n = Math.floor(ctx.sampleRate * 0.05);
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = buf; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.35;
+  src.connect(f).connect(g).connect(mestre);
+  src.start(t);
+}
+
 function apito(longo: boolean): void {
   if (!motor) return;
   const { ctx, mestre } = motor, t = ctx.currentTime, d = longo ? 0.9 : 0.45;
@@ -183,6 +195,8 @@ export function tocar(e: EventoDeSom): void {
   if (!ligado || !motor) return;
   switch (e) {
     case 'chute': batida(true); break;
+    // LEGACY 5 · F4: o chute forte — a batida cheia e o estalo do couro
+    case 'chuteForte': batida(true); estalo(); vibrar([35]); break;
     case 'passe': batida(false); break;
     case 'gol': explosao = 1; break;
     case 'trave': batida(true); explosao = Math.max(explosao, 0.45); break;

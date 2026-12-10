@@ -62,3 +62,40 @@ def bonus_do_choque(choque: float) -> float:
     """Pontos de duelo a favor da CASA (negativo = do visitante) pelo momento pós-gol."""
     return CHOQUE_NO_DUELO * choque
 
+
+
+# ── 5. PERSONALIDADE (LEGACY 5 · F7 inovar 3, 10/12) ───────────────────────────────────────────────────────────────────
+# O jogador não é só atributo: o LÍDER (a cabeça mais forte do time em campo, mentalidade ≥ 88) segura o time depois do gol
+# sofrido — o choque do gol contra eles cai `LIDER_SEGURA`; o ESQUENTADO (fair play ≤ 40) perde a cabeça nos 10 minutos
+# depois do gol sofrido — derruba e leva amarelo `ESQUENTADO_FALTA` mais. Chave: `personalidade: false` ou
+# OLEFOOT_PERSONALIDADE=0 (e desliga junto com a psicologia). Régua: estudo_psicologia.py (itens 6 e 7).
+LIDER_MENTALIDADE = 88  # (as entradas do estudo: o melhor de cada time tem 81–92 — com 80 todo time tinha líder)
+LIDER_SEGURA = 0.4
+ESQUENTADO_FAIR = 40
+ESQUENTADO_MINUTOS = 10
+ESQUENTADO_FALTA = 0.6
+
+
+def personalidade_ligada(input_data: Dict[str, Any]) -> bool:
+    import os
+    if input_data.get("personalidade") is False:
+        return False
+    return os.environ.get("OLEFOOT_PERSONALIDADE", "1") != "0"
+
+
+def lider(lineup, fora) -> Optional[Dict[str, Any]]:
+    """O líder em campo (o de maior mentalidade, se ≥ LIDER_MENTALIDADE)."""
+    cands = [p for p in lineup if p["id"] not in fora and float(p.get("mentalidade", 0)) >= LIDER_MENTALIDADE]
+    return max(cands, key=lambda p: (float(p.get("mentalidade", 0)), p["id"])) if cands else None
+
+
+def choque_sofrido(choque: float, lineup_que_sofreu, fora) -> float:
+    """O choque do gol (em módulo) que o time que sofreu sente: menor com o líder em campo."""
+    return choque * (1.0 - LIDER_SEGURA) if lider(lineup_que_sofreu, fora) is not None else choque
+
+
+def esquentado(p: Optional[Dict[str, Any]], minuto: int, sofreu_em: Optional[int]) -> float:
+    """Fator da falta/amarelo de quem defende (1 = cabeça fria)."""
+    if p is None or sofreu_em is None or float(p.get("fair_play", 60)) > ESQUENTADO_FAIR:
+        return 1.0
+    return 1.0 + ESQUENTADO_FALTA if 0 <= minuto - sofreu_em <= ESQUENTADO_MINUTOS else 1.0

@@ -34,6 +34,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { QuadroDoPalco, TipoDeGesto } from '@/partidaViva/coreografo';
 import { corpoNoChute, difAng, rumoQuerido, virarCorpo } from '@/partidaViva/corpo';
+import { CHUTE_FORTE_2D } from '@/partidaViva/forca';
 import type { CoresDoTime } from './atletas3d';
 
 const C = 105;
@@ -45,7 +46,7 @@ import { redirecionarClipeAosPoucos } from './redirecionar';
 import { vestirAtleta, apagarAtleta, type Uniforme } from './uniforme3d';
 import { CorpoLeve3D } from './corpoLeve3d';
 import { RostoVivo, type Emocao } from './vida';
-import { animarSemAcumular, bracosDeAtleta, ikPerna, inclinarTronco, maoNoPeito, vivoNaFila, nivelarCabeca, olharPara, pesJuntos, posturaDeAtleta, relaxarMaos, type Olhar } from './postura';
+import { respirar, animarSemAcumular, bracosDeAtleta, ikPerna, inclinarDeLado, inclinarTronco, maoNoPeito, vivoNaFila, nivelarCabeca, olharPara, pesJuntos, posturaDeAtleta, relaxarMaos, type Olhar } from './postura';
 import type { Ficha } from '@/partidaViva/tipos';
 // Player Lab: jogador com visual aprovado e vinculado entra em campo com o rosto, o corpo, o cabelo e a pele dele.
 import { carregarVinculos, dnaDoJogador } from '@/player-lab/player-dna/vinculos';
@@ -137,7 +138,7 @@ const CORRIDA_GASP = new Set<Loco>([...GASP_ANDA, ...GASP_CORRE, 'dispara', 'dis
 /** O que a mistura antiga do Mixamo usa pra se mover (no modo GASP fica tudo zerado). */
 const MIXAMO_MOVE: Loco[] = ['frente', 'corrida', 'costas', 'esquerda', 'direita', 'trote', 'sprint', 'frenteE', 'frenteD', 'costasE', 'costasD'];
 /** Golpe opcional que não veio no pacote → o que toca no lugar. */
-const SUBSTITUTO: Partial<Record<Golpe, Golpe>> = { cabeceioAlto: 'cabeceio', levanta2: 'levanta', lancamento: 'passe', passe2: 'passe', dominio2: 'dominio', bicicleta: 'cabeceioAlto', gkPegaAlto: 'pega', gkBloqueio: 'pega', gkErra: 'defesaEsq', gkScoop: 'pega', pega2: 'pega', gkBloqueioE: 'gkBloqueio', gkBloqueioD: 'gkBloqueio' };
+const SUBSTITUTO: Partial<Record<Golpe, Golpe>> = { cabeceioAlto: 'cabeceio', levanta2: 'levanta', lancamento: 'passe', passe2: 'passe', dominio2: 'dominio', bicicleta: 'cabeceioAlto', gkPegaAlto: 'pega', gkBloqueio: 'pega', gkErra: 'defesaEsq', gkScoop: 'pega', pega2: 'pega', gkBloqueioE: 'gkBloqueio', gkBloqueioD: 'gkBloqueio', coxa2: 'coxa' };
 const COMEMORACOES: Loco[] = ['comemora', 'comemora2', 'comemora3', 'comemora4', 'torcida'];
 /** Rodada 3 (29/11): o COMPORTAMENTO — gestos que dão vida a quem não está com a bola (corpo inteiro parado, tronco correndo). */
 type Gesto = 'pedeBola' | 'aponta' | 'reclama' | 'aplaude' | 'frustra';
@@ -176,14 +177,29 @@ function soTronco(clip: THREE.AnimationClip): THREE.AnimationClip {
 const pesoDaFracao = (f: number) => (f >= 0.95 ? 19 : f / (1 - f));
 /** Gesto do coreógrafo → clipe (o desarme e a falta variam pelo sorteio do jogador). */
 const CLIPE_DO_GESTO: Record<TipoDeGesto, (sorte: number) => Golpe> = {
-  desarme: (s) => (s % 2 ? 'carrinho' : 'carrinho2'), carrinho: (s) => (s % 2 ? 'carrinho2' : 'carrinho'), falta: () => 'carrinho2', tombo: () => 'tombo', dominio: (s) => (s % 2 ? 'dominio2' : 'dominio'), coxa: () => 'coxa', peito: () => 'peito',
+  // LEGACY 5 · F1: o bote em pé é a ESTOCADA do carrinho (o começo do clipe, até a perna chegar na bola, sem deitar —
+  // ver BOTE_EM_PE_MAX); o ombro a ombro não tem clipe (é a camada inclinarDeLado), fica no passo dele.
+  boteEmPe: () => 'carrinho', ombro: () => 'carrinho',
+  desarme: (s) => (s % 2 ? 'carrinho' : 'carrinho2'), carrinho: (s) => (s % 2 ? 'carrinho2' : 'carrinho'), falta: () => 'carrinho2', tombo: (s) => (s % 2 ? 'tomboRola' : 'tombo'),   // (F5: metade cai rolando por cima do carrinho e levanta sozinha)
+  dominio: (s) => (s % 2 ? 'dominio2' : 'dominio'), coxa: (s) => (s % 2 ? 'coxa2' : 'coxa'), peito: () => 'peito',
+  tranco: () => 'trancoParado', roleta: () => 'roleta',
 };
 /**
  * BRAIN-GAME B8 (08/12) — o contato na hora: o 2D manda o carrinho e a entrada da falta ESTE TANTO antes do contato
  * (jogadaReal/encenacao, `CARRINHO_ANTES`); o clipe entra no ponto que põe o pé na bola/no tornozelo nessa hora.
  * Antes, todo golpe começava NO contato: o carrinho aparecia já deitado, depois do apito.
  */
-const ANTES_DO_CONTATO: Partial<Record<TipoDeGesto, number>> = { carrinho: 0.45, falta: 0.45 };
+const ANTES_DO_CONTATO: Partial<Record<TipoDeGesto, number>> = { carrinho: 0.45, falta: 0.45, boteEmPe: 0.2 };
+/** LEGACY 5 · F1: quanto do carrinho o bote em pé toca depois do contato (s) — a perna estica e volta, o quadril não desce. */
+const BOTE_EM_PE_MAX = 0.12;
+/** LEGACY 5 · F1: o ombro a ombro — quanto o tronco tomba (rad) e quanto dura (s). */
+const OMBRO_ANG = 0.32, OMBRO_S = 0.55;
+/**
+ * LEGACY 5 · F2: na DEFESA de mergulho o contato é quando a mão chega na bola de verdade (medido no clipe: 0,9–1,0 s,
+ * mão a 1,8–2,5 m pro lado) — o 0,35 do pacote é o começo do impulso, com a mão ainda junto ao corpo (a bola passava a
+ * 1,5 m dela). Nos gols (o goleiro batido) fica o de sempre.
+ */
+const CONTATO_NA_DEFESA: Partial<Record<Golpe, number>> = { defesaEsq: 0.95, defesaDir: 0.9 };
 /**
  * MATCH DIRECTOR 2.0 (E1): quanto do clipe ANTES do contato pode aparecer (s). O PDF sugere 200–400 ms no passe,
  * 450–800 no chute; o limite real é o `contato` de cada clipe (o passe do pack só tem 0,22 s antes do toque).
@@ -194,22 +210,39 @@ const PREPARO_MAX: Partial<Record<Golpe, number>> = {
   lateral: 0.9, maoGoleiro: 0.9, chutao: 0.9, rolaGoleiro: 0.7,
 };
 /** E2: quanto a raiz desenhada pode escorregar pra o pé encontrar a bola (m). O PDF sugere 15–30 cm. */
-const WARP_MAX = 0.35;
+const WARP_MAX = 0.7;
+/**
+ * LEGACY 5 · F3: logo DEPOIS do contato (a bola já saiu) o corpo desenhado não anda o que o ponto anda — o pé de apoio
+ * fica plantado na finalização do golpe; o atraso (até `freioTeto`) volta depois, como na virada. Antes do contato
+ * frear tirava o pé da bola (o contato caía de 90% pra 70–80%).
+ */
+const FREIO_DEPOIS_DE = 0.03, FREIO_ATE = 0.35;
 /** O passo de ajuste do pivô (S3, 28/11): a que distância do lugar do clipe o pé travado sai do chão, quanto dura, quanto sobe. */
 const PASSO_LIMIAR = 0.12, PASSO_DUR = 0.15, PASSO_ALTURA = 0.09;
 /** Gestos em que o warping vale (pé ou cabeça na bola; a mão do lateral/goleiro já segura a bola no clipe). */
 const COM_WARP = new Set<Golpe>(['lancamento', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'chutao', 'rolaGoleiro']);
 /** Quanto o gesto preparado espera a bola sair, segurando no contato, antes de desistir (s). */
 const SEGURA_MAX = 0.25;
+/** LEGACY 5 · F4: a partir desta força a finalização é o chute forte (`cobranca`). ~20 m do gol. */
+const CHUTE_FORTE = Number(globalThis.process?.env?.CHUTE_FORTE ?? CHUTE_FORTE_2D);
+/** O passo do 2D (coreografo DT): o quadro interpolado mostra o relógio um passo atrás do toque. */
+const PASSO_2D = 0.1;
 /** Gestos do pé que valem um pelo outro na saída (o preparado segue; o golpe não recomeça). */
 const DO_PE = new Set<Golpe>(['passe', 'passe2', 'chute', 'chuteCorrendo', 'lancamento']);
+/** LEGACY 5 · F4: o gesto que a força desmente (a mesma tabela da régua do chute). */
+const forcaDesmente = (g: Golpe, f: number, chute = false) => chute ? (g === 'passe' || g === 'passe2' || g === 'lancamento' || (g === 'cobranca' && f < 0.5))
+  : (g === 'passe2' && f > 0.45) || (g === 'lancamento' && f < 0.2) || g === 'cobranca'; // (F7: a cobrança que sai como passe)
+/** A cobrança (bola parada) com o gesto do chute forte: sem força no quadro (régua antiga), ou finalização forte. */
+const cobrancaDeVerdade = (chute: boolean, f: number | undefined) => f === undefined || (chute && f >= 0.5);
 const mesmoGesto = (a: Golpe, b: Golpe) => a === b || (DO_PE.has(a) && DO_PE.has(b));
 /** Toques na bola (o fim deles — depois do contato — pode ser cortado pelo preparo do próximo). */
 export const DE_BOLA = new Set<Golpe>(['lancamento', 'bicicleta', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'lateral', 'maoGoleiro', 'chutao', 'rolaGoleiro']);
 /** Gestos que vêm do JEITO do toque (mão, cobrança): preparados, seguem na saída. */
 const DE_JEITO = new Set<Golpe>(['lateral', 'cobranca', 'maoGoleiro', 'chutao', 'rolaGoleiro']);
+/** LEGACY 5 · F3: golpes em que o PÉ bate na bola (o IK leva o pé que bate até ela no contato). */
+const DE_PE = new Set<Golpe>(['lancamento', 'bicicleta', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cobranca', 'chutao']);
 /** Golpes que o preparo do próximo toque pode interromper (o domínio de quem já vai passar). */
-const INTERROMPIVEL = new Set<Golpe>(['dominio', 'dominio2', 'coxa', 'peito', ...VIRADAS]);
+const INTERROMPIVEL = new Set<Golpe>(['dominio', 'dominio2', 'coxa', 'coxa2', 'peito', 'roleta', 'trancoParado', 'trancoAndando', 'trancoGiro', ...VIRADAS]);
 /** Quem caiu fica no chão este tanto (s) antes de levantar — levanta antes se o jogo o chamar (correndo). */
 const NO_CHAO_S = 1.3;
 
@@ -239,8 +272,21 @@ interface Corpo {
   vAntes: number;
   golpe: THREE.AnimationAction | null;
   golpeAte: number;
+  /** LEGACY 5 · F1: o ombro a ombro em curso (o lado do rival: +1 = à direita do corpo). */
+  ombro?: { desde: number; lado: number };
+  /** LEGACY 5 · F2: o contato do golpe em curso, quando não é o do pacote (o mergulho da defesa). */
+  contatoAtual?: number;
+  /** LEGACY 5 · F2: o mergulho da defesa sai de frente pro campo (ao longo da linha do gol) — o ímã não o vira no voo. */
+  angDoMergulho?: number;
   /** Qual golpe está tocando (o tombo encadeia o levantar). */
   golpeNome: Golpe | null;
+  /** LEGACY 5 · F6 — a CAMADA de meio corpo: a reação (tranco) só no tronco, por cima da corrida (as pernas seguem). */
+  camada?: THREE.AnimationAction | null;
+  camadaNome?: Golpe | null;
+  camadaDesde?: number;
+  camadaAte?: number;
+  /** LEGACY 5 · F6: o fôlego (0–1) — sobe no pique, desce parado; a respiração de quem espera fica mais funda. */
+  folego?: number;
   /** Quando o golpe começou e quanto dura a entrada dele (a locomoção sai no MESMO ritmo — ver emGolpe). */
   golpeDesde: number;
   golpeFade: number;
@@ -350,7 +396,7 @@ export class Mixamo3D {
     return provedorDigital()?.dna(id) ?? dnaDoJogador(id) ?? (PADRAO_JOHN && !id.startsWith('__') ? this.escalacao.dna(id, e.lado, e.goleiro, e.sorte) : undefined);
   }
   private donoAntes: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number } | null = null;
-  private soltura: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number; espera: number } | null = null;
+  private soltura: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number; espera: number; forca?: number; chute?: boolean } | null = null;
   /** Há jogador com visual do Player Lab (os corpos guardaram os morphs de rosto)? */
   private comRosto = false;
   /** Quantos corpos completos podem estar em cena (o celular na cabine usa poucos: de longe o leve não se distingue). */
@@ -639,7 +685,7 @@ export class Mixamo3D {
   }
 
   /** `inicio`: segundo do clipe em que começa (padrão: o contato). `fade`: quanto dura a entrada (padrão 0,06 s). */
-  private golpe(c: Corpo, g0: Golpe, inicio?: number, fade?: number): void {
+  private golpe(c: Corpo, g0: Golpe, inicio?: number, fade?: number, maxDepois?: number, contatoForcado?: number): void {
     const g: Golpe = c.clipes[g0] ? g0 : SUBSTITUTO[g0] ?? g0;
     const clip = c.clipes[g];
     if (!clip) return;
@@ -649,11 +695,14 @@ export class Mixamo3D {
     a.setLoop(THREE.LoopOnce, 1);
     a.clampWhenFinished = true;
     const def = CLIPES[g];
-    const contato = Math.min(def.contato ?? 0, Math.max(0, clip.duration - 0.05));
+    const contato = Math.min(contatoForcado ?? def.contato ?? 0, Math.max(0, clip.duration - 0.05));
+    c.contatoAtual = contatoForcado;
+    // (o mergulho da defesa: de frente pro campo — home ataca +X, o goleiro dele olha +X)
+    if (contatoForcado !== undefined && (g === 'defesaEsq' || g === 'defesaDir')) { const e = c.dono ? this.estados.get(c.dono) : undefined; if (e) { const k = e.lado === 'home' ? Math.PI / 2 : -Math.PI / 2; c.angDoMergulho = k; e.ang = k; } }
     a.time = inicio !== undefined ? THREE.MathUtils.clamp(inicio, 0, contato) : contato;
     a.paused = false;
     a.setEffectiveWeight(1);
-    c.golpeFade = fade ?? (g === 'levanta' || g === 'levanta2' ? 0.02 : 0.06);
+    c.golpeFade = fade ?? (g === 'levanta' || g === 'levanta2' ? (c.golpeNome === 'noChao' ? 0.12 : 0.02) : g === 'noChao' ? 0.45 : 0.06);
     a.fadeIn(c.golpeFade);
     a.play();
     c.golpe = a;
@@ -663,7 +712,23 @@ export class Mixamo3D {
     if (this.aoGolpe && c.dono) this.aoGolpe({ id: c.dono, g, inicio: a.time, contato: def.contato ?? 0, escala: a.getEffectiveTimeScale() });
     // O tombo segura o fim do clipe (no chão) até a hora de levantar.
     // (do início até o contato, e do contato o que o clipe tiver — no máximo `max`)
-    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
+    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, maxDepois ?? def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
+  }
+
+  /** LEGACY 5 · F6: toca a reação `g` só no tronco (do contato menos 0,1 s até `max`). false = o clipe não veio no pacote. */
+  private camadaDeReacao(c: Corpo, g: Golpe): boolean {
+    const clip = c.clipes[g];
+    if (!clip) return false;
+    c.camada?.stop();
+    const a = c.mixer.clipAction(soTronco(clip));
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
+    const k = CLIPES[g].contato ?? 0;
+    a.time = Math.max(0, k - 0.1);
+    a.setEffectiveWeight(0); a.play();
+    c.camada = a; c.camadaNome = g; c.camadaDesde = c.tempo;
+    c.camadaAte = c.tempo + Math.min(clip.duration - a.time, CLIPES[g].max ?? 1.5);
+    if (this.aoGolpe && c.dono) this.aoGolpe({ id: c.dono, g, inicio: a.time, contato: k, escala: 1 });
+    return true;
   }
 
   /** Toques da agenda em que o corpo desistiu de esperar (não prepara de novo o mesmo). */
@@ -674,20 +739,43 @@ export class Mixamo3D {
     const jeito = q.jeitos?.find((x) => x.id === ag.id)?.g ?? null;
     const longe = Math.hypot(ag.x - j.x, ag.z - j.z);
     if (jeito === 'lateral') return 'lateral';
-    if (jeito === 'cobranca') return 'cobranca';
+    // (LEGACY 5 · F7: a falta/escanteio cobrado com um toque curto é passe — o gesto do chute forte só no chute forte)
+    if (jeito === 'cobranca') return cobrancaDeVerdade(ag.g === 'chute', ag.forca) ? 'cobranca' : this.golpeDaMatriz(ag.g === 'chute', ag.forca, Math.hypot(j.vx, j.vz), longe, e, j);
     if (jeito === 'mao') return longe > 32 ? 'chutao' : 'maoGoleiro';
     if (ag.g === 'cabeceio') {
       // Com a bola perto, a altura dela decide (rasteira = de pé); longe, no ar, é cabeceio.
+      // LEGACY 5 · F3: a bola no ar já diz a altura em que chega (o cruzamento): alta = com salto, baixa = de pé
+      if (ag.h !== undefined) return ag.h > 1.75 ? 'cabeceioAlto' : ag.h < 0.9 ? (Math.hypot(j.vx, j.vz) > 4 ? 'chuteCorrendo' : 'chute') : 'cabeceio';
       const perto = Math.hypot(q.bola.x - j.x, q.bola.z - j.z) < 3;
       if (perto && q.bola.h < 1.0) return Math.hypot(j.vx, j.vz) > 4 ? 'chuteCorrendo' : 'chute';
       return perto && q.bola.h > 1.75 ? 'cabeceioAlto' : 'cabeceio';
     }
     if (e.goleiro && ag.g !== 'chute') return longe < 22 ? 'rolaGoleiro' : 'chute';
-    if (ag.g === 'chute') return Math.hypot(j.vx, j.vz) > 4 ? 'chuteCorrendo' : 'chute';
-    // Rodada 3: o passe longo correndo é o lançamento (a bola sobe por cima da linha).
-    if (longe > 28 && Math.hypot(j.vx, j.vz) > 2.5) return 'lancamento';
+    return this.golpeDaMatriz(ag.g === 'chute', ag.forca, Math.hypot(j.vx, j.vz), longe, e, j);
+  }
+
+  /**
+   * LEGACY 5 · F4 — A MATRIZ DO CHUTE: o gesto de pé pela força do toque (0–1, do 2D), a velocidade de quem bate e a
+   * distância. Finalização: forte (≥ CHUTE_FORTE, sem estar em disparada) = `cobranca` — preparo longo, braços abertos,
+   * o corpo por cima da bola; correndo = `chuteCorrendo`; senão o colocado (`chute`). Passe: longo (> 28 m) correndo ou
+   * forte = `lancamento`; fraco e parado = o de chapa (`passe2`); tenso = `passe`. Sem força no quadro (régua antiga,
+   * SEM_MATRIZ=1): o de antes — chute/chuteCorrendo, lançamento correndo, o passe do jeito do jogador.
+   */
+  private golpeDaMatriz(chute: boolean, forca: number | undefined, corre: number, longe: number, e: Estado | undefined, j: QuadroDoPalco['jogadores'][number] | undefined): Golpe {
+    if (this.semMatriz || forca === undefined) {
+      if (chute) return corre > 4 ? 'chuteCorrendo' : 'chute';
+      return longe > 28 && corre > 2.5 ? 'lancamento' : this.qualPasse(e, j);
+    }
+    if (chute) {
+      if (forca >= CHUTE_FORTE && corre < 4.5) return 'cobranca';
+      return corre > 4 ? 'chuteCorrendo' : 'chute';
+    }
+    if (longe > 28 && (corre > 2.5 || forca > 0.6)) return 'lancamento';
+    if (forca < 0.25 && corre <= 2.5 && !this.semPasse2) return 'passe2';
+    if (forca >= 0.45) return 'passe';
     return this.qualPasse(e, j);
   }
+  semMatriz = !!globalThis.process?.env?.SEM_MATRIZ;
 
   /**
    * Rodada 5: o passe de chapa com balanço (passe2) é de quem está quase parado (até 2,5 m/s) — o balanço longo correndo
@@ -707,10 +795,29 @@ export class Mixamo3D {
       if (p.solto) return;
       // A bola saiu: o clipe passa pelo contato NESTE quadro (se ainda faltava muito, salta pro contato — o toque
       // não espera o pé).
-      if (toqueAgora === j.f.id) { p.solto = true; a.paused = false; a.time = Math.max(a.time, p.contato - dt * 0.5); return; }
+      if (toqueAgora === j.f.id) {
+        // LEGACY 5 · F4: a força de verdade desmente o gesto armado (a agenda estimou por um destino que mudou): troca
+        // pelo da matriz, já no contato — melhor perder o preparo que bater forte com o passe de chapa.
+        const tq = q.toque;
+        if (!this.semMatriz && tq?.forca !== undefined && DE_PE.has(p.g) && forcaDesmente(p.g, tq.forca, tq.chute)) {
+          const longe = tq.x1 !== undefined && tq.z1 !== undefined ? Math.hypot(tq.x1 - j.x, tq.z1 - j.z) : 0;
+          let g2 = this.golpeDaMatriz(!!tq.chute, tq.forca, Math.hypot(j.vx, j.vz), longe, e, j);
+          if (!c.clipes[g2] && SUBSTITUTO[g2]) g2 = SUBSTITUTO[g2]!;
+          if (c.clipes[g2] && g2 !== p.g) {
+            const k2 = CLIPES[g2].contato ?? 0;
+            this.golpe(c, g2, Math.max(0, k2 - dt * 0.5), 0.05);
+            c.preparo = { ...p, g: g2, contato: k2, solto: true };
+            return;
+          }
+        }
+        p.solto = true; a.paused = false; a.time = Math.max(a.time, p.contato - dt * 0.5); return;
+      }
       // O próximo passo do mixer passaria do contato e a bola não saiu: segura um pouco antes dele (sem voltar o clipe).
       if (a.paused || a.time + dt * a.getEffectiveTimeScale() >= p.contato - 0.004) { a.time = Math.max(a.time, Math.min(a.time + dt, p.contato - 0.004)); a.paused = true; c.golpeAte += dt; }
-      if (q.t !== undefined && q.t > p.em + SEGURA_MAX) {
+      // (LEGACY 5 · F3 ciclo 2: com quem bate a até 1,6 m da bola no 2D e a agenda ainda mostrando o toque dele, segura até 1,2 s —
+      // desistir aqui deixava o toque, que vem logo, sem preparo nenhum)
+      const aindaVem = !this.semSeguraNaBola && Math.hypot(q.bola.x - j.x, q.bola.z - j.z) <= 1.6 && !!q.agenda?.some((ag) => ag.id === j.f.id) && q.t !== undefined && q.t <= p.em + 1.2;
+      if (q.t !== undefined && q.t > p.em + SEGURA_MAX && !aindaVem) {
         // A bola não saiu dele (outro chegou antes, a fila atrasou): volta pra corrida; o toque, se vier, sai normal.
         a.paused = false; a.fadeOut(0.15); c.golpe = null; c.golpeNome = null; c.preparo = null;
         this.desistiu.add(p.chave);
@@ -724,7 +831,7 @@ export class Mixamo3D {
     for (const ag of q.agenda) {
       if (ag.id !== j.f.id) continue;
       const chave = `${ag.id}|${ag.em.toFixed(2)}`;
-      const naBola = Math.hypot(q.bola.x - j.x, q.bola.z - j.z) <= 1.6;
+      const naBola = Math.hypot(q.bola.x - j.x, q.bola.z - j.z) <= 2.5;   // (LEGACY 5 · F3: quem desistiu prepara de novo já chegando — 1,6 m era tarde pra jogada com hora)
       // Desistiu (a bola atrasou)? Só tenta de novo com a bola já no pé dele.
       if (this.desistiu.has(chave) && !naBola) continue;
       let g = this.golpeDaAgenda(ag, j, e, q);
@@ -732,14 +839,24 @@ export class Mixamo3D {
       if (!c.clipes[g]) return;
       const contato = CLIPES[g].contato ?? 0;
       const lead = Math.min(contato, PREPARO_MAX[g] ?? 0.3);
-      let falta = ag.em - q.t;
+      // (LEGACY 5 · F3 ciclo 2: `q.t` é o relógio interpolado — um passo do 2D atrás; o toque aparece no quadro um passo
+      // antes da hora que a agenda dá nessa conta. Sem descontar, o clipe saltava 0,1 s no contato.)
+      const em = ag.em - (this.semPassoNaAgenda ? 0 : PASSO_2D);
+      let falta = em - q.t;
       // Atrasado (a hora passou e a bola não saiu): prepara só com quem bate já na bola — e segura até o toque.
-      if (falta < 0.04) { if (!naBola) continue; falta = Math.min(lead, 0.2); }
+      if (falta < 0.04) {
+        if (!naBola) continue;
+        // (LEGACY 5 · F3 ciclo 2: atrasado, o toque sai quando ele CHEGA na bola — o preparo começa pela chegada no 2D,
+        // não ao entrar nos 2,5 m: começava cedo demais pra segurar e tarde demais pro gesto, e o clipe saltava)
+        const chega = this.semChegada ? 0 : Math.max(0, Math.hypot(q.bola.x - j.x, q.bola.z - j.z) - 0.6) / Math.max(1.5, Math.hypot(j.vx, j.vz));
+        if (chega > lead) continue;
+        falta = Math.max(chega, Math.min(lead, 0.2));
+      }
       if (falta > lead || lead < 0.05) return;
       const f = Math.max(0.04, falta);
       this.golpe(c, g, contato - f, Math.min(0.25, Math.max(0.06, f * 0.6)));
       // (o atrasado conta a espera a partir de agora)
-      c.preparo = { g, contato, em: Math.max(ag.em, q.t + f), solto: false, chave, desde: q.t };
+      c.preparo = { g, contato, em: Math.max(em, q.t + f), solto: false, chave, desde: q.t };
       return;
     }
   }
@@ -758,6 +875,12 @@ export class Mixamo3D {
   semGaspAndar = false;
   /** Régua: compara com a mistura antiga do Mixamo (SEM_GASP=1). */
   semGasp = false;
+  /** Régua: o tranco de quem corre no corpo inteiro, como na F5 (SEM_CAMADA=1). */
+  semCamada = false;
+  /** Régua: sem a respiração em jogo (SEM_RESPIRA=1). */
+  semRespira = false;
+  /** Régua: o tombo congelado no chão, sem o Fallen Idle (SEM_NO_CHAO=1). */
+  semNoChao = false;
   private marchas = new Map<string, { inicio: number; ciclo: number; n: number } | null>();
   private marcha(c: Corpo, k: Loco): { inicio: number; ciclo: number; n: number } | null {
     const chave = `${c.tipo}|${k}`;
@@ -832,7 +955,7 @@ export class Mixamo3D {
    * pelo gramado (P95 de 77 cm por apoio no giro devagar). Agora, a 12 cm do lugar em que o clipe quer o pé, ele dá
    * um PASSO de ajuste — levanta 9 cm e pousa no lugar novo em 0,15 s, um pé de cada vez — como um jogador gira.
    */
-  private travarPes(c: Corpo, dt: number, ativo: boolean, vel = 0, ponta = false): void {
+  private travarPes(c: Corpo, dt: number, ativo: boolean, vel = 0, ponta = false, soLado?: 'Left' | 'Right'): void {
     const pernas = this.pernasDe(c);
     c.raiz.updateMatrixWorld(true);
     // RODADA 4 — O QUADRIL DESCE (§ "pelvis drop" do PDF): a perna que não alcança o pé travado (esticada até o fim) puxa
@@ -872,7 +995,7 @@ export class Mixamo3D {
       if (desceu) { this.vPe.y += c.queda; this.vPonta.y += c.queda; }
       // GASP (`ponta`): trava a PONTA do pé, não o tornozelo — no andar e na corrida dele o calcanhar sobe bem antes
       // de a ponta sair do chão (o tornozelo travado arrastava a ponta); o apoio vale até o tornozelo a 22 cm.
-      const chato = ativo && this.vPe.y < (ponta ? 0.22 : 0.14) && this.vPonta.y < 0.06;
+      const chato = ativo && (!soLado || lado === soLado) && this.vPe.y < (ponta ? 0.22 : 0.14) && this.vPonta.y < 0.06;
       const ref = ponta ? this.vPonta : this.vPe;
       if (t.passo) {
         if (!ativo) { t.passo = null; t.on = false; t.peso = 0; continue; }
@@ -985,9 +1108,11 @@ export class Mixamo3D {
     const g = c.golpeNome;
     if (!c.golpe || !g || !MAOS_DO_GOLEIRO.has(g)) return;
     if (this.goleiroBatido) return;   // no gol a mão não vai na bola: o voo do clipe passa perto e não chega
-    const contato = CLIPES[g].contato ?? 0, tc = c.golpe.time;
+    const contato = c.contatoAtual ?? CLIPES[g].contato ?? 0, tc = c.golpe.time;
+    // (LEGACY 5 · F2: no mergulho da defesa a mão FICA na bola do contato até a queda — 0,1 s antes até 0,5 s depois)
+    const segura = c.contatoAtual !== undefined && tc >= contato - 0.1 && tc <= contato + 0.5;
     const u = (tc - contato) / 0.2;
-    const peso = Math.exp(-u * u * 2);
+    const peso = segura ? 1 : Math.exp(-u * u * 2);
     const noContato = tc >= contato && tc - dt < contato;
     if (peso < 0.02 && !noContato) return;
     const b = this.bracosDe(c);
@@ -1006,13 +1131,129 @@ export class Mixamo3D {
         const alcance = this.vQ.distanceTo(this.vQ2) + this.vQ2.distanceTo(br.mao.getWorldPosition(this.vMao));
         const sx = ambas ? (l === 'Left' ? 1 : -1) : 0;
         this.vAlvo.set(this.vBolaM.x + ex * sx, this.vBolaM.y, this.vBolaM.z + ez * sx);
-        if (this.vQ.distanceTo(this.vAlvo) > alcance + 0.35) continue;
+        // (LEGACY 5 · F2: no mergulho da defesa o braço estica até a bola — o voo do clipe chega a 40–50 cm dela)
+        if (this.vQ.distanceTo(this.vAlvo) > alcance + (c.contatoAtual !== undefined ? 0.55 : 0.35)) continue;
         // a mão vai da pose do clipe até a bola pelo peso do sino
         this.vAlvo.sub(this.vMao).multiplyScalar(peso).add(this.vMao);
         ikPerna(br.ombro, br.cotovelo, br.mao, this.vAlvo);
       }
     }
     if (noContato && this.medindo) this.maoNaBola.push({ antes, depois: lados.length ? Math.min(...lados.map(dist)) : 9, g, bx: bola.x, gx: c.raiz.position.x + C / 2, bvx: this.vBola.x });
+  }
+  /**
+   * LEGACY 5 · F2 — A BOLA PRESA. Com a bola nas mãos (o 2D a leva na altura do peito enquanto ele é o dono), as duas
+   * mãos ficam NELA até ele soltar: antes a IK só valia no instante do contato e depois a bola flutuava a 40 cm delas.
+   * `peso` entra e sai suave (0,15 s), pra não estalar no fim da pega ou na reposição.
+   */
+  private segura = new Map<Corpo, number>();
+  semSegurar = false;
+  private segurarBola(c: Corpo, bola: { x: number; z: number; h?: number }, comBola: boolean, dt: number): void {
+    const alvo = comBola && !this.semSegurar ? 1 : 0;
+    let p = this.segura.get(c) ?? 0;
+    p += Math.sign(alvo - p) * Math.min(Math.abs(alvo - p), dt / 0.15);
+    this.segura.set(c, p);
+    if (p < 0.01) return;
+    const b = this.bracosDe(c);
+    this.vBolaM.set(bola.x - C / 2, bola.h ?? 0, bola.z - L / 2);
+    const ex = Math.cos(c.raiz.rotation.y) * 0.11, ez = -Math.sin(c.raiz.rotation.y) * 0.11;
+    for (const l of ['Left', 'Right'] as const) {
+      const br = b[l];
+      if (!br) continue;
+      const sx = l === 'Left' ? 1 : -1;
+      br.mao.getWorldPosition(this.vMao);
+      this.vAlvo.set(this.vBolaM.x + ex * sx, this.vBolaM.y, this.vBolaM.z + ez * sx).sub(this.vMao).multiplyScalar(p).add(this.vMao);
+      ikPerna(br.ombro, br.cotovelo, br.mao, this.vAlvo);
+    }
+  }
+  /**
+   * LEGACY 5 · F3 — O PÉ NA BOLA. No fim do preparo (0,12 s antes do contato) até logo depois dele, o IK de duas juntas
+   * leva o pé que bate (o que está mais perto da bola) até ela: a ponta do pé no centro da bola, vinda do lado do corpo.
+   * O peso sobe suave no preparo, fica 1 no contato e devolve em 0,1 s. Bola a mais de 1,3 m da ponta: o clipe manda
+   * (esticar a perna até lá seria pior que errar).
+   */
+  semPeNaBola = false;
+  peNaBolaVisto: { antes: number; depois: number; g: Golpe }[] = [];
+  private peNaBola(c: Corpo, bola: { x: number; z: number; h?: number }, dt: number): void {
+    const g = c.golpeNome;
+    if (this.semPeNaBola || !c.golpe || !g || !DE_PE.has(g)) return;
+    const contato = CLIPES[g].contato ?? 0, tc = c.golpe.time;
+    const ANTES = 0.12, DEPOIS = 0.03, SAI = 0.1;
+    if (tc < contato - ANTES || tc > contato + DEPOIS + SAI) return;
+    const u = tc < contato ? (tc - (contato - ANTES)) / ANTES : tc <= contato + DEPOIS ? 1 : 1 - (tc - contato - DEPOIS) / SAI;
+    const peso = THREE.MathUtils.clamp(u, 0, 1) ** 2 * (3 - 2 * THREE.MathUtils.clamp(u, 0, 1));
+    if (peso < 0.01) return;
+    const pernas = this.pernasDe(c);
+    this.vBolaM.set(bola.x - C / 2, (bola.h ?? 0) + 0.11, bola.z - L / 2);
+    let melhor: NonNullable<typeof pernas.Left> | null = null, dMelhor = Infinity;
+    for (const l of ['Left', 'Right'] as const) {
+      const p = pernas[l];
+      if (!p) continue;
+      const d = p.ponta.getWorldPosition(this.vPonta).distanceTo(this.vBolaM);
+      if (d < dMelhor) { dMelhor = d; melhor = p; }
+    }
+    if (!melhor || dMelhor > 1.3) return;
+    const noContato = tc >= contato && tc - dt < contato;
+    // a ponta vai ao centro da bola recuado 6 cm pro lado do corpo (o peito do pé encosta nela)
+    melhor.pe.getWorldPosition(this.vPe); melhor.ponta.getWorldPosition(this.vPonta);
+    c.raiz.getWorldPosition(this.vQ);
+    this.vQ2.set(this.vQ.x - this.vBolaM.x, 0, this.vQ.z - this.vBolaM.z);
+    if (this.vQ2.lengthSq() > 1e-6) this.vQ2.normalize().multiplyScalar(0.06);
+    // alvo do tornozelo = bola − (ponta − tornozelo) + recuo
+    this.vAlvo.copy(this.vBolaM).sub(this.vPonta).add(this.vPe).add(this.vQ2);
+    this.vAlvo.y = Math.max(this.vAlvo.y, 0.07);
+    this.vAlvo.sub(this.vPe).multiplyScalar(peso).add(this.vPe);
+    ikPerna(melhor.coxa, melhor.canela, melhor.pe, this.vAlvo);
+    if (noContato && this.medindo) this.peNaBolaVisto.push({ antes: dMelhor, depois: melhor.ponta.getWorldPosition(this.vPonta).distanceTo(this.vBolaM), g });
+  }
+  semFreioNoGolpe = false;
+  semChegada = !!globalThis.process?.env?.SEM_CHEGADA;
+  semPassoNaAgenda = !!globalThis.process?.env?.SEM_PASSO_AGENDA;
+  semSeguraNaBola = !!globalThis.process?.env?.SEM_SEGURA_NA_BOLA;
+  semTravaNoGolpe = !!globalThis.process?.env?.SEM_TRAVA_GOLPE;
+  semPivoNoGolpe = !!globalThis.process?.env?.SEM_PIVO_GOLPE;
+  freioNoGolpe = !globalThis.process?.env?.SEM_FREIO_GOLPE;
+  /** LEGACY 5 · F3: a janela do pé de apoio plantado no golpe de pé (0,15 s antes do contato até 0,12 s depois). */
+  private noApoioDoGolpe(c: Corpo): boolean {
+    const g = c.golpeNome;
+    if (!c.golpe || !g || !DE_PE.has(g)) return false;
+    const contato = CLIPES[g].contato ?? 0, tc = c.golpe.time;
+    return tc >= contato - 0.15 && tc <= contato + 0.12;
+  }
+  /** A janela do freio: do contato (a bola já saiu — frear antes tirava o pé dela) até o fim da janela do apoio + 0,1 s. */
+  private freiaNoGolpe(c: Corpo): boolean {
+    const g = c.golpeNome;
+    if (!c.golpe || !g || !DE_PE.has(g)) return false;
+    const contato = CLIPES[g].contato ?? 0, tc = c.golpe.time;
+    return tc >= contato + FREIO_DEPOIS_DE && tc <= contato + FREIO_ATE;
+  }
+  /** O pé de apoio (o mais longe da bola) na janela do golpe; fora dela, nenhum. */
+  private peDeApoio(c: Corpo, bola: { x: number; z: number; h?: number }): 'Left' | 'Right' | null {
+    if (this.semFreioNoGolpe || !this.noApoioDoGolpe(c)) return null;
+    const p = this.pernasDe(c);
+    if (!p.Left || !p.Right) return null;
+    this.vBolaM.set(bola.x - C / 2, 0, bola.z - L / 2);
+    const dl = p.Left.ponta.getWorldPosition(this.vPonta).distanceTo(this.vBolaM), dr = p.Right.ponta.getWorldPosition(this.vPonta).distanceTo(this.vBolaM);
+    return dl > dr ? 'Left' : 'Right';
+  }
+  /** LEGACY 5 · F3: no lateral as duas mãos seguram a bola até ela sair (o clipe solta onde quer; a bola é do 2D). */
+  private maosNoLateral(c: Corpo, bola: { x: number; z: number; h?: number }, _dt: number): void {
+    if (this.semPeNaBola || !c.golpe || c.golpeNome !== 'lateral') return;
+    const contato = CLIPES.lateral.contato ?? 0, tc = c.golpe.time;
+    const SAI = 0.12;
+    if (tc > contato + SAI) return;
+    const peso = tc <= contato ? 1 : 1 - (tc - contato) / SAI;
+    const b = this.bracosDe(c);
+    this.vBolaM.set(bola.x - C / 2, (bola.h ?? 0) + 0.11, bola.z - L / 2);
+    const ex = Math.cos(c.raiz.rotation.y) * 0.11, ez = -Math.sin(c.raiz.rotation.y) * 0.11;
+    for (const l of ['Left', 'Right'] as const) {
+      const br = b[l];
+      if (!br) continue;
+      const sx = l === 'Left' ? 1 : -1;
+      br.mao.getWorldPosition(this.vMao);
+      if (this.vMao.distanceTo(this.vBolaM) > 1.2) continue;
+      this.vAlvo.set(this.vBolaM.x + ex * sx, this.vBolaM.y, this.vBolaM.z + ez * sx).sub(this.vMao).multiplyScalar(peso).add(this.vMao);
+      ikPerna(br.ombro, br.cotovelo, br.mao, this.vAlvo);
+    }
   }
   private vPe = new THREE.Vector3();
   private vPonta = new THREE.Vector3();
@@ -1058,7 +1299,7 @@ export class Mixamo3D {
         const cs = Math.cos(ang), sn = Math.sin(ang);
         // osso do contato no mundo (relativo à raiz), girado pelo corpo: x' = x·cos + z·sin; z' = −x·sin + z·cos
         const ox = local.x * cs + local.z * sn, oz = -local.x * sn + local.z * cs;
-        let dx = q.bola.x - ox - j.x, dz = q.bola.z - oz - j.z;
+        let dx = q.bola.x - ox - j.x - c.freio.x, dz = q.bola.z - oz - j.z - c.freio.z;
         const d = Math.hypot(dx, dz);
         if (d > WARP_MAX) { dx *= WARP_MAX / d; dz *= WARP_MAX / d; }
         const u = p.solto ? 1 : THREE.MathUtils.clamp((q.t - p.desde) / Math.max(0.05, p.em - p.desde), 0, 1);
@@ -1262,9 +1503,12 @@ export class Mixamo3D {
   lodConta = { feitos: 0, pulados: 0 };
 
   /** Régua: cada mergulho — o gesto e quanto a bola levou pra chegar (s). */
-  mergulhoVisto: { g: Golpe; chega: number }[] = [];
+  mergulhoVisto: { g: Golpe; chega: number; lateral?: number; batido?: boolean; h?: number }[] = [];
+  /** Régua (F2): desligar "nunca mergulha no alcance" (antes × depois). */
+  semPegaNoAlcance = false;
   /** O mergulho do goleiro esperando a bola chegar (Rodada 3: o contato do clipe cai na chegada da bola, não no chute). */
-  private mergulhos = new Map<Corpo, { g: Golpe; em: number; xGol: number; atraso?: number }>();
+  private defesaVista = '';
+  private mergulhos = new Map<Corpo, { g: Golpe; em: number; xGol: number; atraso?: number; contato?: number }>();
   private bolaAnt: { x: number; z: number; h: number } | null = null;
   private vBola = { x: 0, z: 0, h: 0 };
 
@@ -1393,6 +1637,7 @@ export class Mixamo3D {
         if (vitima) { comCorpo.delete(vitima.dono!); vitima.dono = null; vitima.raiz.visible = false; livre = this.corpoLivre(j.f, e); }
       }
       if (!livre) continue;
+      livre.camada?.stop(); livre.camada = null; livre.camadaNome = null; livre.folego = 0;
       livre.golpe?.stop(); livre.golpe = null; livre.golpeNome = null; livre.preparo = null; livre.warp.x = livre.warp.z = 0; livre.pes.Left.on = livre.pes.Right.on = false; livre.pes.Left.peso = livre.pes.Right.peso = 0;
       livre.olhar.vivo = false; livre.incl = 0; livre.vAntes = 0;
       livre.fase = this.leve?.fase(j.f.id) ?? livre.fase;   // a passada continua de onde o corpo leve estava
@@ -1411,10 +1656,10 @@ export class Mixamo3D {
     if (q.toque && q.toque.seq !== this.toqueVisto) {
       this.toqueVisto = q.toque.seq;
       const quem = q.toque.id ? q.jogadores.find((j) => j.f.id === q.toque!.id) : null;
-      if (quem && Math.hypot(quem.x - q.toque.x, quem.z - q.toque.z) < 3) this.soltura = { id: quem.f.id, lado: quem.f.lado, x: q.toque.x, z: q.toque.z, h: this.soltura?.h ?? bola.h, espera: 0 };
+      if (quem && Math.hypot(quem.x - q.toque.x, quem.z - q.toque.z) < 3) this.soltura = { id: quem.f.id, lado: quem.f.lado, x: q.toque.x, z: q.toque.z, h: this.soltura?.h ?? bola.h, espera: 0, forca: q.toque.forca, chute: q.toque.chute };
     }
     this.donoAntes = donoAgora ? { id: donoAgora.f.id, lado: donoAgora.f.lado, x: bola.x, z: bola.z, h: bola.h } : null;
-    let gatilho: { id: string; g: Golpe; dir: number | null } | null = null;
+    let gatilho: { id: string; g: Golpe; dir: number | null; forca?: number; chute?: boolean } | null = null;
     let goleiroVoa: { lado: 'home' | 'away'; zAlvo: number; xAlvo: number; dist: number } | null = null;
     if (this.soltura) {
       const s = this.soltura;
@@ -1430,8 +1675,10 @@ export class Mixamo3D {
         const longe = Math.hypot(dx, dz) > 0.05 ? Math.hypot((q.recebe?.x ?? bola.x) - s.x, (q.recebe?.z ?? bola.z) - s.z) : 0;
         const jeito = this.jeitoDe(q, s.id);
         const corre = quem ? Math.hypot(quem.vx, quem.vz) : 0;
+        // (LEGACY 5 · F7: a soltura vista pela troca de dono não trazia a força — o toque do mesmo jogador no quadro traz)
+        if (s.forca === undefined && q.toque?.id === s.id) { s.forca = q.toque.forca; s.chute = s.chute || q.toque.chute; }
         const g: Golpe = jeito === 'lateral' ? 'lateral'
-          : jeito === 'cobranca' ? 'cobranca'
+          : jeito === 'cobranca' ? (cobrancaDeVerdade(chute || !!s.chute, s.forca) ? 'cobranca' : this.golpeDaMatriz(chute || !!s.chute, s.forca, corre, longe, this.estados.get(s.id), quem))
           : jeito === 'mao' ? (longe > 32 ? 'chutao' : 'maoGoleiro')
           // Acima da cabeça (~1,75 m) só alcança saltando: o cabeceio com salto (se veio no pacote).
           // Bola no alto, rumo ao gol, de costas pro gol: a bicicleta (Rodada 3).
@@ -1439,8 +1686,8 @@ export class Mixamo3D {
           : s.h > 1.75 ? 'cabeceioAlto'
           : s.h > 1.1 ? 'cabeceio'
           : quem?.f.slot === 'gol' && !chute ? (longe < 22 ? 'rolaGoleiro' : 'chute')
-          : chute ? (corre > 4 ? 'chuteCorrendo' : 'chute') : longe > 28 && corre > 2.5 ? 'lancamento' : this.qualPasse(this.estados.get(s.id), quem);
-        gatilho = { id: s.id, g, dir: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : null };
+          : this.golpeDaMatriz(chute || !!s.chute, s.forca, corre, longe, this.estados.get(s.id), quem);
+        gatilho = { id: s.id, g, dir: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : null, forca: s.forca, chute: chute || !!s.chute };
         if (chute) goleiroVoa = { lado: s.lado === 'home' ? 'away' : 'home', zAlvo: zNoGol, xAlvo: gx, dist: Math.abs(gx - s.x) };
         this.soltura = null;
       }
@@ -1460,6 +1707,16 @@ export class Mixamo3D {
       }
     }
 
+    // LEGACY 5 · F2: O GOLEIRO SEMPRE VÊ A DEFESA — igual ao chute que entra: o quadro diz que o chute é dele (a defesa do
+    // 2D), uma vez por chute ele reage (a soltura falhava e ele ficava parado com a bola passando a 2 m: régua D2).
+    if (q.defesa && !goleiroVoa && !this.semPegaNoAlcance) {
+      const k = `d|${(q.toque?.seq ?? 0)}`;
+      if (k !== this.defesaVista && this.chuteVisto !== k) {
+        this.defesaVista = k;
+        const gk = q.jogadores.filter((p) => p.f.slot === 'gol').sort((a, b) => Math.abs(a.x - q.defesa!.x) - Math.abs(b.x - q.defesa!.x))[0];
+        if (gk && !this.mergulhos.size && !this.voaPendente) goleiroVoa = { lado: gk.f.lado, zAlvo: q.defesa.z, xAlvo: gk.f.lado === 'home' ? 0 : C, dist: Math.abs(gk.x - bola.x) };
+      }
+    } else if (goleiroVoa && q.defesa) this.defesaVista = `d|${(q.toque?.seq ?? 0)}`;
     if (goleiroVoa) this.voaPendente = { ...goleiroVoa, desde: this.relogio };
     // (a festa do coreógrafo começa com a bola ainda no ar: só apaga o aviso quando ela já entrou)
     if (this.voaPendente && ((q.festa && !q.chuteEntra) || this.relogio - this.voaPendente.desde > 2.5)) this.voaPendente = null;
@@ -1486,7 +1743,9 @@ export class Mixamo3D {
       // S2: no fim do toque (0,35 s depois do contato) o corpo fica de frente pra onde a bola foi — o ímã puxava
       // quem passa pra trás correndo de volta pra corrida em 0,1 s (o passe saía de costas).
       const seguindoToque = c.golpe && c.golpeNome && DE_BOLA.has(c.golpeNome) && c.golpe.time >= (CLIPES[c.golpeNome].contato ?? 0) && c.golpe.time < (CLIPES[c.golpeNome].contato ?? 0) + 0.35 && !c.preparo;
-      if (!seguindoToque && !c.virada) e.ang = virarCorpo(e.ang, j, q, dt);
+      if (c.angDoMergulho !== undefined && !(c.golpe && (c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir'))) c.angDoMergulho = undefined;
+      if (c.angDoMergulho !== undefined) e.ang = c.angDoMergulho;
+      else if (!seguindoToque && !c.virada) e.ang = virarCorpo(e.ang, j, q, dt);
 
       for (const gs of novos) {
         if (gs.id !== j.f.id) continue;
@@ -1496,14 +1755,35 @@ export class Mixamo3D {
         // tocá-la (a mira é dele) rouba EM PÉ — o carrinho e o tombo são de quem perde a bola.
         const comBola = q.dono?.id === j.f.id || q.mira?.id === j.f.id;
         if (comBola && (gs.g === 'tombo' || gs.g === 'falta')) continue;
-        const nomeG = comBola && gs.g === 'desarme' ? 'dominio' : CLIPE_DO_GESTO[gs.g](e.sorte);
+        // LEGACY 5 · F1: o ombro a ombro tomba o tronco pro lado do rival mais perto (a corrida segue por baixo).
+        if (gs.g === 'ombro') {
+          let lado = 0, md = Infinity;
+          for (const o of q.jogadores) {
+            if (o.f.lado === j.f.lado) continue;
+            const d = Math.hypot(o.x - j.x, o.z - j.z);
+            if (d < md) { md = d; lado = Math.sign(Math.sin(Math.atan2(o.x - j.x, o.z - j.z) - e.ang)) || 1; }
+          }
+          c.ombro = { desde: c.tempo, lado: -lado };
+          continue;
+        }
+        // LEGACY 5 · F6: correndo, o tranco é uma CAMADA de meio corpo — o tronco leva o tranco, as pernas seguem a corrida
+        // (no corpo inteiro, o clipe anda no lugar e o pé patinava). Parado, continua o corpo inteiro.
+        if (gs.g === 'tranco' && vel > 1.8 && !this.semCamada && this.camadaDeReacao(c, e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')) continue;
+        // (F5: o tranco pela velocidade de quem leva — parado, andando, e um em três andando gira)
+        const nomeG = comBola && gs.g === 'desarme' ? 'dominio'
+          : gs.g === 'tranco' && vel > 1.8 ? (e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')
+          : CLIPE_DO_GESTO[gs.g](e.sorte);
         const antes = ANTES_DO_CONTATO[gs.g];
         // (o carrinho e a falta: do começo do clipe, menos o que sobra antes do contato — o deslize inteiro aparece)
-        this.golpe(c, nomeG, antes !== undefined ? Math.max(0, (CLIPES[nomeG].contato ?? 0) - antes) : undefined);
+        this.golpe(c, nomeG, antes !== undefined ? Math.max(0, (CLIPES[nomeG].contato ?? 0) - antes) : undefined, undefined, gs.g === 'boteEmPe' ? BOTE_EM_PE_MAX : undefined);
       }
       // No chão: levanta quando acaba o tempo — ou já, se o jogo o chamou (correndo pra algum lugar).
       // Com pressa (o jogo o chamou), o levantar rápido; no tempo dele, metade do elenco levanta devagar (levanta2).
-      if (c.golpeNome === 'tombo' && c.golpe) {
+      // F5: acabou o tombo, fica caído mexendo (Fallen Idle) — o resto do tempo no chão.
+      if (c.golpeNome === 'tombo' && c.golpe && !this.semNoChao && !!c.clipes.noChao && c.tempo > c.golpeAte - NO_CHAO_S && vel <= 2.5) {
+        const fim = c.golpeAte; this.golpe(c, 'noChao', 0); c.golpeAte = fim;
+      }
+      if ((c.golpeNome === 'tombo' || c.golpeNome === 'noChao') && c.golpe) {
         if (vel > 2.5 && c.tempo > c.golpeAte - NO_CHAO_S + 0.2) this.golpe(c, 'levanta');
         else if (c.tempo > c.golpeAte - 0.15) this.golpe(c, e.sorte % 2 ? 'levanta2' : 'levanta');
       }
@@ -1526,7 +1806,10 @@ export class Mixamo3D {
         // (o cabeceio que virou cabeceio com salto, o passe que virou lateral): troca.
         const p = c.preparo;
         // (o lateral, a cobrança e a bola na mão do goleiro preparados SEGUEM: a marca do jeito pode ter vencido na saída)
-        const segue = p?.solto && c.golpe && c.golpeNome === p.g && (mesmoGesto(p.g, gatilho.g) || DE_JEITO.has(p.g));
+        // (LEGACY 5 · F4: o preparado que a força de verdade desmente — o passe de chapa numa bola forte, o lançamento num
+        // toque curto, o chute forte num colocado — troca pelo da matriz: a agenda estimou a força por um destino que mudou)
+        const desmente = !this.semMatriz && gatilho.forca !== undefined && !!p && forcaDesmente(p.g, gatilho.forca, gatilho.chute);
+        const segue = p?.solto && c.golpe && c.golpeNome === p.g && !desmente && (mesmoGesto(p.g, gatilho.g) || DE_JEITO.has(p.g));
         if (!segue) this.golpe(c, gatilho.g);
         c.preparo = null;
       }
@@ -1542,7 +1825,8 @@ export class Mixamo3D {
         // cada quadro enquanto o mergulho espera (no quadro do chute a velocidade da bola ainda vem subindo do zero: o
         // contato caía com a bola já na rede).
         const vx = this.vBola.x;
-        const chega = this.chegaNoGoleiro(j.x, bola.x, goleiroVoa.xAlvo, vx);
+        // (na defesa o 2D sabe a hora exata da chegada — a estimativa pela velocidade da bola errava 0,3–1 s)
+        const chega = q.defesa && !this.semPegaNoAlcance ? q.defesa.falta : this.chegaNoGoleiro(j.x, bola.x, goleiroVoa.xAlvo, vx);
         const zChega = Math.abs(vx) > 2 ? bola.z + this.vBola.z * chega : goleiroVoa.zAlvo;
         // Gol: o lado vem da reta exata bola → ponto em que ela cruza a linha (chuteEntra), na profundidade do goleiro —
         // a velocidade medida no quadro do chute ainda está subindo e errava o lado (o mergulho ia NA bola).
@@ -1556,29 +1840,43 @@ export class Mixamo3D {
         // Gol: nada de pegar/bloquear (a bola atravessava o corpo). Perto demais: ele cai pro lado ERRADO (foi
         // enganado); longe: voa pro lado certo, mas tarde (o contato passa depois da bola).
         // (aviso tardio — a bola já está nele: nunca mergulha NA bola, cai pro lado errado)
-        const g0: Golpe = batido ? (lateralAgora < 1.8 || chega < 0.32 ? (lx > 0 ? 'defesaDir' : 'defesaEsq') : hChega > 2.1 ? 'gkErra' : lx > 0 ? 'defesaEsq' : 'defesaDir')
+        // LEGACY 5 · F2: a defesa que o 2D marcou como MERGULHO (a narração conta "voou"): voa pro lado da bola, sempre.
+        // No resto, a defesa vem do 2D (onde e em que altura a bola chega nele): no alcance, PEGA — nunca mergulha.
+        const df = q.defesa && !this.semPegaNoAlcance && !batido ? q.defesa : null;
+        const angD = e.lado === 'home' ? Math.PI / 2 : -Math.PI / 2;   // (o mergulho sai de frente pro campo)
+        const lxD = df ? (df.x - j.x) * Math.cos(angD) - (df.z - j.z) * Math.sin(angD) : 0;
+        const latD = df ? Math.abs(df.z - j.z) : 0;
+        const g0: Golpe = df ? (df.voo || latD > 2.2 ? (lxD > 0 ? 'defesaEsq' : 'defesaDir')
+            : df.h > 1.7 ? 'gkPegaAlto' : df.h < 0.45 ? (latD < 0.8 ? 'gkScoop' : lxD > 0 ? 'gkBloqueioE' : 'gkBloqueioD')
+            : (e.sorte + this.mergulhoVisto.length) % 2 ? 'pega2' : 'pega')
+          : batido ? (lateralAgora < 1.8 || chega < 0.32 ? (lx > 0 ? 'defesaDir' : 'defesaEsq') : hChega > 2.1 ? 'gkErra' : lx > 0 ? 'defesaEsq' : 'defesaDir')
           // Onda 2: rasteira no corpo = abaixa e recolhe (scoop); na altura do peito, uma das duas pegadas (pelo sorteio);
           // rasteira a até 2,6 m pro lado = o bloqueio baixo daquele lado (antes, o mergulho alto pra bola no chão).
           : lateralAgora < 1.2 ? (hChega > 1.9 ? 'gkPegaAlto' : goleiroVoa.dist < 9 ? 'gkBloqueio' : hChega < 0.45 ? 'gkScoop' : (e.sorte + this.mergulhoVisto.length) % 2 ? 'pega2' : 'pega')
+          // LEGACY 5 · F2: no alcance (um passo e o braço, < 1,8 m) quem DEFENDE pega — nunca mergulha numa bola que é dele
+          // (o fundador: "o goleiro defende e ainda pula"). A rasteira ali é o bloqueio baixo do lado.
           : hChega < 0.6 && lateralAgora < 2.6 ? (lx > 0 ? 'gkBloqueioE' : 'gkBloqueioD')
+          : lateralAgora < 1.8 && !this.semPegaNoAlcance ? (hChega > 1.9 ? 'gkPegaAlto' : (e.sorte + this.mergulhoVisto.length) % 2 ? 'pega2' : 'pega')
           : hChega > 2.3 && lateralAgora > 2 ? 'gkErra' : lx > 0 ? 'defesaEsq' : 'defesaDir';
         const g: Golpe = c.clipes[g0] ? g0 : SUBSTITUTO[g0] ?? g0;
         // BRAIN-GAME B8: "batido" é ESPAÇO (o lado errado, ou o lado certo sem alcançar), não atraso — com 0,32 s o goleiro
         // mergulhava depois da bola na rede (o fundador viu, 08/12). Fica um resto mínimo, que a mão não chega antes dela.
         const ATRASO_BATIDO = 0.08;
-        const contato = (CLIPES[g].contato ?? 0) - (batido ? ATRASO_BATIDO : 0);
-        this.mergulhoVisto.push({ g, chega });
-        if (this.semMergulhoNaHora || chega <= 0) this.golpe(c, g);
-        else if (chega >= contato) { this.mergulhos.set(c, { g, em: c.tempo + chega - contato, xGol: goleiroVoa.xAlvo, atraso: batido ? ATRASO_BATIDO : 0 }); }
-        else this.golpe(c, g, contato - chega);
+        const cForcado = df ? CONTATO_NA_DEFESA[g] : undefined;
+        const contato = (cForcado ?? CLIPES[g].contato ?? 0) - (batido ? ATRASO_BATIDO : 0);
+        this.mergulhoVisto.push({ g, chega, lateral: df ? latD : lateralAgora, batido, h: df ? df.h : hChega });
+        if (this.semMergulhoNaHora || chega <= 0) this.golpe(c, g, undefined, undefined, undefined, cForcado);
+        else if (chega >= contato) { this.mergulhos.set(c, { g, em: c.tempo + chega - contato, xGol: goleiroVoa.xAlvo, atraso: batido ? ATRASO_BATIDO : 0, contato: cForcado }); }
+        else this.golpe(c, g, contato - chega, undefined, undefined, cForcado);
       }
       const mg = this.mergulhos.get(c);
       // (refaz a conta com a velocidade de agora da bola)
-      if (mg && !this.semChegaNoGoleiro && Math.abs(this.vBola.x) > 2) mg.em = c.tempo + this.chegaNoGoleiro(j.x, bola.x, mg.xGol, this.vBola.x) - (CLIPES[mg.g].contato ?? 0) + (mg.atraso ?? 0);
+      if (mg && q.defesa && !this.semPegaNoAlcance) mg.em = c.tempo + q.defesa.falta - (mg.contato ?? CLIPES[mg.g].contato ?? 0);
+      else if (mg && !this.semChegaNoGoleiro && Math.abs(this.vBola.x) > 2) mg.em = c.tempo + this.chegaNoGoleiro(j.x, bola.x, mg.xGol, this.vBola.x) - (mg.contato ?? CLIPES[mg.g].contato ?? 0) + (mg.atraso ?? 0);
       if (mg && c.tempo >= mg.em) {
         this.mergulhos.delete(c);
         // (atrasado: entra já no ponto que põe o contato na chegada da bola)
-        if (e.goleiro) this.golpe(c, mg.g, Math.max(0, Math.min(CLIPES[mg.g].contato ?? 0, c.tempo - mg.em)));
+        if (e.goleiro) this.golpe(c, mg.g, Math.max(0, Math.min(mg.contato ?? CLIPES[mg.g].contato ?? 0, c.tempo - mg.em)), undefined, undefined, mg.contato);
       }
       if (c.golpe && c.tempo > c.golpeAte - 0.15) {
         if (c.virada) { c.viradaAte = c.tempo + VIRADA_PAUSA; c.virada = null; }
@@ -1620,6 +1918,13 @@ export class Mixamo3D {
           this.viradasCortadas++;
         }
         this.freioMax = Math.max(this.freioMax, Math.min(f, this.freioTeto));
+      } else if (this.freioNoGolpe && this.freiaNoGolpe(c)) {
+        // LEGACY 5 · F3: O PÉ DE APOIO PLANTADO — do fim do preparo até logo depois do contato o corpo desenhado não anda
+        // (o ponto do 2D segue correndo; o atraso volta depois, como na virada). Era o pé de apoio patinando 61 cm.
+        const fx = c.freio.x - j.vx * dt, fz = c.freio.z - j.vz * dt, f = Math.hypot(fx, fz);
+        const k = f > this.freioTeto ? this.freioTeto / f : 1;
+        if (dt > 0) { vxD = j.vx + (fx * k - c.freio.x) / dt; vzD = j.vz + (fz * k - c.freio.z) / dt; }
+        c.freio.x = fx * k; c.freio.z = fz * k;
       } else if (c.freio.x || c.freio.z) {
         const r = Math.exp(-dt * this.freioVolta);
         const nx = c.freio.x * r, nz = c.freio.z * r;
@@ -1784,6 +2089,14 @@ export class Mixamo3D {
         const f = k === troncoDe ? mov * (k === 'lamenta' ? 0.6 : 0.85) * (1 - emGolpe) : 0;   // (gestos também: braço pedindo a bola correndo)
         a.setEffectiveWeight(pesoDaFracao(f) * (f > 0 ? 1 : 0));
       }
+      // LEGACY 5 · F6: a camada da reação entra em 0,08 s e sai em 0,2 s (e cede ao golpe que vier)
+      if (c.camada) {
+        const u = c.tempo - (c.camadaDesde ?? 0), r = (c.camadaAte ?? 0) - c.tempo;
+        if (r <= 0) { c.camada.stop(); c.camada = null; c.camadaNome = null; }
+        else { const f = 0.9 * Math.min(1, u / 0.08, r / 0.2) * (1 - emGolpe); c.camada.setEffectiveWeight(pesoDaFracao(f)); }
+      }
+      // LEGACY 5 · F6: o fôlego — sobe no pique (> 5 m/s), desce devagar
+      c.folego = THREE.MathUtils.clamp((c.folego ?? 0) + (velD > 5 ? dt * 0.35 : -dt * 0.08), 0, 1);
       animarSemAcumular(c.boneco, c.mixer, dtA);   // (nunca mixer.update direto: ver postura.ts)
       this.warpDoContato(c, j, q, e.ang, dt);
       c.raiz.position.set(j.x - C / 2 + c.warp.x + c.freio.x, 0, j.z - L / 2 + c.warp.z + c.freio.z);
@@ -1811,6 +2124,8 @@ export class Mixamo3D {
         c.incl += (alvoIncl * (1 - emGolpe) - c.incl) * Math.min(1, dtA * 5);
       }
       inclinarTronco(c.boneco, c.incl);
+      // LEGACY 5 · F6: a respiração de quem espera (some no movimento e no golpe)
+      if (!this.semRespira && !c.golpe) respirar(c.boneco, c.tempo, ((e.sorte >>> 3) % 89) / 89, c.folego ?? 0, 1 - mov);
       if (c.rosto) {
         // Rosto: grita no gol do time, abaixa a cabeça no do rival, força na arrancada, foco no resto.
         const em: Emocao = COMEMORACOES.includes(humor) ? 'grito' : humor === 'lamenta' ? 'triste' : vel > 3.6 || c.golpe ? 'esforco' : 'foco';
@@ -1835,7 +2150,7 @@ export class Mixamo3D {
       if (c.tipo !== 'xbot') provedorDigital()?.quadro(c.boneco, j.f.id, c.tempo);
       // CABEÇA OLHA A BOLA (fecha o ímã do corpo.ts). Não na festa/lamento (a cabeça é do clipe), nem no chão,
       // no voo do goleiro ou no levantar; no meio de um chute/passe, só metade (o clipe já olha pra bola).
-      const noChao = c.golpeNome === 'tombo' || c.golpeNome === 'levanta' || c.golpeNome === 'levanta2' || c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir' || c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2';
+      const noChao = c.golpeNome === 'tombo' || c.golpeNome === 'noChao' || c.golpeNome === 'tomboRola' || c.golpeNome === 'levanta' || c.golpeNome === 'levanta2' || c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir' || c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2';
       const forcaOlhar = festa || noChao || this.hino ? 0 : c.golpe ? 0.5 : 1;
       this.alvoOlhar.set(bola.x - C / 2, (bola.h ?? 0) + 0.11, bola.z - L / 2);
       olharPara(c.boneco, this.alvoOlhar, c.olhar, dtA, forcaOlhar);
@@ -1844,8 +2159,21 @@ export class Mixamo3D {
       // (só a corrida do GASP, sem o andar dele: o tornozelo travado arrasta a ponta acima de ~6 m/s — sem trava ali;
       // com a passada inteira do GASP a trava é na ponta e vale em qualquer velocidade)
       const pontaG = this.gasp(c) && this.gaspAndar(c);
-      this.travarPes(c, dtA, (!c.golpe || VIRADAS.has(c.golpeNome!)) && !this.semPes && fh === 0 && !(velD > 5.8 && this.gasp(c) && !pontaG), velD, pontaG);
+      const apoio = this.peDeApoio(c, bola);
+      // (LEGACY 5 · F3: no golpe de pé, o pé plantado fica travado o golpe inteiro — o deslize da raiz até a bola e o giro
+      // pro alvo o arrastavam; na janela do contato, só o de apoio)
+      const golpeDePe = !this.semTravaNoGolpe && !!c.golpe && !!c.golpeNome && DE_PE.has(c.golpeNome);
+      this.travarPes(c, dtA, (!c.golpe || VIRADAS.has(c.golpeNome!) || golpeDePe) && !this.semPes && fh === 0 && !(velD > 5.8 && this.gasp(c) && !pontaG && !golpeDePe), golpeDePe && !this.semPivoNoGolpe ? 0 : velD, pontaG, apoio ?? undefined);
       if (e.goleiro) this.maoNaBolaDoGoleiro(c, bola, dtA);
+      this.peNaBola(c, bola, dtA);
+      this.maosNoLateral(c, bola, dtA);
+      // (a bola presa: dono, sem voo, na altura das mãos e no alcance dos braços — a reposição solta sozinha)
+      if (e.goleiro) this.segurarBola(c, bola, !!q.dono && q.dono.id === j.f.id && (bola.h ?? 0) > 0.7 && Math.hypot(bola.x - j.x, bola.z - j.z) < 0.9 && !(c.golpeNome && DE_JEITO.has(c.golpeNome) && c.golpe && c.golpe.time >= (CLIPES[c.golpeNome].contato ?? 0) - 0.25), dtA);
+      if (c.ombro) {
+        const p = (c.tempo - c.ombro.desde) / OMBRO_S;
+        if (p >= 1) c.ombro = undefined;
+        else inclinarDeLado(c.boneco, c.ombro.lado * OMBRO_ANG * Math.sin(Math.PI * p));
+      }
     }
 
     this.animados.clear();

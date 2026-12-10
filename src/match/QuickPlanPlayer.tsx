@@ -72,6 +72,7 @@ import { ResultadoRua } from '@/components/match/ResultadoRua';
 import { buildAgentEcho, type AgentEchoTrait } from '@/match/quickAgentEcho';
 import { L, emIngles } from '@/i18n/L';
 import { msDoMinuto } from '@/partidaViva/ritmo';
+import { arcoDoLance, arcosDaPartida, type Arco } from '@/partidaViva/arco';
 import { msDoTrecho, roteiroDaPartida, VINHETA_MS, type ModoDeAssistir, type Roteiro } from '@/partidaViva/diretor';
 import { chaveDoMomento } from '@/partida3d/momentos3d';
 import { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS, PRAZO_DECISIVO_MS } from './temposDoLance';
@@ -753,17 +754,29 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   // futuro a partir do minuto atual — o que já passou fica como foi mostrado.
   const modoDeAssistirRef = useRef(modoDeAssistir);
   modoDeAssistirRef.current = modoDeAssistir;
-  const roteiroRef = useRef<{ evs: MatchPlanEvent[]; modo: ModoDeAssistir; versao: number; r: Roteiro } | null>(null);
+  /** Fase 3 — as provas que voltaram com os replans, esperando a janela de 10 posses fechar. */
+  const provasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
+  /** As provas já fechadas (o analista do intervalo lê qual comando mais mudou o jogo). */
+  const provasFechadasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
+  const roteiroRef = useRef<{ evs: MatchPlanEvent[]; modo: ModoDeAssistir; versao: number; provas: number; r: Roteiro } | null>(null);
+  /** F7 inovar 6: os arcos do manager (quem errou no gol sofrido e o lance de volta), refeitos com o roteiro. */
+  const arcosRef = useRef<Arco[]>([]);
   const roteiroAgora = (): Roteiro | null => {
     const modo = modoDeAssistirRef.current;
     if (!modoCampoRef.current || !modo) return null;
     const evs = eventsRef.current;
     const c = roteiroRef.current;
-    if (c && c.evs === evs && c.modo === modo && c.versao === jogadasVersaoRef.current) return c.r;
-    const r = roteiroDaPartida(evs, [...jogadasDoMinutoRef.current.values()].flat(), modo, {
+    // (a prova do comando chega junto com o replan: o roteiro refaz pra pôr na tela o lance que só existe com ele)
+    const provas = provasRef.current.length + provasFechadasRef.current.length;
+    if (c && c.evs === evs && c.modo === modo && c.versao === jogadasVersaoRef.current && c.provas === provas) return c.r;
+    const todas = [...jogadasDoMinutoRef.current.values()].flat();
+    arcosRef.current = arcosDaPartida(evs, todas, 'home');
+    const r = roteiroDaPartida(evs, todas, modo, {
+      arcos: arcosRef.current,
       desde: minuteRef.current, anterior: c?.r, beats: (plan.analyst_beats ?? []).map((b) => b.minute), momento: momentumRef.current,
+      doComando: [...provasRef.current, ...provasFechadasRef.current].map((p) => p.prova.so_com),
     });
-    roteiroRef.current = { evs, modo, versao: jogadasVersaoRef.current, r };
+    roteiroRef.current = { evs, modo, versao: jogadasVersaoRef.current, provas, r };
     return r;
   };
   /** O lance entra em cena? Fora do roteiro (Relâmpago/Estendido), ele só vai pro feed e pros números. */
@@ -853,6 +866,9 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     } else if (e.kind === 'red_away') {
       cardsRef.current.sentOffAway += 1;
       pushFeed({ id: `r-${idx}`, minute: e.minute, kind: 'red', text: e.text, side: 'away', actorId: e.actor_id });
+    } else if (e.kind === 'narrative' && e.tecnico?.aprendeu) {
+      // F7 inovar 4: o técnico deles LEU o hábito do manager (tecnico.habito) — o manager vê que foi lido.
+      pushFeed({ id: `tl-${idx}`, minute: e.minute, kind: 'insight', text: e.text, side: 'away' });
     } else if (e.kind === 'narrative' && e.plano_salvo) {
       // Fase 4: o adversário AUSENTE comandando pelo plano salvo dele (o que ele decidiu de verdade).
       pushFeed({ id: `ps-${idx}`, minute: e.minute, kind: 'insight', text: e.text, side: 'away' });
@@ -1610,10 +1626,6 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
    * 1º tempo nenhum replan começa depois do 45': o do intervalo leva tudo.
    * Um pedido por vez; comando durante o voo refaz quando o atual pousa.
    */
-  /** Fase 3 — as provas que voltaram com os replans, esperando a janela de 10 posses fechar. */
-  const provasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
-  /** As provas já fechadas (o analista do intervalo lê qual comando mais mudou o jogo). */
-  const provasFechadasRef = useRef<{ rotulo: string; prova: ProvaDeCausa }[]>([]);
   const motivoPendenteRef = useRef<{ causa: CausaDoReplan; rotulo: string } | undefined>(undefined);
   const replanAoVivo = (motivo?: { causa: CausaDoReplan; rotulo: string }) => {
     if (!pedirReplan) return;
@@ -1718,6 +1730,20 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   useEffect(() => { if (gritoAtivo && minute >= gritoAtivo.ate) setGritoAtivo(null); }, [minute, gritoAtivo]);
   // Fase 3 — a PROVA DE CAUSA: fechada a janela de 10 posses, a frase com × sem.
   // No campo (LEGACY), se houve um lance que só existiu SEM o comando, o Mundo Paralelo fica à mão.
+  // CICLO 2 (09/12): o lance em cena está no `so_com` de uma prova aberta (só existe COM o comando) → o selo no campo.
+  const redencaoDoLance = (ev: MatchPlanEvent | null | undefined): { chave: string; nome: string; autorId: string } | null => {
+    const a = arcoDoLance(ev, arcosRef.current);
+    return a ? { chave: `${a.gol.minute}-${a.culpado}`, nome: nomeDe(a.culpado), autorId: a.culpado } : null;
+  };
+  const efeitoDoComando = (ev: MatchPlanEvent | null | undefined): { chave: string; rotulo: string; autorId?: string | null } | null => {
+    if (!ev) return null;
+    const k = ev.kind.replace(/_(home|away)$/, '');
+    for (const p of [...provasRef.current, ...provasFechadasRef.current]) {
+      const hit = p.prova.so_com.find((x) => x.m === ev.minute && x.k === k && x.lado === ev.actor_side);
+      if (hit) return { chave: `${ev.minute}-${k}-${p.rotulo}`, rotulo: p.rotulo, autorId: hit.a ?? ev.actor_id };
+    }
+    return null;
+  };
   const [paralelo, setParalelo] = useState<{ chave: string; rotulo: string; prova: ProvaDeCausa; ate: number } | null>(null);
   useEffect(() => {
     if (paralelo && minute > paralelo.ate) setParalelo(null);
@@ -1836,6 +1862,8 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       placarFora: awayScore,
       momento: momentumRef.current[Math.max(0, Math.min(momentumRef.current.length - 1, minute - 1))] ?? 50,
       lance: highlight,
+      efeito: modoCampo ? efeitoDoComando(eventoDoGol ?? highlight) : null,
+      redencao: modoCampo ? redencaoDoLance(eventoDoGol ?? highlight) : null,
       gol: celebration ? { chave: celebration.key, nome: celebration.name, lado: celebration.side, actorId: eventoDoGol?.actor_id ?? golDoFeed?.actorId, cadeia: cadeiaDoGol, xg: eventoDoGol?.xg } : null,
       narracao: [...feed].reverse().slice(0, 6).map((f) => ({ id: f.id, minuto: f.minute, texto: f.text })),
       posse: posseDoMinuto(minute),
@@ -1850,7 +1878,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
         : null,
       diretor: roteiro ? {
         modo: roteiro.modo, tipo: trecho?.tipo ?? 'jogo', entrada: trecho?.entrada, inicio: trecho?.inicio,
-        orcamentos: trecho?.orcamentos, perigo: trecho?.perigo,
+        orcamentos: trecho?.orcamentos, construcao: trecho?.construcao, perigo: trecho?.perigo,
       } : null,
       paralelo: paralelo ? { chave: paralelo.chave, rotulo: paralelo.rotulo, prova: paralelo.prova } : null,
       folego: folegoRef.current.get(minute),
