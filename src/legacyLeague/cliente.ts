@@ -49,7 +49,10 @@ export async function lerLiga(): Promise<EstadoDaLiga | 'sem_sessao' | 'indispon
   try {
     const r = await fetch(`${olefootApiBase()}/api/legacy-league`, { headers: h });
     const corpo = (await r.json().catch(() => null)) as (EstadoDaLiga & { ok?: boolean }) | null;
-    return r.ok && corpo?.ok ? corpo : 'indisponivel';
+    // Motor antigo (o site sai antes do deploy manual do motor): sem a escada,
+    // a liga conta como fora do ar — nunca derruba a tela.
+    const escada = !!corpo && typeof corpo.hoje === 'object' && corpo.hoje !== null && typeof corpo.regras === 'object' && corpo.regras !== null && typeof corpo.minha === 'object' && corpo.minha !== null;
+    return r.ok && corpo?.ok && escada ? corpo : 'indisponivel';
   } catch {
     return 'indisponivel';
   }

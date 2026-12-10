@@ -40,6 +40,7 @@ import { useTotalManagers } from '@/hooks/useTotalManagers';
 import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
 import { OleSmartHubPanel, OleSmartHubDrawer, OleSmartHubTrigger } from '@/components/OleSmartHub';
 import { Cabine, CabineProvider } from '@/components/cabine/Cabine';
+import { useLegacyLeague } from '@/legacyLeague/useLegacyLeague';
 import { useLegendDrops } from '@/components/home/rua/useLegendDrops';
 import { track } from '@/analytics/track';
 import { usePendencias } from '@/hooks/usePendencias';
@@ -136,6 +137,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const pendencias = usePendencias(nowMs);
   // F4: drop de lenda novo (últimos 14 dias) acende o selo do LEGENDS.
   const dropNovo = useLegendDrops(6).some((l) => l.isNew);
+  // Olefoot engajado (fase 2): sem partida da Legacy League hoje, o LIGAS avisa.
+  const liga = useLegacyLeague();
+  const ligaInativaHoje = typeof liga === 'object' && liga !== null && !liga.hoje.ativo;
   const oleBalance = useGameStore((s) => s.finance.ole);
   const totalManagers = useTotalManagers();
   const localManagerFirst = useGameStore((s) => s.userSettings?.managerProfile?.firstName?.trim() ?? '');
@@ -241,6 +245,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const seloDe = (path: string): string | null => {
     if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
     if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
+    if (path === '/ligas' && ligaInativaHoje) return '!';
     if (path === '/ligas' && pendencias.diaDeJogo) return '●';
     if (path === '/legend' && dropNovo) return L('NOVO', 'NEW');
     return null;
