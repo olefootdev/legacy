@@ -479,6 +479,28 @@ export function vivoNaFila(raiz: THREE.Object3D, t: number, fase: number, forca 
 }
 
 /**
+ * LEGACY 5 · F6 — A RESPIRAÇÃO EM JOGO (camada procedural, sem clipe): quem espera parado respira — calmo, ~4 s por
+ * respiração; depois do pique (`folego` 0–1) mais rápido e mais fundo, com os ombros subindo. `forca` some no movimento.
+ */
+const cacheResp = new WeakMap<THREE.Object3D, { peito: THREE.Object3D; ombros: THREE.Object3D[] } | null>();
+export function respirar(raiz: THREE.Object3D, t: number, fase: number, folego: number, forca = 1): void {
+  let c = cacheResp.get(raiz);
+  if (c === undefined) {
+    let peito: THREE.Object3D | undefined; const ombros: THREE.Object3D[] = [];
+    raiz.traverse((o) => { if (!peito && o.name.endsWith('Spine2')) peito = o; if (/(Left|Right)Shoulder$/.test(o.name)) ombros.push(o); });
+    c = peito ? { peito, ombros } : null;
+    cacheResp.set(raiz, c);
+  }
+  if (!c || forca <= 0.01) return;
+  raiz.getWorldQuaternion(vQr);
+  const hz = 1.55 + 2.6 * folego;                                       // ~4 s calmo → ~1,5 s ofegante
+  const r = Math.sin(t * hz + fase * 6.28);
+  const fundo = (0.014 + 0.03 * folego) * forca;
+  girarOssoNoMundo(c.peito, vQ.setFromAxisAngle(vEixo.set(1, 0, 0).applyQuaternion(vQr), -fundo * r));
+  for (const o of c.ombros) girarOssoNoMundo(o, vQ.setFromAxisAngle(vEixo.set(0, 0, o.name.includes('Left') ? 1 : -1).applyQuaternion(vQr), 0.5 * fundo * Math.max(0, r)));
+}
+
+/**
  * NOITE DE FINAL — DE PÉ (fila do hino): o "offensive idle" é a base de quem espera a bola, pernas abertas e
  * joelho dobrado. Aqui o pé vai pra baixo do quadril (pernas fechadas, na largura do ombro), no chão onde estava.
  */

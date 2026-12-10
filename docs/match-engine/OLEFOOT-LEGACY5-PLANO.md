@@ -360,6 +360,37 @@ Por ordem de impacto ÷ esforço:
 6. **Motion matching** (porte do `orangeduck/Motion-Matching`, MIT): curvas e arrancadas sem patinar. É o último passo:
    só vale com uma base de locomoção própria (F5 caminho 3).
 
+**Entregue 10/12.** Levantamento antes de codar: os itens 1, 3 e 5 **já estavam no jogo** — IK de duas juntas
+(`ikPerna`, `ikBracoComPolo`, usado na F2/F3), pós-processamento com níveis automáticos (`acabamento3d.ts`:
+alto/médio/baixo, pisos de 50/28 qps, `?qualidade=`) e torcida instanciada (`torcida3d`). O que faltava era o item 2:
+
+| Camada | O que faz | Onde |
+|---|---|---|
+| **Tranco em meio corpo** | quem leva um tranco correndo (> 1,8 m/s) toca `trancoAndando`/`trancoGiro` **só no tronco** (`soTronco`, ombros, braços, cabeça) por cima da corrida; as pernas seguem a locomoção | `mixamo3d.ts` `camadaDeReacao` |
+| **Respiração** | o peito sobe e desce (Spine2 + ombros), mais fundo e mais rápido com o fôlego (sobe correndo > 5 m/s, desce parado); só com o corpo parado/devagar e sem golpe | `postura.ts` `respirar` |
+
+Réguas (`npm run regua:camadas` = 12 partidas, todos os lances, um tranco de teste a cada 3 s num jogador correndo —
+nos lances gravados quase não há roubada, então sem o teste a régua não vê reação nenhuma):
+
+| | antes (corpo inteiro, `SEM_CAMADA=1`) | depois (camada) |
+|---|---|---|
+| pé patinando nas reações, P50 · P95 | 83,8 · **847 cm** (o corpo inteiro anda no clipe enquanto o 2D corre) | 0,0 · **9,4 cm** (trancoGiro 6,8 · trancoAndando 9,4) |
+| pé patinando geral (C5) P95 | 6,9 cm | 7,1 cm |
+| `atualizar()` por quadro P50 · P95 | 2,34 · 2,90 ms | 2,42 · 3,01 ms (+0,1 ms) |
+
+O P95 de 9,4 cm é o da própria corrida por baixo (a camada não mexe nas pernas); a meta de 7 cm fica para o motion
+matching. Ciclo 2 no outro conjunto: igual (9,4 cm). Réguas F1–F5 e guardas sem queda: F3 89,7–90,8%, F4 0/33 e
+0 contradições, C5g 2,1–2,2 cm, diretor ✓, câmera ✓, espetáculo ✓, D1 0% / D2 99% / D3 99%, G1 0, relógio 87 ✓,
+CORPO NO DUELO igual, tranco 1,2/partida, NOTA 8,4.
+
+**Chrome (notebook):** 3D no nível médio a 59,9 qps de mediana e 59,2 no pior 5% (desktop, 1458×738); o nível
+automático desce alto → médio sozinho em ~48 qps. Sobra um **tranco na entrada do 1º lance 3D** (pior quadro 250–380 ms,
+uma vez por partida, já existia): testei subir as 30 texturas da cena no aquecimento — não mudou (283 × 250 ms), revertido;
+a causa segue aberta. Celular de verdade não foi medido (não redimensionei a janela do fundador).
+
+Fica para depois: **Rapier** (nenhuma régua pediu: 0% quedas sem contato e o `noChao` da F5 já cobre a queda grande) e
+**motion matching** (precisa da base de locomoção própria).
+
 ### F7 — Inteligência (item 8: evoluir e inovar)
 **Evoluir (o que já existe e está abaixo da meta)**
 - Grade de controle de campo (21×14) no coreógrafo e fatia de decisão de 250 ms para o sem bola (prometidas na Fase 5):
@@ -389,7 +420,7 @@ Por ordem de impacto ÷ esforço:
 | F3 ✓ | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s — **10/12: 92% ✓ · 2,1–2,2 cm ✓ · 89,7–90,8% (tela) ≈** |
 | F4 ✓ | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida — **entregue 10/12: 0% ✓ · 0 contradições ✓ · 87–89% ≈** |
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
-| F6 | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome |
+| F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
 | F7 | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do

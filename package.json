@@ -98,6 +98,7 @@
     "test:auxiliar-duelo": "tsx scripts/test-auxiliar-duelo.ts",
     "test:partida-viva": "tsx scripts/test-partida-viva.ts",
     "test:camera-3d": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-camera3d.json 40 && tsx scripts/medir-camera-3d.mts /tmp/olefoot-camera3d.json && ENTRADA=dentro tsx scripts/medir-camera-3d.mts /tmp/olefoot-camera3d.json",
+    "regua:camadas": "tsx scripts/medir-corpo-3d.mts node_modules/olefoot-camera3d.json --camadas",
     "regua:chute": "python3 scripts/gerar-planos-estresse.py node_modules/olefoot-chute.json 40 && tsx scripts/medir-corpo-3d.mts node_modules/olefoot-chute.json",
     "regua:corpo-3d": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-corpo3d.json 40 && tsx scripts/medir-corpo-3d.mts /tmp/olefoot-corpo3d.json",
     "estudo:sem-bola": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-sembola.json 40 && tsx scripts/medir-sem-bola.mts /tmp/olefoot-sembola.json",

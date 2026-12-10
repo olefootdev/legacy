@@ -46,7 +46,7 @@ import { redirecionarClipeAosPoucos } from './redirecionar';
 import { vestirAtleta, apagarAtleta, type Uniforme } from './uniforme3d';
 import { CorpoLeve3D } from './corpoLeve3d';
 import { RostoVivo, type Emocao } from './vida';
-import { animarSemAcumular, bracosDeAtleta, ikPerna, inclinarDeLado, inclinarTronco, maoNoPeito, vivoNaFila, nivelarCabeca, olharPara, pesJuntos, posturaDeAtleta, relaxarMaos, type Olhar } from './postura';
+import { respirar, animarSemAcumular, bracosDeAtleta, ikPerna, inclinarDeLado, inclinarTronco, maoNoPeito, vivoNaFila, nivelarCabeca, olharPara, pesJuntos, posturaDeAtleta, relaxarMaos, type Olhar } from './postura';
 import type { Ficha } from '@/partidaViva/tipos';
 // Player Lab: jogador com visual aprovado e vinculado entra em campo com o rosto, o corpo, o cabelo e a pele dele.
 import { carregarVinculos, dnaDoJogador } from '@/player-lab/player-dna/vinculos';
@@ -278,6 +278,13 @@ interface Corpo {
   angDoMergulho?: number;
   /** Qual golpe está tocando (o tombo encadeia o levantar). */
   golpeNome: Golpe | null;
+  /** LEGACY 5 · F6 — a CAMADA de meio corpo: a reação (tranco) só no tronco, por cima da corrida (as pernas seguem). */
+  camada?: THREE.AnimationAction | null;
+  camadaNome?: Golpe | null;
+  camadaDesde?: number;
+  camadaAte?: number;
+  /** LEGACY 5 · F6: o fôlego (0–1) — sobe no pique, desce parado; a respiração de quem espera fica mais funda. */
+  folego?: number;
   /** Quando o golpe começou e quanto dura a entrada dele (a locomoção sai no MESMO ritmo — ver emGolpe). */
   golpeDesde: number;
   golpeFade: number;
@@ -706,6 +713,22 @@ export class Mixamo3D {
     c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, maxDepois ?? def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
   }
 
+  /** LEGACY 5 · F6: toca a reação `g` só no tronco (do contato menos 0,1 s até `max`). false = o clipe não veio no pacote. */
+  private camadaDeReacao(c: Corpo, g: Golpe): boolean {
+    const clip = c.clipes[g];
+    if (!clip) return false;
+    c.camada?.stop();
+    const a = c.mixer.clipAction(soTronco(clip));
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
+    const k = CLIPES[g].contato ?? 0;
+    a.time = Math.max(0, k - 0.1);
+    a.setEffectiveWeight(0); a.play();
+    c.camada = a; c.camadaNome = g; c.camadaDesde = c.tempo;
+    c.camadaAte = c.tempo + Math.min(clip.duration - a.time, CLIPES[g].max ?? 1.5);
+    if (this.aoGolpe && c.dono) this.aoGolpe({ id: c.dono, g, inicio: a.time, contato: k, escala: 1 });
+    return true;
+  }
+
   /** Toques da agenda em que o corpo desistiu de esperar (não prepara de novo o mesmo). */
   private desistiu = new Set<string>();
 
@@ -849,6 +872,10 @@ export class Mixamo3D {
   semGaspAndar = false;
   /** Régua: compara com a mistura antiga do Mixamo (SEM_GASP=1). */
   semGasp = false;
+  /** Régua: o tranco de quem corre no corpo inteiro, como na F5 (SEM_CAMADA=1). */
+  semCamada = false;
+  /** Régua: sem a respiração em jogo (SEM_RESPIRA=1). */
+  semRespira = false;
   /** Régua: o tombo congelado no chão, sem o Fallen Idle (SEM_NO_CHAO=1). */
   semNoChao = false;
   private marchas = new Map<string, { inicio: number; ciclo: number; n: number } | null>();
@@ -1607,6 +1634,7 @@ export class Mixamo3D {
         if (vitima) { comCorpo.delete(vitima.dono!); vitima.dono = null; vitima.raiz.visible = false; livre = this.corpoLivre(j.f, e); }
       }
       if (!livre) continue;
+      livre.camada?.stop(); livre.camada = null; livre.camadaNome = null; livre.folego = 0;
       livre.golpe?.stop(); livre.golpe = null; livre.golpeNome = null; livre.preparo = null; livre.warp.x = livre.warp.z = 0; livre.pes.Left.on = livre.pes.Right.on = false; livre.pes.Left.peso = livre.pes.Right.peso = 0;
       livre.olhar.vivo = false; livre.incl = 0; livre.vAntes = 0;
       livre.fase = this.leve?.fase(j.f.id) ?? livre.fase;   // a passada continua de onde o corpo leve estava
@@ -1733,6 +1761,9 @@ export class Mixamo3D {
           c.ombro = { desde: c.tempo, lado: -lado };
           continue;
         }
+        // LEGACY 5 · F6: correndo, o tranco é uma CAMADA de meio corpo — o tronco leva o tranco, as pernas seguem a corrida
+        // (no corpo inteiro, o clipe anda no lugar e o pé patinava). Parado, continua o corpo inteiro.
+        if (gs.g === 'tranco' && vel > 1.8 && !this.semCamada && this.camadaDeReacao(c, e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')) continue;
         // (F5: o tranco pela velocidade de quem leva — parado, andando, e um em três andando gira)
         const nomeG = comBola && gs.g === 'desarme' ? 'dominio'
           : gs.g === 'tranco' && vel > 1.8 ? (e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')
@@ -2053,6 +2084,14 @@ export class Mixamo3D {
         const f = k === troncoDe ? mov * (k === 'lamenta' ? 0.6 : 0.85) * (1 - emGolpe) : 0;   // (gestos também: braço pedindo a bola correndo)
         a.setEffectiveWeight(pesoDaFracao(f) * (f > 0 ? 1 : 0));
       }
+      // LEGACY 5 · F6: a camada da reação entra em 0,08 s e sai em 0,2 s (e cede ao golpe que vier)
+      if (c.camada) {
+        const u = c.tempo - (c.camadaDesde ?? 0), r = (c.camadaAte ?? 0) - c.tempo;
+        if (r <= 0) { c.camada.stop(); c.camada = null; c.camadaNome = null; }
+        else { const f = 0.9 * Math.min(1, u / 0.08, r / 0.2) * (1 - emGolpe); c.camada.setEffectiveWeight(pesoDaFracao(f)); }
+      }
+      // LEGACY 5 · F6: o fôlego — sobe no pique (> 5 m/s), desce devagar
+      c.folego = THREE.MathUtils.clamp((c.folego ?? 0) + (velD > 5 ? dt * 0.35 : -dt * 0.08), 0, 1);
       animarSemAcumular(c.boneco, c.mixer, dtA);   // (nunca mixer.update direto: ver postura.ts)
       this.warpDoContato(c, j, q, e.ang, dt);
       c.raiz.position.set(j.x - C / 2 + c.warp.x + c.freio.x, 0, j.z - L / 2 + c.warp.z + c.freio.z);
@@ -2080,6 +2119,8 @@ export class Mixamo3D {
         c.incl += (alvoIncl * (1 - emGolpe) - c.incl) * Math.min(1, dtA * 5);
       }
       inclinarTronco(c.boneco, c.incl);
+      // LEGACY 5 · F6: a respiração de quem espera (some no movimento e no golpe)
+      if (!this.semRespira && !c.golpe) respirar(c.boneco, c.tempo, ((e.sorte >>> 3) % 89) / 89, c.folego ?? 0, 1 - mov);
       if (c.rosto) {
         // Rosto: grita no gol do time, abaixa a cabeça no do rival, força na arrancada, foco no resto.
         const em: Emocao = COMEMORACOES.includes(humor) ? 'grito' : humor === 'lamenta' ? 'triste' : vel > 3.6 || c.golpe ? 'esforco' : 'foco';
