@@ -23,6 +23,7 @@
  *    onde o lance começa — o lance nasce da bola na tela (o fio da Etapa 3).
  *  - `lance`: o minuto abre com o lance (o relógio só pisca).
  */
+import type { Arco } from './arco';
 import type { JogadaDoPlano, MatchPlanEvent } from '@/match/quickPlanTypes';
 import { lanceDoEvento } from '../../server/src/lib/partida/placar';
 import { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS } from '@/match/temposDoLance';
@@ -186,6 +187,8 @@ export const CARD_DO_GOL_MS: Record<ModoDeAssistir, number> = { relampago: 3500,
 const golDepoisMs = (modo: ModoDeAssistir) => ESPERA_CARD_3D_MS + CARD_CTA_MS + CARD_DO_GOL_MS[modo] + CARD_SAIDA_MS;
 
 export interface OpcoesDoRoteiro {
+  /** F7 inovar 6 (10/12): os arcos do manager (`arco.ts`) — a redenção de quem errou no gol sofrido entra na tela. */
+  arcos?: readonly Arco[];
   ctx?: Contexto;
   /** Replan: o minuto em que a tela está. O que veio antes fica como o roteiro `anterior` mostrou. */
   desde?: number;
@@ -301,6 +304,22 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
       // saía do tempo em mais partidas e o lance de um comando caía no aperto)
       if (custo() > orc) {
         const troca = escolhidos.filter((e) => e !== melhor && ehChance(e) && !doComando.has(e)
+          && [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1)
+          .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
+          .sort((a, b) => a.nota - b.nota)[0]?.e;
+        if (troca) escolhidos.splice(escolhidos.indexOf(troca), 1);
+      }
+    }
+  }
+  // LEGACY 5 · F7 INOVAR 6 (10/12) — O ARCO DO JOGADOR. Quem errou no gol sofrido e faz o lance de volta: o melhor
+  // desses lances entra (um por partida, como a construção — trocando com a chance comum de nota mais baixa se não cabe).
+  const redencoes = (opts.arcos ?? []).map((a) => a.redencao).filter((e): e is MatchPlanEvent => !!e && e.minute > desde);
+  if (redencoes.length && ![...ja, ...escolhidos].some((e) => (opts.arcos ?? []).some((a) => a.redencao === e))) {
+    const melhor = redencoes.find((e) => evs.includes(e));
+    if (melhor && !escolhidos.includes(melhor)) {
+      escolhidos.push(melhor);
+      if (custo() > orc) {
+        const troca = escolhidos.filter((e) => e !== melhor && ehChance(e) && !doComando.has(e) && !temConstrucaoNoLance(e)
           && [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1)
           .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
           .sort((a, b) => a.nota - b.nota)[0]?.e;

@@ -21,6 +21,7 @@ import {
   MODOS_DE_ASSISTIR, ORCAMENTO_MS, custoDeTela, ehDoComando, msDoPreRoll, roteiroDaPartida, type ModoDeAssistir, type MomentoDoComando,
 } from '../src/partidaViva/diretor';
 import type { JogadaDoPlano, MatchPlan } from '../src/match/quickPlanTypes';
+import { arcosDaPartida } from '../src/partidaViva/arco';
 
 const arquivo = process.argv[2] ?? '/tmp/olefoot-diretor.json';
 const planos = (JSON.parse(readFileSync(arquivo, 'utf8')) as { plan: MatchPlan }[]).map((x) => x.plan);
@@ -36,7 +37,7 @@ function tocar(p: MatchPlan, modo: ModoDeAssistir): Medida {
     .filter((e) => e.minute > c && e.minute <= c + 10 && e.actor_side === 'home' && fin.test(e.kind.replace(/_(home|away)$/, '')))
     .filter((e, i) => i % 2 === 0)
     .map((e) => ({ m: e.minute, k: e.kind.replace(/_(home|away)$/, ''), lado: e.actor_side, a: e.actor_id })));
-  const r = roteiroDaPartida(evs, jogadas, modo, { beats: (p.analyst_beats ?? []).map((b) => b.minute), momento: p.momentum_curve, doComando: process.env.SEM_COMANDO ? [] : grupos });
+  const r = roteiroDaPartida(evs, jogadas, modo, { beats: (p.analyst_beats ?? []).map((b) => b.minute), momento: p.momentum_curve, doComando: process.env.SEM_COMANDO ? [] : grupos, arcos: process.env.SEM_ARCO ? [] : arcosDaPartida(evs, jogadas, 'home') });
   const comLance = grupos.filter((g) => g.length);
   const cmdsVistos = comLance.filter((g) => evs.some((e) => r.encenados.has(chaveDoMomento(e)) && g.some((x) => ehDoComando(e, x)))).length;
   let pontes = 0, cortesSecos = 0;

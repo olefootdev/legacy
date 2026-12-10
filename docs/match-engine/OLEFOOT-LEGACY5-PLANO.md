@@ -487,6 +487,24 @@ acordado; aqui o motor leva 58 ms — o resto é servidor/banco). `/health` frio
 4 erros do `walletBackup` (checksum). **Item 10: 4 → 6, NOTA 8,9.** O que falta pro 9: o plano em ≤ 3 s no Render (medir
 onde vão os 7 s — conferência das fichas no Supabase × Python) ou o crédito da narração.
 
+**Inovar — as quatro (pedido do fundador 10/12: "todas as opções": arco do jogador, assistente na decisão, personalidade,
+técnico que aprende), uma por vez, cada uma com régua.**
+
+**Inovar 6 · O arco do jogador — 10/12.** `arco.ts`: quem errou no gol sofrido (desarmado na jogada do gol, perdeu a bola
+na posse anterior, fez a falta do gol) e o melhor lance de volta dele no plano (autor > assistência > na jogada; o gol
+antes). O diretor põe essa redenção na tela (uma por partida, trocando com a chance comum de nota mais baixa se não cabe) e
+o campo cola "REDENÇÃO · nome" no lance — no 2D e no 3D, no lugar do selo do comando. Régua `npm run estudo:arco`:
+
+| | 50 planos | 30 planos |
+|---|---|---|
+| A1 gol sofrido com culpado | 24 de 38 (63%) | 18 (62%) |
+| A2 com lance de volta no plano | 8 (33%) | 6 (33%) |
+| A3 redenção na tela (Relâmpago / Estendido) | 5/8 → **8/8** | **6/6** |
+| A4 redenção antes do erro ou do outro time | 0 | 0 |
+
+Guardas: estudo do diretor idêntico (Relâmpago 94% no tempo, comandos 92%; Estendido 100%, 101/101), régua do legacy
+8,9 (Relâmpago 8,0 → 8,2), lint ✓, Chrome sem erro.
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |

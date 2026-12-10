@@ -111,6 +111,7 @@
     "estudo:gol-com-comando": "python3 server/smartfield/estudo_gol_com_comando.py --n 1000",
     "estudo:tempo-de-tela": "tsx scripts/estudo-tempo-de-tela.ts",
     "estudo:diretor": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-diretor.json 50 && tsx scripts/estudo-diretor.ts /tmp/olefoot-diretor.json",
+    "estudo:arco": "tsx scripts/estudo-arco.ts node_modules/olefoot-diretor.json",
     "test:uniforme": "tsx scripts/test-uniforme.ts",
     "test:player-lab": "tsx scripts/test-player-lab.mts",
     "test:uniforme": "tsx scripts/test-uniforme-tecido.mts",

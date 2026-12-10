@@ -30,6 +30,11 @@ export interface QuadroAoVivo {
    * (a prova de causa do servidor simulou com e sem: `so_com`). O campo põe o selo no autor, na hora do lance.
    */
   efeito?: { chave: string; rotulo: string; autorId?: string | null } | null;
+  /**
+   * LEGACY 5 · F7 INOVAR 6 (10/12) — O ARCO DO JOGADOR. O lance em cena é a volta de quem errou no gol sofrido
+   * (`arco.ts`): o campo cola "REDENÇÃO · nome" nele (2D e 3D, como o selo do comando).
+   */
+  redencao?: { chave: string; nome: string; autorId: string } | null;
   /** Gol que acabou de sair (comemoração em curso). */
   gol: { chave: string; nome: string; lado: 'home' | 'away'; actorId?: string; cadeia?: CadeiaDeLance; xg?: number } | null;
   /** Últimas linhas do feed, mais recente primeiro. */
@@ -147,4 +152,4 @@ export const FASES_FORA_DO_CAMPO: ReadonlySet<FaseDoPlayer> = new Set([
 ]);
 
 /** A fita que o coreógrafo cola no autor do lance que só existiu por causa do comando (CICLO 2). No 3D ela vira o selo grande do palco. */
-export const SELO_DO_COMANDO = /^(EFEITO DO SEU COMANDO|YOUR CALL DID THIS) · /;
+export const SELO_DO_COMANDO = /^(EFEITO DO SEU COMANDO|YOUR CALL DID THIS|REDENÇÃO|REDEMPTION) · /;

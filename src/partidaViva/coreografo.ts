@@ -382,6 +382,12 @@ export class Coreografo {
       this.efeitosMostrados++;
       this.fita(T(`EFEITO DO SEU COMANDO · ${q.efeito.rotulo}`, `YOUR CALL DID THIS · ${q.efeito.rotulo}`), autor?.x ?? C / 2, autor?.z ?? L / 2, 2.8, true, autor);
     }
+    // F7 inovar 6: a volta de quem errou no gol sofrido leva a fita da redenção (mesmo lugar do selo do comando)
+    if (q.redencao && q.redencao.chave !== this.ultimaRedencao) {
+      this.ultimaRedencao = q.redencao.chave;
+      const autor = this.corpos.find((c) => c.f.id === q.redencao!.autorId);
+      this.fita(T(`REDENÇÃO · ${q.redencao.nome}`, `REDEMPTION · ${q.redencao.nome}`), autor?.x ?? C / 2, autor?.z ?? L / 2, 2.8, true, autor);
+    }
     if (q.folego) this.aplicarFolego(q.folego);
     if (this.t < this.entradaAte) return; // a entrada em campo termina primeiro
     // (o lance do minuto SEGUINTE: guardado antes da jogada deste quadro, que já toca sabendo dele)
@@ -1081,6 +1087,7 @@ export class Coreografo {
   semLinhaEspera = typeof process !== 'undefined' && !!process.env?.SEM_ESPERA;
   semRecomporJunto = typeof process !== 'undefined' && !!process.env?.SEM_RECOMPOR;
   private ultimoEfeito: string | null = null;
+  private ultimaRedencao: string | null = null;
   /** Régua: quantos selos de "efeito do seu comando" o campo mostrou. */
   efeitosMostrados = 0;
   private posseDasOrdens: 'home' | 'away' | null = null;

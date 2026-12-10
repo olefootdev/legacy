@@ -19,6 +19,7 @@
  *   Toca como o aparelho: o LEGACY LIVE no Estendido, com o diretor (MODO=relampago | MODO=sem = o ritmo antigo).
  *   NOTA 8 = média ≥ 8, nenhum item < 6 e as 10 partidas assistidas sem "erro de IA" em aberto.
  */
+import { arcosDaPartida } from '../src/partidaViva/arco';
 import { readFileSync, existsSync } from 'node:fs';
 import { Coreografo, DT } from '../src/partidaViva/coreografo';
 import { montarFichas } from '../src/partidaViva/escalacao';
@@ -389,7 +390,7 @@ if (process.env.DIAG_LINHA) { const pior = linha.reduce((a, c) => (Math.abs(c.x 
   };
   if (MODO) {
     // O DIRETOR (src/partidaViva/diretor.ts), na ordem do aparelho — como a régua da continuidade com MODO.
-    const r = roteiroDaPartida(eventosC, e.plan.jogadas ?? [], MODO, { momento: e.plan.momentum_curve, beats: (e.plan.analyst_beats ?? []).map((b) => b.minute) });
+    const r = roteiroDaPartida(eventosC, e.plan.jogadas ?? [], MODO, { arcos: process.env.SEM_ARCO ? [] : arcosDaPartida(eventosC, e.plan.jogadas ?? [], 'home'), momento: e.plan.momentum_curve, beats: (e.plan.analyst_beats ?? []).map((b) => b.minute) });
     const emCena = eventosC.filter((x) => r.encenados.has(chaveDoMomento(x)));
     const proxEmCena = (mm: number, cedo: boolean): QuadroAoVivo['aVista'] => {
       const ev = emCena.find((x) => x.minute === (cedo ? mm + 1 : mm) && x.cadeia?.acoes.length && !x.kind.startsWith('penalty_'));
