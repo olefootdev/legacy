@@ -30,6 +30,8 @@ import type { MatchPlan } from '../src/match/quickPlanTypes';
 const fetchOriginal = globalThis.fetch;
 globalThis.fetch = (async (u: RequestInfo | URL, init?: RequestInit) => {
   const s = u instanceof Request ? u.url : String(u);
+  // (LOCOMOÇÃO PRÓPRIA, 10/12: SEM_EPIC=1 = o site — sem o mixamo/epic.glb, que não sai desta máquina)
+  if (process.env.SEM_EPIC && s.endsWith('mixamo/epic.glb')) return new Response('não', { status: 404 });
   if (s.startsWith('http://local/')) return new Response(readFileSync(join('public', s.slice('http://local/'.length))));
   return fetchOriginal(u, init);
 }) as typeof fetch;

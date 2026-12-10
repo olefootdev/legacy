@@ -425,6 +425,8 @@ export class Mixamo3D {
     // Onda 3/5: os clipes da Epic (o andar do Manny, retargetado) moram FORA do git, em mixamo/epic.glb — só nesta
     // máquina até a conversa com a Epic. Sem o arquivo, segue sem eles (o andar cai no trote).
     try {
+      // (LOCOMOÇÃO PRÓPRIA: ?semEpic=1 em DEV = a passada do site, sem o arquivo da Epic)
+      if (import.meta.env?.DEV && typeof location !== 'undefined' && location.search.includes('semEpic=1')) throw new Error('semEpic');
       const epic = await loader.loadAsync(url.replace(/jogador\.glb$/, 'mixamo/epic.glb'));
       gltf.animations.push(...epic.animations);
       marca(`clipes da Epic: ${epic.animations.length}`);
@@ -1462,6 +1464,8 @@ export class Mixamo3D {
    * (40 partidas): 1,6/3,5 → C5 11,8 cm; 0,6/1,5 → 12,2; 1,0/1,2 com "só vira se cabe" → 11,1 (sem viradas: 10,9).
    */
   freioTeto = 1.0;
+  /** Chave: a passada do Mixamo trava o tornozelo (o de antes). */
+  semPontaMixamo = typeof process !== 'undefined' && !!process.env?.SEM_PONTA_MIXAMO;
   /** Chave: o caído anda com o ponto do 2D (o de antes). */
   semChaoPlantado = typeof process !== 'undefined' && !!process.env?.SEM_CHAO_PLANTADO;
   freioVolta = 1.2;
@@ -2275,7 +2279,9 @@ export class Mixamo3D {
       // S3: por último, os pés no chão (o golpe solta: chute, carrinho, queda têm o pé no ar de propósito)
       // (só a corrida do GASP, sem o andar dele: o tornozelo travado arrasta a ponta acima de ~6 m/s — sem trava ali;
       // com a passada inteira do GASP a trava é na ponta e vale em qualquer velocidade)
-      const pontaG = this.gasp(c) && this.gaspAndar(c);
+      // LOCOMOÇÃO PRÓPRIA (10/12): a passada do Mixamo (a do site, sem o epic.glb) também trava a PONTA — com o tornozelo
+      // travado, o pé que rola do calcanhar pra ponta arrastava a ponta 2–3 cm em todo apoio (régua do site: P50 2,6 → 0 cm).
+      const pontaG = (this.gasp(c) && this.gaspAndar(c)) || (!this.gasp(c) && !this.semPontaMixamo);
       const apoio = this.peDeApoio(c, bola);
       // (LEGACY 5 · F3: no golpe de pé, o pé plantado fica travado o golpe inteiro — o deslize da raiz até a bola e o giro
       // pro alvo o arrastavam; na janela do contato, só o de apoio)
