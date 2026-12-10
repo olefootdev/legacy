@@ -29,6 +29,7 @@ import { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE
 import { classifyTransition } from '@/match/quickBeatDirector';
 import { escolhaAutomatica } from '@/match/placarAoVivo';
 import { msParaMostrar } from './cronograma';
+import { temConstrucaoNoLance } from './compressao';
 import { CARD_CTA_MS, CARD_SAIDA_MS, ESPERA_CARD_3D_MS } from './filme';
 import { fatorDoMinuto, msDoMinuto, PREPARO_DO_REINICIO, tempoNatural } from './ritmo';
 import { chaveDoMomento, escolherMomentos3D } from '@/partida3d/momentos3d';
@@ -289,6 +290,26 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
     const melhor = cands.find((c) => c.e.actor_side === lado)?.e ?? futuro.find((e) => e.actor_side === lado && e.cadeia?.acoes.length);
     if (melhor) escolhidos.push(melhor);
   }
+  // LEGACY 5 · F7 ciclo 2 (10/12) — A CONSTRUÇÃO APARECE: o plano tem um lance que nasce de 5+ passes até o chute e
+  // nenhum dos escolhidos é assim — o melhor deles entra (como o lance de cada time, mesmo perto de outro). Sem isso a
+  // régua do legacy (item 3) via partidas inteiras sem uma jogada construída na tela, com ela no plano.
+  if (![...ja, ...escolhidos].some(temConstrucaoNoLance)) {
+    const melhor = cands.find((c) => temConstrucaoNoLance(c.e))?.e ?? futuro.find((e) => !escolhidos.includes(e) && !obrigatorio(e) && temConstrucaoNoLance(e));
+    if (melhor) {
+      escolhidos.push(melhor);
+      // (ela TROCA de lugar com a chance comum de nota mais baixa quando não cabe — não soma por cima: somada, o Relâmpago
+      // saía do tempo em mais partidas e o lance de um comando caía no aperto)
+      if (custo() > orc) {
+        const troca = escolhidos.filter((e) => e !== melhor && ehChance(e) && !doComando.has(e)
+          && [...ja, ...escolhidos].filter((x) => x.actor_side === e.actor_side).length > 1)
+          .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) }))
+          .sort((a, b) => a.nota - b.nota)[0]?.e;
+        if (troca) escolhidos.splice(escolhidos.indexOf(troca), 1);
+      }
+    }
+  }
+  // (ela não fica protegida no aperto: protegida, o aperto tirava o lance de um comando no lugar — 101 → 100 de 101 no
+  // Estendido, Relâmpago no tempo 94% → 92% — e a régua do legacy não ganhava nada: 97% × 97%)
   // 3) Não coube nem com o mínimo de chances (muitos gols, pênaltis, lesões): o diretor aperta em degraus — sem o
   //    pós-roll, depois com o pré-roll mais curto, depois com ponte também nas lacunas de 2 minutos.
   while (aperto < APERTO_MAX && custo() > orc * 1.08) aperto++;

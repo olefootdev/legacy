@@ -429,6 +429,33 @@ tranco 1,0/partida, C5 7,2 cm, F3 87,9–89,1% (antes 89,1–89,7%: cenas novas,
 **A meta "régua do legacy ≥ 9" não fecha só com código:** o item 10 (produção, nota 4) é o plano levar 18,5 s no Render
 grátis, o lock do Supabase na 1ª tentativa e a narração IA sem crédito. Mesmo com os outros 9 itens no 10, a nota fica em 9,4 — e hoje, pra chegar a 9 com o item 10 em 4, os outros 9 teriam de somar 86 (estão em 81).
 
+**Ciclo 2 — 10/12 · construção (escolha do fundador: "Construção no 2D").** O diagnóstico do ciclo 1 estava olhando
+a conta errada: a nota do item 3 é "**chute** depois de 5+ passes do mesmo time, todos vistos" — o `SEM CONSTRUÇÃO` do
+`DIAG_CONSTR` olhava o avanço de 35 m. Com a conta certa (`DIAG_CHUTE=1` lista cada chute com os passes antes; `DE=n`
+roda a partir da partida n), o problema não era o 2D cortar a posse — era a **compressão dos lances**:
+
+- com o minuto inteiro (Etapa 3.2) a cadeia do lance JÁ É a posse inteira, mas `compressao.ts` mostra do lance de baixa
+  tensão (chute/defesa com xG < 0,20) só **as duas últimas ações** — o chute saía com 0–3 passes, a construção virava
+  ponte. 27 de 30 planos têm um lance que nasce de 5+ passes; só 21 o tinham encenado, e quase todos comprimidos.
+
+| Item | Antes | Agora | O que mudou |
+|---|---|---|---|
+| Construção (5+ passes até o chute) — Estendido | 87% | **97%** (2,5/partida) | **A construção não é comprimida** (`compressao.inicioDaConstrucao`): o lance que acaba num chute depois de 5+ passes certos seguidos (conduções no meio valem) começa no 1º desses passes; o que vinha antes segue virando ponte. O gol idem, quando o teto de 6 ações cortava o 1º passe (até 8 ações). |
+| idem — Relâmpago | 97%* | **100%** | **A construção aparece** (`diretor.ts`): sem nenhum lance construído entre os escolhidos e com um no plano, o melhor deles entra — trocando de lugar com a chance comum de nota mais baixa quando não cabe. *(medido no ciclo 2 com só a 1ª parte) |
+| Partida sem construção | 4/30 | 1/30 | a que sobra (#28) não tem nenhum lance de 5+ passes até o chute no plano: 97% é o teto honesto desse conjunto sem inventar passe |
+| Chrome (Estendido, ~5 min) | — | 3 chutes depois de 6, 11 e 13 passes | sem erro no console |
+
+Testado e descartado: proteger a única construção no aperto do diretor — o aperto tirava o lance de um comando no lugar
+(Estendido 101 → 100 de 101, Relâmpago no tempo 94% → 92%) e a régua não ganhava nada. Sem a proteção as guardas
+voltam exatamente ao que eram.
+
+Custo: no modo Lances antigo (sem diretor, `estudo:tempo-de-tela`) +10 s por partida (já estava fora dos 4 min a 1×);
+no diretor, nada (Relâmpago 94% no tempo, Estendido 100%, comandos 92%/100% — iguais à base).
+
+Guardas: diretor ✓, câmera ✓ (as duas entradas), espetáculo ✓, relógio 87 ✓, `test:leitura` ✓, D1 0% / D2 100% / D3 99%,
+G1 0, C5 7,3 cm, F3 88,0% / 89,2%, F4 0 contradições e 0/37 de fora da área com gesto de passe, NOTA 8,5 → **8,7**
+(Estendido; Relâmpago 8,1).
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |
@@ -439,7 +466,7 @@ grátis, o lock do Supabase na 1ª tentativa e a narração IA sem crédito. Mes
 | F4 ✓ | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida — **entregue 10/12: 0% ✓ · 0 contradições ✓ · 87–89% ≈** |
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
-| F7 (ciclo 1) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção)** |
+| F7 (ciclos 1–2) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.

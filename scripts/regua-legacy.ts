@@ -39,7 +39,7 @@ const DIAGL = new Map<string, number>();
 const DUMP = process.env.DUMP ? process.env.DUMP.split(':').map(Number) : null;
 const DIAGO = new Map<string, number>();
 const arquivo = process.argv[2] ?? 'olefoot-legacy.json';
-const partidas = (JSON.parse(readFileSync(arquivo, 'utf8')) as Entrada[]).slice(0, Number(process.env.N) || undefined);
+const partidas = (JSON.parse(readFileSync(arquivo, 'utf8')) as Entrada[]).slice(Number(process.env.DE) || 0, Number(process.env.N) || undefined);
 const PASSOS_POR_MINUTO = Math.round(1.1 / DT);
 /** Como o aparelho toca (09/12): o LEGACY LIVE abre no Estendido, com o diretor. MODO=sem = o ritmo antigo (uma posse por minuto). */
 const MODO: ModoDeAssistir | null = process.env.MODO === 'sem' ? null : process.env.MODO === 'relampago' ? 'relampago' : 'estendido';
@@ -183,6 +183,7 @@ function tocar(e: Entrada, n: number): M {
       const v = co.voo;
       // 3 CONSTRUÇÃO (plano §4 Fase 4): a finalização que fecha 5+ passes seguidos do mesmo time, todos vistos.
       if (v.chute && v.de && v.de.f.lado === ladoDaPosse && passes >= 5) m.perigosas++;
+      if (v.chute && (process.env.DIAG_CHUTE || (DUMP && DUMP[0] === (globalThis as { __n?: number }).__n && Math.abs(minuto - DUMP[1]!) <= 1))) console.log(`  ${minuto}' t${co.t.toFixed(1)} CHUTE ${v.de?.f.lado} ${v.de?.f.slot} · posse ${ladoDaPosse} ${passes}p`);
       if (hAntes > 1.5) { m.cabecadas++; if (cruz && co.t <= cruz.ate) { m.cruzComCabeca++; cruz = null; } }
       // 4 CRUZAMENTO: bola alta do corredor pra área de quem ataca (quem recebe pode ser o zagueiro que corta).
       const ladoCruz = v.de?.f.lado;
@@ -363,6 +364,7 @@ if (process.env.DIAG_LINHA) { const pior = linha.reduce((a, c) => (Math.abs(c.x 
     }
   }
   if (ladoDaPosse) fecharPosse();
+  if (process.env.DIAG_CONSTR && !m.perigosas) console.log(`SEM CHUTE APÓS 5+ PASSES #${(globalThis as { __n?: number }).__n}`);
   if (process.env.DIAG_CONSTR && !m.construcoes) {
     const noPlano = (e.plan.jogadas ?? []).filter((j) => { let n = 0; const xs: number[] = []; for (const a of j.acoes ?? []) { if ((a as { ok?: number }).ok === 0) break; if (a.t === 'passe') n++; xs.push(j.lado === 'h' ? a.x : C - a.x); } return n >= 5 && Math.max(...xs) - xs[0]! >= 35; }).map((j) => `${j.m}'(${j.acoes.filter((a) => a.t === 'passe').length}p, ${jogadas.get(j.m) === j ? '1ª do minuto' : 'NÃO é a 1ª'})`);
     console.log(`SEM CONSTRUÇÃO #${(globalThis as { __n?: number }).__n} · plano: ${noPlano.join(' ')} · vistas 3+: ${possesVistas.slice(0, 40).join(' ')}`);
@@ -371,7 +373,7 @@ if (process.env.DIAG_LINHA) { const pior = linha.reduce((a, c) => (Math.abs(c.x 
   return m;
 }
 
-const todas: M[] = partidas.map((e, n) => { (globalThis as { __n?: number }).__n = n; return tocar(e, n); });
+const todas: M[] = partidas.map((e, n) => { (globalThis as { __n?: number }).__n = n + (Number(process.env.DE) || 0); return tocar(e, n + (Number(process.env.DE) || 0)); });
 const soma = (k: keyof M) => todas.reduce((s, x) => s + (x[k] as number), 0);
 const N = todas.length;
 const reacoes = todas.flatMap((x) => x.reacoes);

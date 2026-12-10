@@ -61,11 +61,44 @@ export function origemDoLance(cad: CadeiaDeLance): { x: number; z: number } {
   return { x: p.x, z: p.z };
 }
 
+/** Passes certos seguidos que fazem a CONSTRUÇÃO (régua do legacy, item 3: "5+ passes até o chute"). */
+export const PASSES_DA_CONSTRUCAO = 5;
+const PASSA = new Set(['passe', 'lancamento', 'cruzamento']);
+const LEVA = new Set(['conducao', 'drible']);
+const FINALIZA = new Set(['chute', 'cabeceio']);
+
+/**
+ * LEGACY 5 · F7 ciclo 2 (10/12) — A CONSTRUÇÃO ATÉ O CHUTE. Onde começa a construção que acaba na finalização: o
+ * `PASSES_DA_CONSTRUCAO`º passe certo antes do chute, contando pra trás pelos passes e conduções do mesmo time sem
+ * erro no meio. -1 quando a jogada não é uma construção (menos passes, erro, falta, bola parada no caminho).
+ */
+export function inicioDaConstrucao(acoes: readonly AcaoDeLance[]): number {
+  const fim = acoes[acoes.length - 1];
+  if (!fim || !FINALIZA.has(fim.t)) return -1;
+  let n = 0;
+  for (let i = acoes.length - 2; i >= 0; i--) {
+    const a = acoes[i]!;
+    if ((a as AcaoDeLance & { ok?: number }).ok === 0) return -1;
+    if (PASSA.has(a.t)) { if (++n >= PASSES_DA_CONSTRUCAO) return i; } else if (!LEVA.has(a.t)) return -1;
+  }
+  return -1;
+}
+
+/** O lance (já como o campo o mostra) tem a construção de 5+ passes até o chute à vista. */
+export function temConstrucaoNoLance(ev: Pick<MatchPlanEvent, 'cadeia'>): boolean {
+  return !!ev.cadeia?.acoes.length && inicioDaConstrucao(ev.cadeia.acoes) >= 0;
+}
+
 /** O lance como o campo mostra: inteiro (alta tensão) ou comprimido (baixa). */
 export function comprimirLance<E extends MatchPlanEvent>(ev: E): E {
   const cad = ev.cadeia;
   if (!cad?.acoes.length || cad.compacta || altaTensao(ev)) return ev;
-  return { ...ev, cadeia: cortarCadeia(cad, inicioDoCorte(cad.acoes)) };
+  // F7 ciclo 2: a jogada que é uma CONSTRUÇÃO (5+ passes até o chute) não vira "as duas últimas": o corte começa no 1º
+  // passe dela — o que vinha antes (a roubada, a saída) segue virando ponte. Antes a régua via a construção em 87% das
+  // partidas: o chute de baixa tensão (xG < 0,20) aparecia com 0–3 passes, o resto da jogada era ponte.
+  const c = inicioDaConstrucao(cad.acoes);
+  const s = c >= 0 ? Math.min(c, inicioDoCorte(cad.acoes)) : inicioDoCorte(cad.acoes);
+  return { ...ev, cadeia: cortarCadeia(cad, s) };
 }
 
 /**
@@ -93,7 +126,9 @@ export const GOL_ACOES_MAX = 6;
 export function caudaDoGol(cad: CadeiaDeLance, max = GOL_ACOES_MAX): CadeiaDeLance {
   const a = cad.acoes;
   if (a.length <= max) return cad;
-  let s = a.length - max;
+  // (F7 ciclo 2: a construção de 5+ passes até o gol fica inteira — com uma condução no meio, 6 ações cortavam o 1º passe)
+  const c = inicioDaConstrucao(a);
+  let s = c >= 0 && a.length - c <= max + 2 ? Math.min(c, a.length - max) : a.length - max;
   while (s > 0 && (a[s]!.t === 'falta' || a[s - 1]!.t === 'falta' || (a[s]!.t === 'escanteio' && a[s - 1]!.t === 'desvio'))) s--;
   return s > 0 ? cortarCadeia(cad, s) : cad;
 }
