@@ -635,7 +635,10 @@ function executar(co: Coreografo, ac: AcaoDaJogada, de: Corpo, para: Corpo | nul
       if (ac.t === 'drible' && !falhou && !ac.skill) {
         const marc = para && para.f.lado === rival ? para : co.maisPerto(rival, de.x, de.z, true);
         // LEGACY 5 · F5: a ROLETA (o giro de 360° com a bola) — o marcador colado, um drible em três (só o corpo; o 2D é o mesmo)
-        if (marc && Math.hypot(marc.x - de.x, marc.z - de.z) < 3 && Math.round(co.t * 10) % 3 === 0) depois(dur * 0.3, () => { if (co.dono === de) co.gesto(de, 'roleta'); });
+        // (ANIMAÇÕES · onda 2, 10/12: a distância vale NA HORA do giro — no começo do drible o marcador quase nunca estava a
+        //  3 m e a roleta tocava 0 vezes; o 2D não muda, só o corpo
+        //  — e quem está colado NAQUELA hora: o 'para' do drible chegava a estar a 16–37 m no 2D)
+        if (Math.round(co.t * 10) % 3 === 0) depois(dur * 0.3, () => { const m = co.maisPerto(rival, de.x, de.z, true); if (co.dono === de && m && Math.hypot(m.x - de.x, m.z - de.z) < 3.5) co.gesto(de, 'roleta'); });
         if (marc && Math.hypot(marc.x - de.x, marc.z - de.z) < 8) {
           const dri = Math.round(de.f.drible ?? de.f.velocidade), vel = Math.round(marc.f.velocidade);
           depois(dur * 0.5, () => co.fita(`${T('PASSOU', 'BEAT HIM')} · DRI ${dri} × VEL ${vel}`, 0, 0, 1.1, false, de));

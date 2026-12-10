@@ -544,6 +544,94 @@ manager (atalho). Chave `aprende: false` / `OLEFOOT_APRENDE=0`. Régua `npm run 
 
 Trocando de estilo a cada 10': leu 0 de 50. No aparelho a leitura entra no feed da narração (antes nenhum evento do técnico deles aparecia). No replan o técnico nasce de novo e reaplica o estilo lido sem narrar de novo, se o momento de reação depois do hábito firme já passou. Sem comando: a partida é idêntica com e sem aprender. Determinístico. Chrome (notebook): "Ataque" pedido aos 24', o replan trouxe e a narração mostrou aos 40' "O técnico deles leu o seu ataque e joga no contra-ataque."
 
+### F8 — Evolução pesada das animações do 3D (10/12)
+
+O fundador testou e disse que faltam animações. A régua confirmou: a mão do goleiro chegava a 3 m da bola, os clipes de
+contato (tranco, tombo, roleta, chão) tocavam 0 vezes e só três gestos de comportamento apareciam. Cinco ondas, cada uma
+com chave que volta ao de antes. Régua: `scripts/medir-corpo-3d.mts`; `N=12 LANCES=1` toca também os lances sem gol
+(chute, defesa, construção), onde estão as defesas e os duelos.
+
+**Onda 1 · goleiro: a mão na bola.** Na janela da defesa (0,3 s antes do contato do clipe até 0,6 s depois), o braço vai
+ao encontro da bola assim que ela entra no alcance. Antes a IK só valia no instante do contato do clipe, que caía antes
+da bola chegar, e desistia. Também: o segundo aviso do mesmo chute (outra soltura, outro `seq`) não decide outro
+mergulho por cima (pega2 → pega no meio da defesa). Chave `SEM_MAO_JANELA=1`. A régua passou a medir a menor distância
+mão–bola na janela e separa as defesas que o 2D marcou dos chutes pra fora.
+
+| | antes | depois |
+|---|---|---|
+| defesas com a mão a ≤ 25 cm da bola | 4 de 51 (8%) | **48 de 50 (96%)** (meta ≥ 80%) |
+| distância mão–bola (P50) | 211 cm | **11 cm** |
+| mergulhos decididos (12 partidas, todos os lances) | 236 | 205 (os repetidos do mesmo chute saíram) |
+| variedade (alto/baixo/meia altura) | pega, pega2, gkPegaAlto, gkScoop, gkBloqueio E/D, defesa E/D, gkErra | igual |
+| goleiro nos gols: bola atravessa (G1) | 0% | 0% |
+
+A régua da câmera mostrou um gol com a câmera atrás do gol vazio por 0,4 s. Não vinha desta onda: os planos da F7
+(personalidade) trouxeram um escanteio do outro lado logo depois de um chute, e o "corte espera o contato" segurava o
+plano com a bola a 104 m. A mesma exceção do tempo mínimo de plano (bola a 50 m+ do gol filmado) vale agora para o
+contato (`diretor3d.ts`): câmera de volta a ✓ nos dois conjuntos.
+
+**Onda 2 · contato e queda ligados às ações.** A causa dos 0: o `seq` dos gestos recomeça a cada coreógrafo (partida
+nova, arena, mundo paralelo, filme) e o 3D guardava o maior já visto. Depois do primeiro coreógrafo, todo gesto era
+ignorado até passar do `seq` antigo (o 2D pedia tranco e tombo, o 3D não tocava). Agora, se o `seq` volta, a conta
+recomeça (chave `SEM_SEQ_NOVO=1`). No chão (tombo, tomboRola, noChao) o corpo fica plantado, até 2,5 m do ponto do 2D;
+passou disso, levanta já e vai (o tomboRola deslizava 4 m pela grama a 7 m/s; chave `SEM_CHAO_PLANTADO=1`). A roleta
+mede o rival colado na hora do giro (30% do drible), não no começo.
+
+| 12 partidas, todos os lances | antes | depois |
+|---|---|---|
+| tranco (parado/andando/giro) | 0 | 7 (o 2D pediu 8; um com a bola no pé fica em pé) |
+| tombo + tomboRola | 0 | 6 (o 2D pediu 7) |
+| coxa + coxa2 · noChao | 1 · 0 | 4 · 1 |
+| reclama (depois da falta) | 6 | 48 |
+| pé patinando na queda rolando | — | 412 cm → 0 (plantado) |
+| roleta | 0 | 0 nos lances; 1 nas jogadas dos gols (pé 14,6 cm, 1 apoio) |
+
+O que fica: nos dribles sem skill quase nunca há um rival a menos de 3,5 m na hora do giro (o `para` do drible chega a
+estar a 16–37 m no 2D). Isso é coisa do 2D, não do corpo. E os dribles com skill (corte seco, elástico, caneta, chapéu)
+não têm clipe próprio (ver a lista de compras). O pé na reação (P95) sobe por um salto de 45 cm do ponto do 2D num quadro,
+na separação dos dois corpos depois do contato: o clipe não patina, o ponto pula. Fica para a régua de continuidade.
+
+**Onda 3 · comportamento nos momentos.** Chute defendido: quem chutou se frustra quando a bola chega no goleiro e um
+companheiro do goleiro aplaude. Chute pra fora: quem chutou se frustra e, um em dois, um companheiro aplaude a
+tentativa. Cartão (gesto novo `cartao` do 2D, amarelo e vermelho): quem levou reclama e o companheiro mais perto se
+frustra. Chave `SEM_MOMENTOS=1`.
+
+| 12 partidas, todos os lances | antes | depois |
+|---|---|---|
+| frustra | 0 | 121 |
+| aplaude | 0 | 75 |
+| pedeBola · aponta · reclama | 550 · 69 · 48 | iguais |
+
+A torcida (comemoração) continua só na festa do gol, sorteada entre as comemorações.
+
+**Onda 4 · locomoção na produção — decisão do fundador.** A produção roda sem o `epic.glb` (Manny/GASP retargetado, fora
+do git): a passada do notebook é a do GASP, a do site é a do pacote de futebol (`jogador.glb`). Não publiquei nada da
+Epic. O EULA da Unreal diz que os assets do Fab seguem a licença de cada anúncio. Há anúncios que só valem na Unreal
+(legado, "Reference Only"), e ninguém da Epic respondeu se dá para distribuir em repositório aberto. Os caminhos:
+1. perguntar à Epic (ou ler a licença do anúncio do GASP no Fab) e, se valer, servir o `epic.glb` fora do repositório
+   público (bucket/CDN), nunca no git;
+2. locomoção própria: Mixamo (já usamos, o pacote vai compilado no `.glb`), captura nossa (Rokoko/Move.ai com um jogador)
+   ou IA de movimento, com a licença escrita;
+3. comprar um pacote de locomoção de futebol com licença para qualquer motor.
+Régua da onda (a mesma passada no notebook e no site): só fecha depois da decisão.
+
+**Onda 5 · o que de verdade precisa comprar ou baixar** (sem clipe hoje, nada se resolve no código):
+| falta | onde aparece | hoje |
+|---|---|---|
+| fintas/dribles variados (corte seco, elástico, caneta, chapéu, pedalada) | 21 de 39 dribles têm skill | corpo corre reto, só a fita diz a skill |
+| proteção de bola com o corpo (de costas, braço segurando) | condução com marcador colado | corrida comum + ombro em camada |
+| disputa de ombro (corpo inteiro, os dois) | `ombro` (5 por 12 partidas nas jogadas dos gols) | só a inclinação do tronco |
+| árbitro (corre, apita, mostra cartão) | falta, cartão, pênalti | não existe no 3D |
+| comemorações em grupo (abraço, montinho, coreografia) | todo gol | 4 comemorações individuais + torcida |
+| (já sabido) voleio | F5 | sem fonte |
+
+**Guardas desta fase:** C5 pé patinando P95 6,7–6,8 cm (antes 7,0) · goleiro G1 0% · câmera ✓ (dois conjuntos) ·
+espetáculo ✓ · relógio 87 ✓ · diretor ✓ (Relâmpago e Estendido) · leitura ✓ · lint ✓.
+Jogadas dos gols (régua padrão, 36 partidas), antes → depois: preparo ≥ 0,2 s 77,2 → 76,2% (com o 2D na bola 80,4 → 80,0%: os gestos que voltaram a tocar, o bote de quem rouba e já passa, seguravam o corpo; o bote de quem ficou com a bola agora cede ao preparo do passe e o resto é ~2 toques em 455) · folga pé–bola 91,0 → 91,4% · ≥ 4 gestos de pé 89% = 89% · C4 contato P95 33 ms = 33 ms.
+
+**Chrome do notebook** (`/dev/3d-partida`, aba nova): a decisão com o sussurro, o chute, o gol e a festa no 3D, sem erro no console (carga e jogada).
+
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |
@@ -555,6 +643,7 @@ Trocando de estilo a cada 10': leu 0 de 50. No aparelho a leitura entra no feed 
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
 | F7 (ciclos 1–3) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7 · ciclo 3 10/12: opções 73 → 80%, linha 82 → 91%, lock do Supabase corrigido no código; produção medida: bola rolando em 8–10 s, item 10 4 → 6, NOTA 8,9** |
+| F8 ✓ (ondas 1–3, 5) | Evolução pesada das animações | médio | mão na bola na defesa ≥ 80% · clipes de contato tocando quando a ação acontece · gestos nos momentos — **10/12: 8 → 96% · tranco 0 → 7, tombo 0 → 6 · frustra 0 → 121, aplaude 0 → 75; onda 4 (locomoção no site) espera a decisão do fundador** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.

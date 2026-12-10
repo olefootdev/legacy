@@ -108,7 +108,9 @@ export type TipoDeGesto = 'desarme' | 'carrinho' | 'falta' | 'tombo' | 'dominio'
   // LEGACY 5 · F1 (10/12): o bote em pé (a estocada no pé da bola) e o ombro a ombro (lado a lado na corrida).
   | 'boteEmPe' | 'ombro'
   // LEGACY 5 · F5: o tranco de quem perde a bola no contato (sem cair) e a roleta do drible com o marcador colado.
-  | 'tranco' | 'roleta';
+  | 'tranco' | 'roleta'
+  // ANIMAÇÕES · onda 3 (10/12): o cartão — quem levou reclama, o companheiro se frustra (só comportamento, sem clipe de golpe).
+  | 'cartao';
 
 /** LEGACY 5 · F1: a distância em que há contato de corpo (a queda e a roubada só acontecem aqui). */
 export const RAIO_DO_CONTATO = 1.2;

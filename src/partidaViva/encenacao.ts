@@ -41,6 +41,7 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
     const quem = co.corpos.find((c) => c.f.id === ev.actor_id);
     if (quem) {
       co.fita(T('VERMELHO!', 'RED CARD!'), 0, 0, 2.2, true, quem);
+      co.gesto(quem, 'cartao');
       // Na hora (não pela fila: o lance seguinte limpa a fila e o expulso ficava em campo).
       co.expulsar(quem);
     }
@@ -61,6 +62,7 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
       const quem = co.corpos.find((c) => c.f.id === ev.actor_id);
       if (t && quem) co.depois(t.ini + t.dur + 0.5, () => {
         co.fita(base === 'red' ? T('VERMELHO!', 'RED CARD!') : T('AMARELO', 'YELLOW'), 0, 0, 2, base === 'red', quem);
+        co.gesto(quem, 'cartao');
         if (base === 'yellow') co.amarelar(quem);
         else co.depois(1.2, () => co.expulsar(quem));
       });
