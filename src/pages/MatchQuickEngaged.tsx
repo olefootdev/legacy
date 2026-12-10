@@ -32,6 +32,7 @@ import { relatarPartidaSombra } from '@/smartProfile/sombra';
 import { getEffectiveFatigue } from '@/systems/fatigue';
 import { playerPortraitSrc } from '@/lib/playerPortrait';
 import { matchdayHomeCrestUrl } from '@/settings/matchdayCrest';
+import { estiloDoPlano } from '@/components/home/rua/PlanoDeJogo';
 import { fetchQuickPlan, applyLegacyBoostToLineup, type QuickPlanPlayerPayload } from '@/match/quickPlanClient';
 import { fetchQuickNarration, type QuickNarration } from '@/match/quickNarrateClient';
 import { fetchOpponentRoster } from '@/match/opponentRosterClient';
@@ -98,6 +99,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   const navigate = useNavigate();
   const dispatch = useGameDispatch();
   const players = useGameStore((s) => s.players);
+  // PLANO DE JOGO da home (F1): o estilo vira comando no minuto 1.
+  const estiloDaHome = useGameStore((s) => s.quickMatchIntensity?.current);
   // Moral por jogador — ponte Fase 4 até os atributos enviados ao motor.
   const playerMoral = useGameStore((s) => s.playerMoral);
   /** playerId → nome, pro bloco de consequências dizer QUEM levou. */
@@ -965,6 +968,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
           <QuickPlanPlayer
             key={plan.seed}
             plan={plan}
+            estiloInicial={estiloDoPlano(estiloDaHome)}
             resultadoExp={lastBonuses && lastBonuses.length > 0 ? calculateTotalBonusRewards(lastBonuses).exp : null}
             narration={narration ?? undefined}
             buildShootout={buildShootout}

@@ -21,6 +21,7 @@ import { FitaRua, MarcaRua } from '@/components/ui/Rua';
 import { Ingresso, type IngressoFixture } from '@/components/home/rua/Ingresso';
 import { FaixaRespeito } from '@/components/home/rua/FaixaRespeito';
 import { Vestiario, type RespostaDada } from '@/components/home/rua/Vestiario';
+import { PlanoDeJogo } from '@/components/home/rua/PlanoDeJogo';
 import { QuantoFalta } from '@/components/home/rua/QuantoFalta';
 import { MissoesRua } from '@/components/home/rua/MissoesRua';
 import { DropLenda } from '@/components/home/rua/DropLenda';
@@ -302,7 +303,7 @@ export function Home() {
 
   return (
     <div className="w-full max-w-[100vw] min-w-0 mx-auto overflow-x-hidden">
-      <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-10 px-3 pb-8 sm:px-4">
+      <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-10 px-3 pb-8 sm:px-4 xl:max-w-4xl">
         {/* A fita da casa — #persista #correloko, colada torta no topo. */}
         <FitaRua className="-mx-3 -mt-3 py-2 sm:-mx-4" />
 
@@ -321,11 +322,15 @@ export function Home() {
           </header>
 
           <Ingresso clubName={club.name} fixture={heroFixture} division={divisionView?.division ?? null} rank={myRank} />
+          {/* F1 (3 menus): o plano do próximo jogo — muda o motor de verdade (comando no minuto 1). */}
+          <PlanoDeJogo opponentName={heroFixture?.opponentName ?? null} />
           <FaixaRespeito scoreTotal={scoreTotal} scoreToday={scoreToday} rank={myRank} pulse={pulse} />
         </div>
 
         <ConviteFundacao />
 
+        {/* Na horizontal larga (xl) a decisão e as missões ficam lado a lado; no celular, a ordem de sempre. */}
+        <div className="grid grid-cols-1 gap-10 xl:grid-cols-2 xl:gap-8">
         <Vestiario
           request={pendingRequest}
           player={requestPlayer ? { pos: requestPlayer.pos, age: requestPlayer.age } : null}
@@ -349,12 +354,14 @@ export function Home() {
           streak={dailyChallenges?.streak}
           onClaim={(challengeId) => dispatch({ type: 'CLAIM_CHALLENGE_REWARD', challengeId })}
         />
+        </div>
 
-        {divisionView && <QuantoFalta view={divisionView} roundsLeft={roundsLeft} nextOpponent={nextOpponent} />}
+        <div className="grid grid-cols-1 gap-10 xl:grid-cols-2 xl:gap-8">
+          {divisionView && <QuantoFalta view={divisionView} roundsLeft={roundsLeft} nextOpponent={nextOpponent} />}
+          <DropLenda legends={legends} />
+        </div>
 
-        <DropLenda legends={legends} />
-
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <LegendsCupRua phase={cupPhaseLabel} />
           <Carteirinha managerName={managerName} clubName={club.name} />
         </div>
