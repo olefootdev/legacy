@@ -29,6 +29,9 @@ import {
 } from './_sectorModel.ts';
 // DNA da fundação do clube (Fase 0) — mesmas regras do match_simulator.py.
 import { readDna, dnaLambdaMults, dnaCardMult, type Dna } from './_dnaModel.ts';
+// Olefoot engajado (fase 3): presença, pausa e perda por ausência — CÓPIA EXATA de
+// server/src/lib/ligaGlobalPresenca.ts (npm run test:liga-global-presenca confere).
+import { viradaDoDia, type PresencaDoTime } from './_presenca.ts';
 
 const ROUND_INTERVAL_MS = 5 * 60 * 1000;
 const SIM_DURATION_MS = 90_000;
@@ -171,6 +174,13 @@ interface TeamRow {
   daily_wins?: number; daily_draws?: number; daily_losses?: number;
   daily_goals_for?: number; daily_goals_against?: number; daily_goal_difference?: number;
   season_crowns?: number; all_time_crowns?: number;
+  // Olefoot engajado (fase 3): presença no servidor
+  presenca_dia?: string; ausencia_aplicada_ate?: string | null;
+  pausado_desde?: string | null; perdidos_por_ausencia?: number;
+}
+/** Time pausado: o manager ficou um dia inteiro fora e ainda não ganhou pra reativar. */
+function pausado(t: TeamRow | undefined | null): boolean {
+  return !!t?.pausado_desde;
 }
 interface StateRow {
   id: string; season_id: string; season_name: string;
@@ -215,7 +225,8 @@ function effectiveOverall(team: TeamRow): number {
   const injMod = team.injury_rounds_remaining > 0 ? team.injury_modifier : 0;
   const base = Math.max(40, team.overall + injMod + suspMod + divisionOvrModifier(team.division) + clubPowerModifier(team));
   // Engagement buff: score 0-100 → +0 to +20 OVR
-  const engBuff = Math.min(20, Math.floor((team.engagement_score ?? 0) / 5));
+  // Ausente não guarda o bônus de engajamento (o aparelho escreve, o servidor nunca baixava).
+  const engBuff = pausado(team) ? 0 : Math.min(20, Math.floor((team.engagement_score ?? 0) / 5));
   return Math.round(base + engBuff);
 }
 function poissonGoals(expected: number): number {
@@ -291,7 +302,8 @@ function rankDailyTeams(teams: TeamRow[]): TeamRow[] {
   });
 }
 function selectDailyQualifiers(teams: TeamRow[], maxSize: number): { size: number; qualifiers: TeamRow[] } {
-  const played = teams.filter((t) => (t.daily_matches_played ?? 0) > 0);
+  // Time pausado não entra no mata-mata do dia (W.O. conta jogo, mas não classifica).
+  const played = teams.filter((t) => (t.daily_matches_played ?? 0) > 0 && !pausado(t));
   const ranked = rankDailyTeams(played);
   const size = dailyBracketSize(ranked.length, maxSize);
   return { size, qualifiers: ranked.slice(0, size) };
@@ -1463,12 +1475,37 @@ Deno.serve(async (req: Request) => {
       daily_points: 0, daily_matches_played: 0, daily_wins: 0, daily_draws: 0,
       daily_losses: 0, daily_goals_for: 0, daily_goals_against: 0, daily_goal_difference: 0,
     }).neq('id', '');
+    // Olefoot engajado (fase 3): cobra os dias fechados sem presença (3 × dias
+    // seguidos fora) e pausa quem ficou um dia inteiro fora. Idempotente
+    // (ausencia_aplicada_ate); best-effort: sem as colunas, a virada segue.
+    let pausadosNaVirada = 0;
+    try {
+      const { data: presencas, error: ePres } = await supabase.from('global_league_teams')
+        .select('id, manager_id, club_name, points, presenca_dia, ausencia_aplicada_ate, pausado_desde, perdidos_por_ausencia');
+      if (!ePres) {
+        for (const t of (presencas ?? []) as Array<PresencaDoTime & { id: string; manager_id: string; club_name: string }>) {
+          if (!t.presenca_dia) continue;
+          const v = viradaDoDia({ ...t, perdidos_por_ausencia: t.perdidos_por_ausencia ?? 0 }, brtDay);
+          if (!v.mudou) continue;
+          await supabase.from('global_league_teams').update(v.novo).eq('id', t.id);
+          if (!t.pausado_desde && v.novo.pausado_desde) {
+            pausadosNaVirada++;
+            await notifyManager(supabase, t.manager_id, 'global_league',
+              'Seu time foi pausado na Liga Global',
+              `${t.club_name} perdeu ${v.perda} ponto(s) e não joga até você entrar e ganhar 1 partida.`,
+              '/liga-global');
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[presenca] virada falhou', e);
+    }
     await supabase.from('global_league_state').update({
       daily_date: brtDay, daily_phase: 'qualifying',
       daily_ko_season_id: null, daily_ko_size: null,
     }).eq('id', 'current');
     return new Response(JSON.stringify({
-      ok: true, step: 'daily-rollover', day: brtDay,
+      ok: true, step: 'daily-rollover', day: brtDay, pausadosNaVirada,
     }), { headers: { 'Content-Type': 'application/json' } });
   }
 
@@ -1921,8 +1958,12 @@ Deno.serve(async (req: Request) => {
     };
     const homeAvailable = estimateAvailable(home);
     const awayAvailable = estimateAvailable(away);
-    const homeWO = homeAvailable < 11;
-    const awayWO = awayAvailable < 11;
+    // Olefoot engajado (fase 3): time PAUSADO (dono fora um dia inteiro, sem
+    // vitória pra reativar) não joga — W.O. pro adversário, que é premiado.
+    const homePausado = pausado(home);
+    const awayPausado = pausado(away);
+    const homeWO = homeAvailable < 11 || homePausado;
+    const awayWO = awayAvailable < 11 || awayPausado;
 
     if (homeWO || awayWO) {
       // WO: time com elenco incompleto perde 0x3
@@ -1933,7 +1974,7 @@ Deno.serve(async (req: Request) => {
         woEvents.push({
           id: `evt_${fx.id}_home_wo_${now}`,
           fixture_id: fx.id, event_type: 'walkover', minute: 0, side: 'home',
-          text: `⚠️ WO — ${fx.home_team_name} sem elenco mínimo (${homeAvailable}/11)`, highlight: true,
+          text: homePausado ? `⏸️ WO — ${fx.home_team_name} está pausado (o manager não entrou)` : `⚠️ WO — ${fx.home_team_name} sem elenco mínimo (${homeAvailable}/11)`, highlight: true,
           timestamp_ms: now,
         });
       }
@@ -1941,7 +1982,7 @@ Deno.serve(async (req: Request) => {
         woEvents.push({
           id: `evt_${fx.id}_away_wo_${now}`,
           fixture_id: fx.id, event_type: 'walkover', minute: 0, side: 'away',
-          text: `⚠️ WO — ${fx.away_team_name} sem elenco mínimo (${awayAvailable}/11)`, highlight: true,
+          text: awayPausado ? `⏸️ WO — ${fx.away_team_name} está pausado (o manager não entrou)` : `⚠️ WO — ${fx.away_team_name} sem elenco mínimo (${awayAvailable}/11)`, highlight: true,
           timestamp_ms: now,
         });
       }

@@ -31,6 +31,7 @@ const semCredito = (c: Comparacao & { credito: CreditoJogador[] }): Comparacao =
 };
 import { validarRelato, type ResumoDoPlano } from '../lib/smartProfile/custodia.js';
 import type { Ficha } from '../lib/smartProfile/tipos.js';
+import { marcarPresenca } from './ligaGlobalPresenca.js';
 
 /**
  * SMART-PROFILE — as fichas do jogador (sessão do manager).
@@ -160,6 +161,8 @@ playerProfilesRoutes.post('/api/player-profiles/sombra/partida', rateLimit(30), 
   // o número otimista do celular fica de pé e a linha de sombra registra o
   // motivo. O jogador não perde nada; nós ganhamos o caso para investigar.
   const aplicar: Array<{ id: string; attrs: Record<string, number>; xp: number }> = [];
+  // Olefoot engajado (fase 3): partida conferida = presença na Liga Global; vitória reativa o time pausado.
+  const presenca = custodia === 'valida' && !error ? await marcarPresenca(sb, dono, cmp.resultado === 'win') : null;
   if (custodia === 'valida') {
     const doServidor = cmp.credito.filter((c) => c.daFicha);
     if (doServidor.length) {
@@ -217,7 +220,7 @@ playerProfilesRoutes.post('/api/player-profiles/sombra/partida', rateLimit(30), 
   if (cmp.divergencias > 0) console.warn(`[sombra] ${cmp.divergencias}/${cmp.jogadores} divergência(s) seed=${relato.seed}`);
   if (custodia === 'suspeita') console.warn(`[custodia] suspeita seed=${relato.seed}: ${custodia_motivos.slice(0, 3).join('; ')}`);
   // `aplicar` é a ordem para o celular: estes são os números que valem.
-  return c.json({ ok: true, divergencias: cmp.divergencias, jogadores: cmp.jogadores, custodia, aplicar });
+  return c.json({ ok: true, divergencias: cmp.divergencias, jogadores: cmp.jogadores, custodia, aplicar, presenca });
 });
 
 /**

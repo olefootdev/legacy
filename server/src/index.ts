@@ -22,6 +22,7 @@ import { marketOffersRoutes } from './routes/marketOffers.js';
 import { squadMarketRoutes } from './routes/squadMarket.js';
 import { filmesRoutes } from './routes/filmes.js';
 import { legacyLeagueRoutes } from './routes/legacyLeague.js';
+import { ligaGlobalPresencaRoutes } from './routes/ligaGlobalPresenca.js';
 import { arenaRoutes } from './routes/arena.js';
 import { playerProfilesRoutes } from './routes/playerProfiles.js';
 import { academyRoutes } from './routes/academy.js';
@@ -166,6 +167,7 @@ app.route('/', marketOffersRoutes);
 app.route('/', squadMarketRoutes);  // mercado de elenco em OLEFOOT (sessão do jogador)
 app.route('/', playerProfilesRoutes); // SMART-PROFILE: fichas e memória do jogador (sessão do jogador)
 app.route('/', filmesRoutes); // PARTIDA VIVA Fase 7 — o filme pro adversário
+app.route('/', ligaGlobalPresencaRoutes); // LIGA GLOBAL — presença, pausa e reativação (Olefoot engajado)
 app.route('/', legacyLeagueRoutes); // LEGACY LEAGUE — a liga da Partida Viva
 app.route('/', arenaRoutes); // Motor de Posses Fase 4 — o filme como arena (assumir o lance)
 app.route('/', solanaWalletRoutes);

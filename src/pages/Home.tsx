@@ -20,6 +20,7 @@ import { useLegendDrops } from '@/components/home/rua/useLegendDrops';
 import { FitaRua, MarcaRua } from '@/components/ui/Rua';
 import { Ingresso, type IngressoFixture } from '@/components/home/rua/Ingresso';
 import { LegacyLeagueRua } from '@/components/home/rua/LegacyLeagueRua';
+import { PausaLigaGlobal } from '@/components/home/rua/PausaLigaGlobal';
 import { FaixaRespeito } from '@/components/home/rua/FaixaRespeito';
 import { Vestiario, type RespostaDada } from '@/components/home/rua/Vestiario';
 import { PlanoDeJogo } from '@/components/home/rua/PlanoDeJogo';
@@ -324,6 +325,7 @@ export function Home() {
 
           {/* Olefoot engajado (fase 2): a Legacy League é a liga principal — vem primeiro. */}
           <LegacyLeagueRua />
+          <PausaLigaGlobal />
           <Ingresso clubName={club.name} fixture={heroFixture} division={divisionView?.division ?? null} rank={myRank} />
           {/* F1 (3 menus): o plano do próximo jogo — muda o motor de verdade (comando no minuto 1). */}
           <PlanoDeJogo opponentName={heroFixture?.opponentName ?? null} />
