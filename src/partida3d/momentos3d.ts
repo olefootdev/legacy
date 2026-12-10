@@ -72,6 +72,10 @@ export function visaoLembrada(padrao?: Visao): Visao {
   try {
     const u = new URLSearchParams(window.location.search).get('visao');
     if (u === 'cabine' || u === 'campo') return u;
+    // LEGACY LIVE (10/12, pedido do fundador: "a pessoa não sabe que tem o outro modo e estamos investindo pesado nisso"):
+    // TODA partida ao vivo abre na cabine 3D — a escolha lembrada do campo 2D não vale mais na entrada (a troca segue
+    // livre durante a partida; o aparelho que não aguenta volta sozinho pro campo, como antes).
+    if (padrao === 'cabine') return 'cabine';
     const g = localStorage.getItem('olefoot:visao');
     if (g === 'cabine' || g === 'campo') return g;
   } catch { /* sem storage */ }

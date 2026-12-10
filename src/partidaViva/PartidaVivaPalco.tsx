@@ -56,7 +56,7 @@ import type { CanalAoVivo } from './canal';
 import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo, SELO_DO_COMANDO } from './tipos';
 import { lembrarVisao, visaoLembrada, type Visao } from '@/partida3d/momentos3d';
 import { MapaDeTensao, movimentoReduzido } from './tensao';
-import { desligarSom, ligarSom, pararSom, somLigado, tiqueDoSom, tocar } from './som';
+import { desligarSom, ligarSom, pararSom, SOM_LIBERADO, somLigado, tiqueDoSom, tocar } from './som';
 import { ESPERA_ANTES_MS, ESPERA_CARD_3D_MS, ESPERA_CARD_MS, GIZ_MS, pontosDoGiz, quadroDoReplay, REPLAY_MS, type PontoDoGiz } from './filme';
 import type { QuadroDoFilme } from './coreografo';
 import { CardDoGol } from './CardDoGol';
@@ -144,14 +144,15 @@ function useViewport() {
 const chance = (xg: number) =>
   xg >= 0.35 ? L('chance clara', 'big chance') : xg >= 0.15 ? L('meia chance', 'half chance') : L('chute difícil', 'tough shot');
 
-function Botao({ ativo, onClick, children, rotulo }: { ativo?: boolean; onClick: () => void; children: React.ReactNode; rotulo?: string }) {
+function Botao({ ativo, onClick, children, rotulo, travado }: { ativo?: boolean; onClick: () => void; children: React.ReactNode; rotulo?: string; travado?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={travado}
       aria-pressed={ativo}
       aria-label={rotulo}
-      className={`flex min-h-[34px] min-w-0 flex-col items-center justify-center overflow-hidden border px-0.5 py-1 font-prova text-[clamp(9px,2.6vh,11px)] leading-tight whitespace-nowrap ${ativo ? 'border-papel bg-rua text-asfalto-27' : 'border-linha bg-concreto text-papel'}`}
+      className={`flex min-h-[34px] min-w-0 flex-col items-center justify-center overflow-hidden border px-0.5 py-1 font-prova text-[clamp(9px,2.6vh,11px)] leading-tight whitespace-nowrap ${travado ? 'cursor-not-allowed border-linha bg-concreto text-papel opacity-45' : ativo ? 'border-papel bg-rua text-asfalto-27' : 'border-linha bg-concreto text-papel'}`}
     >
       {children}
     </button>
@@ -986,14 +987,22 @@ export function PartidaVivaPalco(p: Props) {
           {!noFilme && quadro?.subsRestantes !== undefined && (
             <BotaoDeVoz canal={canalDosComandos} quadro={quadro} corpos={() => coreoRef.current?.corpos.map((c) => c.f) ?? fichas} som={som} />
           )}
+          {/* SAIR DA TELA CHEIA (10/12, pedido do fundador): na tela cheia o botão "Tela" sumia e não havia como voltar. */}
+          {telaCheia && podeTelaCheia() && (
+            <Botao onClick={() => { void levantarTela(); }} rotulo={L('Sair da tela cheia', 'Exit full screen')}>
+              <span aria-hidden className="text-[14px] leading-none">⤡</span>
+              {L('Janela', 'Window')}
+            </Botao>
+          )}
           {ofereceTelaCheia && (
             <Botao ativo={painel === 'telaCheia'} onClick={pedirTelaCheia} rotulo={L('Tela cheia', 'Full screen')}>
               <span aria-hidden className="text-[14px] leading-none">⛶</span>
               {L('Tela', 'Full')}
             </Botao>
           )}
-          <Botao ativo={som} onClick={() => { if (som) { desligarSom(); setSom(false); } else setSom(ligarSom()); }} rotulo={L('Som', 'Sound')}>
-            {som ? L('Som ●', 'Sound ●') : L('Som ○', 'Sound ○')}
+          {/* ÁUDIO BLOQUEADO (10/12): o botão fica, travado, com o aviso — libera com SOM_LIBERADO (som.ts). */}
+          <Botao ativo={som} travado={!SOM_LIBERADO} onClick={() => { if (!SOM_LIBERADO) return; if (som) { desligarSom(); setSom(false); } else setSom(ligarSom()); }} rotulo={SOM_LIBERADO ? L('Som', 'Sound') : L('Som — em breve', 'Sound — coming soon')}>
+            {!SOM_LIBERADO ? <>{L('Som', 'Sound')}<span className="text-[8px] leading-none">{L('em breve', 'soon')}</span></> : som ? L('Som ●', 'Sound ●') : L('Som ○', 'Sound ○')}
           </Botao>
           <Botao ativo={pulando} onClick={() => { pularFilmeRef.current = true; p.onPular(); }}>{pulando ? L('Pulando…', 'Skipping…') : L('Pular ▸', 'Skip ▸')}</Botao>
           <Botao onClick={sair}>

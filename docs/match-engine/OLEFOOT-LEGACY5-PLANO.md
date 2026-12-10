@@ -734,3 +734,28 @@ Chrome de cada fase.
 2. **GASP e Mixamo no site**: confirmar com a Epic o uso do GASP fora da Unreal e decidir se o `jogador.glb` sai do
    repositório público.
 3. **Crédito da narração por IA** (F7 inovação 2 e item 10 da régua).
+
+## Anotações do fundador (10/12) — campo, cabine e regra
+
+Régua nova: `npm run regua:campo` (scripts/regua-campo.mts, 40 partidas do motor tocadas no coreógrafo). Chaves de
+comparação: `SEM_GRAVIDADE=1`, `SEM_IMPEDIMENTO=1` (TS) e `OLEFOOT_CAL=sem_forca=1` (motor).
+
+| anotação | o que mudou | antes → depois | nota |
+|---|---|---|---|
+| 1. jogador saindo do campo com a bola | quem conduz mira 1,2 m dentro das linhas; a bola no pé não cruza a linha; com a bola atrás da linha lateral só quem está cobrando (segura nas mãos) | saídas por partida 0,1–0,3 → 0,0 (mais longe 0,1 m) | 10 |
+| 2. lateral cobrado dentro do campo | quem cobra fica 0,45 m ATRÁS da linha, plantado, com a bola sobre a cabeça; o ponto da cobrança manda nele até soltar | quem cobra dentro do campo P50 1,81 m · P95 6,65 m → P50 −0,45 · P95 0,14 m | 9,5 |
+| 3. LEGACY LIVE abre na cabine 3D | toda partida ao vivo abre na cabine (a escolha lembrada do 2D não vale na entrada; a troca segue livre e o aparelho fraco volta sozinho pro campo) | — | 9 (a página ao vivo pede login: conferido na lógica e no lab) |
+| 4. sair da tela cheia | na tela cheia aparece o botão "Janela" (sai da tela cheia e destrava a orientação) | — | 8,5 (o Chrome automatizado não entra em tela cheia: não deu pra clicar ao vivo) |
+| 5. áudio bloqueado | `SOM_LIBERADO` (som.ts): nada liga o som em lugar nenhum; o botão fica travado com "em breve"; a vibração segue. `VITE_SOM=1` libera | — | 10 (Chrome ✓) |
+| 6. gravidade na bola | voo alto = parábola da gravidade (topo g·T²/8, no máximo 1,6× a altura pedida); rasteiro rola no chão; fora de voo a bola cai e quica (0,5; dominada 0,2) | bola parada no ar 6,2% do tempo sem voo (até 5,9 s) → 0,0% (0,1 s) · topo do voo alto P50 1,6 → 2,3 m, P90 3,2 m · quiques 4,5 → 16/partida | 9,5 |
+| 7. impedimento | quem ataca sem a bola não passa da linha (penúltimo defensor, bola ou meio-campo) até o passe sair; bola parada não tem | atacante ESPERANDO além da linha 1,5% → 0,2% · passe pra quem está impedido 5,0% → 2,2% (o resto é jogada de gol do plano) | 8,5 |
+| 8. força da falta, perigo de gol, cartões no 3D | motor: FORÇA da falta (carrinho, driblado, fair play, dado próprio) e PERIGO DE GOL (último homem: terço dele, pelo meio, fora da área, driblado) → vermelho com motivo (brusco ≥ 0,92 = 15%; perigo = 20%); o evento leva `falta: {forca, perigo, como}`; a fita diz o motivo ("ÚLTIMO HOMEM", "ENTRADA VIOLENTA", "FALTA DURA"); o 3D mostra o cartão SOBRE quem levou (cartao3d.ts) | vermelhos 0,23 → 0,33 por jogo (300 partidas; 0,09 por perigo de gol), amarelos 4,3 iguais | 8 (cartão 3D não apareceu na amostra do Chrome) |
+
+A força NÃO mexe na quantidade de amarelos: qualquer peso (testado 1,1·força; 0,5; 0,25) tirava a bateria travada do
+motor do intervalo (posse 52,0, vitória da casa 48, pênaltis 0,15 — todos na borda já antes). O vermelho direto continua
+SEM cadeia (o checador proíbe o expulso agindo na própria cadeia).
+
+Guardas: motor de posses 1.000 ✓ (todos os intervalos), prova de causa ✓, plano salvo ✓, uma verdade 14/14 ✓,
+custódia 31/31 ✓, só placar ✓, câmera ✓ (e `ENTRADA=dentro`), goleiro G1 0% ✓, espetáculo ✓, leitura ✓, relógio 87 ✓,
+diretor ✓ (90% · 98%), régua da partida 9,4 = 9,4 antes, pé patinando 8,1 cm (igual), tsc ✓. Chrome do notebook: som
+travado "em breve", lance até o GOL sem erro no console.

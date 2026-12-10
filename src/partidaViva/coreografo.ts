@@ -44,6 +44,23 @@ const VEL_DA_LINHA = Number(typeof process !== 'undefined' && process.env?.VEL_L
 const LINHA_DE_4 = new Set(['zag1', 'zag2', 'le', 'ld']);
 /** F7 ciclo 3: quanto o de trás pode se afastar da média dos outros da linha (m). */
 const COESAO_M = Number(typeof process !== 'undefined' && process.env?.COESAO) || 2.5;
+/**
+ * GRAVIDADE NA BOLA (10/12, anotação do fundador: "a bola fica numa altura do campo… só não pode ficar voando sem
+ * lógica"). A bola alta faz a PARÁBOLA da gravidade (h = h0 + (h1−h0)·t/T + g·t·(T−t)/2: o topo é g·T²/8 — passe mais
+ * forte = voo mais curto = mais baixo; cruzamento longo sobe mais); a rasteira rola no chão; fora de voo e fora das mãos
+ * a bola CAI e QUICA (restituição 0,5; dominada, 0,2). `SEM_GRAVIDADE=1` = o arco antigo (seno com a altura fixa).
+ */
+const G = 9.8;
+const SEM_GRAVIDADE = !!globalThis.process?.env?.SEM_GRAVIDADE;
+/**
+ * IMPEDIMENTO (10/12, anotação do fundador: "o jogador isolado esperando a bola contra o goleiro"). Quem ataca sem a
+ * bola não passa da LINHA DO IMPEDIMENTO — o penúltimo defensor (o goleiro conta), a bola, ou o meio-campo, o que for
+ * mais à frente — até o passe sair: aí quem recebe arranca (o passe mira onde ele chega). Bola parada (escanteio,
+ * lateral montado) não tem. `SEM_IMPEDIMENTO=1` = antes.
+ */
+const SEM_IMPEDIMENTO = !!globalThis.process?.env?.SEM_IMPEDIMENTO;
+/** LATERAL (10/12): quanto atrás da linha lateral quem cobra fica (m). */
+const FORA_DA_LINHA = 0.45;
 type Ponto = { x: number; z: number };
 /** FASE 2 (09/12): quanto o passe pode demorar a mais pra quem recebe chegar. 0,3 s foi medido e piorou a construção (10 partidas): fica 1 s. */
 const FOLGA_DO_PASSE_S = Number(typeof process !== 'undefined' && process.env?.FOLGA_PASSE) || 1.0;
@@ -89,6 +106,8 @@ export interface QuadroDoPalco {
   gestos?: { seq: number; id: string; g: TipoDeGesto }[];
   /** O jeito do próximo toque de alguém: lateral (com a mão), cobrança (pênalti/falta direta), goleiro com a bola na mão. */
   jeitos?: { id: string; g: 'lateral' | 'cobranca' | 'mao'; ate: number }[];
+  /** O CARTÃO mostrado agora (10/12): em quem, a cor e quando (t do jogo) — o 3D desenha sobre a cabeça dele. */
+  cartao?: { id: string; cor: 'amarelo' | 'vermelho'; t: number } | null;
   /** Quem o MOTOR viu solto pra receber (o `e: 1` da posse), enquanto o passe não chega. Só leitura (leitura.ts). */
   soltos?: string[];
   /** Bola parada armada (o 3D põe a câmera atrás da bola na falta direta). */
@@ -569,6 +588,7 @@ export class Coreografo {
         for (const c of this.corpos) if (c.f.lado === perdeu && c.alvo && !this.envolvidos?.has(c) && c !== this.dono) c.alvo = null;
       }
     }
+    const linhaImp = this.linhaDoImpedimento();
     for (const c of this.corpos) {
       // LEGACY BETA · FASE 5 (09/12): quem a jogada mandou pra um lugar (o lateral que subiu, o zagueiro na área) e já
       // chegou, com a bola a mais de 25 m e fora de lance/bola parada, VOLTA a jogar sem a bola — antes ficava parado
@@ -618,6 +638,24 @@ export class Coreografo {
       // Pendurado perto de um atacante (sem a jogada mandar nele): freia, não entra no duelo.
       if (this.amarelados.has(c) && !c.alvo && this.posse !== c.f.lado && this.cobranca?.tipo !== 'falta'
         && this.corpos.some((o) => o.f.lado !== c.f.lado && !this.expulsos.has(o) && Math.hypot(o.x - c.x, o.z - c.z) < 5)) c.vmax = Math.min(c.vmax, 3);
+      // LATERAL (10/12): com a bola nas mãos, quem cobra fica PLANTADO atrás da linha até soltar (só vira pro campo).
+      // (impedimento: o alvo de quem ataca sem a bola fica meio metro aquém da linha)
+      if (linhaImp !== null && c.f.lado === this.posse && c !== this.dono && c.f.slot !== 'gol' && !this.expulsos.has(c) && !(this.voo && this.voo.para === c)) {
+        const dir = c.f.lado === 'home' ? 1 : -1;
+        if (alvo.x * dir > linhaImp * dir - 0.5) alvo = { x: linhaImp - dir * 0.6, z: alvo.z };
+      }
+      const il = this.indoProLateral;
+      if (il && il.c === c && this.t < il.ate && (this.dono === c || !this.voo)) { alvo = il.p; c.vmax = Math.max(c.vmax, vmaxDe(c.f)); }
+      // (com a bola e atrás da linha lateral só se está cobrando: a bola fica nas mãos até ele soltar)
+      if (c === this.dono && !this.voo && (c.z < -0.1 || c.z > L + 0.1) && c.f.slot !== 'gol') {
+        const j0 = this.jeitos.get(c);
+        if (!j0 || j0.g !== 'lateral' || j0.ate < this.t + 0.2) this.jeito(c, 'lateral', 0.3);
+      }
+      const jl = c === this.dono && !this.voo ? this.jeitos.get(c) : undefined;
+      if (jl && jl.g === 'lateral' && jl.ate > this.t && (c.z < 0.2 || c.z > L - 0.2)) { c.vx = c.vz = 0; c.vmax = vm; continue; }
+      // NINGUÉM SAI DO CAMPO COM A BOLA (10/12, anotação do fundador): quem conduz mira sempre dentro das linhas — a bola
+      // no pé vai 0,8 m à frente dele, então o alvo fica a 1,2 m da linha.
+      if (c === this.dono && !this.voo && !this.festa && !(il && il.c === c && this.t < il.ate)) alvo = { x: lim(alvo.x, 1.2, C - 1.2), z: lim(alvo.z, 1.2, L - 1.2) };
       moverCorpo(c, alvo, this.corpos);
       c.vmax = vm;
     }
@@ -699,6 +737,7 @@ export class Coreografo {
       cobranca: this.cobranca && this.posicionados.size ? this.cobranca : null,
       gestos: this.gestos,
       jeitos: this.jeitosNoQuadro(),
+      cartao: this.cartaoMostrado && this.t - this.cartaoMostrado.t < 3 ? this.cartaoMostrado : null,
       agenda: this.agendaNoQuadro(),
       soltos: this.soltosNoQuadro(),
       t: this.t - DT + a * DT,
@@ -1440,6 +1479,9 @@ export class Coreografo {
   }
 
   /** Cartão amarelo (Fase 3): o pendurado passa a defender com cuidado. */
+  /** O cartão que o 3D mostra sobre a cabeça de quem levou (10/12). */
+  cartaoMostrado: { id: string; cor: 'amarelo' | 'vermelho'; t: number } | null = null;
+  mostrarCartao(c: Corpo, cor: 'amarelo' | 'vermelho'): void { this.cartaoMostrado = { id: c.f.id, cor, t: this.t }; }
   amarelar(c: Corpo): void {
     if (this.consequencias) this.amarelados.add(c);
   }
@@ -1710,6 +1752,7 @@ export class Coreografo {
   /** Quantos cortes já houve (dois no mesmo instante — a saída do 2º tempo e a entrada do diretor — contam dois). */
   cortesN = 0;
   marcarCorte(daPonte = false): void {
+    this.bolaVh = 0;
     this.cortesN++;
     this.corteEm = this.t;
     this.corteEmJogo = !daPonte && !this.montandoBolaParada && this.posicionados.size === 0 && this.t >= this.reinicioAte;
@@ -1748,12 +1791,20 @@ export class Coreografo {
    * corre até ela se chega no prazo; senão entra o corte de transmissão (a tela escurece) e ele aparece a 1 m dela.
    * Devolve o ponto onde ele fica (a bola sai do pé dele).
    */
+  /** Quem vai cobrar o lateral, o ponto atrás da linha e até quando o ponto manda nele. */
+  private indoProLateral: { c: Corpo; p: Ponto; ate: number } | null = null;
   cobradorNaBola(c: Corpo, bola: Ponto, prazo: number, lado: 'home' | 'away'): Ponto {
-    const atras = { x: lim(bola.x - (lado === 'home' ? 0.9 : -0.9), 0.3, C - 0.3), z: bola.z };
+    // LATERAL (10/12, anotação do fundador: "cobrando lateral fora da linha, quase dentro de campo"): quem cobra fica
+    // ATRÁS da linha lateral, de frente pro campo — antes ficava 0,9 m ao lado da bola, dentro do campo.
+    const lateral = bola.z <= 1 || bola.z >= L - 1;
+    const atras = lateral ? { x: lim(bola.x, 0.3, C - 0.3), z: bola.z < L / 2 ? -FORA_DA_LINHA : L + FORA_DA_LINHA }
+      : { x: lim(bola.x - (lado === 'home' ? 0.9 : -0.9), 0.3, C - 0.3), z: bola.z };
     // Com a bola parada no lugar e ninguém nela, a bola fica sozinha na tela: o corte já traz o cobrador junto dela.
     const d = Math.hypot(c.x - atras.x, c.z - atras.z);
-    if (d > 2.2) this.cortar(c, atras, 1);
+    if (lateral ? d > 1.2 : d > 2.2) this.cortar(c, atras, lateral ? 0 : 1);
     this.correr(c, atras, prazo);
+    // (o alvo é dele até a cobrança: a forma e a jogada não o puxam de volta pro campo no meio do caminho)
+    if (lateral) { c.alvo = { ...atras }; this.indoProLateral = { c, p: atras, ate: this.t + prazo + 0.8 }; }
     return atras;
   }
 
@@ -1972,6 +2023,38 @@ export class Coreografo {
     this.voo = { ...e.v, x0: this.bola.x, z0: this.bola.z, t: 0, de: quem };
   }
 
+  /** A linha do impedimento de quem tem a posse (x em metros), ou null quando não vale (bola parada, festa, chute). */
+  private linhaDoImpedimento(): number | null {
+    if (SEM_IMPEDIMENTO || this.festa || this.posicionados.size || this.cobranca || this.voo?.chute || this.t < this.entradaAte) return null;
+    const lado = this.posse, dir = lado === 'home' ? 1 : -1;
+    let a = -Infinity, b = -Infinity; // os dois rivais mais adiantados no sentido do ataque (a ≥ b)
+    for (const o of this.corpos) {
+      if (o.f.lado === lado || this.expulsos.has(o)) continue;
+      const v = o.x * dir;
+      if (v > a) { b = a; a = v; } else if (v > b) b = v;
+    }
+    const meio = (C / 2) * dir, bola = this.bola.x * dir;
+    return Math.max(b, bola, meio) * dir;
+  }
+  /** Velocidade vertical da bola fora de voo (m/s, + pra cima). */
+  private bolaVh = 0;
+  /** O voo é pelo alto (parábola da gravidade) ou rasteiro (rola no chão)? */
+  private vooAlto(v: Voo): boolean { return v.altura > 0.6 || (v.h1 ?? 0) > 0.5 || (v.h0 ?? 0) > 0.5; }
+  /**
+   * O topo da parábola: o da gravidade pro tempo de voo (g·T²/8), no máximo 1,6× a altura que o lance pediu — o voo que
+   * espera quem recebe (2–4 s) subia 10–20 m; assim o cruzamento sobe até ~3,8 m, o lançamento até ~2 m, e o passe
+   * curto e forte fica baixo (a gravidade manda).
+   */
+  private topoDoVoo(v: Voo): number { return Math.min((G * v.dur * v.dur) / 8, 1.6 * Math.max(0.8, v.altura)); }
+  /** Um décimo de queda livre: a bola cai, quica e para no chão. */
+  private cair(restituicao: number): number {
+    if (SEM_GRAVIDADE) { this.bolaVh = 0; return 0; }
+    if (this.bola.h <= 0 && this.bolaVh <= 0) { this.bolaVh = 0; return 0; }
+    this.bolaVh -= G * DT;
+    let h = this.bola.h + this.bolaVh * DT;
+    if (h <= 0) { h = 0; this.bolaVh = this.bolaVh < -2 ? -this.bolaVh * restituicao : 0; }
+    return h;
+  }
   private moverBola(): void {
     this.soltarChute();
     if (this.voo) {
@@ -2053,7 +2136,10 @@ export class Coreografo {
       const dx = nx - this.bola.x, dz = nz - this.bola.z, passo = Math.hypot(dx, dz), teto = (v.chute ? BOLA_CHUTE : v.ponte ? BOLA_PONTE : BOLA_MAX) * DT * 1.05;
       if (!v.chute && passo > teto && v.t > DT * 1.5) { nx = this.bola.x + (dx / passo) * teto; nz = this.bola.z + (dz / passo) * teto; }
       if (e >= 1) { v.x1 = nx; v.z1 = nz; }
-      this.bola = { x: nx, z: nz, h: Math.sin(Math.PI * e) * v.altura + (v.h0 ?? 0) * (1 - e) + (v.h1 ?? 0) * e };
+      if (SEM_GRAVIDADE || v.chute) this.bola = { x: nx, z: nz, h: Math.sin(Math.PI * e) * v.altura + (v.h0 ?? 0) * (1 - e) + (v.h1 ?? 0) * e };
+      else if (this.vooAlto(v)) this.bola = { x: nx, z: nz, h: (v.h0 ?? 0) * (1 - e) + (v.h1 ?? 0) * e + 4 * this.topoDoVoo(v) * e * (1 - e) };
+      else this.bola = { x: nx, z: nz, h: 0 };
+      if (e >= 1) this.bolaVh = SEM_GRAVIDADE || v.chute || !this.vooAlto(v) ? 0 : ((v.h1 ?? 0) - (v.h0 ?? 0) - 4 * this.topoDoVoo(v)) / v.dur;
       if (v.altura > 0.6) { this.rastro.push({ ...this.bola }); if (this.rastro.length > 8) this.rastro.shift(); }
       if (e >= 1) {
         this.soltarAlvoDoPasse();
@@ -2068,6 +2154,7 @@ export class Coreografo {
       }
     } else if (this.dono && this.t < this.naCabecaAte) {
       // (a bola na cabeça esperando o cabeceio: parada no ar, em cima de quem vai cabecear)
+      this.bolaVh = 0;
     } else if (this.dono) {
       const c = this.dono, s = Math.hypot(c.vx, c.vz);
       const dir = c.f.lado === 'home' ? 1 : -1;
@@ -2080,8 +2167,21 @@ export class Coreografo {
       // Bola na mão (lateral, goleiro que encaixou): fica na altura das mãos, junto ao corpo.
       const j = this.jeitos.get(c);
       const mao = j && j.ate > this.t && (j.g === 'lateral' || j.g === 'mao') ? (j.g === 'lateral' ? 2.05 : 1.15) : 0;
-      if (mao && d <= BOLA_PERTO) this.bola = { x: c.x + (pe.x - c.x) * 0.3, z: c.z + (pe.z - c.z) * 0.3, h: mao };
-      else if (d <= BOLA_PERTO) this.bola = d > passo * 1.2 ? { x: this.bola.x + ((pe.x - this.bola.x) / d) * passo, z: this.bola.z + ((pe.z - this.bola.z) / d) * passo, h: 0 } : { ...pe, h: 0 };
+      // (no lateral, a bola fica EM CIMA da cabeça, um palmo pra dentro do campo)
+      if (mao) this.bolaVh = 0;
+      if (mao && j!.g === 'lateral' && (c.z < 0.2 || c.z > L - 0.2)) this.bola = { x: c.x, z: c.z + (c.z < L / 2 ? 0.15 : -0.15), h: mao };
+      else if (mao && d <= BOLA_PERTO) this.bola = { x: c.x + (pe.x - c.x) * 0.3, z: c.z + (pe.z - c.z) * 0.3, h: mao };
+      else if (d <= BOLA_PERTO) {
+        // (a bola no pé não cruza a linha: o pé vira pra dentro do campo)
+        const fim = { x: lim(pe.x, 0.15, C - 0.15), z: lim(pe.z, 0.15, L - 0.15) };
+        const df = Math.hypot(fim.x - this.bola.x, fim.z - this.bola.z);
+        // (dominada: a bola alta desce no corpo dele — cai com a gravidade e quase não quica)
+        const h = SEM_GRAVIDADE ? 0 : this.cair(0.2);
+        this.bola = df > passo * 1.2 ? { x: this.bola.x + ((fim.x - this.bola.x) / df) * passo, z: this.bola.z + ((fim.z - this.bola.z) / df) * passo, h } : { ...fim, h };
+      } else if (!SEM_GRAVIDADE) this.bola = { ...this.bola, h: this.cair(0.5) };
+    } else if (!SEM_GRAVIDADE) {
+      // (bola solta, sem ninguém: cai e quica onde está)
+      this.bola = { ...this.bola, h: this.cair(0.5) };
     }
     if (!this.voo || this.voo.altura <= 0.6) { if (this.rastro.length) this.rastro.shift(); }
   }

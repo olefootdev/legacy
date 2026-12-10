@@ -16,6 +16,7 @@ import { Estadio3D } from './estadio3d';
 import { Diretor3D, type ModoCamera } from './diretor3d';
 import { Leitura3D, type LeituraNoQuadro } from './leitura3d';
 import { Bola3D, Redes3D } from './bola3d';
+import { Cartao3D } from './cartao3d';
 import { Acabamento3D, type Nivel } from './acabamento3d';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { criarGrama, texturaDasLinhas, type Grama } from './grama3d';
@@ -51,6 +52,7 @@ export class Palco3D {
   prontoPraCena = false;
   /** Bola com gomos, giro, quique e rastro; redes que estufam (bola3d.ts). */
   private bola!: Bola3D;
+  private cartao!: Cartao3D;
   private redes!: Redes3D;
   private leitura!: Leitura3D;
   /** O que a cabine mostra por cima do gramado (null = nada). Quem monta o quadro é a partida (naPartida.ts). */
@@ -130,6 +132,7 @@ export class Palco3D {
     if (!this.mixamo) this.prontoPraCena = true;
 
     this.bola = new Bola3D(this.scene);
+    this.cartao = new Cartao3D(this.scene);
     this.leitura = new Leitura3D(this.scene);
 
     this.redimensionar();
@@ -316,6 +319,7 @@ export class Palco3D {
     this.atletas.atualizar(q, dtImg, this.mixamo?.animados);
     this.bola.atualizar(q, dtImg);
     this.bola.mostrar(true);
+    this.cartao.atualizar(q);
     this.redes.atualizar(q, dtImg, this.bola.velocidade);
     this.leitura.atualizar(this.leituraDoQuadro, dt);
     const p = this.diretor.pose(q, dt);
