@@ -41,6 +41,7 @@ import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
 import { OleSmartHubPanel, OleSmartHubDrawer, OleSmartHubTrigger } from '@/components/OleSmartHub';
 import { Cabine, CabineProvider } from '@/components/cabine/Cabine';
 import { useLegendDrops } from '@/components/home/rua/useLegendDrops';
+import { track } from '@/analytics/track';
 import { usePendencias } from '@/hooks/usePendencias';
 
 /** Selo de pendência ao lado da porta do menu (F0 dos 3 menus): o menu diz onde tem coisa te esperando. */
@@ -313,6 +314,11 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link
                 key={item.path}
                 to={item.path}
+                onClick={() => {
+                  // F5 (3 menus): o selo puxa o clique? (seção, o que o selo dizia)
+                  const selo = seloDe(item.path);
+                  if (selo) track('cabine_acao', { pagina: 'menu', acao: `selo:${item.path}`, selo });
+                }}
                 className={cn(
                   'flex items-center gap-4 px-4 py-2.5 transition-colors duration-200 group relative',
                   isAccent

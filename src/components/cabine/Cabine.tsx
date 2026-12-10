@@ -28,6 +28,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { cabineDaRota } from '@/components/cabine/CabinesDaRota';
 import { useNextGlobalFixture } from '@/hooks/useNextGlobalFixture';
 import type { Pendencias } from '@/hooks/usePendencias';
+import { track } from '@/analytics/track';
 import { L, LOCALE } from '@/i18n/L';
 
 type CabineCtx = {
@@ -106,6 +107,7 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
             </span>
             <Link
               to="/clube/elenco"
+              onClick={() => track('cabine_acao', { pagina: 'padrao', acao: 'escalar_proximo_jogo' })}
               className="inline-flex min-h-[44px] items-center justify-between gap-2 bg-asfalto-27 px-4 font-impact text-[18px] uppercase leading-none text-rua transition-colors hover:bg-concreto"
             >
               {L('Escalar time', 'Pick XI')} <span aria-hidden>→</span>
@@ -116,7 +118,10 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
             <span className="font-prova text-[12px] text-suave">{L('Sem jogo marcado na Liga Global.', 'No Global League match scheduled.')}</span>
             <button
               type="button"
-              onClick={onJogar}
+              onClick={() => {
+                track('cabine_acao', { pagina: 'padrao', acao: 'bora_jogar' });
+                onJogar();
+              }}
               className="inline-flex min-h-[44px] items-center justify-between gap-2 bg-rua px-4 font-impact text-[18px] uppercase leading-none text-asfalto-27"
             >
               {L('Bora jogar', "Let's play")} <span aria-hidden>→</span>
@@ -137,6 +142,7 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
                 <span className="block min-w-0 grow truncate font-impact text-[17px] uppercase leading-none text-papel">{r.text}</span>
                 <Link
                   to={r.to}
+                  onClick={() => track('cabine_acao', { pagina: 'padrao', acao: r.key })}
                   className="inline-flex min-h-[40px] shrink-0 items-center gap-1 border-2 border-rua px-2.5 font-impact text-[14px] uppercase leading-none text-rua transition-colors hover:bg-rua hover:text-asfalto-27"
                 >
                   {r.cta} <span aria-hidden>→</span>
