@@ -411,6 +411,24 @@ Fica para depois: **Rapier** (nenhuma régua pediu: 0% quedas sem contato e o `n
    lenta, com vibração no celular.
 6. **Arco do jogador no diretor**: o lance de redenção de quem errou no gol sofrido entra na tela.
 
+**Ciclo 1 — 10/12.** Antes de mexer, a régua do legacy ganhou diagnósticos (`DIAG_LINHA=1`, `DIAG_OPC=1`,
+`DIAG_CONSTR=1`, `DUMP=partida:minuto`), e cada número abaixo saiu deles.
+
+| Item | Antes | Agora | O que mudou |
+|---|---|---|---|
+| Linha junta (defesa organizada) | 73% | **79%** (Chrome 76%, desvio mediano 0,8 m) | **A linha espera o atrasado** (`coreografo.recomporJunto`): 3 em 4 amostras de linha aberta eram um zagueiro/lateral 12–20 m à frente voltando a 7 m/s, com os outros três já recuados. Com a bola a 35 m+ do gol, a linha sobe até ele e desce junto — nunca a menos de 10 m atrás da bola. Subir aos poucos (4–12 m/s) juntou menos (75–77%). `SEM_ESPERA=1` = antes. |
+| `test:leitura` | ✗ (linha rompida não avisa perigo) | **✓** | efeito da mesma linha: rompida agora é rompida de verdade (13% do tempo, perigo nos 4 s seguintes 19% × 12% fechada) |
+| 2+ opções de passe | 72% | 71–73% (ruído) | **não andou.** Com poucas opções, quase sempre há 4+ companheiros a 8–30 m e só 1 com o passe livre; o rival que **chega antes da bola** fecha 2× mais que o que está **no caminho**. Testei: segurar o espaço aberto (4/7/10 m), raios maiores na busca (até 15 m) — nada. A defesa (sombra de cobertura, reação ao passe) fecha de propósito o que o apoio abre: as duas no mesmo coreógrafo se anulam. Precisa da grade de controle de campo dos dois lados juntos, não de mais um ajuste num lado. |
+| Construção (5+ passes, 35 m+) | 83–87% das partidas | 87% | **não andou.** O plano tem a construção em **30/30** partidas; quem perde é o 2D: o minuto comum (~3 s de tela) corta as ações do **começo** da posse pra caber, e a saída de bola lá de trás some. Tentei pôr uma construção obrigatória no roteiro do diretor: com o critério do chute não achou candidata; com o critério solto caiu pra 80% (a recuperação do 2D começa a posse onde a bola estava, x 48, e a saída do plano vai pra trás até o goleiro — o avanço medido some). Revertido. Precisa mexer na compressão (`jogadaReal.cortarParaCaber`) pra construção — ciclo 2. |
+| Faltoso perto de quem conduz | — | — | **não mexi:** o motor já escolhe o faltoso como quem pressiona ou marca a célula; o "perto" que falta é no 2D (posição), não no motor. |
+| F4 contradições | 0 | 0 (a linha nova expôs 2, corrigidas) | a cobrança (falta/escanteio) batida como passe curto agora é passe, e a soltura que não trazia a força pega a do toque no quadro (`mixamo3d.ts`) |
+
+Guardas: diretor ✓, câmera ✓, espetáculo ✓, relógio 87 ✓, D1 0% / D2 100% / D3 99%, G1 0, CORPO NO DUELO igual,
+tranco 1,0/partida, C5 7,2 cm, F3 87,9–89,1% (antes 89,1–89,7%: cenas novas, dentro do ruído de ~8 toques), NOTA 8,4 → **8,5**.
+
+**A meta "régua do legacy ≥ 9" não fecha só com código:** o item 10 (produção, nota 4) é o plano levar 18,5 s no Render
+grátis, o lock do Supabase na 1ª tentativa e a narração IA sem crédito. Mesmo com os outros 9 itens no 10, a nota fica em 9,4 — e hoje, pra chegar a 9 com o item 10 em 4, os outros 9 teriam de somar 86 (estão em 81).
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |
@@ -421,7 +439,7 @@ Fica para depois: **Rapier** (nenhuma régua pediu: 0% quedas sem contato e o `n
 | F4 ✓ | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida — **entregue 10/12: 0% ✓ · 0 contradições ✓ · 87–89% ≈** |
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
-| F7 | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 |
+| F7 (ciclo 1) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção)** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.

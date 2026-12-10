@@ -231,7 +231,9 @@ const PASSO_2D = 0.1;
 const DO_PE = new Set<Golpe>(['passe', 'passe2', 'chute', 'chuteCorrendo', 'lancamento']);
 /** LEGACY 5 · F4: o gesto que a força desmente (a mesma tabela da régua do chute). */
 const forcaDesmente = (g: Golpe, f: number, chute = false) => chute ? (g === 'passe' || g === 'passe2' || g === 'lancamento' || (g === 'cobranca' && f < 0.5))
-  : (g === 'passe2' && f > 0.45) || (g === 'lancamento' && f < 0.2);
+  : (g === 'passe2' && f > 0.45) || (g === 'lancamento' && f < 0.2) || g === 'cobranca'; // (F7: a cobrança que sai como passe)
+/** A cobrança (bola parada) com o gesto do chute forte: sem força no quadro (régua antiga), ou finalização forte. */
+const cobrancaDeVerdade = (chute: boolean, f: number | undefined) => f === undefined || (chute && f >= 0.5);
 const mesmoGesto = (a: Golpe, b: Golpe) => a === b || (DO_PE.has(a) && DO_PE.has(b));
 /** Toques na bola (o fim deles — depois do contato — pode ser cortado pelo preparo do próximo). */
 export const DE_BOLA = new Set<Golpe>(['lancamento', 'bicicleta', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'lateral', 'maoGoleiro', 'chutao', 'rolaGoleiro']);
@@ -737,7 +739,8 @@ export class Mixamo3D {
     const jeito = q.jeitos?.find((x) => x.id === ag.id)?.g ?? null;
     const longe = Math.hypot(ag.x - j.x, ag.z - j.z);
     if (jeito === 'lateral') return 'lateral';
-    if (jeito === 'cobranca') return 'cobranca';
+    // (LEGACY 5 · F7: a falta/escanteio cobrado com um toque curto é passe — o gesto do chute forte só no chute forte)
+    if (jeito === 'cobranca') return cobrancaDeVerdade(ag.g === 'chute', ag.forca) ? 'cobranca' : this.golpeDaMatriz(ag.g === 'chute', ag.forca, Math.hypot(j.vx, j.vz), longe, e, j);
     if (jeito === 'mao') return longe > 32 ? 'chutao' : 'maoGoleiro';
     if (ag.g === 'cabeceio') {
       // Com a bola perto, a altura dela decide (rasteira = de pé); longe, no ar, é cabeceio.
@@ -1672,8 +1675,10 @@ export class Mixamo3D {
         const longe = Math.hypot(dx, dz) > 0.05 ? Math.hypot((q.recebe?.x ?? bola.x) - s.x, (q.recebe?.z ?? bola.z) - s.z) : 0;
         const jeito = this.jeitoDe(q, s.id);
         const corre = quem ? Math.hypot(quem.vx, quem.vz) : 0;
+        // (LEGACY 5 · F7: a soltura vista pela troca de dono não trazia a força — o toque do mesmo jogador no quadro traz)
+        if (s.forca === undefined && q.toque?.id === s.id) { s.forca = q.toque.forca; s.chute = s.chute || q.toque.chute; }
         const g: Golpe = jeito === 'lateral' ? 'lateral'
-          : jeito === 'cobranca' ? 'cobranca'
+          : jeito === 'cobranca' ? (cobrancaDeVerdade(chute || !!s.chute, s.forca) ? 'cobranca' : this.golpeDaMatriz(chute || !!s.chute, s.forca, corre, longe, this.estados.get(s.id), quem))
           : jeito === 'mao' ? (longe > 32 ? 'chutao' : 'maoGoleiro')
           // Acima da cabeça (~1,75 m) só alcança saltando: o cabeceio com salto (se veio no pacote).
           // Bola no alto, rumo ao gol, de costas pro gol: a bicicleta (Rodada 3).

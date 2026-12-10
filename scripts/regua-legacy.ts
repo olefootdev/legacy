@@ -35,6 +35,9 @@ import type { QuadroAoVivo } from '../src/partidaViva/tipos';
 import type { MatchPlan, MatchPlanEvent } from '../src/match/quickPlanTypes';
 
 type Entrada = { plan: MatchPlan; home: { id: string; pos: string }[]; away: { id: string; pos: string }[] };
+const DIAGL = new Map<string, number>();
+const DUMP = process.env.DUMP ? process.env.DUMP.split(':').map(Number) : null;
+const DIAGO = new Map<string, number>();
 const arquivo = process.argv[2] ?? 'olefoot-legacy.json';
 const partidas = (JSON.parse(readFileSync(arquivo, 'utf8')) as Entrada[]).slice(0, Number(process.env.N) || undefined);
 const PASSOS_POR_MINUTO = Math.round(1.1 / DT);
@@ -129,7 +132,8 @@ function tocar(e: Entrada, n: number): M {
   let ladoDaPosse: 'home' | 'away' | null = null, passes = 0, x0Posse = 0, avancoMax = 0;
   const prof = (lado: 'home' | 'away', x: number) => (lado === 'home' ? x : C - x);
   // A posse acabou: entra na conta; é CONSTRUÇÃO com 5+ passes e 35 m+ rumo ao gol.
-  const fecharPosse = () => { if (passes) { m.passesNaPosse.push(passes); if (passes >= 5 && avancoMax >= 35) m.construcoes++; } };
+  const possesVistas: string[] = [];
+  const fecharPosse = () => { if (passes) { if (process.env.DIAG_CONSTR && passes >= 3) possesVistas.push(`${minuto}'·${passes}p·${Math.round(avancoMax)}m`); m.passesNaPosse.push(passes); if (passes >= 5 && avancoMax >= 35) m.construcoes++; } };
   // Duelo: um encontro conta uma vez (o mesmo par só conta de novo depois de 3 s separados).
   const encontros = new Map<string, number>();
   let ultimo: { bola: { x: number; z: number }; pos: Map<string, { x: number; z: number }> } | null = null;
@@ -191,6 +195,7 @@ function tocar(e: Entrada, n: number): M {
         if (lado !== ladoDaPosse) { if (ladoDaPosse) fecharPosse(); ladoDaPosse = lado; passes = 0; x0Posse = prof(lado, v.x0); avancoMax = 0; }
         passes++;
         avancoMax = Math.max(avancoMax, prof(lado, v.x1) - x0Posse);
+        if (DUMP && DUMP[0] === (globalThis as { __n?: number }).__n && Math.abs(minuto - DUMP[1]!) <= 1) console.log(`  ${minuto}' t${co.t.toFixed(1)} passe ${lado} ${v.de.f.slot}→${v.para.f.slot} x ${prof(lado, v.x0).toFixed(0)}→${prof(lado, v.x1).toFixed(0)} · posse ${passes}p x0 ${x0Posse.toFixed(0)}`);
         // 1 REAÇÃO (plano §4 Fase 2: "do evento até o 1º jogador envolvido"): os 2 rivais mais perto do ponto onde a bola vai
         // cair (1–25 m dele); reagiu quando o 1º deles vai pra lá (> 1,5 m/s) ou já está nele. Já indo quando a bola sai = 0.
         if (Math.hypot(v.x1 - v.x0, v.z1 - v.z0) > 8) {
@@ -201,6 +206,7 @@ function tocar(e: Entrada, n: number): M {
       }
     }
     // A posse mudou de lado (o dono agora é do outro time).
+    if (co.dono && co.dono !== donoAntes && ladoDaPosse && co.dono.f.lado !== ladoDaPosse && DUMP && DUMP[0] === (globalThis as { __n?: number }).__n && Math.abs(minuto - DUMP[1]!) <= 1) console.log(`  ${minuto}' t${co.t.toFixed(1)} TROCA → ${co.dono.f.lado} ${co.dono.f.slot} x ${co.bola.x.toFixed(0)}`);
     if (co.dono && co.dono !== donoAntes && ladoDaPosse && co.dono.f.lado !== ladoDaPosse) { fecharPosse(); ladoDaPosse = co.dono.f.lado; passes = 0; x0Posse = prof(ladoDaPosse, co.bola.x); avancoMax = 0; }
     // 1 REAÇÃO: um dos 2 rivais começou a ir pro ponto do passe (> 1,5 m/s na direção dele) ou já está nele.
     if (esperando) {
@@ -212,24 +218,25 @@ function tocar(e: Entrada, n: number): M {
     // 5 SEM BOLA: opções de passe de quem tem a bola (companheiro a 8–30 m com a linha livre de rival a 2 m).
     if (co.dono && !co.voo && co.posicionados.size === 0 && co.t >= co.reinicioAte) {
       const d0 = co.dono, rivais = vivos.filter((c) => c.f.lado !== d0.f.lado);
-      let opcoes = 0;
+      let opcoes = 0, naFaixa = 0, bate = 0, chega = 0, perto = 0, longe = 0;
       for (const c of vivos) {
         if (c === d0 || c.f.lado !== d0.f.lado) continue;
         const dx = c.x - d0.x, dz = c.z - d0.z, dd = Math.hypot(dx, dz);
-        if (dd < 8 || dd > 30) continue;
+        if (dd < 8) { perto++; continue; } if (dd > 30) { longe++; continue; } naFaixa++;
         // (CICLO 2: o passe está fechado se a bola BATE no rival — a 0,9 m da linha, na frente do portador — ou se ele
         // CHEGA num ponto da linha antes dela: 0,25 s de reação + 7 m/s × bola a 15 m/s — "quem chega primeiro", a ideia
         // do pitch control. Antes, qualquer rival a 2 m da linha fechava: o pressionador a 1 m fechava o passe pra todo lado.)
         const livre = !rivais.some((o) => {
           const ox = o.x - d0.x, oz = o.z - d0.z, proj = (ox * dx + oz * dz) / dd, perp = Math.abs(ox * dz - oz * dx) / dd;
-          if (proj > 0 && proj < dd && perp < 0.9) return true;
-          for (let sAt = 1; sAt <= dd; sAt += 1) { const px = d0.x + (dx / dd) * sAt, pz = d0.z + (dz / dd) * sAt; if (0.25 + Math.hypot(o.x - px, o.z - pz) / 7 <= sAt / 15) return true; }
+          if (proj > 0 && proj < dd && perp < 0.9) { bate++; return true; }
+          for (let sAt = 1; sAt <= dd; sAt += 1) { const px = d0.x + (dx / dd) * sAt, pz = d0.z + (dz / dd) * sAt; if (0.25 + Math.hypot(o.x - px, o.z - pz) / 7 <= sAt / 15) { chega++; return true; } }
           return false;
         });
         if (livre) opcoes++;
       }
       m.amostrasDono++;
       if (opcoes >= 2) m.comDuasOpcoes++;
+      else if (process.env.DIAG_OPC) { const pr = Math.min(...rivais.map((o) => Math.hypot(o.x - d0.x, o.z - d0.z))); const terco = Math.floor((d0.f.lado === 'home' ? d0.x : 105 - d0.x) / 35); const k = `opc${opcoes} faixa${Math.min(naFaixa, 4)} perto${Math.min(perto, 3)} | ${terco === 0 ? 'def' : terco === 1 ? 'meio' : 'ata'} ${pr < 2 ? 'pressionado' : pr < 5 ? 'rival<5' : 'livre'} ${d0.f.slot === 'gol' ? 'GK' : ''}`; DIAGO.set(k, (DIAGO.get(k) ?? 0) + 1); DIAGO.set('_bate', (DIAGO.get('_bate') ?? 0) + bate); DIAGO.set('_chega', (DIAGO.get('_chega') ?? 0) + chega); }
       // 6 DUELOS: um rival a menos de 1,5 m de quem tem a bola, indo nele.
       for (const o of rivais) {
         const dx = d0.x - o.x, dz = d0.z - o.z, dd = Math.hypot(dx, dz);
@@ -281,6 +288,8 @@ function tocar(e: Entrada, n: number): M {
           const xm = media(linha.map((c) => c.x));
           m.amostrasLinha++;
           if (Math.sqrt(media(linha.map((c) => (c.x - xm) ** 2))) <= 3) m.linhaJunta++;
+          else if (process.env.DIAG_OPC) console.log('POUCAS OPÇÕES:', [...DIAGO].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, n]) => `${n} ${k}`).join('\n  '));
+if (process.env.DIAG_LINHA) { const pior = linha.reduce((a, c) => (Math.abs(c.x - xm) > Math.abs(a.x - xm) ? c : a)); const cc = co as unknown as { papeis: Map<unknown, { tipo: string; colada?: boolean }>; pressionando: Set<unknown>; envolvidos?: Set<unknown>; alturaDaLinha: Record<string, number> }; const p = cc.papeis.get(pior); const k = `${p ? p.tipo + (p.colada ? '*' : '') : 'sem'}${cc.pressionando.has(pior) ? '+press' : ''}${cc.envolvidos?.has(pior) ? '+env' : ''}${pior.alvo ? '+alvo' : ''} ${(pior.x - xm) * (lado === 'home' ? 1 : -1) > 0 ? 'frente' : 'atras'} ${pior.f.slot} | ${Math.min(20, Math.round(Math.abs(pior.x - cc.alturaDaLinha[lado]!) / 4) * 4)}m v${Math.round(Math.hypot(pior.vx, pior.vz))} ${(pior.vx * (cc.alturaDaLinha[lado]! - pior.x)) > 0 ? 'voltando' : 'parado/indo'}`; DIAGL.set(k, (DIAGL.get(k) ?? 0) + 1); }
         }
       }
     }
@@ -354,11 +363,15 @@ function tocar(e: Entrada, n: number): M {
     }
   }
   if (ladoDaPosse) fecharPosse();
+  if (process.env.DIAG_CONSTR && !m.construcoes) {
+    const noPlano = (e.plan.jogadas ?? []).filter((j) => { let n = 0; const xs: number[] = []; for (const a of j.acoes ?? []) { if ((a as { ok?: number }).ok === 0) break; if (a.t === 'passe') n++; xs.push(j.lado === 'h' ? a.x : C - a.x); } return n >= 5 && Math.max(...xs) - xs[0]! >= 35; }).map((j) => `${j.m}'(${j.acoes.filter((a) => a.t === 'passe').length}p, ${jogadas.get(j.m) === j ? '1ª do minuto' : 'NÃO é a 1ª'})`);
+    console.log(`SEM CONSTRUÇÃO #${(globalThis as { __n?: number }).__n} · plano: ${noPlano.join(' ')} · vistas 3+: ${possesVistas.slice(0, 40).join(' ')}`);
+  }
   m.subtipos = [...co.subtiposVistos.values()].reduce((s, x) => s + x, 0);
   return m;
 }
 
-const todas: M[] = partidas.map((e, n) => tocar(e, n));
+const todas: M[] = partidas.map((e, n) => { (globalThis as { __n?: number }).__n = n; return tocar(e, n); });
 const soma = (k: keyof M) => todas.reduce((s, x) => s + (x[k] as number), 0);
 const N = todas.length;
 const reacoes = todas.flatMap((x) => x.reacoes);
@@ -371,6 +384,7 @@ const seqCinco = posses.filter((p) => p >= 5).length / N, progressivas = soma('c
 const cruzPorTime = soma('cruzamentosNoPlano') / N / 2;
 const cabecaPorPartida = soma('cabecadas') / N;
 const cruzVistos = soma('cruzamentos'), cabecaNoCruz = soma('cruzComCabeca') / Math.max(1, cruzVistos);
+if (process.env.DIAG_LINHA) console.log('LINHA ABERTA:', [...DIAGL].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, n]) => `${n} ${k}`).join('\n  '));
 const opcoes = soma('comDuasOpcoes') / Math.max(1, soma('amostrasDono'));
 const perdidos = soma('perdidos') / Math.max(1, soma('amostrasTime'));
 const linhaJunta = soma('linhaJunta') / Math.max(1, soma('amostrasLinha'));

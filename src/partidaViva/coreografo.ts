@@ -1072,6 +1072,8 @@ export class Coreografo {
   }
 
   /** Régua: sem a linha que recompõe junta (ciclo 2). */
+  /** Régua (F7): sem a linha que espera o atrasado. */
+  semLinhaEspera = typeof process !== 'undefined' && !!process.env?.SEM_ESPERA;
   semRecomporJunto = typeof process !== 'undefined' && !!process.env?.SEM_RECOMPOR;
   private ultimoEfeito: string | null = null;
   /** Régua: quantos selos de "efeito do seu comando" o campo mostrou. */
@@ -1101,6 +1103,16 @@ export class Coreografo {
       const passo = VEL_DA_LINHA * dt;
       viva += Math.max(-passo, Math.min(passo, certa - viva));
       if (Math.abs(this.bola.x - certa) < 22) viva = certa;
+      // LEGACY 5 · F7 — A LINHA ESPERA O ATRASADO. Com a bola longe, os de trás SOBEM até o que ficou lá na frente (o
+      // zagueiro que foi no escanteio, o lateral que passou) e descem com ele: antes os três recuavam e ele voltava sozinho
+      // 15–20 m à frente (régua: 3 em 4 amostras de linha aberta). Nunca à frente da bola (10 m atrás dela), e só com a bola a 35 m+ do gol.
+      if (!this.semLinhaEspera && quatro.length >= 3 && Math.abs(this.bola.x - (lado === 'home' ? 0 : 105)) > 35) {
+        const dirAt = lado === 'home' ? 1 : -1;
+        const frente = quatro.reduce((m, c) => (c.x * dirAt > m * dirAt ? c.x : m), quatro[0]!.x) - dirAt * 2;
+        const teto = this.bola.x - dirAt * 10;
+        const alvo = dirAt > 0 ? Math.min(frente, teto) : Math.max(frente, teto);
+        if ((alvo - viva) * dirAt > 0) viva = alvo;   // (de uma vez: subir aos poucos, a 4–12 m/s, juntou menos — 75–77% × 79%)
+      }
       this.linhaViva[lado] = viva;
       this.alturaDaLinha[lado] = viva;
     }
