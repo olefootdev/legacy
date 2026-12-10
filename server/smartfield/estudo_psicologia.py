@@ -8,6 +8,8 @@ Mesmas sementes com a psicologia LIGADA e DESLIGADA (`psicologia: false`). Mede,
   2. O MOMENTO PÓS-GOL: quem marcou erra menos nos 5 minutos seguintes (com < sem).
   4. NÃO VIRA ATALHO: casa/empate/fora e gols não andam mais que ±2 pp / ±0,15 gol.
   5. DETERMINISMO.
+  6. O LÍDER (F7 inovar 3): o time com líder em campo que sofreu o gol erra menos nos 5' seguintes (com < sem personalidade).
+  7. O ESQUENTADO: quem tem fair play ≤ 40 derruba mais nos 10' depois do gol sofrido (com > sem) — e fora dessa janela, igual.
 """
 import argparse
 import os
@@ -19,6 +21,7 @@ sys.path.insert(0, AQUI)
 from estudo_tecnico import base  # noqa: E402
 from match_simulator import simulate  # noqa: E402
 from test_plano_salvo import gol_do_motor  # noqa: E402
+import psicologia  # noqa: E402
 
 
 def erros(r, filtro):
@@ -40,11 +43,35 @@ def main() -> None:
     a = ap.parse_args()
     t0 = time.time()
     acc = {k: [0, 0] for k in ("ini_com", "ini_sem", "meio_com", "meio_sem", "pos_com", "pos_sem")}
-    res = {"com": [0, 0, 0, 0.0], "sem": [0, 0, 0, 0.0]}
+    res = {"com": [0, 0, 0, 0.0], "sem": [0, 0, 0, 0.0], "semp": [0, 0, 0, 0.0]}
+    lid = {"com": [0, 0], "semp": [0, 0]}
+    qte = {"com": [0, 0], "semp": [0, 0]}  # [faltas na janela, faltas fora dela] dos esquentados
     for i in range(a.n):
         d = base(i)
         com = simulate(dict(d))
         sem = simulate({**d, "psicologia": False})
+        semp = simulate({**d, "personalidade": False})
+        lu = {"h": d["home_team"]["lineup"], "a": d["away_team"]["lineup"]}
+        quentes = {p["id"] for x in lu.values() for p in x if float(p.get("fair_play", 60)) <= psicologia.ESQUENTADO_FAIR}
+        for k, r in (("com", com), ("semp", semp)):
+            h, w = r["home_score"], r["away_score"]
+            if k == "semp":
+                res[k][0 if h > w else 1 if h == w else 2] += 1
+                res[k][3] += h + w
+            sofridos = [("a" if g["kind"].endswith("_home") else "h", g["minute"]) for g in r["events"] if gol_do_motor(g)]
+            for lado, m in sofridos:
+                if psicologia.lider(lu[lado], set()) is None:
+                    continue
+                n, e = erros(r, lambda j: j["lado"] == lado and m < j["m"] <= m + 5)
+                lid[k][0] += n
+                lid[k][1] += e
+            for j in r["jogadas"]:
+                for ac in j["acoes"]:
+                    if ac["t"] != "falta" or ac["de"] not in quentes:
+                        continue
+                    lado_q = "h" if any(p["id"] == ac["de"] for p in lu["h"]) else "a"
+                    na = any(l == lado_q and 0 <= j["m"] - m <= psicologia.ESQUENTADO_MINUTOS for l, m in sofridos)
+                    qte[k][0 if na else 1] += 1
         for k, r in (("com", com), ("sem", sem)):
             h, w = r["home_score"], r["away_score"]
             res[k][0 if h > w else 1 if h == w else 2] += 1
@@ -78,6 +105,15 @@ def main() -> None:
     print(f"  4 casa/empate/fora com: {p(c[0]):.1f}/{p(c[1]):.1f}/{p(c[2]):.1f}%  sem: {p(s[0]):.1f}/{p(s[1]):.1f}/{p(s[2]):.1f}% · gols {c[3] / n:.2f} × {s[3] / n:.2f} "
           f"(Δ {dc:+.1f}/{de:+.1f}/{df:+.1f} pp, {dg:+.2f}; meta ±2 pp, ±0,15)")
     ok.append(max(abs(dc), abs(de), abs(df)) <= 2 and abs(dg) <= 0.15)
+    dl = pct(lid["com"]) - pct(lid["semp"])
+    print(f"  6 líder em campo, 5' depois do gol sofrido: erro {pct(lid['com']):.2f}% com × {pct(lid['semp']):.2f}% sem personalidade (Δ {dl:+.2f} pp, meta < 0)")
+    ok.append(dl < 0)
+    print(f"  7 esquentados: faltas nos 10' depois do gol sofrido {qte['com'][0]} com × {qte['semp'][0]} sem · fora da janela {qte['com'][1]} × {qte['semp'][1]} (meta: na janela com > sem)")
+    ok.append(qte["com"][0] > qte["semp"][0])
+    sp = res["semp"]
+    dp = max(abs(p(c[0]) - p(sp[0])), abs(p(c[1]) - p(sp[1])), abs(p(c[2]) - p(sp[2])))
+    print(f"  8 personalidade não vira atalho: casa/empate/fora sem ela {p(sp[0]):.1f}/{p(sp[1]):.1f}/{p(sp[2]):.1f}% (maior Δ {dp:.1f} pp; meta ±2) · gols {sp[3] / n:.2f}")
+    ok.append(dp <= 2 and abs(c[3] - sp[3]) / n <= 0.15)
     d = base(7)
     det = simulate(dict(d))["events"] == simulate(dict(d))["events"]
     print(f"  5 determinismo: {'ok' if det else 'FALHOU'}")

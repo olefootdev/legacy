@@ -232,6 +232,8 @@ export interface MatchPlanEvent {
   cadeia?: CadeiaDeLance;
   /** Fase 4: narração do adversário ausente — a regra do plano salvo dele que disparou neste minuto. */
   plano_salvo?: { depois: number; quando: string; estilo?: string; grito?: string };
+  /** Etapa 7: o técnico deles mexendo no time; `aprendeu` (F7 inovar 4) = o estilo do manager que ele leu. */
+  tecnico?: { tipo: string; estilo?: string; postura?: number; aprendeu?: string };
   text: string;
 }
 

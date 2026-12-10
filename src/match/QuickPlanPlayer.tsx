@@ -866,6 +866,9 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     } else if (e.kind === 'red_away') {
       cardsRef.current.sentOffAway += 1;
       pushFeed({ id: `r-${idx}`, minute: e.minute, kind: 'red', text: e.text, side: 'away', actorId: e.actor_id });
+    } else if (e.kind === 'narrative' && e.tecnico?.aprendeu) {
+      // F7 inovar 4: o técnico deles LEU o hábito do manager (tecnico.habito) — o manager vê que foi lido.
+      pushFeed({ id: `tl-${idx}`, minute: e.minute, kind: 'insight', text: e.text, side: 'away' });
     } else if (e.kind === 'narrative' && e.plano_salvo) {
       // Fase 4: o adversário AUSENTE comandando pelo plano salvo dele (o que ele decidiu de verdade).
       pushFeed({ id: `ps-${idx}`, minute: e.minute, kind: 'insight', text: e.text, side: 'away' });

@@ -30,7 +30,22 @@ import { camisaDoGoleiro, type CamisaDoClube } from '@/club/camisa';
 import { chaveDoLance, Coreografo, DT } from './coreografo';
 import { PalcoPixi } from './palco';
 import { deitarTela, ehIOS, ladoDoEntalhe, levantarTela, podeTelaCheia, pontoLocal, semBarras } from './orientacao';
-import { duelosPossiveis, pontosDoDuelo, type Duelo } from './leitura';
+import { duelosPossiveis, pontosDoDuelo, sussurroDaDecisao, type Duelo, type FatoDaDecisao } from './leitura';
+
+/** F7 inovar 5: o fato de cada opção, numa frase curta (só posições — nunca o desfecho). */
+function frasesDoSussurro(fatos: FatoDaDecisao[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const x of fatos) {
+    const f = ((): string | null => {
+    if (x.tipo === 'chute') return x.aberto ? L(`chute de ${x.m} m · goleiro ${x.extra} m fora do gol`, `${x.m} m shot · keeper ${x.extra} m off his line`) : L(`chute de ${x.m} m`, `${x.m} m shot`);
+    if (x.tipo === 'drible') return L(`${x.m} m livres por fora`, `${x.m} m of space outside`);
+    if (x.tipo === 'toque') return x.aberto ? L(`${x.extra} solto a ${x.m} m`, `${x.extra} free ${x.m} m away`) : L(`${x.extra} marcado a ${x.m} m`, `${x.extra} marked ${x.m} m away`);
+    return null;
+    })();
+    if (f) out[x.id] = f;
+  }
+  return out;
+}
 import { CartaoFicha, EscolhaDoDuelo, PlacarDoDuelo, JanelaDeOuro, OURO_EM, OURO_MS, LambeDoGol, Narracao, PainelCamera, PainelSubstituicao, NumerosNoTrilho, PainelDecisao, PainelPrancheta, PainelTatica, SkillNoTrilho } from './trilhos';
 import type { SkillEmCampo } from './skills';
 import { corredorEmMetros, lerPrancheta } from './prancheta';
@@ -656,11 +671,21 @@ export function PartidaVivaPalco(p: Props) {
   const autorDoGol = gol ? coreoRef.current?.corpos.find((c) => c.f.id === gol.actorId)?.f ?? fichas.find((f) => f.id === gol.actorId) : undefined;
   const segmentos = Math.round(((quadro?.momento ?? 50) / 100) * 10);
   const xgDoLance = quadro?.lance?.xg ?? gol?.xg;
+  // F7 inovar 5 — O ASSISTENTE ANTES DA DECISÃO: o sussurro (o que se vê no campo, opção por opção) lido UMA vez, quando
+  // a decisão chega, das posições do coreógrafo.
+  const chaveDoSussurro = decisao?.tipo === 'decisivo' && decisao.duelo ? decisao.chave : null;
+  const sussurro = useMemo(() => {
+    const co = coreoRef.current;
+    if (!chaveDoSussurro || !co || decisao?.tipo !== 'decisivo' || !decisao.duelo) return null;
+    const f = frasesDoSussurro(sussurroDaDecisao(co.quadro(1), decisao.duelo, decisao.opcoes.map((o) => o.id)));
+    return Object.keys(f).length ? f : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveDoSussurro]);
   // Momento decisivo: a faixa de baixo chama a decisão (o campo congelado não é trava).
   const narracaoMostrada = mostrado.narracao;
   const golNaTela = !!gol && mostrado.golVisto === gol.chave && !(decisao && !noFilme);
   const legenda = decisao?.tipo === 'decisivo' && !noFilme
-    ? L('SUA DECISÃO ← escolha no painel', 'YOUR CALL ← choose on the left')
+    ? (sussurro ? `${L('SUA DECISÃO', 'YOUR CALL')} · ${Object.values(sussurro).slice(0, 3).join(' · ')}` : L('SUA DECISÃO ← escolha no painel', 'YOUR CALL ← choose on the left'))
     : narracaoMostrada[0]?.texto.replace(/^\d+'\s*—\s*/, '') ?? '';
   // Toque + vibração quando a decisão chega.
   const decisivoChave = decisao?.tipo === 'decisivo' ? decisao.chave : null;
@@ -771,7 +796,7 @@ export function PartidaVivaPalco(p: Props) {
           {noFilme && <span className="self-start bg-cal px-1.5 py-0.5 font-prova text-[11px] text-asfalto-27">{L('Filme', 'Film')}</span>}
           {!golNaTela && !painel && <SkillNoTrilho skill={skill} />}
           {decisao && !noFilme ? (
-            <PainelDecisao decisao={decisao} protagonista={protagonista} onResponder={canal.responder} />
+            <PainelDecisao decisao={decisao} protagonista={protagonista} onResponder={canal.responder} sussurro={sussurro ?? undefined} />
           ) : ofereceDuelo ? (
             <EscolhaDoDuelo duelos={duelos} onDispensar={() => setDueloDispensado(true)} onEscolher={(id) => { const d = duelos.find((x) => x.id === id); if (d) { setDuelo(d); jogadaDoDuelo.current = jogadaAgora; track('duelo_escolhido', { qual: id }); } }} />
           ) : ouro && !painel && !gol && !fichaSel ? (

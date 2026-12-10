@@ -505,6 +505,45 @@ o campo cola "REDENÇÃO · nome" no lance — no 2D e no 3D, no lugar do selo d
 Guardas: estudo do diretor idêntico (Relâmpago 94% no tempo, comandos 92%; Estendido 100%, 101/101), régua do legacy
 8,9 (Relâmpago 8,0 → 8,2), lint ✓, Chrome sem erro.
 
+**Inovar 5 · O assistente antes da decisão — 10/12.** `leitura.sussurroDaDecisao`: um fato por opção, montado só das
+posições do campo no instante em que a decisão chega (como os futuros): o chute (distância, e o goleiro fora do gol se
+estiver), o drible (campo livre por fora do rival), o toque (quem está solto ou marcado, e a que distância). Aparece
+embaixo de cada botão do painel e na faixa de baixo ("SUA DECISÃO · chute de 18 m · Maicon solto a 22 m"). A câmera
+lenta (o campo a 0,18× no 2D, congelado no 3D) e a vibração (`tocar('alerta')`) já vinham da decisão. Régua na guarda
+da leitura (`medir-leitura`): 41 decisões, sussurro vazio 0, **muda com o desfecho trocado 0** (não entrega o
+resultado). Chrome: "chute de 52 m · goleiro 8.9 m fora do gol | 3 m livres por fora | Maicon solto a 22 m".
+
+**Inovar 3 · A personalidade — 10/12.** `psicologia.py` §5, pelos atributos que o jogador já tem (o `cognitiveArchetype`
+vem só do `behavior` e não diz quem é líder ou esquentado): o **líder** (a maior mentalidade do time em campo, ≥ 88)
+segura o time depois do gol sofrido — o choque do gol contra eles cai 40%; o **esquentado** (fair play ≤ 40) derruba e
+leva amarelo +60% nos 10' depois do gol sofrido. Chave `personalidade: false` / `OLEFOOT_PERSONALIDADE=0`. Régua
+`estudo_psicologia.py` (600), itens novos:
+
+| | com personalidade | sem |
+|---|---|---|
+| 6 erro do time com líder, 5' depois do gol sofrido | 15,77% | 16,27% (Δ −0,50 pp ✓) |
+| 7 faltas dos esquentados nos 10' depois do gol sofrido | 397 | 291 ✓ (fora da janela 1.700 × 1.694) |
+| 8 casa/empate/fora | 46,0/26,7/27,3% | 44,7/26,8/28,5% (maior Δ 1,3 pp ✓) |
+
+Guardas das três (10/12): leitura ✓, relógio 87 ✓, diretor ✓ (Relâmpago e Estendido), test:motor-posses ✓ (o p95 de tempo, 78 ms, igual com e sem as chaves — 140 ms só com a máquina ocupada), plano salvo ✓, prova de causa ✓, estudo_tecnico ✓, custódia 31 ✓, uma verdade 14 ✓, lint ✓, Chrome sem erro no console.
+
+Os itens 1 (nervos) e 4 (±2 pp contra a psicologia desligada) já reprovavam na base com 600 (Δ +0,03 pp; casa −3,8 pp
+— o CLAUDE.md pede 2.000 pra isso); com a personalidade o 4 fica em −2,5 pp.
+
+**Inovar 4 · O técnico rival que aprende — 10/12.** `tecnico.habito`: o técnico deles lê o histórico de comandos do
+manager (a lista inteira — o replan não apaga) e, com a postura neutra (o placar manda mais que o hábito), responde ao
+estilo que o manager segura há 15': **posse → pressão alta**, **ataque → contra-ataque**. A narração conta: "O técnico
+deles leu a sua posse e manda pressionar." A retranca ficou sem resposta: respondida com posse, dava +8 pp de vitória ao
+manager (atalho). Chave `aprende: false` / `OLEFOOT_APRENDE=0`. Régua `npm run estudo:aprende` (200 por estilo):
+
+| estilo do manager | leu | o que promete | vitória da casa |
+|---|---|---|---|
+| posse | 96% | erro de passe 0,099 × 0,095 ✓ | 41,5 × 40,0% (+1,5 pp) |
+| ataque | 95% | gols sofridos 1,475 × 1,420 ✓ | 50,0 × 48,5% (+1,5 pp) |
+| retranca | 0% (sem resposta) | — | 33,0 × 33,0% |
+
+Trocando de estilo a cada 10': leu 0 de 50. No aparelho a leitura entra no feed da narração (antes nenhum evento do técnico deles aparecia). No replan o técnico nasce de novo e reaplica o estilo lido sem narrar de novo, se o momento de reação depois do hábito firme já passou. Sem comando: a partida é idêntica com e sem aprender. Determinístico. Chrome (notebook): "Ataque" pedido aos 24', o replan trouxe e a narração mostrou aos 40' "O técnico deles leu o seu ataque e joga no contra-ataque."
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |

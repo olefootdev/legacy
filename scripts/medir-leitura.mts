@@ -11,7 +11,7 @@ import { Coreografo, DT } from '../src/partidaViva/coreografo';
 import { entregarQuadro } from '../src/partidaViva/gravacao';
 import { montarFichas } from '../src/partidaViva/escalacao';
 import { MapaDeTensao } from '../src/partidaViva/tensao';
-import { duelosPossiveis, futurosDaDecisao, lerEspaco, lerLinha, pontosDoDuelo } from '../src/partidaViva/leitura';
+import { duelosPossiveis, futurosDaDecisao, sussurroDaDecisao, lerEspaco, lerLinha, pontosDoDuelo } from '../src/partidaViva/leitura';
 import type { QuadroAoVivo } from '../src/partidaViva/tipos';
 import type { MatchPlan } from '../src/match/quickPlanTypes';
 type Entrada = { plan: MatchPlan; home: { id: string; pos: string }[]; away: { id: string; pos: string }[] };
@@ -21,7 +21,8 @@ const soltoD: number[] = [], marcadoD: number[] = [], todosD: number[] = [];
 let aceso = 0, passos = 0, comLinha = 0, vermelha = 0, trocas = 0, rompidas = 0;
 const serie: { q: boolean; r: boolean; tem: boolean; T: number; perto: boolean }[][] = [];
 const placares: Record<string, [number, number][]> = {}, encontro: Record<string, number[]> = {};
-let futs = 0, ruinsFut = 0, vazou = 0;
+let futs = 0, ruinsFut = 0, vazou = 0, sussurros = 0, sussurroVazou = 0, sussurroVazio = 0;
+const tiposDoSussurro: Record<string, number> = {};
 for (const [n, e] of partidas.entries()) {
   const fichas = [...montarFichas('home', e.home.map((p, i) => ({ id: p.id, nome: `C${i}`, pos: p.pos, fadiga: 20 }))), ...montarFichas('away', e.away.map((p, i) => ({ id: p.id, nome: `F${i}`, pos: p.pos, fadiga: 20 })))];
   const co = new Coreografo(fichas, '4-3-3', '4-3-3', e.plan.seed, true), mapa = new MapaDeTensao();
@@ -53,6 +54,11 @@ for (const [n, e] of partidas.entries()) {
         const trocado = { ...ev.decisivo, opcoes: Object.fromEntries(ops.map((o) => [o, !ev.decisivo!.opcoes[o]])) };
         if (JSON.stringify(a) !== JSON.stringify(futurosDaDecisao(q, trocado.duelo, Object.keys(trocado.opcoes)))) vazou++;
         futs += a.length;
+        // F7 inovar 5: o sussurro sai das posições — igual com o desfecho trocado, e com um fato por opção que tem fato
+        const su = sussurroDaDecisao(q, ev.decisivo.duelo, ops);
+        sussurros++; if (!su.length) sussurroVazio++;
+        for (const x of su) tiposDoSussurro[x.tipo] = (tiposDoSussurro[x.tipo] ?? 0) + 1;
+        if (JSON.stringify(su) !== JSON.stringify(sussurroDaDecisao(q, trocado.duelo, Object.keys(trocado.opcoes)))) sussurroVazou++;
         if (a.length !== ops.length || a.some((x) => x.pontos.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.z) || p.x < -2 || p.x > 107 || p.z < -4 || p.z > 72))) ruinsFut++;
       }
     }
@@ -64,8 +70,9 @@ const inteira = risco((x) => !x.q && !x.r), queb = risco((x) => x.q && !x.r), ro
 console.log(`espaço: aceso em ${((100 * aceso) / passos).toFixed(0)}% do tempo · rival mais perto de quem acende: mediana ${med(soltoD).toFixed(1)} m · de quem o motor viu marcado ${med(marcadoD).toFixed(1)} m · de um companheiro qualquer à frente da bola ${med(todosD).toFixed(1)} m`);
 console.log(`linha: no campo em ${((100 * comLinha) / passos).toFixed(0)}% do tempo · alguém chegando em ${((100 * vermelha) / comLinha).toFixed(0)}% · rompida em ${((100 * rompidas) / comLinha).toFixed(0)}% · muda de estado ${(trocas / (comLinha * DT)).toFixed(2)}×/s`);
 console.log(`perigo nos 4 s seguintes (partindo da calma): fechada ${(100 * inteira[0]).toFixed(0)}% (${inteira[1]}) · chegando ${(100 * queb[0]).toFixed(0)}% (${queb[1]}) · rompida ${(100 * romp[0]).toFixed(0)}% (${romp[1]})`);
+console.log(`sussurro: ${sussurros} decisões · vazio ${sussurroVazio} · muda com o desfecho ${sussurroVazou} · ${JSON.stringify(tiposDoSussurro)}`);
 console.log(`futuros: ${futs} caminhos · defeituosos ${ruinsFut} · mudam com o desfecho ${vazou}`);
 for (const [k, v] of Object.entries(placares)) console.log(`duelo ${k}: nosso ${med(v.map((x) => x[0]))} × ${med(v.map((x) => x[1]))} deles (mediana) · sem ponto nenhum ${v.filter((x) => !x[0] && !x[1]).length}/${v.length} · distância em campo P10 ${med(encontro[k]!, 0.1).toFixed(0)} · P50 ${med(encontro[k]!).toFixed(0)} m`);
-const ruim = [med(soltoD) < med(marcadoD) + 1.5 && 'espaço aceso não é mais solto', romp[0] < inteira[0] * 1.4 && 'linha rompida não avisa perigo', queb[0] < inteira[0] && 'âmbar sem motivo', trocas / (comLinha * DT) > 1.2 && 'linha pisca', ruinsFut && 'futuro defeituoso', vazou && 'FUTURO ENTREGA O DESFECHO', !futs && 'nenhuma decisão medida', Object.values(placares).some((v) => v.filter((x) => !x[0] && !x[1]).length > v.length * 0.2) && 'duelo vazio'].filter(Boolean);
+const ruim = [sussurroVazou > 0 && 'o sussurro entrega o desfecho', sussurros > 0 && sussurroVazio / sussurros > 0.1 && 'sussurro mudo', med(soltoD) < med(marcadoD) + 1.5 && 'espaço aceso não é mais solto', romp[0] < inteira[0] * 1.4 && 'linha rompida não avisa perigo', queb[0] < inteira[0] && 'âmbar sem motivo', trocas / (comLinha * DT) > 1.2 && 'linha pisca', ruinsFut && 'futuro defeituoso', vazou && 'FUTURO ENTREGA O DESFECHO', !futs && 'nenhuma decisão medida', Object.values(placares).some((v) => v.filter((x) => !x[0] && !x[1]).length > v.length * 0.2) && 'duelo vazio'].filter(Boolean);
 console.log(ruim.length ? `✗ ${ruim.join(' · ')}` : '✓ a leitura diz a verdade');
 if (ruim.length) process.exitCode = 1;
