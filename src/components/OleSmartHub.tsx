@@ -2232,10 +2232,10 @@ function HubBody({ onClose }: { onClose?: () => void }) {
 
 // ─── Exports ──────────────────────────────────────────────────────────────────
 
-/** Painel desktop fixo (xl+), lado direito, w-72, fixed right-0 top-0 h-screen z-40 */
+/** Painel desktop fixo (lg+), lado direito — a coluna direita da HOME (3 menus, F0): w-80, 360 px em xl. */
 export function OleSmartHubPanel() {
   return (
-    <div className="hidden xl:flex fixed right-2 top-2 bottom-2 w-72 z-40 flex-col  overflow-hidden">
+    <div className="hidden lg:flex fixed right-0 top-0 bottom-0 w-80 xl:w-[360px] z-40 flex-col overflow-hidden">
       <HubBody />
     </div>
   );
@@ -2259,14 +2259,14 @@ export function OleSmartHubDrawer({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="xl:hidden fixed inset-0 bg-black/80 z-[80]"
+            className="lg:hidden fixed inset-0 bg-black/80 z-[80]"
           />
           <motion.div
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            className="xl:hidden fixed top-0 right-0 bottom-0 z-[81]"
+            className="lg:hidden fixed top-0 right-0 bottom-0 z-[81]"
             style={{ width: 'min(88vw, 380px)' }}
           >
             <HubBody onClose={onClose} />
@@ -2289,7 +2289,7 @@ export function OleSmartHubTrigger({
     <button
       type="button"
       onClick={onClick}
-      className="xl:hidden relative flex h-10 w-10 items-center justify-center border border-linha bg-nav text-papel transition-colors hover:border-papel hover:text-papel"
+      className="lg:hidden relative flex h-10 w-10 items-center justify-center border border-linha bg-nav text-papel transition-colors hover:border-papel hover:text-papel"
       aria-label={L('Abrir Smart Hub', 'Open Smart Hub')}
     >
       <Zap className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.25} />

@@ -39,6 +39,22 @@ import { ManagerScoreToast } from '@/components/ManagerScoreToast';
 import { useTotalManagers } from '@/hooks/useTotalManagers';
 import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
 import { OleSmartHubPanel, OleSmartHubDrawer, OleSmartHubTrigger } from '@/components/OleSmartHub';
+import { Cabine, CabineProvider } from '@/components/cabine/Cabine';
+import { usePendencias } from '@/hooks/usePendencias';
+
+/** Selo de pendência ao lado da porta do menu (F0 dos 3 menus): o menu diz onde tem coisa te esperando. */
+function SeloNav({ texto, ativo }: { texto: string; ativo: boolean }) {
+  return (
+    <span
+      className={cn(
+        'ml-auto shrink-0 whitespace-nowrap px-1.5 py-0.5 font-prova text-[10px] font-bold leading-none tracking-[0.08em] tabular-nums',
+        ativo ? 'bg-asfalto-27 text-rua' : 'bg-rua text-asfalto-27',
+      )}
+    >
+      {texto}
+    </span>
+  );
+}
 
 type NavItem = {
   icon: typeof Home;
@@ -102,6 +118,13 @@ export function Layout({ children }: { children: ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [matchModeSheetOpen, setMatchModeSheetOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
+  // Relógio dos selos e da cabine (dia de jogo, contagem até o kickoff).
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const iv = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(iv);
+  }, []);
+  const pendencias = usePendencias(nowMs);
   const oleBalance = useGameStore((s) => s.finance.ole);
   const totalManagers = useTotalManagers();
   const localManagerFirst = useGameStore((s) => s.userSettings?.managerProfile?.firstName?.trim() ?? '');
@@ -146,9 +169,10 @@ export function Layout({ children }: { children: ReactNode }) {
     };
   }, [localManagerFirst]);
 
-  // Close mobile menu when route changes
+  // Close mobile menu (e a gaveta da Smart Hub) when route changes
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setHubOpen(false);
   }, [location.pathname]);
 
   // Swipe da borda direita para abrir o Smart Hub (mobile/tablet, < xl)
@@ -198,6 +222,17 @@ export function Layout({ children }: { children: ReactNode }) {
     location.pathname === '/match' ||
     location.pathname === '/match/live' ||
     isPenaltyRoute;
+  // 3 MENUS (F0, aprovado 10/12): a direita aparece em 1024 px+. Na HOME ela é a
+  // Ole Smart Hub (a Smart Hub abre só na home); nas outras páginas, a Cabine.
+  // Partida imersiva não tem coluna da direita: o palco tem a própria barra.
+  const isHome = location.pathname === '/';
+  const semColunaDireita = isQuickMatchRoute || isImmersiveMatchRoute;
+  const seloDe = (path: string): string | null => {
+    if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
+    if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
+    if (path === '/competicao' && pendencias.diaDeJogo) return '●';
+    return null;
+  };
   const hideMobileBottomNav =
     location.pathname === '/match' ||
     location.pathname === '/match/live' ||
@@ -237,6 +272,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
+    <CabineProvider>
     <div
       className="rua-grao flex min-h-[100dvh] w-full max-w-[100vw] min-w-0 flex-col overflow-x-hidden bg-black font-sans lg:flex-row"
       onTouchStart={onTouchStart}
@@ -308,6 +344,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 ) : (
                   <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
                 )}
+                {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} />}
               </Link>
             );
           })}
@@ -387,7 +424,8 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Main Content */}
       <main
         className={cn(
-          'flex min-w-0 flex-1 flex-col overflow-x-hidden lg:ml-64 xl:mr-72',
+          'flex min-w-0 flex-1 flex-col overflow-x-hidden lg:ml-64',
+          !semColunaDireita && 'lg:mr-80 xl:mr-[360px]',
           isQuickMatchRoute
             ? 'h-[100dvh] min-h-0 lg:h-auto lg:min-h-screen'
             : isImmersiveMatchRoute
@@ -448,11 +486,13 @@ export function Layout({ children }: { children: ReactNode }) {
               <Settings className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.25} />
             </Link>
 
-            {/* Smart Hub trigger (mobile/tablet) */}
-            <OleSmartHubTrigger
-              onClick={() => setHubOpen(true)}
-              hasActivity={true}
-            />
+            {/* Smart Hub trigger (mobile/tablet) — a Smart Hub abre só na home */}
+            {isHome && (
+              <OleSmartHubTrigger
+                onClick={() => setHubOpen(true)}
+                hasActivity={true}
+              />
+            )}
           </div>
         </header>
         )}
@@ -475,11 +515,17 @@ export function Layout({ children }: { children: ReactNode }) {
         >
           {children}
         </div>
-        <OleSmartHubPanel />
+        {isHome ? (
+          <OleSmartHubPanel />
+        ) : (
+          !semColunaDireita && (
+            <Cabine pendencias={pendencias} nowMs={nowMs} onJogar={() => setMatchModeSheetOpen(true)} />
+          )
+        )}
       </main>
       <CoachActionApproval />
       <ManagerScoreToast />
-      <OleSmartHubDrawer open={hubOpen} onClose={() => setHubOpen(false)} />
+      <OleSmartHubDrawer open={hubOpen && isHome} onClose={() => setHubOpen(false)} />
 
       {/* Mobile / Tablet Drawer — slides in below lg */}
       <AnimatePresence>
@@ -560,6 +606,7 @@ export function Layout({ children }: { children: ReactNode }) {
                       ) : (
                         <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
                       )}
+                      {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} />}
                     </Link>
                   );
                 })}
@@ -681,5 +728,6 @@ export function Layout({ children }: { children: ReactNode }) {
         onClose={() => setMatchModeSheetOpen(false)}
       />
     </div>
+    </CabineProvider>
   );
 }
