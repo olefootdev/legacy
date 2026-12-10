@@ -12,15 +12,24 @@ import { stubDoElenco, type LinhaDeElenco } from '@/match/friendlyMatchmaking';
 import type { OpponentStub } from '@/entities/types';
 
 export interface Clube { nome: string; sigla: string }
-export interface LinhaDaTabela { posicao: number; voce: boolean; clube: Clube | null; jogos: number; v: number; e: number; d: number; gp: number; gc: number; saldo: number; pontos: number }
+/** Uma linha da ESCADA (0–1.000; docs/OLEFOOT-ENGAJADO.md). */
+export interface LinhaDaTabela {
+  posicao: number; voce: boolean; clube: Clube | null;
+  pontos: number; divisao: string; nivel: number; diasAtivos: number; sequencia: number;
+  jogos: number; v: number; e: number; d: number; gp: number; gc: number; saldo: number;
+}
 export interface PartidaDaLiga {
   id: string; status: 'aberta' | 'valida' | 'invalida' | 'expirada'; motivo: string | null;
   golsPro: number | null; golsContra: number | null; pontos: number | null; quando: string; adversario: Clube | null;
 }
+export interface Divisao { id: string; nome: string; min: number }
 export interface EstadoDaLiga {
-  temporada: string; terminaEm: string; restantesHoje: number; limitePorDia: number;
-  tabela: LinhaDaTabela[]; minha: Omit<LinhaDaTabela, 'voce' | 'clube'> | null;
-  campeaoAnterior: { clube: Clube | null; pontos: number; voce: boolean } | null;
+  escada: string;
+  regras: { pontuamPorDia: number; limiteDuroPorDia: number; meta: number; perdaPorDiaFora: number; divisoes: Divisao[] };
+  hoje: { jogadas: number; validas: number; restamQuePontuam: number; restantesHoje: number; ativo: boolean; perdeSeNaoJogar: number };
+  tabela: LinhaDaTabela[];
+  minha: LinhaDaTabela & { ranqueado: boolean; diasFora: number; perdidosPorAusencia: number; proximaDivisao: { nome: string; faltam: number } | null };
+  campeao: { clube: Clube | null; quando: string | null; voce: boolean } | null;
   partidas: PartidaDaLiga[];
 }
 

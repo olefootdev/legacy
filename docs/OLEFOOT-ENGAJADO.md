@@ -188,11 +188,26 @@ jogar. O ingresso da Liga Global fica abaixo, com o estado (jogando / pausado).
 5. **Limpeza**: apagar o bônus de login de 3 h e as ligas locais; corrigir a torcida
    invertida; ligar missões e desafios de sequência nas partidas Legacy.
 
-## 6. Decisões abertas (pro fundador)
+## 6. Decisões do fundador (10/12) — valem sobre o que está acima
 
-1. **1 ou 2 partidas no dia**: não perde pontos (jogou) mas não é ativo — certo? Ou abaixo de 3 já perde?
-2. **Partidas 11+ no dia**: podem ser jogadas sem pontos (treino), ou travar em 10?
-3. **Chegou a 1.000**: a escada zera pra todos, ou cada um volta pro começo da sua divisão?
-4. **Liga Global pausada**: reativa só abrindo o jogo, ou precisa jogar 1 partida?
-5. **Valores dos prêmios** do dia ativo, da sequência, da subida e do campeão.
-6. **Virada do dia**: BRT pra tudo (hoje a Legacy League usa UTC e a Liga Global BRT).
+1. **1 partida no dia já deixa o manager ativo** (não perde pontos e conta como dia ativo).
+   O "mínimo de 3" sai.
+2. **Da 11ª partida em diante não soma pontos** no dia (pode jogar; trava dura em 30 por
+   segurança contra abuso).
+3. **Reativar o time na Liga Global = abrir o jogo e ganhar 1 partida.**
+4. **Prêmios em EXP** (valores na seção 7).
+5. **Virada do dia = Brasília** pra tudo (UTC−3).
+
+Ainda aberto: **quando alguém chega a 1.000**, a escada zera pra todos ou cada um volta pro
+começo da própria divisão? Até decidir, o primeiro a chegar a 1.000 aparece como campeão e
+a escada segue.
+
+## 7. Prêmios em EXP (proposta de valores)
+
+| Prêmio | Quando | EXP |
+|---|---|---|
+| Dia ativo | 1ª partida válida do dia | 5 mil × divisão (Várzea 1 … Elite 6) |
+| Dia cheio | 10ª partida válida do dia | 25 mil |
+| Sequência de dias ativos | 7 / 14 / 30 dias seguidos | 50 mil / 150 mil / 500 mil |
+| Subiu de divisão | primeira vez na faixa | Terrão 50 mil · Acesso 100 mil · Série B 200 mil · Série A 400 mil · Elite 800 mil |
+| Campeão da escada | chegou a 1.000 | 5 milhões + troféu |

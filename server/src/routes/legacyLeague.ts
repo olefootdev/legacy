@@ -1,7 +1,7 @@
 /**
  * LEGACY LEAGUE — a liga que só se joga na Partida Viva (regras em lib/legacyLeague.ts).
  *
- *   GET  /api/legacy-league            — temporada, tabela, minha posição, minhas partidas
+ *   GET  /api/legacy-league            — a escada (0–1.000), divisões, hoje, minha linha, minhas partidas
  *   POST /api/legacy-league/partida    — abre uma partida da liga (o servidor sorteia o
  *                                        adversário: o time de outro manager real)
  *   POST /api/legacy-league/resultado  — fecha a partida: vale com custódia válida + filme
@@ -13,8 +13,8 @@ import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { donoDaSessao } from '../lib/sessao.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import {
-  fimDaTemporada, LIMITE_POR_DIA, montarTabela, temporadaAnterior, temporadaDe, VALIDADE_DA_PARTIDA_MS, veredito,
-  type PartidaValida,
+  diaBRT, divisaoDe, DIVISOES, ESCADA_ATUAL, inicioDoDiaBRT, LIMITE_DURO_POR_DIA, linhaDaEscada, META_DA_ESCADA, montarEscada,
+  PERDA_POR_DIA_FORA, PONTUAM_POR_DIA, VALIDADE_DA_PARTIDA_MS, veredito, type LinhaDaEscada, type PartidaDaEscada,
 } from '../lib/legacyLeague.js';
 
 export const legacyLeagueRoutes = new Hono();
@@ -45,36 +45,54 @@ legacyLeagueRoutes.get('/api/legacy-league', rateLimit(30), async (c) => {
   const eu = await donoDaSessao(c.req.header('Authorization'));
   if (!eu) return c.json({ ok: false, erro: 'sessão inválida' }, 401);
   await expirarVelhas(sb, eu);
-  const agora = new Date();
-  const temporada = temporadaDe(agora);
-  const anterior = temporadaAnterior(agora);
+  const agoraMs = Date.now();
+  const inicioDeHoje = new Date(inicioDoDiaBRT(diaBRT(agoraMs))).toISOString();
 
-  const [{ data: validas, error }, { data: passadas }, { data: minhas }] = await Promise.all([
-    sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos').eq('temporada', temporada).eq('status', 'valida'),
-    sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos').eq('temporada', anterior).eq('status', 'valida'),
+  // A ESCADA (docs/OLEFOOT-ENGAJADO.md): recontada das partidas válidas a cada leitura.
+  const [{ data: validas, error }, { data: minhas }, { count: jogadasHoje }] = await Promise.all([
+    sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos, criado_em').eq('temporada', ESCADA_ATUAL).eq('status', 'valida'),
     sb.from('legacy_league_partidas').select('id, adversario, status, motivo, gols_pro, gols_contra, pontos, criado_em')
       .eq('dono', eu).order('criado_em', { ascending: false }).limit(12),
+    sb.from('legacy_league_partidas').select('id', { count: 'exact', head: true })
+      .eq('dono', eu).neq('status', 'expirada').gte('criado_em', inicioDeHoje),
   ]);
   if (error) return c.json({ ok: false, erro: 'liga indisponível' }, 503); // tabela ainda não existe
 
-  const tabela = montarTabela((validas ?? []) as PartidaValida[]);
-  const campeao = montarTabela((passadas ?? []) as PartidaValida[])[0] ?? null;
-  const hoje = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate())).toISOString();
-  const jogadasHoje = (minhas ?? []).filter((p) => (p.criado_em as string) >= hoje && p.status !== 'expirada').length;
-  const ids = [...new Set([...tabela.slice(0, 50).map((l) => l.dono), ...(minhas ?? []).map((p) => p.adversario as string), ...(campeao ? [campeao.dono] : []), eu])];
+  const escada = montarEscada((validas ?? []) as PartidaDaEscada[], agoraMs);
+  const minhaLinha: LinhaDaEscada = escada.find((l) => l.dono === eu) ?? linhaDaEscada(eu, [], agoraMs);
+  const posicao = escada.findIndex((l) => l.dono === eu);
+  const campeao = escada.filter((l) => l.chegouAMetaEm).sort((a, b) => a.chegouAMetaEm!.localeCompare(b.chegouAMetaEm!))[0] ?? null;
+  const ids = [...new Set([...escada.slice(0, 50).map((l) => l.dono), ...(minhas ?? []).map((p) => p.adversario as string), ...(campeao ? [campeao.dono] : []), eu])];
   const nomes = await clubes(sb, ids);
-  const posicao = tabela.findIndex((l) => l.dono === eu);
+  const div = divisaoDe(minhaLinha.pontos);
+  const publica = (l: LinhaDaEscada, i: number) => ({
+    posicao: i + 1, voce: l.dono === eu, clube: nomes.get(l.dono) ?? null,
+    pontos: l.pontos, divisao: l.divisao, nivel: l.nivel, diasAtivos: l.diasAtivos, sequencia: l.sequencia,
+    jogos: l.jogos, v: l.v, e: l.e, d: l.d, gp: l.gp, gc: l.gc, saldo: l.saldo,
+  });
 
   return c.json({
     ok: true,
-    temporada,
-    terminaEm: fimDaTemporada(agora).toISOString(),
-    restantesHoje: Math.max(0, LIMITE_POR_DIA - jogadasHoje),
-    limitePorDia: LIMITE_POR_DIA,
+    escada: ESCADA_ATUAL,
+    regras: { pontuamPorDia: PONTUAM_POR_DIA, limiteDuroPorDia: LIMITE_DURO_POR_DIA, meta: META_DA_ESCADA, perdaPorDiaFora: PERDA_POR_DIA_FORA, divisoes: DIVISOES },
+    hoje: {
+      jogadas: jogadasHoje ?? 0,
+      validas: minhaLinha.hoje.validas,
+      restamQuePontuam: minhaLinha.hoje.restamQuePontuam,
+      restantesHoje: Math.max(0, LIMITE_DURO_POR_DIA - (jogadasHoje ?? 0)),
+      ativo: minhaLinha.hoje.validas > 0,
+      perdeSeNaoJogar: minhaLinha.perdeSeNaoJogarHoje,
+    },
     // Na tabela, o id do manager não sai: só posição, clube e números (e "você").
-    tabela: tabela.slice(0, 50).map((l, i) => ({ ...l, dono: undefined, posicao: i + 1, voce: l.dono === eu, clube: nomes.get(l.dono) ?? null })),
-    minha: posicao >= 0 ? { ...tabela[posicao]!, dono: undefined, posicao: posicao + 1 } : null,
-    campeaoAnterior: campeao ? { clube: nomes.get(campeao.dono) ?? null, pontos: campeao.pontos, voce: campeao.dono === eu } : null,
+    tabela: escada.slice(0, 50).map(publica),
+    minha: {
+      ...publica(minhaLinha, posicao >= 0 ? posicao : escada.length),
+      ranqueado: posicao >= 0,
+      diasFora: minhaLinha.diasFora,
+      perdidosPorAusencia: minhaLinha.perdidosPorAusencia,
+      proximaDivisao: div.proxima ? { nome: div.proxima.nome, faltam: div.proxima.min - minhaLinha.pontos } : null,
+    },
+    campeao: campeao ? { clube: nomes.get(campeao.dono) ?? null, quando: campeao.chegouAMetaEm, voce: campeao.dono === eu } : null,
     partidas: (minhas ?? []).map((p) => ({
       id: p.id, status: p.status, motivo: p.motivo, golsPro: p.gols_pro, golsContra: p.gols_contra, pontos: p.pontos,
       quando: p.criado_em, adversario: nomes.get(p.adversario as string) ?? null,
@@ -88,8 +106,7 @@ legacyLeagueRoutes.post('/api/legacy-league/partida', rateLimit(10), async (c) =
   const eu = await donoDaSessao(c.req.header('Authorization'));
   if (!eu) return c.json({ ok: false, erro: 'sessão inválida' }, 401);
   await expirarVelhas(sb, eu);
-  const agora = new Date();
-  const temporada = temporadaDe(agora);
+  const temporada = ESCADA_ATUAL;
 
   // Partida aberta e ainda válida: devolve a mesma (sair e voltar não queima jogo).
   const { data: aberta } = await sb.from('legacy_league_partidas').select('id, adversario')
@@ -97,10 +114,12 @@ legacyLeagueRoutes.post('/api/legacy-league/partida', rateLimit(10), async (c) =
   let partida = aberta as { id: string; adversario: string } | null;
 
   if (!partida) {
-    const hoje = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate())).toISOString();
+    // Dia de Brasília. Da 11ª em diante a partida não soma (a escada conta só 10);
+    // a trava dura (30) só segura abuso.
+    const hoje = new Date(inicioDoDiaBRT(diaBRT(Date.now()))).toISOString();
     const { count } = await sb.from('legacy_league_partidas').select('id', { count: 'exact', head: true })
       .eq('dono', eu).neq('status', 'expirada').gte('criado_em', hoje);
-    if ((count ?? 0) >= LIMITE_POR_DIA) return c.json({ ok: false, erro: 'limite do dia', limite: LIMITE_POR_DIA }, 429);
+    if ((count ?? 0) >= LIMITE_DURO_POR_DIA) return c.json({ ok: false, erro: 'limite do dia', limite: LIMITE_DURO_POR_DIA }, 429);
 
     // Sorteio do adversário: elenco completo, outro manager, de preferência inédito na temporada.
     const [{ data: elencos }, { data: enfrentados }] = await Promise.all([

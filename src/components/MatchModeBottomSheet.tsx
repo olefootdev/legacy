@@ -62,7 +62,7 @@ const MODES: ReadonlyArray<ModeEntry> = [
   {
     id: 'legacy_league',
     label: 'Legacy League',
-    description: L('A liga da Partida Viva · tabela da semana · 3 jogos por dia', 'The Live Match league · weekly table · 3 games a day'),
+    description: L('A liga principal · escada de 0 a 1.000 · jogue todo dia', 'The main league · 0–1,000 ladder · play every day'),
     status: 'available',
     to: '/legacy-league',
     glyph: '♛',

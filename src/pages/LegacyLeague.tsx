@@ -1,9 +1,10 @@
 /**
  * LEGACY LEAGUE — a liga da Partida Viva (só se joga no modo LEGACY, em campo).
  *
- * Temporada semanal, tabela de pontos. Até 3 partidas por dia, sempre contra o
- * time de outro manager real, sorteado pelo servidor. A partida só vale com
- * custódia válida + o filme dela (prova de que foi vista em campo).
+ * A ESCADA (fundador, 10/12 — docs/OLEFOOT-ENGAJADO.md): pontos acumulam de 0 a
+ * 1.000, a divisão é a faixa de pontos, até 10 partidas por dia somam, 1 partida
+ * deixa o dia ativo e cada dia fora custa 3 × dias seguidos. Sempre contra o time
+ * de outro manager real, sorteado pelo servidor; só vale com custódia + filme.
  * Liga Global e Liga Ole seguem no motor delas — esta é outra liga.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -16,9 +17,6 @@ import { ligarSom } from '@/partidaViva/som';
 
 const ROTULO = 'font-prova text-[11px] font-bold uppercase tracking-[0.18em]';
 
-function diasAte(iso: string): number {
-  return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000));
-}
 
 function SeloDaPartida({ p }: { p: PartidaDaLiga }) {
   const [texto, tom] = p.status === 'valida'
@@ -48,7 +46,7 @@ export default function LegacyLeague() {
     const r = await abrirPartida();
     setAbrindo(false);
     if ('erro' in r) {
-      setErro(r.erro === 'limite do dia' ? L('Você já jogou as 3 partidas da liga hoje.', "You've played today's 3 league matches.") : L('A liga não abriu a partida agora. Tente de novo.', "The league couldn't open a match right now. Try again."));
+      setErro(r.erro === 'limite do dia' ? L('Chega por hoje: o limite diário da liga acabou.', "That's it for today: the league's daily limit is reached.") : L('A liga não abriu a partida agora. Tente de novo.', "The league couldn't open a match right now. Try again."));
       return;
     }
     dispatch({ type: 'ADMIN_PATCH_NEXT_FIXTURE', partial: { opponent: r.adversario, awayName: r.adversario.name } });
@@ -68,68 +66,99 @@ export default function LegacyLeague() {
   }
 
   const e = estado;
-  const semJogo = e.restantesHoje <= 0;
+  const semJogo = e.hoje.restantesHoje <= 0;
+  const m = e.minha;
+  const divNome = (id: string) => e.regras.divisoes.find((d) => d.id === id)?.nome ?? id;
+  const proxima = m.proximaDivisao;
+  const faixaAtual = e.regras.divisoes.find((d) => d.id === m.divisao)?.min ?? 0;
+  const pctFaixa = proxima ? Math.max(0, Math.min(100, ((m.pontos - faixaAtual) / Math.max(1, proxima.faltam + m.pontos - faixaAtual)) * 100)) : 100;
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-6 text-papel">
+    <div className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-6 text-papel xl:max-w-3xl">
       <header>
-        <p className={`${ROTULO} text-rua`}>— {L('A liga da Partida Viva', 'The Live Match league')}</p>
+        <p className={`${ROTULO} text-rua`}>— {L('A liga principal · quem entra todo dia sobe', 'The main league · show up daily, climb')}</p>
         <h1 className="mt-1 font-impact text-[44px] uppercase leading-none">Legacy League</h1>
         <p className="mt-1 font-prova text-[12px] text-mudo">
-          {L(`Temporada ${e.temporada} · termina em ${diasAte(e.terminaEm)} dia(s)`, `Season ${e.temporada} · ends in ${diasAte(e.terminaEm)} day(s)`)}
+          {L(`Escada de 0 a ${e.regras.meta} pontos · até ${e.regras.pontuamPorDia} partidas por dia somam`, `A 0–${e.regras.meta} point ladder · up to ${e.regras.pontuamPorDia} matches a day count`)}
         </p>
       </header>
 
-      {e.campeaoAnterior?.clube && (
+      {e.campeao?.clube && (
         <div className="-rotate-1 self-start bg-ouro-27 px-3 py-2 text-asfalto-27">
-          <p className="font-prova text-[10px] font-bold uppercase tracking-[0.18em]">{L('Campeão da semana passada', "Last week's champion")}</p>
-          <p className="font-impact text-[22px] uppercase leading-none">
-            {e.campeaoAnterior.voce ? L('Você!', 'You!') : e.campeaoAnterior.clube.nome} · {e.campeaoAnterior.pontos} pts
-          </p>
+          <p className="font-prova text-[10px] font-bold uppercase tracking-[0.18em]">{L(`Primeiro a chegar a ${e.regras.meta}`, `First to reach ${e.regras.meta}`)}</p>
+          <p className="font-impact text-[22px] uppercase leading-none">{e.campeao.voce ? L('Você!', 'You!') : e.campeao.clube.nome}</p>
         </div>
       )}
 
-      {/* Minha campanha + jogar */}
-      <section className="bg-concreto p-4">
-        {e.minha ? (
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className={`${ROTULO} text-mudo`}>{L('Sua posição', 'Your position')}</p>
-              <p className="font-spray text-[48px] font-black leading-none text-rua tabular-nums">{e.minha.posicao}º</p>
-            </div>
-            <div className="text-right font-prova text-[12px] text-suave">
-              <p className="font-impact text-[26px] leading-none text-papel">{e.minha.pontos} pts</p>
-              <p>{e.minha.v}V {e.minha.e}E {e.minha.d}D · {L('saldo', 'GD')} {e.minha.saldo > 0 ? `+${e.minha.saldo}` : e.minha.saldo}</p>
-            </div>
+      {/* Minha escada + o dia + jogar */}
+      <section className="flex flex-col gap-4 bg-concreto p-4">
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`${ROTULO} text-mudo`}>{L('Sua divisão', 'Your division')}</p>
+            <p className="font-impact text-[38px] uppercase leading-none text-rua">{divNome(m.divisao)}</p>
+            <p className="mt-1 font-prova text-[12px] text-suave">{m.ranqueado ? L(`${m.posicao}º na escada`, `#${m.posicao} on the ladder`) : L('Ainda fora da escada', 'Not on the ladder yet')}</p>
           </div>
-        ) : (
-          <p className="font-sans text-[15px] font-bold">{L('Você ainda não pontuou nesta temporada.', "You haven't scored any points this season.")}</p>
+          <div className="text-right">
+            <p className="font-spray text-[48px] font-black leading-none tabular-nums">{m.pontos}</p>
+            <p className="font-prova text-[11px] text-mudo">{L('pontos', 'points')}</p>
+          </div>
+        </div>
+        {proxima && (
+          <div className="flex flex-col gap-1">
+            <span aria-hidden className="block h-2 bg-linha"><span className="block h-full bg-rua" style={{ width: `${pctFaixa}%` }} /></span>
+            <span className="font-prova text-[11px] text-suave">{L(`Faltam ${proxima.faltam} pontos pra ${proxima.nome}`, `${proxima.faltam} points to ${proxima.nome}`)}</span>
+          </div>
         )}
+
+        {/* O DIA: o que faz o manager voltar */}
+        <div className="grid grid-cols-3 gap-1.5 text-center">
+          <div className={`flex flex-col gap-1 p-2.5 ${e.hoje.ativo ? 'bg-rua text-asfalto-27' : 'border-2 border-dashed border-fio'}`}>
+            <span className="font-impact text-[20px] uppercase leading-none">{e.hoje.ativo ? L('Ativo', 'Active') : L('Inativo', 'Inactive')}</span>
+            <span className="font-prova text-[10px] uppercase tracking-[0.12em]">{L('hoje', 'today')}</span>
+          </div>
+          <div className="flex flex-col gap-1 bg-asfalto-27 p-2.5">
+            <span className="font-impact text-[20px] leading-none tabular-nums">{Math.min(e.hoje.validas, e.regras.pontuamPorDia)}/{e.regras.pontuamPorDia}</span>
+            <span className="font-prova text-[10px] uppercase tracking-[0.12em] text-mudo">{L('somaram hoje', 'counted today')}</span>
+          </div>
+          <div className="flex flex-col gap-1 bg-asfalto-27 p-2.5">
+            <span className="font-impact text-[20px] leading-none tabular-nums text-ouro-27">{m.sequencia}</span>
+            <span className="font-prova text-[10px] uppercase tracking-[0.12em] text-mudo">{L('dias seguidos', 'day streak')}</span>
+          </div>
+        </div>
+        {e.hoje.perdeSeNaoJogar > 0 && (
+          <p className="border-l-[3px] border-baixa pl-3 font-prova text-[12px] text-papel">
+            {L(`Sem partida hoje você perde ${e.hoje.perdeSeNaoJogar} pontos à meia-noite.`, `No match today and you lose ${e.hoje.perdeSeNaoJogar} points at midnight.`)}
+            {m.diasFora > 0 && L(` Já são ${m.diasFora} dia(s) fora.`, ` ${m.diasFora} day(s) away already.`)}
+          </p>
+        )}
+
         <button
           type="button"
           disabled={abrindo || semJogo}
           onClick={() => { void jogar(); }}
-          className="mt-4 flex min-h-[64px] w-full items-center justify-between bg-rua px-4 text-left text-asfalto-27 disabled:opacity-50"
+          className="flex min-h-[64px] w-full items-center justify-between bg-rua px-4 text-left text-asfalto-27 disabled:opacity-50"
         >
           <span>
             <span className="block font-impact text-[24px] uppercase leading-none">
               {abrindo ? L('Sorteando o adversário…', 'Drawing the opponent…') : semJogo ? L('Volte amanhã', 'Come back tomorrow') : L('Jogar partida da liga', 'Play a league match')}
             </span>
             <span className="mt-1 block font-prova text-[11px]">
-              {L(`${e.restantesHoje} de ${e.limitePorDia} hoje · em campo, no LEGACY`, `${e.restantesHoje} of ${e.limitePorDia} today · on the pitch, in LEGACY`)}
+              {e.hoje.restamQuePontuam > 0
+                ? L(`Mais ${e.hoje.restamQuePontuam} somam pontos hoje · em campo, no Legacy TV`, `${e.hoje.restamQuePontuam} more count today · on the pitch, in Legacy TV`)
+                : L('As de hoje já não somam pontos · jogue pela sequência', "Today's don't count anymore · play for the streak")}
             </span>
           </span>
           <span aria-hidden className="font-impact text-[30px]">▶</span>
         </button>
-        {erro && <p className="mt-2 font-prova text-[12px] text-baixa">{erro}</p>}
-        <p className="mt-3 font-prova text-[11px] leading-snug text-mudo">
-          {L('O adversário é o time de outro manager. Só vale a partida vista em campo e conferida pelo servidor.',
-            "Your opponent is another manager's team. Only matches watched on the pitch and verified by the server count.")}
+        {erro && <p className="font-prova text-[12px] text-baixa">{erro}</p>}
+        <p className="font-prova text-[11px] leading-snug text-mudo">
+          {L(`1 partida já deixa o dia ativo. Cada dia sem jogar custa ${e.regras.perdaPorDiaFora} pontos × os dias seguidos fora. O adversário é o time de outro manager; só vale a partida vista em campo e conferida pelo servidor.`,
+            `1 match makes the day active. Each day without playing costs ${e.regras.perdaPorDiaFora} points × consecutive days away. Your opponent is another manager's team; only matches watched on the pitch and verified count.`)}
         </p>
       </section>
 
       {/* Tabela */}
       <section>
-        <p className={`${ROTULO} mb-2 text-mudo`}>— {L('Tabela da semana', "This week's table")}</p>
+        <p className={`${ROTULO} mb-2 text-mudo`}>— {L('A escada', 'The ladder')}</p>
         {e.tabela.length === 0 ? (
           <p className="border border-linha px-3 py-4 font-prova text-[12px] text-mudo">{L('Ninguém pontuou ainda. A primeira vitória lidera.', 'Nobody has scored yet. The first win takes the lead.')}</p>
         ) : (
@@ -138,7 +167,8 @@ export default function LegacyLeague() {
               <li key={l.posicao} className={`flex items-center gap-2 border-b border-linha px-2 py-2 font-prova text-[12px] ${l.voce ? 'bg-rua text-asfalto-27' : ''}`}>
                 <span className="w-7 shrink-0 font-impact text-[16px] tabular-nums">{l.posicao}</span>
                 <span className="min-w-0 flex-1 truncate font-sans text-[14px] font-bold">{l.voce ? L('Você', 'You') : l.clube?.nome ?? '—'}</span>
-                <span className="w-16 shrink-0 text-right tabular-nums">{l.v}-{l.e}-{l.d}</span>
+                <span className="hidden w-20 shrink-0 truncate text-right sm:block">{divNome(l.divisao)}</span>
+                <span className="w-12 shrink-0 text-right tabular-nums" title={L('dias ativos', 'active days')}>{l.diasAtivos}d</span>
                 <span className="w-9 shrink-0 text-right tabular-nums">{l.saldo > 0 ? `+${l.saldo}` : l.saldo}</span>
                 <span className="w-9 shrink-0 text-right font-impact text-[16px] tabular-nums">{l.pontos}</span>
               </li>

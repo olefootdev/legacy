@@ -86,3 +86,155 @@ export function veredito(args: {
   if (!bate) return { status: 'invalida', motivo: 'o placar do filme não bate com o da custódia' };
   return { status: 'valida', gols_pro: pro, gols_contra: contra, pontos: pontosDe(pro, contra) };
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// A ESCADA (fundador, 10/12 — docs/OLEFOOT-ENGAJADO.md): a Legacy League vira a
+// liga principal e premia quem entra TODO DIA.
+//   · Pontos ACUMULAM numa escada de 0 a 1.000 (não zeram na semana); a divisão
+//     é a faixa de pontos.
+//   · Por dia (Brasília): até 10 partidas válidas somam pontos; da 11ª em diante
+//     não somam. Trava dura em 30 partidas/dia.
+//   · 1 partida válida no dia = dia ATIVO.
+//   · Dia sem partida válida: perde 3 × (dias seguidos fora). Nunca abaixo de 0.
+//   · Desempate: pontos → dias ativos → saldo → gols pró → quem chegou antes.
+// Tudo sai da tabela de partidas (sem estado novo): a escada é recontada a cada
+// leitura, então não há job diário que possa falhar.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** A escada atual (o `temporada` das partidas novas). Uma escada nova = outro id. */
+export const ESCADA_ATUAL = 'E1';
+export const PONTUAM_POR_DIA = 10;
+export const LIMITE_DURO_POR_DIA = 30;
+export const META_DA_ESCADA = 1000;
+export const PERDA_POR_DIA_FORA = 3;
+
+export interface Divisao { id: string; nome: string; min: number }
+export const DIVISOES: readonly Divisao[] = [
+  { id: 'varzea', nome: 'Várzea', min: 0 },
+  { id: 'terrao', nome: 'Terrão', min: 100 },
+  { id: 'acesso', nome: 'Acesso', min: 250 },
+  { id: 'serie_b', nome: 'Série B', min: 450 },
+  { id: 'serie_a', nome: 'Série A', min: 650 },
+  { id: 'elite', nome: 'Elite', min: 850 },
+  { id: 'lenda', nome: 'Lenda', min: 1000 },
+];
+
+export function divisaoDe(pontos: number): { atual: Divisao; nivel: number; proxima: Divisao | null } {
+  let nivel = 0;
+  for (let i = 0; i < DIVISOES.length; i++) if (pontos >= DIVISOES[i]!.min) nivel = i;
+  return { atual: DIVISOES[nivel]!, nivel: nivel + 1, proxima: DIVISOES[nivel + 1] ?? null };
+}
+
+/** 'AAAA-MM-DD' do dia em Brasília (UTC−3, sem horário de verão desde 2019). */
+export function diaBRT(ms: number): string {
+  return new Date(ms - 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+/** O instante em que o dia de Brasília `dia` começa (00:00 BRT = 03:00 UTC). */
+export function inicioDoDiaBRT(dia: string): number {
+  return Date.parse(`${dia}T03:00:00.000Z`);
+}
+function proximoDia(dia: string): string {
+  return new Date(Date.parse(`${dia}T00:00:00.000Z`) + 86400000).toISOString().slice(0, 10);
+}
+
+export interface PartidaDaEscada { dono: string; gols_pro: number; gols_contra: number; pontos: number; criado_em: string }
+export interface LinhaDaEscada {
+  dono: string;
+  pontos: number;
+  /** Divisão pela faixa de pontos (nivel 1 = Várzea … 7 = Lenda). */
+  divisao: string; nivel: number;
+  jogos: number; v: number; e: number; d: number; gp: number; gc: number; saldo: number;
+  diasAtivos: number;
+  /** Dias ativos seguidos até hoje (ou até ontem, se hoje ainda não jogou). */
+  sequencia: number;
+  /** Dias seguidos fora até ontem (0 = jogou ontem ou hoje). */
+  diasFora: number;
+  /** Pontos perdidos por ausência na escada inteira. */
+  perdidosPorAusencia: number;
+  hoje: { validas: number; pontuam: number; restamQuePontuam: number };
+  /** Quanto perde se fechar o dia de hoje sem partida válida (0 se já jogou hoje). */
+  perdeSeNaoJogarHoje: number;
+  /** Quando cruzou 1.000 (ISO), se cruzou. */
+  chegouAMetaEm: string | null;
+  /** Instante da última partida que somou pontos (desempate "quem chegou antes"). */
+  ultimaQueSomou: string | null;
+}
+
+/**
+ * A linha de UM manager na escada, recontada das partidas válidas dele.
+ * `agoraMs` decide o que é "hoje": hoje soma, mas só os dias que JÁ fecharam
+ * cobram ausência.
+ */
+export function linhaDaEscada(dono: string, partidas: readonly PartidaDaEscada[], agoraMs: number): LinhaDaEscada {
+  const hoje = diaBRT(agoraMs);
+  const porDia = new Map<string, PartidaDaEscada[]>();
+  for (const p of [...partidas].sort((a, b) => a.criado_em.localeCompare(b.criado_em))) {
+    const dia = diaBRT(Date.parse(p.criado_em));
+    const lista = porDia.get(dia) ?? [];
+    lista.push(p);
+    porDia.set(dia, lista);
+  }
+  const l: LinhaDaEscada = {
+    dono, pontos: 0, divisao: DIVISOES[0]!.id, nivel: 1, jogos: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, saldo: 0,
+    diasAtivos: 0, sequencia: 0, diasFora: 0, perdidosPorAusencia: 0,
+    hoje: { validas: 0, pontuam: 0, restamQuePontuam: PONTUAM_POR_DIA },
+    perdeSeNaoJogarHoje: 0, chegouAMetaEm: null, ultimaQueSomou: null,
+  };
+  const dias = [...porDia.keys()].sort();
+  if (!dias.length) return l;
+
+  let fora = 0;
+  let seq = 0;
+  for (let dia = dias[0]!; dia <= hoje; dia = proximoDia(dia)) {
+    const doDia = porDia.get(dia) ?? [];
+    if (doDia.length) {
+      fora = 0;
+      seq += 1;
+      l.diasAtivos += 1;
+      doDia.forEach((p, i) => {
+        if (i >= PONTUAM_POR_DIA) return; // da 11ª em diante: jogou, não soma
+        l.jogos++; l.gp += p.gols_pro; l.gc += p.gols_contra;
+        if (p.pontos === 3) l.v++; else if (p.pontos === 1) l.e++; else l.d++;
+        const antes = l.pontos;
+        l.pontos = Math.min(META_DA_ESCADA, l.pontos + p.pontos);
+        if (l.pontos > antes) l.ultimaQueSomou = p.criado_em;
+        if (antes < META_DA_ESCADA && l.pontos >= META_DA_ESCADA) l.chegouAMetaEm = p.criado_em;
+      });
+      if (dia === hoje) l.hoje = { validas: doDia.length, pontuam: Math.min(doDia.length, PONTUAM_POR_DIA), restamQuePontuam: Math.max(0, PONTUAM_POR_DIA - doDia.length) };
+    } else if (dia < hoje) {
+      // Dia fechado sem partida válida: perde 3 × dias seguidos fora.
+      seq = 0;
+      fora += 1;
+      const perda = Math.min(l.pontos, PERDA_POR_DIA_FORA * fora);
+      l.pontos -= perda;
+      l.perdidosPorAusencia += perda;
+    }
+  }
+  l.saldo = l.gp - l.gc;
+  l.diasFora = fora;
+  // Sequência: se hoje ainda não jogou, vale a de até ontem (o dia não fechou).
+  l.sequencia = seq;
+  l.perdeSeNaoJogarHoje = l.hoje.validas > 0 ? 0 : PERDA_POR_DIA_FORA * (fora + 1);
+  const div = divisaoDe(l.pontos);
+  l.divisao = div.atual.id;
+  l.nivel = div.nivel;
+  return l;
+}
+
+/** A escada inteira, ordenada pelos desempates. */
+export function montarEscada(partidas: readonly PartidaDaEscada[], agoraMs: number): LinhaDaEscada[] {
+  const por = new Map<string, PartidaDaEscada[]>();
+  for (const p of partidas) {
+    const lista = por.get(p.dono) ?? [];
+    lista.push(p);
+    por.set(p.dono, lista);
+  }
+  const linhas = [...por.entries()].map(([dono, ps]) => linhaDaEscada(dono, ps, agoraMs));
+  return linhas.sort((a, b) =>
+    b.pontos - a.pontos
+    || b.diasAtivos - a.diasAtivos
+    || b.saldo - a.saldo
+    || b.gp - a.gp
+    || (a.chegouAMetaEm ?? a.ultimaQueSomou ?? '9').localeCompare(b.chegouAMetaEm ?? b.ultimaQueSomou ?? '9')
+    || a.dono.localeCompare(b.dono));
+}
