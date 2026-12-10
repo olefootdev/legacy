@@ -48,7 +48,7 @@ export function Ingresso({
       aria-label={
         fixture
           ? L(`Próximo jogo: ${clubName} contra ${fixture.opponentName}`, `Next match: ${clubName} vs ${fixture.opponentName}`)
-          : L('Partida rápida', 'Quick Match')
+          : 'Legacy Classic'
       }
       className="flex min-w-0 flex-col sm:flex-row"
     >
@@ -66,7 +66,7 @@ export function Ingresso({
 
         <div className="relative flex min-w-0 items-center justify-between gap-3 font-prova text-[11.5px] font-bold uppercase tracking-[0.2em]">
           <span className="min-w-0 truncate">
-            {fixture ? L('Olefoot · Liga Global', 'Olefoot · Global League') : L('Olefoot · Partida rápida', 'Olefoot · Quick match')}
+            {fixture ? L('Olefoot · Liga Global', 'Olefoot · Global League') : 'Olefoot · Legacy Classic'}
           </span>
           {fixture &&
             (live ? (
@@ -98,16 +98,16 @@ export function Ingresso({
 
         <div className="relative flex min-w-0 flex-wrap items-center gap-3">
           <Link
-            to={fixture ? '/team' : '/match/quick'}
+            to={fixture ? '/team' : '/match/classic'}
             className="inline-flex min-h-[54px] items-center gap-2 bg-asfalto-27 px-6 font-impact text-[21px] uppercase leading-none text-rua transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-asfalto-27"
           >
             {fixture ? L('Escalar time', 'Set lineup') : L('Jogar agora', 'Play now')} <span aria-hidden>→</span>
           </Link>
           <Link
-            to={fixture ? '/match/quick' : '/team'}
+            to={fixture ? '/match/classic' : '/team'}
             className="inline-flex min-h-[54px] items-center border-2 border-asfalto-27 px-5 font-impact text-[19px] uppercase leading-none transition-colors hover:bg-asfalto-27 hover:text-rua focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-asfalto-27"
           >
-            {fixture ? L('Rápida', 'Quick') : L('Escalar', 'Lineup')}
+            {fixture ? 'Classic' : L('Escalar', 'Lineup')}
           </Link>
         </div>
       </div>

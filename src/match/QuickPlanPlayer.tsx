@@ -2676,7 +2676,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
                     homeScore={homeScore}
                     awayScore={awayScore}
                     resultado={res}
-                    rotuloDir={L('Partida rápida', 'Quick match')}
+                    rotuloDir="Legacy Classic"
                     detalhe={detail}
                     mvp={mvp ? { name: shortName(mvp.name), goals: mvp.goals, assists: mvp.assists, rating: mvp.rating } : null}
                     exp={resultadoExp ?? null}

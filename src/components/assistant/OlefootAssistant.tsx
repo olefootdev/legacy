@@ -60,7 +60,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     icon: PlayCircle,
     category: 'partida',
     tips: [
-      L('Partida Rápida: ideal para ganhar EXP rapidamente', 'Quick Match: best for earning EXP fast'),
+      L('Legacy Classic: a partida no painel, ideal para ganhar EXP rapidamente', 'Legacy Classic: the match on the panel, best for earning EXP fast'),
       L('Partida ao Vivo: controle tático em tempo real', 'Live Match: real-time tactical control'),
       L('Cada vitória rende EXP e melhora sua reputação', 'Every win earns EXP and boosts your reputation'),
     ],

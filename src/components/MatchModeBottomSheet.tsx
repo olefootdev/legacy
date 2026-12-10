@@ -35,7 +35,20 @@ type ModeEntry = {
   glyph: string;
 };
 
+// MENU DE PARTIDAS (fundador, 10/12): Legacy TV · Legacy Classic · Legacy League.
+// A Rápida saiu (é o Legacy Classic: /match/quick abre o Classic). Pênalti bloqueado
+// ("em breve": vai mudar).
 const MODES: ReadonlyArray<ModeEntry> = [
+  // LEGACY TV = a Partida Viva (docs/PARTIDA-VIVA-PLANO.md): a partida vista em campo —
+  // os 22 com rosto, celular deitado, comando nos trilhos.
+  {
+    id: 'legacy',
+    label: 'Legacy TV',
+    description: L('Em campo na cabine 3D · os 22 com rosto · deite o celular', 'On the pitch in the 3D booth · all 22 with faces · turn your phone'),
+    status: 'available',
+    to: '/match/ao-vivo',
+    glyph: '✦',
+  },
   // LEGACY CLASSIC (09/12, docs/match-engine/LEGACY-BETA-PLANO.md §3): a partida só no painel.
   {
     id: 'legacy_classic',
@@ -44,32 +57,6 @@ const MODES: ReadonlyArray<ModeEntry> = [
     status: 'available',
     to: '/match/classic',
     glyph: '◈',
-  },
-  {
-    id: 'penalty',
-    label: L('Pênalti', 'Penalty'),
-    description: L('Disputa cinematográfica · cobrador × goleiro', 'Cinematic shootout · taker × keeper'),
-    status: 'available',
-    to: '/match/penalty',
-    glyph: '⚡',
-  },
-  {
-    id: 'quick',
-    label: L('Rápida', 'Quick'),
-    description: L('Amistosa ou competitiva · resultado em segundos', 'Friendly or competitive · result in seconds'),
-    status: 'available',
-    to: '/match/quick',
-    glyph: '⏱',
-  },
-  // LEGACY = a Partida Viva (docs/PARTIDA-VIVA-PLANO.md): a Partida Rápida
-  // vista em campo — os 22 com rosto, celular deitado, comando nos trilhos.
-  {
-    id: 'legacy',
-    label: 'Legacy Live',
-    description: L('Em campo na cabine 3D · os 22 com rosto · deite o celular', 'On the pitch in the 3D booth · all 22 with faces · turn your phone'),
-    status: 'available',
-    to: '/match/ao-vivo',
-    glyph: '✦',
   },
   // LEGACY LEAGUE: a liga que só se joga na Partida Viva (tabela da semana).
   {
@@ -81,6 +68,13 @@ const MODES: ReadonlyArray<ModeEntry> = [
     glyph: '♛',
   },
   {
+    id: 'penalty',
+    label: L('Pênalti', 'Penalty'),
+    description: L('Em breve · disputa cobrador × goleiro de cara nova', 'Coming soon · a new taker × keeper shootout'),
+    status: 'soon',
+    glyph: '⚡',
+  },
+  {
     id: 'cards',
     label: 'Cards',
     description: L('Em breve · jogo por cartas táticas', 'Coming soon · tactical card game'),
@@ -89,13 +83,9 @@ const MODES: ReadonlyArray<ModeEntry> = [
   },
 ];
 
-/** Ordem de exibição: Legacy e Rápida na frente, depois os outros disponíveis, depois os "em breve". */
+/** Ordem de exibição: os disponíveis na ordem da lista, depois os "em breve". */
 const ORDEM: ReadonlyArray<ModeEntry> = [
-  ...MODES.filter((m) => m.id === 'legacy'),
-  ...MODES.filter((m) => m.id === 'legacy_classic'),
-  ...MODES.filter((m) => m.id === 'legacy_league'),
-  ...MODES.filter((m) => m.id === 'quick'),
-  ...MODES.filter((m) => m.status === 'available' && m.id !== 'quick' && m.id !== 'legacy' && m.id !== 'legacy_classic' && m.id !== 'legacy_league'),
+  ...MODES.filter((m) => m.status === 'available'),
   ...MODES.filter((m) => m.status !== 'available'),
 ];
 const PRIMEIRO_DISPONIVEL = ORDEM.find((m) => m.status === 'available');
@@ -206,7 +196,7 @@ export function MatchModeBottomSheet({ open, onClose }: Props) {
               </p>
             </div>
 
-            {/* Lista de modos — os disponíveis primeiro; a Rápida manda (é a mais jogada). */}
+            {/* Lista de modos — os disponíveis primeiro; o Legacy TV em destaque. */}
             <ul className="space-y-3 px-4 pb-4">
               {ORDEM.map((mode) => {
                 const disabled = mode.status !== 'available';

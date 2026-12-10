@@ -71,7 +71,7 @@ const STEPS: Step[] = [
     title: L('Leia o jogo após cada partida', 'Read the game after every match'),
     body:
       L('O Game Spirit dá o relatório pós-jogo com o que funcionou e o que falhou. Ajuste a tática antes da próxima. Managers que não revisam repetem erros.', "Game Spirit gives the post-match report: what worked and what failed. Adjust tactics before the next one. Managers who don't review repeat mistakes."),
-    cta: { label: L('Jogar partida rápida', 'Play quick match'), to: '/match/quick' },
+    cta: { label: L('Jogar Legacy Classic', 'Play Legacy Classic'), to: '/match/classic' },
   },
 ];
 

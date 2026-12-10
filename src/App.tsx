@@ -812,7 +812,8 @@ as a nice MVP. Let's Play Together! ⚽
             <Route path="/match/arena/:idNuvem" element={<ArenaDoLance />} />
             <Route path="/match/quick-plan-preview" element={<QuickPlanPreview />} />
             <Route path="/liga-ole" element={<LigaOle />} />
-            <Route path="/match/penalty" element={<MatchPenaltyV2 />} />
+            {/* PÊNALTI bloqueado — "em breve" (fundador, 10/12: vai mudar). Volta trocando por <MatchPenaltyV2 />. */}
+            <Route path="/match/penalty" element={<Navigate to="/" replace />} />
             {/* Pênalti V1 aposentado — redireciona pra versão atual. */}
             <Route path="/match/penalty-legacy" element={<Navigate to="/match/penalty" replace />} />
             <Route path="/match/penalty-v2" element={<Navigate to="/match/penalty" replace />} />

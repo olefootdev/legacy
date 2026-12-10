@@ -218,7 +218,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const coachGreetingName = remoteManagerFirst ?? (localManagerFirst || null);
   const coachGreetingLine = coachGreetingName ? L(`Olá, ${coachGreetingName}`, `Hi, ${coachGreetingName}`) : L('Olá, Treinador', 'Hi, Coach');
-  const isQuickMatchRoute = location.pathname === '/match/quick' || location.pathname === '/match/ao-vivo' || location.pathname.startsWith('/match/filme/');
+  const isQuickMatchRoute = location.pathname === '/match/quick' || location.pathname === '/match/classic' || location.pathname === '/match/ao-vivo' || location.pathname.startsWith('/match/filme/');
   const isPenaltyRoute =
     location.pathname === '/match/penalty' ||
     location.pathname === '/match/penalty-legacy';
@@ -249,12 +249,12 @@ export function Layout({ children }: { children: ReactNode }) {
       case '/':
         return (
           <Link
-            to="/match/quick"
+            to="/match/classic"
             className="btn-primary flex shrink-0 items-center gap-1 px-3 py-2 text-[10px] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
           >
             <span className="btn-primary-inner px-1 sm:px-2">
               <Play className="h-3 w-3 shrink-0 fill-black" />
-              <span className="hidden min-[360px]:inline">{L('RÁPIDA', 'QUICK')}</span>
+              <span className="hidden min-[360px]:inline">CLASSIC</span>
               <span className="min-[360px]:hidden">{L('JOGO', 'MATCH')}</span>
             </span>
           </Link>
