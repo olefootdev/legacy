@@ -34,6 +34,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { QuadroDoPalco, TipoDeGesto } from '@/partidaViva/coreografo';
 import { corpoNoChute, difAng, rumoQuerido, virarCorpo } from '@/partidaViva/corpo';
+import { CHUTE_FORTE_2D } from '@/partidaViva/forca';
 import type { CoresDoTime } from './atletas3d';
 
 const C = 105;
@@ -220,10 +221,15 @@ const PASSO_LIMIAR = 0.12, PASSO_DUR = 0.15, PASSO_ALTURA = 0.09;
 const COM_WARP = new Set<Golpe>(['lancamento', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'chutao', 'rolaGoleiro']);
 /** Quanto o gesto preparado espera a bola sair, segurando no contato, antes de desistir (s). */
 const SEGURA_MAX = 0.25;
+/** LEGACY 5 · F4: a partir desta força a finalização é o chute forte (`cobranca`). ~20 m do gol. */
+const CHUTE_FORTE = Number(globalThis.process?.env?.CHUTE_FORTE ?? CHUTE_FORTE_2D);
 /** O passo do 2D (coreografo DT): o quadro interpolado mostra o relógio um passo atrás do toque. */
 const PASSO_2D = 0.1;
 /** Gestos do pé que valem um pelo outro na saída (o preparado segue; o golpe não recomeça). */
 const DO_PE = new Set<Golpe>(['passe', 'passe2', 'chute', 'chuteCorrendo', 'lancamento']);
+/** LEGACY 5 · F4: o gesto que a força desmente (a mesma tabela da régua do chute). */
+const forcaDesmente = (g: Golpe, f: number, chute = false) => chute ? (g === 'passe' || g === 'passe2' || g === 'lancamento' || (g === 'cobranca' && f < 0.5))
+  : (g === 'passe2' && f > 0.45) || (g === 'lancamento' && f < 0.2);
 const mesmoGesto = (a: Golpe, b: Golpe) => a === b || (DO_PE.has(a) && DO_PE.has(b));
 /** Toques na bola (o fim deles — depois do contato — pode ser cortado pelo preparo do próximo). */
 export const DE_BOLA = new Set<Golpe>(['lancamento', 'bicicleta', 'passe', 'passe2', 'chute', 'chuteCorrendo', 'cabeceio', 'cabeceioAlto', 'cobranca', 'lateral', 'maoGoleiro', 'chutao', 'rolaGoleiro']);
@@ -379,7 +385,7 @@ export class Mixamo3D {
     return provedorDigital()?.dna(id) ?? dnaDoJogador(id) ?? (PADRAO_JOHN && !id.startsWith('__') ? this.escalacao.dna(id, e.lado, e.goleiro, e.sorte) : undefined);
   }
   private donoAntes: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number } | null = null;
-  private soltura: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number; espera: number } | null = null;
+  private soltura: { id: string; lado: 'home' | 'away'; x: number; z: number; h: number; espera: number; forca?: number; chute?: boolean } | null = null;
   /** Há jogador com visual do Player Lab (os corpos guardaram os morphs de rosto)? */
   private comRosto = false;
   /** Quantos corpos completos podem estar em cena (o celular na cabine usa poucos: de longe o leve não se distingue). */
@@ -717,11 +723,31 @@ export class Mixamo3D {
       return perto && q.bola.h > 1.75 ? 'cabeceioAlto' : 'cabeceio';
     }
     if (e.goleiro && ag.g !== 'chute') return longe < 22 ? 'rolaGoleiro' : 'chute';
-    if (ag.g === 'chute') return Math.hypot(j.vx, j.vz) > 4 ? 'chuteCorrendo' : 'chute';
-    // Rodada 3: o passe longo correndo é o lançamento (a bola sobe por cima da linha).
-    if (longe > 28 && Math.hypot(j.vx, j.vz) > 2.5) return 'lancamento';
+    return this.golpeDaMatriz(ag.g === 'chute', ag.forca, Math.hypot(j.vx, j.vz), longe, e, j);
+  }
+
+  /**
+   * LEGACY 5 · F4 — A MATRIZ DO CHUTE: o gesto de pé pela força do toque (0–1, do 2D), a velocidade de quem bate e a
+   * distância. Finalização: forte (≥ CHUTE_FORTE, sem estar em disparada) = `cobranca` — preparo longo, braços abertos,
+   * o corpo por cima da bola; correndo = `chuteCorrendo`; senão o colocado (`chute`). Passe: longo (> 28 m) correndo ou
+   * forte = `lancamento`; fraco e parado = o de chapa (`passe2`); tenso = `passe`. Sem força no quadro (régua antiga,
+   * SEM_MATRIZ=1): o de antes — chute/chuteCorrendo, lançamento correndo, o passe do jeito do jogador.
+   */
+  private golpeDaMatriz(chute: boolean, forca: number | undefined, corre: number, longe: number, e: Estado | undefined, j: QuadroDoPalco['jogadores'][number] | undefined): Golpe {
+    if (this.semMatriz || forca === undefined) {
+      if (chute) return corre > 4 ? 'chuteCorrendo' : 'chute';
+      return longe > 28 && corre > 2.5 ? 'lancamento' : this.qualPasse(e, j);
+    }
+    if (chute) {
+      if (forca >= CHUTE_FORTE && corre < 4.5) return 'cobranca';
+      return corre > 4 ? 'chuteCorrendo' : 'chute';
+    }
+    if (longe > 28 && (corre > 2.5 || forca > 0.6)) return 'lancamento';
+    if (forca < 0.25 && corre <= 2.5 && !this.semPasse2) return 'passe2';
+    if (forca >= 0.45) return 'passe';
     return this.qualPasse(e, j);
   }
+  semMatriz = !!globalThis.process?.env?.SEM_MATRIZ;
 
   /**
    * Rodada 5: o passe de chapa com balanço (passe2) é de quem está quase parado (até 2,5 m/s) — o balanço longo correndo
@@ -741,7 +767,23 @@ export class Mixamo3D {
       if (p.solto) return;
       // A bola saiu: o clipe passa pelo contato NESTE quadro (se ainda faltava muito, salta pro contato — o toque
       // não espera o pé).
-      if (toqueAgora === j.f.id) { p.solto = true; a.paused = false; a.time = Math.max(a.time, p.contato - dt * 0.5); return; }
+      if (toqueAgora === j.f.id) {
+        // LEGACY 5 · F4: a força de verdade desmente o gesto armado (a agenda estimou por um destino que mudou): troca
+        // pelo da matriz, já no contato — melhor perder o preparo que bater forte com o passe de chapa.
+        const tq = q.toque;
+        if (!this.semMatriz && tq?.forca !== undefined && DE_PE.has(p.g) && forcaDesmente(p.g, tq.forca, tq.chute)) {
+          const longe = tq.x1 !== undefined && tq.z1 !== undefined ? Math.hypot(tq.x1 - j.x, tq.z1 - j.z) : 0;
+          let g2 = this.golpeDaMatriz(!!tq.chute, tq.forca, Math.hypot(j.vx, j.vz), longe, e, j);
+          if (!c.clipes[g2] && SUBSTITUTO[g2]) g2 = SUBSTITUTO[g2]!;
+          if (c.clipes[g2] && g2 !== p.g) {
+            const k2 = CLIPES[g2].contato ?? 0;
+            this.golpe(c, g2, Math.max(0, k2 - dt * 0.5), 0.05);
+            c.preparo = { ...p, g: g2, contato: k2, solto: true };
+            return;
+          }
+        }
+        p.solto = true; a.paused = false; a.time = Math.max(a.time, p.contato - dt * 0.5); return;
+      }
       // O próximo passo do mixer passaria do contato e a bola não saiu: segura um pouco antes dele (sem voltar o clipe).
       if (a.paused || a.time + dt * a.getEffectiveTimeScale() >= p.contato - 0.004) { a.time = Math.max(a.time, Math.min(a.time + dt, p.contato - 0.004)); a.paused = true; c.golpeAte += dt; }
       // (LEGACY 5 · F3 ciclo 2: com quem bate a até 1,6 m da bola no 2D e a agenda ainda mostrando o toque dele, segura até 1,2 s —
@@ -1579,10 +1621,10 @@ export class Mixamo3D {
     if (q.toque && q.toque.seq !== this.toqueVisto) {
       this.toqueVisto = q.toque.seq;
       const quem = q.toque.id ? q.jogadores.find((j) => j.f.id === q.toque!.id) : null;
-      if (quem && Math.hypot(quem.x - q.toque.x, quem.z - q.toque.z) < 3) this.soltura = { id: quem.f.id, lado: quem.f.lado, x: q.toque.x, z: q.toque.z, h: this.soltura?.h ?? bola.h, espera: 0 };
+      if (quem && Math.hypot(quem.x - q.toque.x, quem.z - q.toque.z) < 3) this.soltura = { id: quem.f.id, lado: quem.f.lado, x: q.toque.x, z: q.toque.z, h: this.soltura?.h ?? bola.h, espera: 0, forca: q.toque.forca, chute: q.toque.chute };
     }
     this.donoAntes = donoAgora ? { id: donoAgora.f.id, lado: donoAgora.f.lado, x: bola.x, z: bola.z, h: bola.h } : null;
-    let gatilho: { id: string; g: Golpe; dir: number | null } | null = null;
+    let gatilho: { id: string; g: Golpe; dir: number | null; forca?: number; chute?: boolean } | null = null;
     let goleiroVoa: { lado: 'home' | 'away'; zAlvo: number; xAlvo: number; dist: number } | null = null;
     if (this.soltura) {
       const s = this.soltura;
@@ -1607,8 +1649,8 @@ export class Mixamo3D {
           : s.h > 1.75 ? 'cabeceioAlto'
           : s.h > 1.1 ? 'cabeceio'
           : quem?.f.slot === 'gol' && !chute ? (longe < 22 ? 'rolaGoleiro' : 'chute')
-          : chute ? (corre > 4 ? 'chuteCorrendo' : 'chute') : longe > 28 && corre > 2.5 ? 'lancamento' : this.qualPasse(this.estados.get(s.id), quem);
-        gatilho = { id: s.id, g, dir: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : null };
+          : this.golpeDaMatriz(chute || !!s.chute, s.forca, corre, longe, this.estados.get(s.id), quem);
+        gatilho = { id: s.id, g, dir: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : null, forca: s.forca, chute: chute || !!s.chute };
         if (chute) goleiroVoa = { lado: s.lado === 'home' ? 'away' : 'home', zAlvo: zNoGol, xAlvo: gx, dist: Math.abs(gx - s.x) };
         this.soltura = null;
       }
@@ -1717,7 +1759,10 @@ export class Mixamo3D {
         // (o cabeceio que virou cabeceio com salto, o passe que virou lateral): troca.
         const p = c.preparo;
         // (o lateral, a cobrança e a bola na mão do goleiro preparados SEGUEM: a marca do jeito pode ter vencido na saída)
-        const segue = p?.solto && c.golpe && c.golpeNome === p.g && (mesmoGesto(p.g, gatilho.g) || DE_JEITO.has(p.g));
+        // (LEGACY 5 · F4: o preparado que a força de verdade desmente — o passe de chapa numa bola forte, o lançamento num
+        // toque curto, o chute forte num colocado — troca pelo da matriz: a agenda estimou a força por um destino que mudou)
+        const desmente = !this.semMatriz && gatilho.forca !== undefined && !!p && forcaDesmente(p.g, gatilho.forca, gatilho.chute);
+        const segue = p?.solto && c.golpe && c.golpeNome === p.g && !desmente && (mesmoGesto(p.g, gatilho.g) || DE_JEITO.has(p.g));
         if (!segue) this.golpe(c, gatilho.g);
         c.preparo = null;
       }

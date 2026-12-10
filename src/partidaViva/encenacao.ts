@@ -18,6 +18,7 @@ import { caudaDoGol } from './compressao';
 import { C, L, PE_NA_BOLA, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
 import { PREPARO_DO_PE_S } from './coreografo';
+import { forcaDoToque, CHUTE_FORTE_2D } from './forca';
 import { L as T } from '@/i18n/L';
 /** FASE 3 (09/12): a altura da cabeça no salto (m) — onde a bola alçada chega quando o próximo toque é o cabeceio. */
 const ALTURA_DA_CABECA_M = 1.95;
@@ -861,7 +862,8 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
   if (co.cinemaAte > co.t - 2) co.cinemaAte = Math.max(co.cinemaAte, co.t + voa + 1.2);
   // Defesa encaixada: o goleiro fica com a bola NA MÃO — a reposição dele sai lançada ou no chutão (3D).
   if (como === 'defesa' && goleiro) co.jeito(goleiro, 'mao', voa + 8);
-  co.sons.push('chute');
+  // (LEGACY 5 · F4: o chute forte tem o estalo — a mesma força que escolhe o gesto no 3D)
+  co.sons.push(forcaDoToque(co.bola.x, co.bola.z, x1, z1, true) >= CHUTE_FORTE_2D ? 'chuteForte' : 'chute');
   co.depois(voa, () => {
     if (como === 'gol') { co.congelarPedido = true; co.sons.push('gol'); }
     else if (como === 'trave') { co.sons.push('trave'); co.fita(T('NA TRAVE', 'OFF THE POST'), x1, z1, 1.4, true); }

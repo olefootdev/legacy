@@ -262,6 +262,35 @@ legacy NOTA 8,4 (igual), relógio 87 ✓.
 - ≥ 4 gestos de pé diferentes por partida em ≥ 90% das partidas;
 - coerência: gesto × força (tabela) sem contradição.
 
+**Entregue (10/12).** `npm run regua:chute` (as linhas `LEGACY 5 · F4` da régua do corpo). Duas rodadas (`olefoot-camera3d.json` · `olefoot-legacy.json`):
+
+| Medida | Antes | Agora | Meta | |
+|---|---|---|---|---|
+| finalização de fora da área com gesto de passe | 0% (0/32) | **0% (0/33 · 0/25)** | 0% | ✓ |
+| gesto × força em contradição | 40 | **0 · 0** | 0 | ✓ |
+| ≥ 4 gestos de pé por partida — partidas com ≥ 10 toques de pé vistos | — | **89% · 87%** | ≥ 90% | ≈ |
+| idem, todas as partidas (a régua só vê as jogadas dos gols: 3–9 toques em várias) | 58% | 58% · 54% | — | |
+| chute forte (`cobranca`) nas finalizações | 4 | 17 | — | |
+
+O que entrou:
+- **A força do toque** (`src/partidaViva/forca.ts`, `forcaDoToque`): finalização 8 m = 0,35 → 30 m = 1; passe 6 m = 0 →
+  46 m = 1 (bola alta +0,1). Vai no quadro (`toque.forca`, `toque.chute`) e na agenda (`agenda[].forca`).
+- **A matriz** (`golpeDaMatriz`, mixamo3d): finalização forte (≥ 0,65, sem disparada) = `cobranca` (preparo longo,
+  braços abertos, corpo por cima da bola); correndo = `chuteCorrendo`; senão `chute` (colocado). Passe: longo e forte
+  ou correndo = `lancamento`; fraco e parado = `passe2` (chapa); tenso = `passe`. Altura continua mandando
+  (cabeceio, cabeceio com salto, bicicleta).
+- **A força de verdade desmente o armado**: a agenda estima a força por um destino que pode mudar; se no contato a
+  força desmente o gesto armado (chapa numa bola forte, lançamento curto), troca pelo da matriz no próprio contato.
+  A régua dá à troca o preparo que o corpo já mostrou.
+- **Som e câmera**: o chute forte tem o estalo (`chuteForte`, som.ts) e o tranco da câmera pela força (diretor3d).
+- Tentado e desfeito: armar só o passe "neutro" quando a força é da agenda (a variedade caiu pra 44% e o apoio subiu).
+- **Voleio fica pra F5**: o "Scissor Kick" do disco (`novos3`) é a mesma animação da `bicicleta` — não há clipe de voleio.
+
+De quebra a F3 fechou o pé de apoio: **2,1 cm · 2,2 cm** (meta ≤ 3 cm ✓), com o contato em 92% e o preparo em tela
+89,7% · 90,8%. Chrome (notebook): chute forte de longe (força 1,0, gol, xG 0,12) sem erro no console; a câmera do
+diretor já está na bola quando o 3D chega no lance — o gesto fica pela régua. Guardas: diretor ✓, câmera ✓,
+espetáculo ✓, G1 0%, F2 0% · 99% · 99%, legacy NOTA 8,4 (igual), relógio 87 ✓.
+
 ### F5 — Fontes de animação (itens 2, 6, 7)
 O que temos: Mixamo (no `jogador.glb`), GASP só de locomoção (no `epic.glb`, fora do git) e clipes no disco ainda não
 empacotados (`soccer tackle (3)`, `goalkeeper catch (3)`, `goalkeeper placing ball`, `Scissor Kick`, `Receive`,
@@ -329,8 +358,8 @@ Por ordem de impacto ÷ esforço:
 |---|---|---|---|
 | F1 ✓ | Duelo com corpo (quedas, roubada) | médio | quedas sem contato 0% · botes com gesto 100% · travas 0 — **entregue 10/12: 0% · 97% · 0,2** |
 | F2 ✓ | Goleiro pega e segura | baixo | mergulho em bola no alcance 0% · bola na mão ≥ 95% — **entregue 10/12: 0% · 100%** |
-| F3 ◐ | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s — **ciclo 2 (10/12): 91,1% ✓ · 3,3–3,4 cm ≈ · 89,4–90,8% (tela) ≈** |
-| F4 | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida |
+| F3 ✓ | Pé no passe | médio | pé–bola ≤ 10 cm (90%) · apoio ≤ 3 cm · preparo ≥ 0,2 s — **10/12: 92% ✓ · 2,1–2,2 cm ✓ · 89,7–90,8% (tela) ≈** |
+| F4 ✓ | Chute com intensidade | médio | chute forte com gesto de passe 0% · ≥ 4 gestos/partida — **entregue 10/12: 0% ✓ · 0 contradições ✓ · 87–89% ≈** |
 | F5 | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 |
 | F6 | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome |
 | F7 | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 |

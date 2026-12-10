@@ -82,7 +82,7 @@ export interface QuadroDoPalco {
   /** Quem vai receber a bola que está no ar (e onde ela pousa). */
   recebe?: { id: string; x: number; z: number } | null;
   /** O último TOQUE na bola: quem bateu (o 3D anima ESTE, não quem estava com ela antes) — seq muda a cada toque. */
-  toque?: { seq: number; id: string | null; x: number; z: number; /** Pra onde a bola vai (S2: o corpo vira com ela no quadro do toque). */ x1?: number; z1?: number };
+  toque?: { seq: number; id: string | null; x: number; z: number; /** Pra onde a bola vai (S2: o corpo vira com ela no quadro do toque). */ x1?: number; z1?: number; /** LEGACY 5 · F4: a força do toque (0–1, `forcaDoToque`) e se é finalização. */ forca?: number; chute?: boolean };
   /** Gestos do lance (Fase A do 3D): desarme, falta (quem derruba e quem cai), domínio. O 3D toca cada um uma vez (pelo `seq`). */
   gestos?: { seq: number; id: string; g: TipoDeGesto }[];
   /** O jeito do próximo toque de alguém: lateral (com a mão), cobrança (pênalti/falta direta), goleiro com a bola na mão. */
@@ -96,7 +96,7 @@ export interface QuadroDoPalco {
    * frente). `em` no relógio do jogo (o mesmo de `t`); `certo` = a bola sai nessa hora (jogada gravada, com hora); sem
    * `certo`, sai quando o pé chegar — o 3D prepara e segura no contato até o `toque`. Só leitura: nada aqui muda o jogo.
    */
-  agenda?: { id: string; em: number; g: 'passe' | 'chute' | 'cabeceio'; x: number; z: number; certo: boolean; /** LEGACY 5 · F3: a altura em que a bola chega nele (o cruzamento) */ h?: number }[];
+  agenda?: { id: string; em: number; g: 'passe' | 'chute' | 'cabeceio'; x: number; z: number; certo: boolean; /** LEGACY 5 · F3: a altura em que a bola chega nele (o cruzamento) */ h?: number; /** LEGACY 5 · F4: a força do toque (0–1) */ forca?: number }[];
   /** O relógio do jogo NESTE quadro (interpolado entre o passo anterior e o atual), na mesma conta de `agenda.em`. */
   t?: number;
 }
@@ -136,6 +136,8 @@ const vmaxDe = (f: Ficha) => (5.4 + (f.velocidade / 100) * 3.4) * (1 - f.fadiga 
 // O passo pode passar 5% do teto (a bola alcançando o voo): 26,5 × 1,05 ≈ 28 e 33 × 1,05 ≈ 35.
 export const BOLA_MAX = 26.5;
 export const BOLA_CHUTE = 33;
+export { forcaDoToque, CHUTE_FORTE_2D } from './forca';
+import { forcaDoToque } from './forca';
 export const BOLA_ROLA = 24;
 /** A ponte (o fio dos toques de antes do lance) corre um pouco mais que um passe, nunca como um chute. */
 export const BOLA_PONTE = 26.5;
@@ -779,6 +781,9 @@ export class Coreografo {
         out.push({ id: de.f.id, em, g, x: mm.x, z: mm.z, certo: false, h });
       }
     }
+    // LEGACY 5 · F4: a força de cada toque que vem aí (o 3D arma o gesto certo: o chute forte tem preparo longo)
+    // (a bola sai da bola: com ele já perto dela, a conta parte dela, não do corpo)
+    for (const a of out) { const c = this.corpos.find((k) => k.f.id === a.id); if (!c) continue; const perto = Math.hypot(c.x - this.bola.x, c.z - this.bola.z) <= 3; a.forca = forcaDoToque(perto ? this.bola.x : c.x, perto ? this.bola.z : c.z, a.x, a.z, a.g === 'chute'); }
     return out.length ? out.sort((a, b) => a.em - b.em) : undefined;
   }
   /** LEGACY 5 · F3 ciclo 2: o chute do lance com quem bate já na bola — sai em `em` (o corpo prepara o gesto). */
@@ -1797,7 +1802,7 @@ export class Coreografo {
     this.chutes.push({ v, quem, desde: this.chutes.length ? -1 : this.t, pe, espera });
   }
 
-  toque: { seq: number; id: string | null; x: number; z: number; x1?: number; z1?: number } = { seq: 0, id: null, x: 0, z: 0 };
+  toque: { seq: number; id: string | null; x: number; z: number; x1?: number; z1?: number; forca?: number; chute?: boolean } = { seq: 0, id: null, x: 0, z: 0 };
   /** Diagnóstico: quando e pra quem a última bola pousou. */
   pousouEm = -1;
   pousouPara: Corpo | null = null;
@@ -1914,7 +1919,7 @@ export class Coreografo {
       // Nenhuma bola mais rápida que um chute forte: o voo curto demais pra distância ganha o tempo que falta.
       if (v.t === 0) {
         // (quem bateu: o 3D anima ele — antes animava quem estava com a bola, que no toque da fila era outro)
-        { const d = this.destino(v); this.toque = { seq: this.toque.seq + 1, id: v.de?.f.id ?? null, x: v.x0, z: v.z0, x1: d.x, z1: d.z }; }
+        { const d = this.destino(v); this.toque = { seq: this.toque.seq + 1, id: v.de?.f.id ?? null, x: v.x0, z: v.z0, x1: d.x, z1: d.z, forca: forcaDoToque(v.x0, v.z0, v.x1, v.z1, !!v.chute, v.altura), chute: !!v.chute }; }
         this.marcarToqueFeito(v.de ?? null);
         // BOLA FANTASMA (27/11): o passe pousa NO PÉ de quem recebe. Se ele não chega ao ponto a tempo, a bola
         // pousa onde ele alcança — nunca num gramado vazio, rolando sozinha até ele depois.

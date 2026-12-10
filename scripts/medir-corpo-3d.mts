@@ -107,6 +107,20 @@ const contatoPreparado: number[] = [], contatoSemPreparo: number[] = [];
 const GOLPES_DE_PE = new Set(['passe', 'passe2', 'chute', 'chuteCorrendo', 'lancamento', 'cobranca', 'chutao']);
 /** C5g: quanto o pé de apoio anda no chão durante o golpe de pé (m, por apoio de ≥ 3 quadros). */
 const deslizeGolpe: number[] = [];
+// LEGACY 5 · F4 — a régua do chute (regua:chute)
+const GESTOS_DE_PE = new Set(['passe', 'passe2', 'lancamento', 'chute', 'chuteCorrendo', 'cobranca', 'bicicleta']);
+const DE_PASSE = new Set(['passe', 'passe2', 'lancamento']);
+const gestosPorPartida = new Map<number, Set<string>>();
+const toquesDePe = new Map<number, number>();
+const chutesF4: { fora: boolean; g: string }[] = [];
+const forcaPorGesto: Record<string, number[]> = {};
+const contradicoes: string[] = [];
+const ultimaForcaAg = new Map<string, string>();
+/** A tabela gesto × força: o chute forte fraco, o passe de chapa forte, o lançamento curto, a finalização com gesto de passe. */
+function contradiz(g: string, f: number, chute: boolean): boolean {
+  if (chute) return DE_PASSE.has(g) || (g === 'cobranca' && f < 0.5);
+  return (g === 'passe2' && f > 0.45) || (g === 'lancamento' && f < 0.2) || g === 'cobranca' || g === 'chute' && f < 0.15;
+}
 const preparoReal2D: number[] = [];
 const golpePorVel: number[][] = [[], [], [], []];
 const fasesGolpe: Record<string, number> = { entrada: 0, preparo: 0, contato: 0, depois: 0 };
@@ -159,13 +173,15 @@ for (const [n, e] of partidas.entries()) {
     const agora = () => co.t - DT + acumulado;
     // Toques (a bola saiu do pé de quem tem corpo) e CONTATOS (o clipe passou pelo segundo do contato): no fim do gol,
     // cada toque casa com o contato mais perto do mesmo jogador (±0,6 s). Assim a régua vale com e sem preparo.
-    const vistos: { emAg?: string; aviso?: number; id: string; t: number; x: number; z: number; dir?: number; perto: boolean; d?: number; g?: string | null; tipo?: string }[] = [];
+    const vistos: { forca?: number; lado?: string; emAg?: string; aviso?: number; id: string; t: number; x: number; z: number; dir?: number; perto: boolean; d?: number; g?: string | null; tipo?: string }[] = [];
     const contatos: { id: string; t: number; g: string; dist: number; preparo: number; real: number }[] = [];
     const emCurso = new Map<CorpoVisto, { g: string; contato: number; inicio: number; cruzou: boolean; real: number }>();
     mix.aoGolpe = (i) => {
       const c = corpos.find((k) => k.dono === i.id);
       if (!c) return;
-      if (GOLPES_DE_BOLA.has(i.g)) emCurso.set(c, { g: i.g, contato: i.contato, inicio: i.inicio, cruzou: false, real: agora() });
+      if (GOLPES_DE_BOLA.has(i.g)) { // (LEGACY 5 · F4: a troca de gesto NO contato — a força desmentiu o armado — herda o preparo que o corpo já mostrou)
+        const ant = emCurso.get(c); const herda = ant && !ant.cruzou && i.inicio >= i.contato - 0.06;
+        emCurso.set(c, { g: i.g, contato: i.contato, inicio: herda ? i.contato - (ant!.contato - ant!.inicio) : i.inicio, cruzou: false, real: herda ? ant!.real : agora() }); }
       else emCurso.delete(c);
     };
     const posAntes = new Map<string, { x: number; z: number; vx?: number; vz?: number }>();
@@ -177,7 +193,7 @@ for (const [n, e] of partidas.entries()) {
       let entrou = false;
       while (acumulado >= DT) { co.passo(); acumulado -= DT; if (co.consumirCongelamento()) { entrou = true; acumulado = 0; break; } }
       const q = co.quadro(acumulado / DT);
-      if (process.env.AVISO) { const ids = new Set((q.agenda ?? []).map((a) => a.id)); for (const id of ids) { const em = (q.agenda ?? []).find((a) => a.id === id)!.em; const u = naAgendaDesde.get(id); if (!u || u.ate < agora() - 0.12) naAgendaDesde.set(id, { desde: agora(), ate: agora(), em, em0: em }); else { u.ate = agora(); u.em = em; } } }
+      if (process.env.AVISO) { const ids = new Set((q.agenda ?? []).map((a) => a.id)); for (const id of ids) { const agE = (q.agenda ?? []).find((a) => a.id === id)!; const em = agE.em; ultimaForcaAg.set(id, `${agE.g}:${agE.forca?.toFixed(2)}`); const u = naAgendaDesde.get(id); if (!u || u.ate < agora() - 0.12) naAgendaDesde.set(id, { desde: agora(), ate: agora(), em, em0: em }); else { u.ate = agora(); u.em = em; } } }
       d.quadro(q, co.t, 1 / FPS);
       const t0a = performance.now();
       mix.atualizar(q, (1 / FPS) * co.escalaDoTempo(), d.emFoco);
@@ -205,7 +221,7 @@ for (const [n, e] of partidas.entries()) {
               tiposGol[tg] = (tiposGol[tg] ?? 0) + 1;
             }
           }
-          { const vo0 = (co as unknown as { voo: { ponte?: boolean; chute?: boolean; para?: unknown; rola?: boolean; altura?: number } | null }).voo; vistos.push({ emAg: (() => { const u = naAgendaDesde.get(c.dono!); return u && u.ate >= agora() - 0.15 ? `${(co.t - u.em).toFixed(2)}/${(co.t - u.em0).toFixed(2)}` : '-'; })(), aviso: (() => { const u = naAgendaDesde.get(c.dono!); return u && u.ate >= agora() - 0.15 ? u.ate - u.desde : -1; })(), id: c.dono!, t: agora(), x: q.toque.x, z: q.toque.z, perto: dj <= 2, d: dj, g: c.golpeNome ?? null, tipo: vo0?.chute ? 'chute' : vo0?.ponte ? 'ponte' : vo0?.para ? 'passe' : vo0?.rola ? 'rola' : 'outro' }); }
+          { const vo0 = (co as unknown as { voo: { ponte?: boolean; chute?: boolean; para?: unknown; rola?: boolean; altura?: number } | null }).voo; vistos.push({ emAg: (() => { const u = naAgendaDesde.get(c.dono!); return u && u.ate >= agora() - 0.15 ? `${(co.t - u.em).toFixed(2)}/${(co.t - u.em0).toFixed(2)}` : '-'; })(), aviso: (() => { const u = naAgendaDesde.get(c.dono!); return u && u.ate >= agora() - 0.15 ? u.ate - u.desde : -1; })(), id: c.dono!, t: agora(), x: q.toque.x, z: q.toque.z, forca: q.toque.forca, lado: jq.f.lado, perto: dj <= 2, d: dj, g: c.golpeNome ?? null, tipo: vo0?.chute ? 'chute' : vo0?.ponte ? 'ponte' : vo0?.para ? 'passe' : vo0?.rola ? 'rola' : 'outro' }); }
           if (dj > 2) {
             const vo = (co as unknown as { voo: { ponte?: boolean; chute?: boolean; para?: unknown } | null }).voo;
             const tipo = vo?.chute ? 'chute' : vo?.ponte ? 'ponte' : vo?.para ? 'passe' : 'outro';
@@ -328,6 +344,13 @@ for (const [n, e] of partidas.entries()) {
       for (const k of contatos) if (k.id === v0.id && Math.abs(k.t - v0.t) <= 0.6 && (!melhor || Math.abs(k.t - v0.t) < Math.abs(melhor.t - v0.t))) melhor = k;
       if (!melhor) { semGolpe++; const mot = (v0.d ?? 0) > 3 ? 'longe' : v0.g ? `ocupado:${v0.g}` : `livre:${v0.tipo}`; semGolpePor[mot] = (semGolpePor[mot] ?? 0) + 1; if (process.env.VER) piores.push(`partida ${n} ${ev.minute}' toque de ${v0.id} aos ${v0.t.toFixed(2)} [${mot} d=${(v0.d ?? 0).toFixed(1)}] sem contato no 3D (golpes do jogador: ${contatos.filter((k) => k.id === v0.id).map((k) => `${k.g}@${k.t.toFixed(2)}`).join(', ') || 'nenhum'})`); continue; }
       contatos.splice(contatos.indexOf(melhor), 1);
+      // LEGACY 5 · F4 — a régua do chute
+      if (GESTOS_DE_PE.has(melhor.g)) { const st = gestosPorPartida.get(n) ?? new Set<string>(); st.add(melhor.g); gestosPorPartida.set(n, st); toquesDePe.set(n, (toquesDePe.get(n) ?? 0) + 1); }
+      if (v0.tipo === 'chute') {
+        const gx = v0.lado === 'home' ? C : 0, foraDaArea = Math.abs(gx - v0.x) > 16.5 || Math.abs(v0.z - L / 2) > 20.16;
+        chutesF4.push({ fora: foraDaArea, g: melhor.g });
+      }
+      if (v0.forca !== undefined) { forcaPorGesto[melhor.g] ??= []; forcaPorGesto[melhor.g]!.push(v0.forca); if (contradiz(melhor.g, v0.forca, v0.tipo === 'chute')) contradicoes.push(`${melhor.g} força ${v0.forca.toFixed(2)}${v0.tipo === "chute" ? " (chute)" : ""} ag ${ultimaForcaAg.get(v0.id) ?? "-"} prep ${melhor.real.toFixed(2)} ${v0.tipo}`); }
       atraso.push(melhor.t - v0.t);
       peNoContato.push(melhor.dist);
       if ((v0.d ?? 0) <= 1) { contatoNaBola2D.push(melhor.dist); preparoNaBola2D.push(melhor.preparo); preparoReal2D.push(melhor.real); }
@@ -361,6 +384,16 @@ console.log(`    onde o pé anda (m somados): ${Object.entries(fasesGolpe).map((
 console.log(`    por velocidade do ponto (P50 cm · n): < 1 m/s ${(pct(golpePorVel[0]!, 0.5) * 100).toFixed(1)} · ${golpePorVel[0]!.length} | 1–3 ${(pct(golpePorVel[1]!, 0.5) * 100).toFixed(1)} · ${golpePorVel[1]!.length} | 3–5 ${(pct(golpePorVel[2]!, 0.5) * 100).toFixed(1)} · ${golpePorVel[2]!.length} | > 5 ${(pct(golpePorVel[3]!, 0.5) * 100).toFixed(1)} · ${golpePorVel[3]!.length}`);
 console.log(`C2b osso na bola no CONTATO     P50 ${f2(pct(peNoContato, 0.5))} m · P95 ${f2(pct(peNoContato, 0.95))} m`);
 const pctAte = (xs: number[], lim: number) => ((xs.filter((d) => d <= lim).length / Math.max(1, xs.length)) * 100).toFixed(1);
+{
+  const fora = chutesF4.filter((c) => c.fora), foraPasse = fora.filter((c) => DE_PASSE.has(c.g)).length, todosPasse = chutesF4.filter((c) => DE_PASSE.has(c.g)).length;
+  const ns = [...gestosPorPartida.values()].map((x) => x.size), com4 = ns.filter((x) => x >= 4).length;
+  console.log(`    LEGACY 5 · F4: finalização de fora da área com gesto de passe: ${(foraPasse / Math.max(1, fora.length) * 100).toFixed(1)}% (${foraPasse}/${fora.length}) (meta 0%) · todas as finalizações: ${todosPasse}/${chutesF4.length}`);
+  const ricas = [...gestosPorPartida.entries()].filter(([k]) => (toquesDePe.get(k) ?? 0) >= 10).map(([, x]) => x.size), ricas4 = ricas.filter((x) => x >= 4).length;
+  console.log(`    LEGACY 5 · F4: ≥ 4 gestos de pé por partida: ${(com4 / Math.max(1, ns.length) * 100).toFixed(0)}% de ${ns.length} · nas partidas com ≥ 10 toques de pé vistos (a régua só vê as jogadas dos gols): ${(ricas4 / Math.max(1, ricas.length) * 100).toFixed(0)}% de ${ricas.length} (meta ≥ 90%) · mediana ${[...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)] ?? 0}`);
+  console.log(`    LEGACY 5 · F4: gesto × força sem contradição: ${contradicoes.length} contradições (meta 0)${contradicoes.length ? ' — ' + contradicoes.slice(0, process.env.GESTOS ? 99 : 6).join(' · ') : ''}`);
+  if (process.env.GESTOS) for (const [k, st] of gestosPorPartida) console.log(`GESTOS ${k} toques ${toquesDePe.get(k)} ${[...st].join(",")}`);
+  console.log(`    força por gesto (P50 · n): ${Object.entries(forcaPorGesto).map(([g, f]) => `${g} ${pct(f, 0.5).toFixed(2)}·${f.length}`).join(' | ')}`);
+}
 console.log(`    LEGACY 5 · F3: folga pé–bola ≤ 10 cm (osso a ≤ 21 cm do centro; raio 11 cm): ${pctAte(peNoContato, 0.21)}% de ${peNoContato.length} · com o 2D na bola (≤ 1 m): ${pctAte(contatoNaBola2D, 0.21)}% de ${contatoNaBola2D.length} (meta ≥ 90%) · osso a ≤ 10 cm do centro ${pctAte(peNoContato, 0.1)}%`);
 console.log(`    LEGACY 5 · F3: preparo ≥ 0,2 s ${((preparo.filter((x) => x >= 0.195).length / Math.max(1, preparo.length)) * 100).toFixed(1)}% · com o 2D na bola ${((preparoNaBola2D.filter((x) => x >= 0.195).length / Math.max(1, preparoNaBola2D.length)) * 100).toFixed(1)}% (meta ≥ 90%)`);
 console.log(`    preparados (≥ 0,1 s)         P50 ${f2(pct(contatoPreparado, 0.5))} m · P75 ${f2(pct(contatoPreparado, 0.75))} m (${contatoPreparado.length}) · sem preparo P50 ${f2(pct(contatoSemPreparo, 0.5))} m (${contatoSemPreparo.length})`);
