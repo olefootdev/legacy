@@ -1324,6 +1324,25 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 if amarelos.get(zag["id"], 0) >= 1:
                     p_amarelo *= CAL["pendurado_amarelo"]
                 p_vermelho = (CAL["vermelho_direto"] + CAL["vermelho_fair"] * (100 - zag["fair_play"]) / 100.0) if terco_dele else 0.0
+                # FORÇA DA FALTA e PERIGO DE GOL (10/12, anotação do fundador: "a potência da falta, situações de perigo de
+                # gol, pra ter cartão amarelo e vermelho"). A FORÇA (0–1) vem do jeito (carrinho pesa), de quem foi
+                # driblado e chegou atrasado, do fair play do zagueiro e de um dado próprio (`seed|falta|…`: não mexe no
+                # dado da posse). Mais forte = mais amarelo; muito forte (≥ 0,92) = pode ser vermelho direto (jogo brusco).
+                # PERIGO DE GOL (o "último homem"): no terço dele, pelo meio, fora da área, depois de vencido no drible
+                # (ou no carrinho por trás) — o atacante ia sozinho: vermelho em 20%.
+                forca, perigo = 0.0, False
+                if not CAL.get("sem_forca"):
+                    rf = _rng(f"{seed}|falta|{minute}|{zag['id']}|{vitima['id']}")
+                    forca = min(1.0, 0.22 + (0.30 if como == "carrinho" else 0.0) + (0.12 if drible_vencido else 0.0)
+                                + 0.20 * (100 - zag["fair_play"]) / 100.0 + 0.26 * rf.random())
+                    perigo = terco_dele and onde[1] == 1 and not _na_area(bp) and drible_vencido
+                    p_amarelo *= CAL.get("amarelo_forca_a", 1.0) + CAL.get("amarelo_forca_b", 0.0) * forca  # (0: a quantidade de amarelos é a de sempre — qualquer peso tirava a bateria travada do intervalo; a força decide o vermelho e o motivo)
+                    # (o vermelho direto ganha MOTIVO: o brusco e o perigo de gol, além do de sempre)
+                    if forca >= 0.92 and terco_dele:
+                        p_vermelho = max(p_vermelho, CAL.get("vermelho_brusco", 0.15))
+                    if perigo:
+                        p_vermelho = max(p_vermelho, CAL.get("vermelho_perigo", 0.2))
+                        p_amarelo = max(p_amarelo, CAL.get("amarelo_perigo", 0.0) - p_vermelho)
                 r = rng.random()
                 cartao: Optional[str] = None
                 if r < p_vermelho:
@@ -1347,6 +1366,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                             "xg": 0, "weight_tier": tier, "zone": "def" if terco_dele else "mid",
                             "text": event_text(kind, zag["name"], "def", minute, 0, tier),
                             **({"_acoes": cadeia_cartao, "_cartao": True} if k == "yellow" else {}),
+                            **({"falta": {"forca": round(forca, 2), "perigo": perigo, "como": como}} if not CAL.get("sem_forca") else {}),
                         })
                     if cartao == "red" or segundo:
                         fora[outro].add(zag["id"])

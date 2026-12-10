@@ -30,6 +30,8 @@ import type { MatchPlan } from '../src/match/quickPlanTypes';
 const fetchOriginal = globalThis.fetch;
 globalThis.fetch = (async (u: RequestInfo | URL, init?: RequestInit) => {
   const s = u instanceof Request ? u.url : String(u);
+  // (LOCOMOÇÃO PRÓPRIA, 10/12: SEM_EPIC=1 = o site — sem o mixamo/epic.glb, que não sai desta máquina)
+  if (process.env.SEM_EPIC && s.endsWith('mixamo/epic.glb')) return new Response('não', { status: 404 });
   if (s.startsWith('http://local/')) return new Response(readFileSync(join('public', s.slice('http://local/'.length))));
   return fetchOriginal(u, init);
 }) as typeof fetch;
@@ -116,6 +118,10 @@ const DE_PASSE = new Set(['passe', 'passe2', 'lancamento']);
 const gestosPorPartida = new Map<number, Set<string>>();
 /** LEGACY 5 · F5: quantas vezes cada clipe tocou (os novos têm que aparecer). */
 const clipesTocados = new Map<string, number>();
+/** F8 · bateria: segundos em que cada laço novo tocou com peso > 0,5 */
+const tempoDeLaco: Record<string, number> = { ofegante: 0, reclama2: 0, comemora5: 0, comemora6: 0, reclama: 0, parado: 0 };
+const gestosEmitidos = new Map<string, number>();
+const gestosVistos = new WeakMap<object, number>();
 /** LEGACY 5 · F6: o pé apoiado durante as REAÇÕES (tranco, queda que levanta, roleta) — por clipe (m por apoio). */
 const deslizeReacao: Record<string, number[]> = {};
 /** LEGACY 5 · F6: LANCES=1 toca também os lances que não são gol (chute, defesa, construção, contra-ataque) — onde estão os duelos. */
@@ -134,6 +140,11 @@ const preparoReal2D: number[] = [];
 const golpePorVel: number[][] = [[], [], [], []];
 const fasesGolpe: Record<string, number> = { entrada: 0, preparo: 0, contato: 0, depois: 0 };
 const { CLIPES: CLIPES_M } = await import('../src/partida3d/clipesMixamo');
+// F8 onda 4 (10/12): V_<clipe>=<m/s> troca a `v` de um clipe de locomoção (busca da v que zera o pé)
+for (const [k, val] of Object.entries(process.env)) if (k.startsWith('V_') && val) { const d = (CLIPES_M as Record<string, { v?: number }>)[k.slice(2)]; if (d) d.v = Number(val); }
+/** POR_LOCO=1: o pé patinando por clipe de locomoção que mais pesava no começo do apoio */
+const porLoco: Record<string, number[]> = {};
+const locoDominante = (c: { loco: Record<string, { getEffectiveWeight(): number } | undefined> }) => { let m = '', p = 0; for (const [k, a] of Object.entries(c.loco)) { const w = a?.getEffectiveWeight() ?? 0; if (w > p) { p = w; m = k; } } return m; };
 /** LEGACY 5 · F3: o contato dos toques em que o 2D pôs quem toca NA bola (≤ 1 m) — o resto é o chute fantasma do 2D. */
 const contatoNaBola2D: number[] = [], preparoNaBola2D: number[] = [];
 const preparo: number[] = [], peNaSaida: number[] = [], peNoContato: number[] = [], atraso: number[] = [], deslize: number[] = [];
@@ -196,7 +207,7 @@ for (const [n, e] of partidas.entries()) {
       else emCurso.delete(c);
     };
     const posAntes = new Map<string, { x: number; z: number; vx?: number; vz?: number }>();
-    const apoio = new Map<string, { x: number; z: number; soma: number; n: number; v: number; g: number; f?: boolean } | null>();
+    const apoio = new Map<string, { x: number; z: number; soma: number; n: number; v: number; g: number; f?: boolean; l?: string; w?: number; mix?: string } | null>();
     let seqVisto = co.quadro(0).toque?.seq ?? 0;
     const naAgendaDesde = new Map<string, { desde: number; ate: number; em: number; em0: number }>();
     let quadroN = 0;
@@ -208,6 +219,7 @@ for (const [n, e] of partidas.entries()) {
       let entrou = false;
       while (acumulado >= DT) { co.passo(); acumulado -= DT; if (co.consumirCongelamento()) { entrou = true; acumulado = 0; break; } }
       const q = co.quadro(acumulado / DT);
+      for (const gs of q.gestos ?? []) if (!gestosVistos.has(co) || gs.seq > gestosVistos.get(co)!) { gestosVistos.set(co, gs.seq); gestosEmitidos.set(gs.g, (gestosEmitidos.get(gs.g) ?? 0) + 1); }   // (ANIMAÇÕES · onda 2: o que o 2D pediu)
       if (process.env.AVISO) { const ids = new Set((q.agenda ?? []).map((a) => a.id)); for (const id of ids) { const agE = (q.agenda ?? []).find((a) => a.id === id)!; const em = agE.em; ultimaForcaAg.set(id, `${agE.g}:${agE.forca?.toFixed(2)}`); const u = naAgendaDesde.get(id); if (!u || u.ate < agora() - 0.12) naAgendaDesde.set(id, { desde: agora(), ate: agora(), em, em0: em }); else { u.ate = agora(); u.em = em; } } }
       d.quadro(q, co.t, 1 / FPS);
       const t0a = performance.now();
@@ -325,14 +337,17 @@ for (const [n, e] of partidas.entries()) {
             if (ap && (passo > 0.35 || donoAntes.get(c) !== c.dono)) { apoio.set(k, null); saltos++; }
             else if (ap) {
               ap.soma += passo; ap.x = v.x; ap.z = v.z;
+              if (process.env.VER_ROLA && k.startsWith('R:' + process.env.VER_ROLA)) console.log('ROLA', k, 'tc', c.golpe?.time.toFixed(2), 'passo', (passo*100).toFixed(1), 'vj', vj.toFixed(2), 'raiz', c.raiz.position.x.toFixed(2), c.raiz.position.z.toFixed(2), '2d', (jv ? (jv.x - 52.5).toFixed(2) + ' ' + (jv.z - 34).toFixed(2) : '-'), 'pe', v.x.toFixed(2), v.z.toFixed(2));
               if (noGolpe && c.golpe) { const kc = (CLIPES_M as Record<string, { contato?: number }>)[c.golpeNome!]?.contato ?? 0; const u = c.golpe.time - kc; const w = c.golpe.getEffectiveWeight(); fasesGolpe[u < -0.15 ? (w < 0.95 ? 'entrada' : 'preparo') : u <= 0.12 ? 'contato' : 'depois'] += passo; } ap.n++; ap.v += vj; ap.g = Math.max(ap.g, giro); if (c.freio && Math.hypot(c.freio.x, c.freio.z) > 0.05) ap.f = true; }
-            else apoio.set(k, { x: v.x, z: v.z, soma: 0, n: 1, v: vj, g: giro });
+            else apoio.set(k, { x: v.x, z: v.z, soma: 0, n: 1, v: vj, g: giro, l: process.env.POR_LOCO ? locoDominante(c as never) : '', w: process.env.VER_LOCO ? Math.max(...Object.values(c.loco).map((a) => a?.getEffectiveWeight() ?? 0)) : 0, mix: process.env.VER_LOCO ? Object.entries(c.loco).filter(([, a]) => (a?.getEffectiveWeight() ?? 0) > 0.05).map(([k, a]) => `${k}:${a!.getEffectiveWeight().toFixed(2)}`).join(',') : '' });
           } else if (ap && k.startsWith('G|')) { if (ap.n >= 3) { deslizeGolpe.push(ap.soma); const vm = ap.v / ap.n; (vm < 1 ? golpePorVel[0] : vm < 3 ? golpePorVel[1] : vm < 5 ? golpePorVel[2] : golpePorVel[3])!.push(ap.soma); } apoio.set(k, null); }
           else if (ap && k.startsWith('R:')) { if (ap.n >= 3) (deslizeReacao[k.slice(2, k.indexOf('|'))] ??= []).push(ap.soma); apoio.set(k, null); }
           else if (ap && k.startsWith('V|')) { deslizeVirada.push(ap.soma); (porVirada[c.golpeNome ?? '?'] ??= []).push(ap.soma); apoio.set(k, null); }
           else if (ap) {
             deslize.push(ap.soma); duracaoApoio.push(ap.n / FPS); const vm = ap.v / ap.n; (vm < 1 ? porVel[0] : vm < 3 ? porVel[1] : vm < 6 ? porVel[2] : porVel[3])!.push(ap.soma);
             if (ap.f) comFreio.push(ap.soma);
+            if (ap.l) (porLoco[ap.l] ??= []).push(ap.soma);
+            if (process.env.VER_LOCO && ap.l === process.env.VER_LOCO && ap.soma > 0.08) console.log(`DBG ${ap.l} soma=${(ap.soma * 100).toFixed(1)} n=${ap.n} vm=${(ap.v / ap.n).toFixed(2)} g=${ap.g.toFixed(0)} w=${ap.w?.toFixed(2)} ${ap.mix ?? ''}`);
             (ap.g < 90 ? porGiro[0] : ap.g < 270 ? porGiro[1] : porGiro[2])!.push(ap.soma);
             if (ap.g >= 270) (vm < 3 ? giroLento : giroRapido).push(ap.soma);
             if (ap.g >= 270 && process.env.VER6 && ap.soma > 1) console.log(`GIRO ${c.dono} soma=${ap.soma.toFixed(2)} n=${ap.n} vm=${vm.toFixed(1)} g=${ap.g.toFixed(0)}`);
@@ -341,6 +356,7 @@ for (const [n, e] of partidas.entries()) {
         }
       }
       for (const c of corpos) { rotAntes.set(c, donoAntes.get(c) === c.dono ? c.raiz.rotation.y : NaN); donoAntes.set(c, c.dono); }
+      for (const c of corpos) if (c.dono) for (const k of Object.keys(tempoDeLaco)) if (((c as unknown as { loco: Record<string, { getEffectiveWeight(): number } | undefined> }).loco[k]?.getEffectiveWeight() ?? 0) > 0.5) tempoDeLaco[k]! += 1 / FPS;
       return entrou;
     };
     for (const pq of preQuadros) { entregarQuadro(co, pq, []); for (let i = 0; i < (pq.minuto === 46 && pq.minuto !== ev.minute - 1 ? 4 : 2.2) * FPS; i++) umQuadro(); }
@@ -408,6 +424,8 @@ const pctAte = (xs: number[], lim: number) => ((xs.filter((d) => d <= lim).lengt
   const ricas = [...gestosPorPartida.entries()].filter(([k]) => (toquesDePe.get(k) ?? 0) >= 10).map(([, x]) => x.size), ricas4 = ricas.filter((x) => x >= 4).length;
   console.log(`    LEGACY 5 · F4: ≥ 4 gestos de pé por partida: ${(com4 / Math.max(1, ns.length) * 100).toFixed(0)}% de ${ns.length} · nas partidas com ≥ 10 toques de pé vistos (a régua só vê as jogadas dos gols): ${(ricas4 / Math.max(1, ricas.length) * 100).toFixed(0)}% de ${ricas.length} (meta ≥ 90%) · mediana ${[...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)] ?? 0}`);
   { const ks = Object.keys(deslizeReacao).sort(); const tudo = ks.flatMap((k) => deslizeReacao[k]!); console.log(`    LEGACY 5 · F6: pé patinando nas reações (por apoio): P50 ${(pct(tudo, 0.5) * 100).toFixed(1)} cm · P95 ${(pct(tudo, 0.95) * 100).toFixed(1)} cm de ${tudo.length}${ks.length ? ' — ' + ks.map((k) => `${k} ${(pct(deslizeReacao[k]!, 0.5) * 100).toFixed(1)}/${(pct(deslizeReacao[k]!, 0.95) * 100).toFixed(1)} cm (${deslizeReacao[k]!.length})`).join(' · ') : ''} (meta P95 ≤ 7 cm, o da locomoção)`); }
+  console.log(`    ANIMAÇÕES · onda 2: gestos que o 2D pediu: ${JSON.stringify(Object.fromEntries(gestosEmitidos))}`);
+  console.log(`    F8 · bateria do Mixamo: golpes tropeco ${clipesTocados.get('tropeco') ?? 0} · caiCorrendo ${clipesTocados.get('caiCorrendo') ?? 0} · dor ${clipesTocados.get('dor') ?? 0} · laços (s com peso > 0,5): ${Object.entries(tempoDeLaco).map(([k, s]) => `${k} ${s.toFixed(1)}`).join(' · ')}`);
   { const novos = ['noChao', 'tomboRola', 'coxa2', 'trancoParado', 'trancoAndando', 'trancoGiro', 'roleta']; console.log(`    LEGACY 5 · F5: clipes novos tocados: ${novos.map((k) => `${k} ${clipesTocados.get(k) ?? 0}`).join(' · ')} · tombo ${clipesTocados.get('tombo') ?? 0} · coxa ${clipesTocados.get('coxa') ?? 0}`); }
   console.log(`    LEGACY 5 · F4: gesto × força sem contradição: ${contradicoes.length} contradições (meta 0)${contradicoes.length ? ' — ' + contradicoes.slice(0, process.env.GESTOS ? 99 : 6).join(' · ') : ''}`);
   if (process.env.GESTOS) for (const [k, st] of gestosPorPartida) console.log(`GESTOS ${k} toques ${toquesDePe.get(k)} ${[...st].join(",")}`);
@@ -422,6 +440,7 @@ console.log(`   toques sem golpe no 3D       ${semGolpe} (${((semGolpe / Math.ma
 console.log(`C5 pé patinando por apoio       P50 ${(pct(deslize, 0.5) * 100).toFixed(1)} cm · P95 ${(pct(deslize, 0.95) * 100).toFixed(1)} cm (${deslize.length} apoios, duração mediana ${f2(pct(duracaoApoio, 0.5))} s; ${saltos} descartados por salto/troca de dono)`);
 console.log(`    por velocidade (P50 cm · n): < 1 m/s ${(pct(porVel[0]!, 0.5) * 100).toFixed(1)} · ${porVel[0]!.length} | 1–3 ${(pct(porVel[1]!, 0.5) * 100).toFixed(1)} · ${porVel[1]!.length} | 3–6 ${(pct(porVel[2]!, 0.5) * 100).toFixed(1)} · ${porVel[2]!.length} | > 6 ${(pct(porVel[3]!, 0.5) * 100).toFixed(1)} · ${porVel[3]!.length}`);
 const g3 = (a: number[]) => `P50 ${(pct(a, 0.5) * 100).toFixed(1)} · P95 ${(pct(a, 0.95) * 100).toFixed(1)} · ${a.length}`;
+if (process.env.POR_LOCO) console.log(`    por clipe de locomoção (P50/P95 cm · n): ${Object.entries(porLoco).sort((a, b) => b[1].length - a[1].length).map(([k, d]) => `${k} ${(pct(d, 0.5) * 100).toFixed(1)}/${(pct(d, 0.95) * 100).toFixed(1)} · ${d.length}`).join(' | ')}`);
 console.log(`    por giro da raiz (cm): < 90°/s ${g3(porGiro[0]!)} | 90–270 ${g3(porGiro[1]!)} | > 270 ${g3(porGiro[2]!)} (devagar < 3 m/s ${g3(giroLento)} · rápido ${g3(giroRapido)})`);
 console.log(`C7 troca de velocidade entre quadros  P50 ${pct(aceleracoes, 0.5).toFixed(1)} m/s² · P95 ${pct(aceleracoes, 0.95).toFixed(1)} m/s² · > 30 m/s²: ${((aceleracoes.filter((a) => a > 30).length / Math.max(1, aceleracoes.length)) * 100).toFixed(1)}% dos quadros`);
 console.log(`C6 mistura                      peso mínimo ${f2(pesoMin)} · quadros < 0,9: ${quadrosPesoBaixo} de ${quadrosCorpo}`);
@@ -429,6 +448,9 @@ if (piores.length) console.log(`\npiores:\n  ${piores.slice(0, 25).join('\n  ')}
 { const pc = [...mix.pernaCurta].sort((a, b) => a - b); const curta = pc.filter((x) => x > 0.01).length;
   console.log(`R4 perna curta na trava do pé (o tornozelo não chega): > 1 cm em ${((curta / Math.max(1, pc.length)) * 100).toFixed(1)}% de ${pc.length} travas · P99 ${(pct(pc, 0.99) * 100).toFixed(1)} cm · máx ${((pc[pc.length - 1] ?? 0) * 100).toFixed(1)} cm`);
   const mb = mix.maoNaBola; const an = mb.map((x) => x.antes), de = mb.map((x) => x.depois);
+  { const d = mb.filter((x) => x.defesa), f = mb.filter((x) => !x.defesa), dd = d.map((x) => x.depois);
+    console.log(`R4 DEFESAS (o 2D marcou a defesa): mão na bola no contato P50 ${(pct(dd.length ? dd : [0], 0.5) * 100).toFixed(0)} cm · P90 ${(pct(dd.length ? dd : [0], 0.9) * 100).toFixed(0)} cm · a ≤ 25 cm ${dd.filter((x) => x <= 0.25).length} de ${d.length} (meta ≥ 80%) · chutes pra fora/sem defesa: ${f.length}`);
+    if (process.env.VER_MAO) console.log(`    longe: ${d.filter((x) => x.depois > 0.25).map((x) => `${x.g} ${(x.depois * 100).toFixed(0)} [bola x ${x.bx?.toFixed(1)} vx ${x.bvx?.toFixed(1)} · gk x ${x.gx?.toFixed(1)}]`).join(" | ")}`); }
   console.log(`R4 mão do goleiro na bola no contato (${mb.length}): antes P50 ${(pct(an.length ? an : [0], 0.5) * 100).toFixed(0)} cm · depois P50 ${(pct(de.length ? de : [0], 0.5) * 100).toFixed(0)} cm · a ≤ 25 cm: ${an.filter((x) => x <= 0.25).length} → ${de.filter((x) => x <= 0.25).length} · ${mb.map((x) => `${x.g} ${(x.antes * 100).toFixed(0)}→${(x.depois * 100).toFixed(0)}${process.env.VER_MAO ? ` [bola x ${x.bx?.toFixed(1)} vx ${x.bvx?.toFixed(1)} · goleiro x ${x.gx?.toFixed(1)}]` : ''}`).join(', ')}`); }
 console.log(`R4 apoios com o corpo devolvendo o atraso: P50 ${(pct(comFreio.length ? comFreio : [0], 0.5) * 100).toFixed(1)} cm · P95 ${(pct(comFreio.length ? comFreio : [0], 0.95) * 100).toFixed(1)} cm (${comFreio.length})`);
 console.log(`R4 freio da virada: maior atraso de desenho ${mix.freioMax.toFixed(2)} m · cortadas no teto ${mix.viradasCortadas} · recusadas (não cabiam) ${mix.viradasRecusadas}`);

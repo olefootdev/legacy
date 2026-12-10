@@ -80,8 +80,15 @@ function criar(): Motor | null {
   }
 }
 
+/**
+ * ÁUDIO BLOQUEADO (10/12, pedido do fundador: "deixar AUDIO bloqueado pra gente liberar isso em breve"). Enquanto for
+ * `false`, nenhum lugar liga o som (a partida, o filme, a arena, a liga) — a vibração continua. `VITE_SOM=1` libera (lab).
+ */
+export const SOM_LIBERADO = import.meta.env?.VITE_SOM === '1';
+
 /** Chamar DENTRO de um toque do usuário. */
 export function ligarSom(): boolean {
+  if (!SOM_LIBERADO) return false;
   if (!motor) motor = criar();
   if (!motor) return false;
   void motor.ctx.resume().catch(() => undefined);

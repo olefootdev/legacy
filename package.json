@@ -174,6 +174,7 @@
     "bancada:grafo": "python3 server/smartfield/grafo_decisoes.py --n 200",
     "regua:continuidade": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-cont.json 30 && tsx scripts/regua-continuidade.ts /tmp/olefoot-cont.json",
     "regua:legacy": "python3 scripts/gerar-planos-estresse.py node_modules/olefoot-legacy.json 30 && tsx scripts/regua-legacy.ts node_modules/olefoot-legacy.json",
+    "regua:campo": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-campo.json 40 && tsx scripts/regua-campo.mts /tmp/olefoot-campo.json",
     "regua:partida": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-regua.json 30 && tsx scripts/regua-partida.ts /tmp/olefoot-regua.json",
     "deploy:servidor": "cd server && ../node_modules/.bin/wrangler deploy -c wrangler.jsonc",
     "vitrine:build": "tsx scripts/vitrine-build.mts"

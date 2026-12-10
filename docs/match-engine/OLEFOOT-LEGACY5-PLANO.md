@@ -544,6 +544,170 @@ manager (atalho). Chave `aprende: false` / `OLEFOOT_APRENDE=0`. Régua `npm run 
 
 Trocando de estilo a cada 10': leu 0 de 50. No aparelho a leitura entra no feed da narração (antes nenhum evento do técnico deles aparecia). No replan o técnico nasce de novo e reaplica o estilo lido sem narrar de novo, se o momento de reação depois do hábito firme já passou. Sem comando: a partida é idêntica com e sem aprender. Determinístico. Chrome (notebook): "Ataque" pedido aos 24', o replan trouxe e a narração mostrou aos 40' "O técnico deles leu o seu ataque e joga no contra-ataque."
 
+### F8 — Evolução pesada das animações do 3D (10/12)
+
+O fundador testou e disse que faltam animações. A régua confirmou: a mão do goleiro chegava a 3 m da bola, os clipes de
+contato (tranco, tombo, roleta, chão) tocavam 0 vezes e só três gestos de comportamento apareciam. Cinco ondas, cada uma
+com chave que volta ao de antes. Régua: `scripts/medir-corpo-3d.mts`; `N=12 LANCES=1` toca também os lances sem gol
+(chute, defesa, construção), onde estão as defesas e os duelos.
+
+**Onda 1 · goleiro: a mão na bola.** Na janela da defesa (0,3 s antes do contato do clipe até 0,6 s depois), o braço vai
+ao encontro da bola assim que ela entra no alcance. Antes a IK só valia no instante do contato do clipe, que caía antes
+da bola chegar, e desistia. Também: o segundo aviso do mesmo chute (outra soltura, outro `seq`) não decide outro
+mergulho por cima (pega2 → pega no meio da defesa). Chave `SEM_MAO_JANELA=1`. A régua passou a medir a menor distância
+mão–bola na janela e separa as defesas que o 2D marcou dos chutes pra fora.
+
+| | antes | depois |
+|---|---|---|
+| defesas com a mão a ≤ 25 cm da bola | 4 de 51 (8%) | **48 de 50 (96%)** (meta ≥ 80%) |
+| distância mão–bola (P50) | 211 cm | **11 cm** |
+| mergulhos decididos (12 partidas, todos os lances) | 236 | 205 (os repetidos do mesmo chute saíram) |
+| variedade (alto/baixo/meia altura) | pega, pega2, gkPegaAlto, gkScoop, gkBloqueio E/D, defesa E/D, gkErra | igual |
+| goleiro nos gols: bola atravessa (G1) | 0% | 0% |
+
+A régua da câmera mostrou um gol com a câmera atrás do gol vazio por 0,4 s. Não vinha desta onda: os planos da F7
+(personalidade) trouxeram um escanteio do outro lado logo depois de um chute, e o "corte espera o contato" segurava o
+plano com a bola a 104 m. A mesma exceção do tempo mínimo de plano (bola a 50 m+ do gol filmado) vale agora para o
+contato (`diretor3d.ts`): câmera de volta a ✓ nos dois conjuntos.
+
+**Onda 2 · contato e queda ligados às ações.** A causa dos 0: o `seq` dos gestos recomeça a cada coreógrafo (partida
+nova, arena, mundo paralelo, filme) e o 3D guardava o maior já visto. Depois do primeiro coreógrafo, todo gesto era
+ignorado até passar do `seq` antigo (o 2D pedia tranco e tombo, o 3D não tocava). Agora, se o `seq` volta, a conta
+recomeça (chave `SEM_SEQ_NOVO=1`). No chão (tombo, tomboRola, noChao) o corpo fica plantado, até 2,5 m do ponto do 2D;
+passou disso, levanta já e vai (o tomboRola deslizava 4 m pela grama a 7 m/s; chave `SEM_CHAO_PLANTADO=1`). A roleta
+mede o rival colado na hora do giro (30% do drible), não no começo.
+
+| 12 partidas, todos os lances | antes | depois |
+|---|---|---|
+| tranco (parado/andando/giro) | 0 | 7 (o 2D pediu 8; um com a bola no pé fica em pé) |
+| tombo + tomboRola | 0 | 6 (o 2D pediu 7) |
+| coxa + coxa2 · noChao | 1 · 0 | 4 · 1 |
+| reclama (depois da falta) | 6 | 48 |
+| pé patinando na queda rolando | — | 412 cm → 0 (plantado) |
+| roleta | 0 | 0 nos lances; 1 nas jogadas dos gols (pé 14,6 cm, 1 apoio) |
+
+O que fica: nos dribles sem skill quase nunca há um rival a menos de 3,5 m na hora do giro (o `para` do drible chega a
+estar a 16–37 m no 2D). Isso é coisa do 2D, não do corpo. E os dribles com skill (corte seco, elástico, caneta, chapéu)
+não têm clipe próprio (ver a lista de compras). O pé na reação (P95) sobe por um salto de 45 cm do ponto do 2D num quadro,
+na separação dos dois corpos depois do contato: o clipe não patina, o ponto pula. Fica para a régua de continuidade.
+
+**Onda 3 · comportamento nos momentos.** Chute defendido: quem chutou se frustra quando a bola chega no goleiro e um
+companheiro do goleiro aplaude. Chute pra fora: quem chutou se frustra e, um em dois, um companheiro aplaude a
+tentativa. Cartão (gesto novo `cartao` do 2D, amarelo e vermelho): quem levou reclama e o companheiro mais perto se
+frustra. Chave `SEM_MOMENTOS=1`.
+
+| 12 partidas, todos os lances | antes | depois |
+|---|---|---|
+| frustra | 0 | 121 |
+| aplaude | 0 | 75 |
+| pedeBola · aponta · reclama | 550 · 69 · 48 | iguais |
+
+A torcida (comemoração) continua só na festa do gol, sorteada entre as comemorações.
+
+**Onda 4 · locomoção na produção — decisão do fundador.** A produção roda sem o `epic.glb` (Manny/GASP retargetado, fora
+do git): a passada do notebook é a do GASP, a do site é a do pacote de futebol (`jogador.glb`). Não publiquei nada da
+Epic. O EULA da Unreal diz que os assets do Fab seguem a licença de cada anúncio. Há anúncios que só valem na Unreal
+(legado, "Reference Only"), e ninguém da Epic respondeu se dá para distribuir em repositório aberto. Os caminhos:
+1. perguntar à Epic (ou ler a licença do anúncio do GASP no Fab) e, se valer, servir o `epic.glb` fora do repositório
+   público (bucket/CDN), nunca no git;
+2. locomoção própria: Mixamo (já usamos, o pacote vai compilado no `.glb`), captura nossa (Rokoko/Move.ai com um jogador)
+   ou IA de movimento, com a licença escrita;
+3. comprar um pacote de locomoção de futebol com licença para qualquer motor.
+Régua da onda (a mesma passada no notebook e no site): só fecha depois da decisão.
+
+**Onda 4 · locomoção própria — decisão do fundador (10/12): "Locomoção própria".** Primeiro a medida: a régua ganhou
+`SEM_EPIC=1` (carrega como o site, sem o `epic.glb`) e o 3D em DEV ganhou `?semEpic=1` (o Chrome do notebook mostra a
+passada do site). A diferença era a trava do pé: com a Epic a trava segura a PONTA; na passada do Mixamo segurava o
+tornozelo, e o pé que rola do calcanhar pra ponta arrastava a ponta em todo apoio. Agora a passada do Mixamo também trava
+a ponta (chave `SEM_PONTA_MIXAMO=1`). Jogadas dos gols, 36 partidas:
+
+| | notebook (Epic) | site antes | site agora |
+|---|---|---|---|
+| pé patinando por apoio, P50 · P95 | 0,0 · 6,9 cm | 2,6 · 10,2 cm | **0,0 · 8,2 cm** |
+| parado (< 1 m/s), P50 | 0,7 cm | 3,3 cm | **0,0 cm** |
+| pé de apoio no golpe, P50 | 1,8 cm | 4,6 cm | **1,0 cm** |
+| perna curta na trava (> 1 cm) | 10,8% | 16,1% | **5,9%** |
+| giro 90–270°/s, P95 | 7,9 cm | 12,9 cm | 11,1 cm |
+
+Com todos os lances (12 partidas, sem a Epic): P95 7,9 cm, defesas 48 de 50, gestos iguais aos do notebook, pé na reação
+2,1 cm. O que ainda separa o site do notebook: o P95 nas viradas (11 × 8 cm) e o ANDAR (a Epic tem 8 direções andando;
+o Mixamo próprio cai no trote abaixo de ~2 m/s). Fecha com clipes do Mixamo (andar em 4–8 direções, virada correndo,
+parar), baixados pela conta do fundador — empacotados no `jogador.glb` como os outros.
+
+**Onda 4b · o ANDAR do Mixamo (10/12, "Sim, baixa").** Baixados pela conta do fundador no Mixamo (FBX, sem pele, fora do
+git em `mixamo/novos/pack5/`): Standard Walk (frente), Walking Backwards (costas), Left/Right Strafe Walking (lado). Entram
+no `jogador.glb` (4,62 → 4,68 MB) como `passo` e `passoC`: devagar (até ~1,5 m/s, troca até 2,1) o jogador ANDA em vez
+de trotar em câmera lenta. Três achados pela régua (`POR_LOCO=1` agora mostra o pé patinando por clipe; `V_<clipe>=`
+troca a `v` pra busca):
+- **o andar de lado do Mixamo não serve**: P95 11–16 cm com QUALQUER `v` (0,85× a 1,25×) — a passada dele cruza o pé e
+  o apoio não é constante. Saiu do pacote; de lado segue o jog strafe.
+- **diagonal nítida**: misturar passadas de ciclo diferente (frente 1,17 s × lado 1,03 s) na diagonal patinava; a direção
+  agora pesa ao cubo (a vizinha só entra perto do meio do caminho): andar P95 9–16 → 5–7 cm.
+- **goleiro fora**: o passo lateral dele (`gkLado`) é outra família — misturado ao andar, 15–28 cm. Ele segue como era.
+
+Jogadas dos gols, 36 partidas, como o site (`SEM_EPIC=1`; `SEM_PASSO=1` = antes):
+
+| | site antes | site com o andar | notebook (Epic) |
+|---|---|---|---|
+| pé patinando por apoio, P95 | 8,2 cm | **8,0 cm** | 6,9 cm (igual) |
+| andar pra frente · de costas, P95 | — (trote lento) | **5,2 · 5,6 cm** | — |
+| giro 90–270°/s, P95 | 11,1 cm | 11,4 cm | 7,9 cm |
+| giro rápido devagar (< 3 m/s), P95 | 5,2 cm | 6,1 cm | — |
+| perna curta na trava (> 1 cm) | 5,9% | 6,0% | — |
+
+Guardas: câmera ✓ (os dois conjuntos), espetáculo ✓, leitura ✓, goleiro G1/G2 0% ✓, relógio 87 ✓, diretor ✓ (90% · 98%),
+tsc ✓. Chrome do notebook (`/dev/3d-partida?semEpic=1`): o site carrega o `jogador.glb` novo, lance jogado, console limpo.
+Ainda falta: a virada correndo e o parar do Mixamo (o P95 nas viradas, 11 × 8 cm) — os de lado ficaram com o jog.
+
+**Onda 4c · varredura do Mixamo e a bateria (10/12, "faz essa bateria de downloads").** Varredura pela busca do próprio site
+(~20 buscas temáticas: soccer, dribble, juke, dodge, shoulder, push, celebration, cheering, fist pump, angry, pain,
+stumble, side step, run stop, running turn, start running, breathing…). O que o Mixamo TEM de futebol já está no jogo (o
+Soccer Game Pack inteiro + pack2–5). O que ele NÃO tem (continua na lista de compra): fintas (corte seco, elástico, caneta,
+chapéu, pedalada), proteção de bola, disputa de ombro, voleio, árbitro, comemoração em grupo. Baixados 10 (FBX sem pele,
+fora do git em `mixamo/novos/pack6/`); entraram 7, cada um num gatilho que o jogo já tinha:
+
+| clipe (Mixamo) | nome | quando toca |
+|---|---|---|
+| Fist Pump (High Enthusiasm) · Cheering (Two Fists Pump) | `comemora5` · `comemora6` | na festa do gol, no sorteio das comemorações (7 agora) |
+| Idle (Male Fitness Idle With Breathing) | `ofegante` | parado depois do pique (fôlego > 0,8): 17% do tempo parado |
+| Angry Gesture (Angry Forward Gesture) | `reclama2` | metade das reclamações (cartão, falta no companheiro) |
+| Jogging Stumble | `tropeco` (camada) | tranco correndo (> 2,5 m/s), um em três — raro: 0 nas amostras |
+| Hit To The Legs (corte 0,3–2,3 s) | `caiCorrendo` | derrubado a mais de 4 m/s, no lugar do tropeção do pack: 3 em 12 partidas |
+| Writhing In Pain (corte 0–3 s) | `dor` | metade dos caídos depois da queda, no lugar do Fallen Idle |
+
+Ficaram FORA (no disco): Running Right Turn (+ espelhado) e Sprint Turn — giram só 38° em 0,77 s e 59° em 1 s, são curvas
+abertas, não cortes; o sistema de viradas (90–180°) não as usa e enfiar curva sem medida é arriscar o pé.
+Peso: `jogador.glb` 4,68 → 5,01 MB (+7%, 109 clipes; os longos cortados). Tempo por quadro igual (P50 1,4 ms nos
+lances, com e sem). Chave `SEM_BATERIA=1` = antes; a régua ganhou a linha "F8 · bateria do Mixamo".
+
+| (36 partidas, jogadas dos gols; lances = 12 partidas `LANCES=1`) | sem a bateria | com |
+|---|---|---|
+| pé patinando por apoio, P95 — site | 8,0 cm | 8,1 cm |
+| pé patinando, lances — site | 8,2 cm | 8,2 cm |
+| pé patinando — notebook (Epic) | 6,9 cm | 6,8 cm |
+| defesas com a mão na bola (≤ 25 cm) | 48 de 50 | 48 de 50 |
+
+Guardas: câmera ✓ (os dois conjuntos e `ENTRADA=dentro`), espetáculo ✓, leitura ✓, goleiro G1/G2 0% ✓, relógio 87 ✓, diretor
+✓ (90% · 98%), tsc ✓. Chrome do notebook (`?semEpic=1`): o site carrega o `jogador.glb` novo (5,01 MB), lance até o GOL,
+console sem erro.
+
+**Onda 5 · o que de verdade precisa comprar ou baixar** (sem clipe hoje, nada se resolve no código):
+| falta | onde aparece | hoje |
+|---|---|---|
+| fintas/dribles variados (corte seco, elástico, caneta, chapéu, pedalada) | 21 de 39 dribles têm skill | corpo corre reto, só a fita diz a skill |
+| proteção de bola com o corpo (de costas, braço segurando) | condução com marcador colado | corrida comum + ombro em camada |
+| disputa de ombro (corpo inteiro, os dois) | `ombro` (5 por 12 partidas nas jogadas dos gols) | só a inclinação do tronco |
+| árbitro (corre, apita, mostra cartão) | falta, cartão, pênalti | não existe no 3D |
+| comemorações em grupo (abraço, montinho, coreografia) | todo gol | 4 comemorações individuais + torcida |
+| (já sabido) voleio | F5 | sem fonte |
+
+**Guardas desta fase:** C5 pé patinando P95 6,7–6,8 cm (antes 7,0) · goleiro G1 0% · câmera ✓ (dois conjuntos) ·
+espetáculo ✓ · relógio 87 ✓ · diretor ✓ (Relâmpago e Estendido) · leitura ✓ · lint ✓.
+Jogadas dos gols (régua padrão, 36 partidas), antes → depois: preparo ≥ 0,2 s 77,2 → 76,2% (com o 2D na bola 80,4 → 80,0%: os gestos que voltaram a tocar, o bote de quem rouba e já passa, seguravam o corpo; o bote de quem ficou com a bola agora cede ao preparo do passe e o resto é ~2 toques em 455) · folga pé–bola 91,0 → 91,4% · ≥ 4 gestos de pé 89% = 89% · C4 contato P95 33 ms = 33 ms.
+
+**Chrome do notebook** (`/dev/3d-partida`, aba nova): a decisão com o sussurro, o chute, o gol e a festa no 3D, sem erro no console (carga e jogada).
+
+
 ## 5. Ordem, esforço e meta de cada fase
 
 | Fase | O quê | Esforço | Régua (meta para avançar) |
@@ -555,6 +719,7 @@ Trocando de estilo a cada 10': leu 0 de 50. No aparelho a leitura entra no feed 
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
 | F7 (ciclos 1–3) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7 · ciclo 3 10/12: opções 73 → 80%, linha 82 → 91%, lock do Supabase corrigido no código; produção medida: bola rolando em 8–10 s, item 10 4 → 6, NOTA 8,9** |
+| F8 ✓ (ondas 1–3, 5) | Evolução pesada das animações | médio | mão na bola na defesa ≥ 80% · clipes de contato tocando quando a ação acontece · gestos nos momentos — **10/12: 8 → 96% · tranco 0 → 7, tombo 0 → 6 · frustra 0 → 121, aplaude 0 → 75; onda 4: locomoção própria — pé no site P50 2,6 → 0 cm, P95 10,2 → 8,2 → 8,0 com o andar do Mixamo (frente/costas, P95 5,2/5,6; notebook 6,9); bateria do Mixamo (7 clipes: comemorações, ofegante, reclamação, tropeço, queda correndo, dor) +7% de peso, pé igual; falta a virada correndo** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.
@@ -569,3 +734,28 @@ Chrome de cada fase.
 2. **GASP e Mixamo no site**: confirmar com a Epic o uso do GASP fora da Unreal e decidir se o `jogador.glb` sai do
    repositório público.
 3. **Crédito da narração por IA** (F7 inovação 2 e item 10 da régua).
+
+## Anotações do fundador (10/12) — campo, cabine e regra
+
+Régua nova: `npm run regua:campo` (scripts/regua-campo.mts, 40 partidas do motor tocadas no coreógrafo). Chaves de
+comparação: `SEM_GRAVIDADE=1`, `SEM_IMPEDIMENTO=1` (TS) e `OLEFOOT_CAL=sem_forca=1` (motor).
+
+| anotação | o que mudou | antes → depois | nota |
+|---|---|---|---|
+| 1. jogador saindo do campo com a bola | quem conduz mira 1,2 m dentro das linhas; a bola no pé não cruza a linha; com a bola atrás da linha lateral só quem está cobrando (segura nas mãos) | saídas por partida 0,1–0,3 → 0,0 (mais longe 0,1 m) | 10 |
+| 2. lateral cobrado dentro do campo | quem cobra fica 0,45 m ATRÁS da linha, plantado, com a bola sobre a cabeça; o ponto da cobrança manda nele até soltar | quem cobra dentro do campo P50 1,81 m · P95 6,65 m → P50 −0,45 · P95 0,14 m | 9,5 |
+| 3. LEGACY LIVE abre na cabine 3D | toda partida ao vivo abre na cabine (a escolha lembrada do 2D não vale na entrada; a troca segue livre e o aparelho fraco volta sozinho pro campo) | — | 9 (a página ao vivo pede login: conferido na lógica e no lab) |
+| 4. sair da tela cheia | na tela cheia aparece o botão "Janela" (sai da tela cheia e destrava a orientação) | — | 8,5 (o Chrome automatizado não entra em tela cheia: não deu pra clicar ao vivo) |
+| 5. áudio bloqueado | `SOM_LIBERADO` (som.ts): nada liga o som em lugar nenhum; o botão fica travado com "em breve"; a vibração segue. `VITE_SOM=1` libera | — | 10 (Chrome ✓) |
+| 6. gravidade na bola | voo alto = parábola da gravidade (topo g·T²/8, no máximo 1,6× a altura pedida); rasteiro rola no chão; fora de voo a bola cai e quica (0,5; dominada 0,2) | bola parada no ar 6,2% do tempo sem voo (até 5,9 s) → 0,0% (0,1 s) · topo do voo alto P50 1,6 → 2,3 m, P90 3,2 m · quiques 4,5 → 16/partida | 9,5 |
+| 7. impedimento | quem ataca sem a bola não passa da linha (penúltimo defensor, bola ou meio-campo) até o passe sair; bola parada não tem | atacante ESPERANDO além da linha 1,5% → 0,2% · passe pra quem está impedido 5,0% → 2,2% (o resto é jogada de gol do plano) | 8,5 |
+| 8. força da falta, perigo de gol, cartões no 3D | motor: FORÇA da falta (carrinho, driblado, fair play, dado próprio) e PERIGO DE GOL (último homem: terço dele, pelo meio, fora da área, driblado) → vermelho com motivo (brusco ≥ 0,92 = 15%; perigo = 20%); o evento leva `falta: {forca, perigo, como}`; a fita diz o motivo ("ÚLTIMO HOMEM", "ENTRADA VIOLENTA", "FALTA DURA"); o 3D mostra o cartão SOBRE quem levou (cartao3d.ts) | vermelhos 0,23 → 0,33 por jogo (300 partidas; 0,09 por perigo de gol), amarelos 4,3 iguais | 8 (cartão 3D não apareceu na amostra do Chrome) |
+
+A força NÃO mexe na quantidade de amarelos: qualquer peso (testado 1,1·força; 0,5; 0,25) tirava a bateria travada do
+motor do intervalo (posse 52,0, vitória da casa 48, pênaltis 0,15 — todos na borda já antes). O vermelho direto continua
+SEM cadeia (o checador proíbe o expulso agindo na própria cadeia).
+
+Guardas: motor de posses 1.000 ✓ (todos os intervalos), prova de causa ✓, plano salvo ✓, uma verdade 14/14 ✓,
+custódia 31/31 ✓, só placar ✓, câmera ✓ (e `ENTRADA=dentro`), goleiro G1 0% ✓, espetáculo ✓, leitura ✓, relógio 87 ✓,
+diretor ✓ (90% · 98%), régua da partida 9,4 = 9,4 antes, pé patinando 8,1 cm (igual), tsc ✓. Chrome do notebook: som
+travado "em breve", lance até o GOL sem erro no console.

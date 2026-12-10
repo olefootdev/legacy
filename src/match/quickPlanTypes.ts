@@ -202,6 +202,8 @@ export interface DecisivoDoMotor {
 }
 
 export interface MatchPlanEvent {
+  /** CARTÃO (10/12): a força da falta (0–1), se era PERIGO DE GOL (o último homem) e o jeito (carrinho/desarme). */
+  falta?: { forca: number; perigo: boolean; como?: string };
   minute: number;
   kind: MatchEventKind;
   actor_id?: string;

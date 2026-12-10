@@ -15,7 +15,14 @@ export type Loco = 'parado' | 'frente' | 'corrida' | 'costas' | 'esquerda' | 'di
   // frente) — só com o mixamo/epic.glb (fora do git); sem ele, a mistura antiga do Mixamo.
   | 'andarFE' | 'andarFD' | 'andarC' | 'andarCE' | 'andarCD' | 'andarE' | 'andarD'
   | 'corre' | 'correFE' | 'correFD' | 'correC' | 'correCE' | 'correCD' | 'correE' | 'correD'
-  | 'dispara' | 'disparaFE' | 'disparaFD';
+  | 'dispara' | 'disparaFE' | 'disparaFD'
+  // F8 onda 4 (10/12): o ANDAR DO MIXAMO pra frente e de costas (Standard Walk, Walking Backwards) — a locomoção própria
+  // do site (sem a Epic): devagar, anda em vez de trotar. (Os de lado — Left/Right Strafe Walking — patinavam 11–16 cm
+  // no P95 com qualquer `v`: a passada deles cruza o pé; de lado segue o jog strafe.)
+  | 'passo' | 'passoC'
+  // F8 · bateria do Mixamo (10/12, novos/pack6): duas comemorações (soco no ar ajoelhado, os dois punhos), o ofegante
+  // (parado depois do pique) e a reclamação nervosa (variação da reclama).
+  | 'comemora5' | 'comemora6' | 'ofegante' | 'reclama2';
 export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' | 'pega'
   // Fase A do 3D vendável (27/11): os gestos do pack que já estavam na máquina.
   | 'carrinho' | 'carrinho2' | 'tombo' | 'levanta' | 'dominio' | 'peito' | 'coxa' | 'lateral' | 'cobranca'
@@ -34,7 +41,10 @@ export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' |
   // LEGACY 5 · F5 (10/12), do disco (reexportados pelo Blender, novos/pack3): caído no chão, a queda por cima do carrinho que levanta sozinha, a outra coxa.
   | 'noChao' | 'tomboRola' | 'coxa2'
   // F5, do Mixamo (10/12, novos/pack4): o tranco de quem perde a bola no contato (parado, andando, com giro) e a roleta do drible.
-  | 'trancoParado' | 'trancoAndando' | 'trancoGiro' | 'roleta';
+  | 'trancoParado' | 'trancoAndando' | 'trancoGiro' | 'roleta'
+  // F8 · bateria do Mixamo (10/12, novos/pack6): o tropeço correndo (camada do tranco em velocidade), a queda de quem é
+  // derrubado correndo e a dor no chão (variação do caído).
+  | 'tropeco' | 'caiCorrendo' | 'dor';
 
 /**
  * Arquivo (no pack, ou na raiz de public/partida3d/mixamo/ com `foraDoPack`) +
@@ -55,7 +65,9 @@ export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' |
  */
 export const PASTA_NOVOS = 'novos';
 /** `corte`: trecho do arquivo que entra no pacote ([de, até] em s) — as comemorações longas não pesam no celular. */
-export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?: boolean; contato?: number; foraDoPack?: boolean; max?: number; opcional?: boolean; corte?: [number, number]; unreal?: boolean }> = {
+export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?: boolean; contato?: number; foraDoPack?: boolean; max?: number; opcional?: boolean; corte?: [number, number]; unreal?: boolean;
+  /** F8 onda 4 (10/12): laço baixado COM deslocamento — o quadril perde só a tendência (o andar), fica o balanço. */
+  balanco?: boolean }> = {
   parado: { arq: 'offensive idle' },
   goleiroParado: { arq: 'goalkeeper idle (2)' },
   frente: { arq: 'jog forward', v: 2.59 },
@@ -149,6 +161,14 @@ export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?
   // Goleiro: "scoop" (mão no chão, 0,22 m, aos 0,8 s), "catch" (bola no peito, mão a 0,5 m aos 0,8 s), "body block (3)"
   // (cai pra esquerda, mão a 2 m do corpo aos 1,0 s) e "body block (2)" (pra direita, aos 0,8 s).
   // Onda 3 (06/12): o ANDAR — era o do Manny (MoverExamples, a02_retarget.py); agora o do GASP (abaixo). Fora do git.
+  // F8 · bateria do Mixamo (10/12, pack6): "Fist Pump" (High Enthusiasm), "Cheering" (Two Fists Pump), "Idle" (Male
+  // Fitness Idle With Breathing) e "Angry Gesture" (Angry Forward Gesture) — laços no lugar.
+  comemora5: { arq: 'novos/pack6/comemora5', foraDoPack: true, opcional: true },
+  comemora6: { arq: 'novos/pack6/comemora6', foraDoPack: true, opcional: true },
+  ofegante: { arq: 'novos/pack6/ofegante', foraDoPack: true, opcional: true, corte: [0, 3.3] },
+  reclama2: { arq: 'novos/pack6/reclama2', foraDoPack: true, opcional: true },
+  passo: { arq: 'novos/pack5/andarFrente', v: 1.39, foraDoPack: true, opcional: true, balanco: true },
+  passoC: { arq: 'novos/pack5/andarCostas', v: 1.02, foraDoPack: true, opcional: true, balanco: true },
   andar: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_F', v: 2.35, foraDoPack: true, opcional: true, unreal: true },
   // GASP (06/12): Game Animation Sample (Epic, UE 5.8), retarget UEFN Mannequin → X Bot (OlefootUnreal/Scripts/anim/
   // a04_gasp.py) e no mundo pelo empacotador. `v` = a da raiz na Unreal (a05_vel_gasp.py: andar 2,0 / costas 1,5 / lado 1,8;
@@ -193,6 +213,11 @@ export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?
   trancoAndando: { arq: 'novos/pack4/trancoAndando', foraDoPack: true, opcional: true, contato: 0.7, max: 1.3 },
   trancoGiro: { arq: 'novos/pack4/trancoGiro', foraDoPack: true, opcional: true, contato: 1.4, max: 1.8 },
   roleta: { arq: 'novos/pack4/giro360', foraDoPack: true, opcional: true, contato: 0, max: 1.25 },
+  // F8 · bateria do Mixamo (10/12, pack6): "Jogging Stumble", "Hit To The Legs" (derrubado correndo: cai aos ~1,0 s do
+  // original; o corte tira a corrida de antes e o chão longo — o caído segue no noChao/dor) e "Writhing In Pain".
+  tropeco: { arq: 'novos/pack6/tropeco', foraDoPack: true, opcional: true, contato: 0.3, max: 1.0 },
+  caiCorrendo: { arq: 'novos/pack6/caiCorrendo', foraDoPack: true, opcional: true, contato: 0.35, corte: [0.3, 2.3] },
+  dor: { arq: 'novos/pack6/dor', foraDoPack: true, opcional: true, contato: 0, corte: [0, 3.0] },
 };
 
 /**

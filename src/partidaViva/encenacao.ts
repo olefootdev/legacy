@@ -35,12 +35,26 @@ const grande = (ev: MatchPlanEvent) => ev.weight_tier === 'big' || ev.weight_tie
 /** LEGACY 5 · F2: a defesa que a narração conta como voo (o resto é a pega). */
 const deVoo = (ev: MatchPlanEvent) => /voou|milagre|espalm|voa |voando/i.test(ev.text ?? '');
 
+/** O cartão diz o MOTIVO (10/12): o último homem, a entrada violenta, a falta dura. */
+function textoDoCartao(vermelho: boolean, f: MatchPlanEvent['falta']): string {
+  if (vermelho) {
+    if (f?.perigo) return T('VERMELHO! · ÚLTIMO HOMEM', 'RED CARD! · LAST MAN');
+    if (f && f.forca >= 0.92) return T('VERMELHO! · ENTRADA VIOLENTA', 'RED CARD! · VIOLENT TACKLE');
+    return T('VERMELHO!', 'RED CARD!');
+  }
+  if (f?.perigo) return T('AMARELO · MATOU O ATAQUE', 'YELLOW · STOPPED THE ATTACK');
+  if (f && f.forca >= 0.75) return T('AMARELO · FALTA DURA', 'YELLOW · HARD FOUL');
+  return T('AMARELO', 'YELLOW');
+}
+
 export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
   // EXPULSÃO (Fase 3): o vermelho aparece em quem foi expulso e ele sai de campo; o time se reorganiza.
   if (ev.kind.startsWith('red_') && !ev.cadeia?.acoes.length) {
     const quem = co.corpos.find((c) => c.f.id === ev.actor_id);
     if (quem) {
       co.fita(T('VERMELHO!', 'RED CARD!'), 0, 0, 2.2, true, quem);
+      co.gesto(quem, 'cartao');
+      co.mostrarCartao(quem, 'vermelho');
       // Na hora (não pela fila: o lance seguinte limpa a fila e o expulso ficava em campo).
       co.expulsar(quem);
     }
@@ -60,7 +74,9 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
       const t = i >= 0 ? cronogramaDaCadeia(ev.cadeia).tempos[i]! : null;
       const quem = co.corpos.find((c) => c.f.id === ev.actor_id);
       if (t && quem) co.depois(t.ini + t.dur + 0.5, () => {
-        co.fita(base === 'red' ? T('VERMELHO!', 'RED CARD!') : T('AMARELO', 'YELLOW'), 0, 0, 2, base === 'red', quem);
+        co.fita(textoDoCartao(base === 'red', ev.falta), 0, 0, 2, base === 'red', quem);
+        co.gesto(quem, 'cartao');
+        co.mostrarCartao(quem, base === 'red' ? 'vermelho' : 'amarelo');
         if (base === 'yellow') co.amarelar(quem);
         else co.depois(1.2, () => co.expulsar(quem));
       });

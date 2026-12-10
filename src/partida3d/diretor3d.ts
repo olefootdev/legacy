@@ -406,7 +406,9 @@ export class Diretor3D {
         } else if (this.deLonge && this.querAranha(q, ate, tJogo, dtJogo)) this.trocar('aranha');
         else this.trocar('transmissao');
         // (perto do contato: o corte espera — o plano volta ao que era)
-        if (segura && this.plano !== trocarAntes && trocarAntes !== 'mergulho' && this.plano !== 'faltaDireta') { this.plano = trocarAntes; this.corte = false; this.ladoDoGol = golAntes; this.noPlano = noPlanoAntes; }
+        // (ANIMAÇÕES · onda 1, 10/12: a bola que foi pro escanteio do OUTRO lado — a 50 m+ do gol filmado — não segura o
+        //  atrás do gol: a cobrança ia sair e a câmera ficava 0,4 s filmando o gol vazio)
+        if (segura && this.plano !== trocarAntes && trocarAntes !== 'mergulho' && this.plano !== 'faltaDireta' && !(trocarAntes === 'atrasDoGol' && (golAntes === 'home' ? C - q.bola.x : q.bola.x) > 50)) { this.plano = trocarAntes; this.corte = false; this.ladoDoGol = golAntes; this.noPlano = noPlanoAntes; }
         // RODADA 4 — TEMPO MÍNIMO DE PLANO (§9 do PDF): entre a transmissão e o atrás do gol, ninguém corta antes de
         // PLANO_MIN s no plano (a bola cruzando a linha dos 35 m ia e voltava e a TV cortava duas vezes em meio segundo).
         // O chute, a falta direta, a cena nova e a decisão não esperam.

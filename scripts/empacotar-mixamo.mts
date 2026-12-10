@@ -181,7 +181,9 @@ for (const [nome, def] of LISTA) {
     for (let i = 1; i < hp.values.length; i += 3) hp.values[i] = (hp.values[i]! - r.pe) * perna + base.pe;
     console.log(`  ↳ esqueleto de outro tamanho: quadril reescalado ×${perna.toFixed(3)}`);
   }
-  if (hp && def.unreal && !def.manterRaiz && def.contato === undefined) {
+  // (F8 onda 4, 10/12: o andar do Mixamo baixado COM deslocamento — `balanco` — também: zerado, o balanço do quadril
+  // de lado a lado ia pro pé apoiado)
+  if (hp && (def.unreal || def.balanco) && !def.manterRaiz && def.contato === undefined) {
     // Da Unreal (GASP, 06/12): o quadril vem RELATIVO À RAIZ (a raiz anda lisa; o quadril balança e avança/recua a
     // cada passada em volta dela). Zerar como no Mixamo jogava esse balanço no pé apoiado — ele patinava os
     // centímetros do balanço. Fica o balanço; sai só a tendência (algum deslocamento que tenha vazado pro quadril),

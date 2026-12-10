@@ -128,7 +128,7 @@ function luminancia(hex: string): number {
 
 const LOCOS: Loco[] = ['parado', 'frente', 'corrida', 'costas', 'esquerda', 'direita', 'goleiroParado', 'comemora', 'lamenta', 'goleiroOrganiza', 'sprint', 'conduz', 'comemora2', 'comemora3', 'comemora4', 'trote',
   'gkLadoE', 'gkLadoD', 'pedeBola', 'aponta', 'reclama', 'aplaude', 'frustra', 'torcida', 'frenteE', 'frenteD', 'costasE', 'costasD', 'andar',
-  'andarFE', 'andarFD', 'andarC', 'andarCE', 'andarCD', 'andarE', 'andarD', 'corre', 'correFE', 'correFD', 'correC', 'correCE', 'correCD', 'correE', 'correD', 'dispara', 'disparaFE', 'disparaFD', 'conduzG'];
+  'andarFE', 'andarFD', 'andarC', 'andarCE', 'andarCD', 'andarE', 'andarD', 'corre', 'correFE', 'correFD', 'correC', 'correCE', 'correCD', 'correE', 'correD', 'dispara', 'disparaFE', 'disparaFD', 'conduzG', 'passo', 'passoC', 'comemora5', 'comemora6', 'ofegante', 'reclama2'];
 /** GASP: as 8 direções (F, FE, E, CE, C, CD, D, FD — a ordem do `oito`) andando e correndo; a disparada só pra frente e nas diagonais da frente. */
 const GASP_ANDA: Loco[] = ['andar', 'andarFE', 'andarE', 'andarCE', 'andarC', 'andarCD', 'andarD', 'andarFD'];
 const GASP_CORRE: Loco[] = ['corre', 'correFE', 'correE', 'correCE', 'correC', 'correCD', 'correD', 'correFD'];
@@ -136,10 +136,10 @@ const GASP_DISPARA: (Loco | null)[] = ['dispara', 'disparaFE', null, null, null,
 /** A família GASP (tudo que vem da Epic): uma fase de passada só pra ela. */
 const CORRIDA_GASP = new Set<Loco>([...GASP_ANDA, ...GASP_CORRE, 'dispara', 'disparaFE', 'disparaFD', 'conduzG']);
 /** O que a mistura antiga do Mixamo usa pra se mover (no modo GASP fica tudo zerado). */
-const MIXAMO_MOVE: Loco[] = ['frente', 'corrida', 'costas', 'esquerda', 'direita', 'trote', 'sprint', 'frenteE', 'frenteD', 'costasE', 'costasD'];
+const MIXAMO_MOVE: Loco[] = ['frente', 'corrida', 'costas', 'esquerda', 'direita', 'trote', 'sprint', 'frenteE', 'frenteD', 'costasE', 'costasD', 'passo', 'passoC'];
 /** Golpe opcional que não veio no pacote → o que toca no lugar. */
 const SUBSTITUTO: Partial<Record<Golpe, Golpe>> = { cabeceioAlto: 'cabeceio', levanta2: 'levanta', lancamento: 'passe', passe2: 'passe', dominio2: 'dominio', bicicleta: 'cabeceioAlto', gkPegaAlto: 'pega', gkBloqueio: 'pega', gkErra: 'defesaEsq', gkScoop: 'pega', pega2: 'pega', gkBloqueioE: 'gkBloqueio', gkBloqueioD: 'gkBloqueio', coxa2: 'coxa' };
-const COMEMORACOES: Loco[] = ['comemora', 'comemora2', 'comemora3', 'comemora4', 'torcida'];
+const COMEMORACOES: Loco[] = ['comemora', 'comemora2', 'comemora3', 'comemora4', 'torcida', 'comemora5', 'comemora6'];
 /** Rodada 3 (29/11): o COMPORTAMENTO — gestos que dão vida a quem não está com a bola (corpo inteiro parado, tronco correndo). */
 type Gesto = 'pedeBola' | 'aponta' | 'reclama' | 'aplaude' | 'frustra';
 const GESTOS: Gesto[] = ['pedeBola', 'aponta', 'reclama', 'aplaude', 'frustra'];
@@ -176,7 +176,7 @@ function soTronco(clip: THREE.AnimationClip): THREE.AnimationClip {
 /** Peso que dá a fração `f` do tronco ao clipe de cima (a locomoção soma 1). */
 const pesoDaFracao = (f: number) => (f >= 0.95 ? 19 : f / (1 - f));
 /** Gesto do coreógrafo → clipe (o desarme e a falta variam pelo sorteio do jogador). */
-const CLIPE_DO_GESTO: Record<TipoDeGesto, (sorte: number) => Golpe> = {
+const CLIPE_DO_GESTO: Record<Exclude<TipoDeGesto, 'cartao'>, (sorte: number) => Golpe> = {
   // LEGACY 5 · F1: o bote em pé é a ESTOCADA do carrinho (o começo do clipe, até a perna chegar na bola, sem deitar —
   // ver BOTE_EM_PE_MAX); o ombro a ombro não tem clipe (é a camada inclinarDeLado), fica no passo dele.
   boteEmPe: () => 'carrinho', ombro: () => 'carrinho',
@@ -245,6 +245,12 @@ const DE_PE = new Set<Golpe>(['lancamento', 'bicicleta', 'passe', 'passe2', 'chu
 const INTERROMPIVEL = new Set<Golpe>(['dominio', 'dominio2', 'coxa', 'coxa2', 'peito', 'roleta', 'trancoParado', 'trancoAndando', 'trancoGiro', ...VIRADAS]);
 /** Quem caiu fica no chão este tanto (s) antes de levantar — levanta antes se o jogo o chamar (correndo). */
 const NO_CHAO_S = 1.3;
+/** ANIMAÇÕES · onda 2: no chão (do contato da queda em diante) o corpo fica plantado — até CHAO_TETO m do ponto do 2D. */
+const NO_CHAO_PLANTADO = new Set<Golpe>(['tombo', 'tomboRola', 'noChao', 'caiCorrendo', 'dor']);
+/** F8 · bateria (10/12): as quedas que terminam no chão (o caído vem depois) e o caído (Fallen Idle ou a dor). */
+const TOMBOS = new Set<Golpe>(['tombo', 'caiCorrendo']);
+const CAIDOS = new Set<Golpe>(['noChao', 'dor']);
+const CHAO_TETO = 2.5;
 
 interface Corpo {
   raiz: THREE.Group;
@@ -422,6 +428,8 @@ export class Mixamo3D {
     // Onda 3/5: os clipes da Epic (o andar do Manny, retargetado) moram FORA do git, em mixamo/epic.glb — só nesta
     // máquina até a conversa com a Epic. Sem o arquivo, segue sem eles (o andar cai no trote).
     try {
+      // (LOCOMOÇÃO PRÓPRIA: ?semEpic=1 em DEV = a passada do site, sem o arquivo da Epic)
+      if (import.meta.env?.DEV && typeof location !== 'undefined' && location.search.includes('semEpic=1')) throw new Error('semEpic');
       const epic = await loader.loadAsync(url.replace(/jogador\.glb$/, 'mixamo/epic.glb'));
       gltf.animations.push(...epic.animations);
       marca(`clipes da Epic: ${epic.animations.length}`);
@@ -702,7 +710,7 @@ export class Mixamo3D {
     a.time = inicio !== undefined ? THREE.MathUtils.clamp(inicio, 0, contato) : contato;
     a.paused = false;
     a.setEffectiveWeight(1);
-    c.golpeFade = fade ?? (g === 'levanta' || g === 'levanta2' ? (c.golpeNome === 'noChao' ? 0.12 : 0.02) : g === 'noChao' ? 0.45 : 0.06);
+    c.golpeFade = fade ?? (g === 'levanta' || g === 'levanta2' ? (c.golpeNome && CAIDOS.has(c.golpeNome) ? 0.12 : 0.02) : CAIDOS.has(g) ? 0.45 : 0.06);
     a.fadeIn(c.golpeFade);
     a.play();
     c.golpe = a;
@@ -712,7 +720,7 @@ export class Mixamo3D {
     if (this.aoGolpe && c.dono) this.aoGolpe({ id: c.dono, g, inicio: a.time, contato: def.contato ?? 0, escala: a.getEffectiveTimeScale() });
     // O tombo segura o fim do clipe (no chão) até a hora de levantar.
     // (do início até o contato, e do contato o que o clipe tiver — no máximo `max`)
-    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, maxDepois ?? def.max ?? Infinity) + (g === 'tombo' ? NO_CHAO_S : 0);
+    c.golpeAte = c.tempo + (contato - a.time) + Math.min(clip.duration - contato, maxDepois ?? def.max ?? Infinity) + (TOMBOS.has(g) ? NO_CHAO_S : 0);
   }
 
   /** LEGACY 5 · F6: toca a reação `g` só no tronco (do contato menos 0,1 s até `max`). false = o clipe não veio no pacote. */
@@ -827,7 +835,10 @@ export class Mixamo3D {
     }
     if (!q.agenda || q.t === undefined) return;
     // Ocupado com outro gesto: só o domínio e o FIM de um toque (já passou do contato) dão lugar ao próximo.
-    if (c.golpe && c.golpeNome && !INTERROMPIVEL.has(c.golpeNome) && !(DE_BOLA.has(c.golpeNome) && c.golpe.time > (CLIPES[c.golpeNome].contato ?? 0) + 0.12)) return;
+    // (ANIMAÇÕES · onda 2: e o BOTE de quem ficou com a bola — passou da estocada, o passe dele prepara; com os gestos
+    //  voltando a tocar o bote segurava o corpo e o preparo do passe seguinte encurtava: F3 77,2 → 75,0%)
+    const boteComBola = !this.semSeqNovo && (c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2') && !!c.golpe && c.golpe.time > (CLIPES[c.golpeNome].contato ?? 0) - 0.05 && q.dono?.id === j.f.id;
+    if (c.golpe && c.golpeNome && !boteComBola && !INTERROMPIVEL.has(c.golpeNome) && !(DE_BOLA.has(c.golpeNome) && c.golpe.time > (CLIPES[c.golpeNome].contato ?? 0) + 0.12)) return;
     for (const ag of q.agenda) {
       if (ag.id !== j.f.id) continue;
       const chave = `${ag.id}|${ag.em.toFixed(2)}`;
@@ -1101,25 +1112,51 @@ export class Mixamo3D {
   hino = false;
   private forcaHino = new WeakMap<object, number>();
   /** Régua: no quadro do contato, a mão mais perto da bola (m) — antes e depois do IK. */
-  maoNaBola: { antes: number; depois: number; g: string; bx?: number; gx?: number; bvx?: number }[] = [];
+  maoNaBola: { antes: number; depois: number; g: string; bx?: number; gx?: number; bvx?: number; defesa?: boolean }[] = [];
+  /** Régua: o mergulho em curso é uma DEFESA que o 2D marcou (a bola vem na mão) — o resto é chute pra fora/gol. */
+  private mergulhoEhDefesa = false;
+  /** O relógio do último mergulho decidido (a defesa do 2D não decide outro por cima, pro mesmo chute). */
+  private mergulhoEm = -9;
   private vMao = new THREE.Vector3();
   private vBolaM = new THREE.Vector3();
+  /** ANIMAÇÕES · onda 1 (10/12): a janela da defesa — a menor distância mão–bola (antes e depois da IK) por mergulho. */
+  private janelaDaMao = new WeakMap<Corpo, { g: string; antes: number; depois: number; defesa: boolean; bx: number; gx: number; bvx: number; golpe: object }>();
+  /** Chave: sem a mão que segue a bola na janela da defesa (o de antes: só no instante do contato do clipe). */
+  semMaoNaJanela = typeof process !== 'undefined' && !!process.env?.SEM_MAO_JANELA;
   private maoNaBolaDoGoleiro(c: Corpo, bola: { x: number; z: number; h?: number }, dt: number): void {
     const g = c.golpeNome;
+    const jan = this.janelaDaMao.get(c);
+    // (a janela fechou — outro golpe, ou passou dela: a régua guarda a menor distância do mergulho)
+    const fecha = () => { const j1 = this.janelaDaMao.get(c); if (j1 && this.medindo) this.maoNaBola.push({ antes: j1.antes, depois: j1.depois, g: j1.g, bx: j1.bx, gx: j1.gx, bvx: j1.bvx, defesa: j1.defesa }); this.janelaDaMao.delete(c); };
+    if (jan && (!c.golpe || c.golpe !== jan.golpe)) fecha();
     if (!c.golpe || !g || !MAOS_DO_GOLEIRO.has(g)) return;
     if (this.goleiroBatido) return;   // no gol a mão não vai na bola: o voo do clipe passa perto e não chega
     const contato = c.contatoAtual ?? CLIPES[g].contato ?? 0, tc = c.golpe.time;
     // (LEGACY 5 · F2: no mergulho da defesa a mão FICA na bola do contato até a queda — 0,1 s antes até 0,5 s depois)
     const segura = c.contatoAtual !== undefined && tc >= contato - 0.1 && tc <= contato + 0.5;
     const u = (tc - contato) / 0.2;
-    const peso = segura ? 1 : Math.exp(-u * u * 2);
+    let peso = segura ? 1 : Math.exp(-u * u * 2);
     const noContato = tc >= contato && tc - dt < contato;
-    if (peso < 0.02 && !noContato) return;
+    // ANIMAÇÕES · onda 1: na janela da DEFESA (0,3 s antes do contato até 0,6 s depois) a mão vai na bola sempre que ela
+    // entra no alcance do braço — o contato do clipe caía 0,06–0,12 s antes da bola chegar, fora do alcance, e a IK
+    // desistia (régua: mão a 2,1 m da bola nas defesas, 4 de 51 a ≤ 25 cm).
+    const naJanela = !this.semMaoNaJanela && this.mergulhoEhDefesa && tc >= contato - 0.3 && tc <= contato + 0.6;
+    if (!naJanela && jan) fecha();
+    if (peso < 0.02 && !noContato && !naJanela) return;
     const b = this.bracosDe(c);
     this.vBolaM.set(bola.x - C / 2, bola.h ?? 0, bola.z - L / 2);
     const lados = (['Left', 'Right'] as const).filter((l) => b[l]);
     const dist = (l: 'Left' | 'Right') => b[l]!.mao.getWorldPosition(this.vMao).distanceTo(this.vBolaM);
     const antes = lados.length ? Math.min(...lados.map(dist)) : 9;
+    if (naJanela && lados.length) {
+      // o peso cresce com a bola chegando: fora do alcance + 0,6 m = 0; no alcance = 1 (o braço vai ao encontro dela)
+      const l0 = lados.reduce((a, l) => (dist(l) < dist(a) ? l : a));
+      const br0 = b[l0]!;
+      br0.ombro.getWorldPosition(this.vQ); br0.cotovelo.getWorldPosition(this.vQ2);
+      const alc = this.vQ.distanceTo(this.vQ2) + this.vQ2.distanceTo(br0.mao.getWorldPosition(this.vMao));
+      const folga = this.vQ.distanceTo(this.vBolaM) - alc;
+      peso = Math.max(peso, THREE.MathUtils.clamp(1 - folga / 0.6, 0, 1));
+    }
     const ambas = g === 'pega' || g === 'gkPegaAlto' || g === 'gkBloqueio' || g === 'pega2' || g === 'gkScoop';
     const usar = ambas ? lados : lados.length ? [lados.reduce((a, l) => (dist(l) < dist(a) ? l : a))] : [];
     if (!this.semMaoNaBola) {
@@ -1132,13 +1169,19 @@ export class Mixamo3D {
         const sx = ambas ? (l === 'Left' ? 1 : -1) : 0;
         this.vAlvo.set(this.vBolaM.x + ex * sx, this.vBolaM.y, this.vBolaM.z + ez * sx);
         // (LEGACY 5 · F2: no mergulho da defesa o braço estica até a bola — o voo do clipe chega a 40–50 cm dela)
-        if (this.vQ.distanceTo(this.vAlvo) > alcance + (c.contatoAtual !== undefined ? 0.55 : 0.35)) continue;
+        if (this.vQ.distanceTo(this.vAlvo) > alcance + (c.contatoAtual !== undefined || naJanela ? 0.55 : 0.35)) continue;
         // a mão vai da pose do clipe até a bola pelo peso do sino
         this.vAlvo.sub(this.vMao).multiplyScalar(peso).add(this.vMao);
         ikPerna(br.ombro, br.cotovelo, br.mao, this.vAlvo);
       }
     }
-    if (noContato && this.medindo) this.maoNaBola.push({ antes, depois: lados.length ? Math.min(...lados.map(dist)) : 9, g, bx: bola.x, gx: c.raiz.position.x + C / 2, bvx: this.vBola.x });
+    const depois = lados.length ? Math.min(...lados.map(dist)) : 9;
+    if (this.medindo && (naJanela || noContato)) {
+      const j0 = this.janelaDaMao.get(c);
+      if (!j0) this.janelaDaMao.set(c, { g, antes, depois, defesa: this.mergulhoEhDefesa, bx: bola.x, gx: c.raiz.position.x + C / 2, bvx: this.vBola.x, golpe: c.golpe });
+      else { j0.antes = Math.min(j0.antes, antes); if (depois < j0.depois) { j0.depois = depois; j0.bx = bola.x; j0.gx = c.raiz.position.x + C / 2; j0.bvx = this.vBola.x; } }
+      if (!naJanela) fecha();
+    }
   }
   /**
    * LEGACY 5 · F2 — A BOLA PRESA. Com a bola nas mãos (o 2D a leva na altura do peito enquanto ele é o dono), as duas
@@ -1424,6 +1467,13 @@ export class Mixamo3D {
    * (40 partidas): 1,6/3,5 → C5 11,8 cm; 0,6/1,5 → 12,2; 1,0/1,2 com "só vira se cabe" → 11,1 (sem viradas: 10,9).
    */
   freioTeto = 1.0;
+  /** Chave: a passada do Mixamo trava o tornozelo (o de antes). */
+  semPontaMixamo = typeof process !== 'undefined' && !!process.env?.SEM_PONTA_MIXAMO;
+  /** F8 onda 4 (10/12): SEM_PASSO = sem o andar do Mixamo (devagar, o trote em câmera lenta, como antes) — pra régua comparar. */
+  semPasso = typeof process !== 'undefined' && !!process.env?.SEM_PASSO;
+
+  /** Chave: o caído anda com o ponto do 2D (o de antes). */
+  semChaoPlantado = typeof process !== 'undefined' && !!process.env?.SEM_CHAO_PLANTADO;
   freioVolta = 1.2;
   /** Régua: o maior atraso de desenho visto (m) e as viradas cortadas no teto. */
   freioMax = 0;
@@ -1515,6 +1565,24 @@ export class Mixamo3D {
   /** Rodada 3: COMPORTAMENTO — quem pede a bola, o zagueiro que organiza, quem reclama da falta. Só desenho. */
   private comport = new Map<string, { g: Gesto; desde: number; ate: number }>();
   private relogio = 0;
+  /** ANIMAÇÕES · onda 3: o último chute que não entrou ainda (quem, de que lado, quando; `chega` = a bola no goleiro). */
+  private chuteDe: { id: string; lado: 'home' | 'away'; t: number; chega?: number } | null = null;
+  /** Chave: sem os momentos (cartão, chute defendido, chute pra fora) — o de antes. */
+  semMomentos = typeof process !== 'undefined' && !!process.env?.SEM_MOMENTOS;
+  /** F8 · bateria do Mixamo (10/12): SEM_BATERIA=1 = sem o tropeço, a queda correndo, a dor, o ofegante e a reclamação nova. */
+  semBateria = typeof process !== 'undefined' && !!process.env?.SEM_BATERIA;
+  /** O companheiro de linha mais perto de `id` (até `raio` m), ou null. */
+  private companheiroPerto(q: QuadroDoPalco, id: string, raio: number): string | null {
+    const eu = q.jogadores.find((p) => p.f.id === id);
+    if (!eu) return null;
+    let melhor: string | null = null, md = raio;
+    for (const p of q.jogadores) {
+      if (p.f.lado !== eu.f.lado || p.f.id === id || p.f.slot === 'gol') continue;
+      const d = Math.hypot(p.x - eu.x, p.z - eu.z);
+      if (d < md) { md = d; melhor = p.f.id; }
+    }
+    return melhor;
+  }
   private marcarGesto(id: string, v: { g: Gesto; desde: number; ate: number }): void {
     this.comport.set(id, v);
     this.gestosVistos[v.g] = (this.gestosVistos[v.g] ?? 0) + 1;
@@ -1529,11 +1597,41 @@ export class Mixamo3D {
     // Falta: quem fez protesta (depois do carrinho); o companheiro mais perto de quem caiu reclama da entrada.
     for (const gs of novos) {
       if (gs.g === 'falta') this.marcarGesto(gs.id, { g: 'reclama', desde: t + 1.3, ate: t + 3.4 });
+      // ANIMAÇÕES · onda 3: o cartão — quem levou reclama (braços abertos); o companheiro mais perto leva a mão na cabeça.
+      if (gs.g === 'cartao' && !this.semMomentos) {
+        this.marcarGesto(gs.id, { g: 'reclama', desde: t, ate: t + 2.4 });
+        const viu = this.companheiroPerto(q, gs.id, 16);
+        if (viu) this.marcarGesto(viu, { g: 'frustra', desde: t + 0.4, ate: t + 2.2 });
+      }
       if (gs.g === 'tombo') {
         const vit = q.jogadores.find((p) => p.f.id === gs.id);
         const perto = vit && q.jogadores.filter((p) => p.f.lado === vit.f.lado && p.f.id !== vit.f.id && p.f.slot !== 'gol')
           .map((p) => ({ p, d: Math.hypot(p.x - vit.x, p.z - vit.z) })).filter((x) => x.d < 14).sort((a, b) => a.d - b.d)[0];
         if (perto) this.marcarGesto(perto.p.f.id, { g: 'reclama', desde: t + 0.5, ate: t + 2.6 });
+      }
+    }
+    // ANIMAÇÕES · onda 3: O CHUTE QUE NÃO ENTROU. Defendido: quem chutou se frustra quando a bola chega no goleiro e um
+    // companheiro do goleiro aplaude a defesa. Pra fora: quem chutou se frustra e, um em dois, um companheiro aplaude a
+    // tentativa. Gol (festa/chute que entra): nada aqui — a festa cuida.
+    const ch = this.chuteDe;
+    if (ch && !this.semMomentos) {
+      if (q.festa || q.chuteEntra) this.chuteDe = null;
+      else {
+        if (q.defesa && ch.chega === undefined) ch.chega = t + q.defesa.falta;
+        const fim = ch.chega !== undefined ? ch.chega + 0.4 : ch.t + 1.6;
+        if (t >= fim) {
+          this.chuteDe = null;
+          const ate = t + 2.2;
+          this.marcarGesto(ch.id, { g: 'frustra', desde: t, ate });
+          if (ch.chega !== undefined) {
+            const gk = q.jogadores.find((p) => p.f.lado !== ch.lado && p.f.slot === 'gol');
+            const fa = gk && this.companheiroPerto(q, gk.f.id, 30);
+            if (fa) this.marcarGesto(fa, { g: 'aplaude', desde: t + 0.2, ate });
+          } else if (hash(`${ch.id}|${Math.floor(ch.t)}`) % 2 === 0) {
+            const am = this.companheiroPerto(q, ch.id, 25);
+            if (am) this.marcarGesto(am, { g: 'aplaude', desde: t + 0.3, ate });
+          }
+        }
       }
     }
     if (q.festa) return;
@@ -1569,6 +1667,8 @@ export class Mixamo3D {
   private alvoOlhar = new THREE.Vector3();
   /** O último gesto do coreógrafo já tocado (pelo `seq`) e os jeitos já usados (um toque cada). */
   private seqGesto = 0;
+  /** Chave: o seq dos gestos que não recomeça (o de antes). */
+  semSeqNovo = typeof process !== 'undefined' && !!process.env?.SEM_SEQ_NOVO;
   private toqueVisto = -1;
   private jeitoUsado = new Set<string>();
   private jeitoDe(q: QuadroDoPalco, id: string): 'lateral' | 'cobranca' | 'mao' | null {
@@ -1688,6 +1788,7 @@ export class Mixamo3D {
           : quem?.f.slot === 'gol' && !chute ? (longe < 22 ? 'rolaGoleiro' : 'chute')
           : this.golpeDaMatriz(chute || !!s.chute, s.forca, corre, longe, this.estados.get(s.id), quem);
         gatilho = { id: s.id, g, dir: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : null, forca: s.forca, chute: chute || !!s.chute };
+        if (chute && quem?.f.slot !== 'gol') this.chuteDe = { id: s.id, lado: s.lado, t: this.relogio };
         if (chute) goleiroVoa = { lado: s.lado === 'home' ? 'away' : 'home', zAlvo: zNoGol, xAlvo: gx, dist: Math.abs(gx - s.x) };
         this.soltura = null;
       }
@@ -1714,7 +1815,9 @@ export class Mixamo3D {
       if (k !== this.defesaVista && this.chuteVisto !== k) {
         this.defesaVista = k;
         const gk = q.jogadores.filter((p) => p.f.slot === 'gol').sort((a, b) => Math.abs(a.x - q.defesa!.x) - Math.abs(b.x - q.defesa!.x))[0];
-        if (gk && !this.mergulhos.size && !this.voaPendente) goleiroVoa = { lado: gk.f.lado, zAlvo: q.defesa.z, xAlvo: gk.f.lado === 'home' ? 0 : C, dist: Math.abs(gk.x - bola.x) };
+        // (ANIMAÇÕES · onda 1: e nem com o goleiro já no mergulho deste chute — o seq do toque mudava e ele decidia de novo)
+        const jaMergulhou = !this.semMaoNaJanela && this.relogio - this.mergulhoEm < 1.5;
+        if (gk && !this.mergulhos.size && !this.voaPendente && !jaMergulhou) goleiroVoa = { lado: gk.f.lado, zAlvo: q.defesa.z, xAlvo: gk.f.lado === 'home' ? 0 : C, dist: Math.abs(gk.x - bola.x) };
       }
     } else if (goleiroVoa && q.defesa) this.defesaVista = `d|${(q.toque?.seq ?? 0)}`;
     if (goleiroVoa) this.voaPendente = { ...goleiroVoa, desde: this.relogio };
@@ -1723,6 +1826,11 @@ export class Mixamo3D {
     const voa = this.voaPendente;
 
     // 2b) Os gestos novos do coreógrafo (desarme, falta, tombo, domínio): cada um toca uma vez, em quem tem corpo animado.
+    // ANIMAÇÕES · onda 2 (10/12): o seq volta pra trás = outro coreógrafo (partida nova, filme, replay) — recomeça a conta.
+    // Antes o 3D guardava o seq da partida anterior e ignorava todo gesto da seguinte até passar dele: tranco, tombo,
+    // roleta e coxa tocavam 0 vezes na régua (o 2D pedia 24 mil quadros de tranco).
+    const ultimoSeq = q.gestos?.length ? q.gestos[q.gestos.length - 1]!.seq : 0;
+    if (!this.semSeqNovo && q.gestos?.length && ultimoSeq < this.seqGesto) this.seqGesto = ultimoSeq;   // (os que já estavam lá são de antes da troca)
     const novos = (q.gestos ?? []).filter((g) => g.seq > this.seqGesto);
     if (novos.length) this.seqGesto = novos[novos.length - 1]!.seq;
     this.atualizarComportamento(q, novos);
@@ -1751,10 +1859,14 @@ export class Mixamo3D {
         if (gs.id !== j.f.id) continue;
         // O domínio não atropela um golpe em curso (chute/cabeceio de primeira) nem o jogador no chão.
         if ((gs.g === 'dominio' || gs.g === 'coxa' || gs.g === 'peito') && c.golpe) continue;
+        // (ANIMAÇÕES · onda 2: nem o preparo do próximo toque, nem com ele a < 0,9 s — o toque de primeira; com os gestos
+        //  voltando a tocar, o domínio ocupava o corpo e o preparo do passe seguinte encurtava: F3 77,2 → 75,0%)
+        if ((gs.g === 'dominio' || gs.g === 'coxa' || gs.g === 'peito') && !this.semSeqNovo && (c.preparo || (q.t !== undefined && (q.agenda ?? []).some((ag) => ag.id === j.f.id && ag.em - q.t! < 0.9)))) continue;
         // NINGUÉM VAI AO CHÃO COM A BOLA (bateria 27/11, 22' e 59'): quem fica com ela (o desarme limpo) ou já vai
         // tocá-la (a mira é dele) rouba EM PÉ — o carrinho e o tombo são de quem perde a bola.
         const comBola = q.dono?.id === j.f.id || q.mira?.id === j.f.id;
         if (comBola && (gs.g === 'tombo' || gs.g === 'falta')) continue;
+        if (gs.g === 'cartao') continue;   // (só comportamento: atualizarComportamento)
         // LEGACY 5 · F1: o ombro a ombro tomba o tronco pro lado do rival mais perto (a corrida segue por baixo).
         if (gs.g === 'ombro') {
           let lado = 0, md = Infinity;
@@ -1768,9 +1880,12 @@ export class Mixamo3D {
         }
         // LEGACY 5 · F6: correndo, o tranco é uma CAMADA de meio corpo — o tronco leva o tranco, as pernas seguem a corrida
         // (no corpo inteiro, o clipe anda no lugar e o pé patinava). Parado, continua o corpo inteiro.
-        if (gs.g === 'tranco' && vel > 1.8 && !this.semCamada && this.camadaDeReacao(c, e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')) continue;
+        // (F8 · bateria: correndo, um em três tropeça — o tronco cai pra frente e se recupera)
+        if (gs.g === 'tranco' && vel > 1.8 && !this.semCamada && this.camadaDeReacao(c, !this.semBateria && vel > 2.5 && e.sorte % 3 === 1 && c.clipes.tropeco ? 'tropeco' : e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')) continue;
         // (F5: o tranco pela velocidade de quem leva — parado, andando, e um em três andando gira)
+        // (F8 · bateria: derrubado correndo — acima de 4 m/s — cai de frente, embalado, em vez do tropeço do pack)
         const nomeG = comBola && gs.g === 'desarme' ? 'dominio'
+          : gs.g === 'tombo' && vel > 4 && !this.semBateria && c.clipes.caiCorrendo ? 'caiCorrendo'
           : gs.g === 'tranco' && vel > 1.8 ? (e.sorte % 3 === 0 ? 'trancoGiro' : 'trancoAndando')
           : CLIPE_DO_GESTO[gs.g](e.sorte);
         const antes = ANTES_DO_CONTATO[gs.g];
@@ -1780,10 +1895,11 @@ export class Mixamo3D {
       // No chão: levanta quando acaba o tempo — ou já, se o jogo o chamou (correndo pra algum lugar).
       // Com pressa (o jogo o chamou), o levantar rápido; no tempo dele, metade do elenco levanta devagar (levanta2).
       // F5: acabou o tombo, fica caído mexendo (Fallen Idle) — o resto do tempo no chão.
-      if (c.golpeNome === 'tombo' && c.golpe && !this.semNoChao && !!c.clipes.noChao && c.tempo > c.golpeAte - NO_CHAO_S && vel <= 2.5) {
-        const fim = c.golpeAte; this.golpe(c, 'noChao', 0); c.golpeAte = fim;
+      if (c.golpeNome && TOMBOS.has(c.golpeNome) && c.golpe && !this.semNoChao && !!c.clipes.noChao && c.tempo > c.golpeAte - NO_CHAO_S && vel <= 2.5) {
+        // (F8 · bateria: metade fica se contorcendo de dor em vez do caído parado)
+        const fim = c.golpeAte; this.golpe(c, !this.semBateria && e.sorte % 2 === 0 && c.clipes.dor ? 'dor' : 'noChao', 0); c.golpeAte = fim;
       }
-      if ((c.golpeNome === 'tombo' || c.golpeNome === 'noChao') && c.golpe) {
+      if (c.golpeNome && (TOMBOS.has(c.golpeNome) || CAIDOS.has(c.golpeNome)) && c.golpe) {
         if (vel > 2.5 && c.tempo > c.golpeAte - NO_CHAO_S + 0.2) this.golpe(c, 'levanta');
         else if (c.tempo > c.golpeAte - 0.15) this.golpe(c, e.sorte % 2 ? 'levanta2' : 'levanta');
       }
@@ -1813,7 +1929,11 @@ export class Mixamo3D {
         if (!segue) this.golpe(c, gatilho.g);
         c.preparo = null;
       }
-      if (voa && e.goleiro && e.lado === voa.lado) {
+      // ANIMAÇÕES · onda 1: o goleiro já está na DEFESA deste chute (decidida há < 1,2 s, com o clipe de mão rodando) — um
+      // segundo aviso do mesmo chute (outra soltura, outro seq) não troca a pegada no meio (pega2 → pega, a mão saía da bola).
+      const noMeioDaDefesa = !this.semMaoNaJanela && this.mergulhoEhDefesa && this.relogio - this.mergulhoEm < 1.2 && (this.mergulhos.has(c) || (!!c.golpeNome && MAOS_DO_GOLEIRO.has(c.golpeNome)));
+      if (voa && e.goleiro && e.lado === voa.lado && noMeioDaDefesa) this.voaPendente = null;
+      else if (voa && e.goleiro && e.lado === voa.lado) {
         const goleiroVoa = voa;
         this.voaPendente = null;
         // Voo pro lado da bola, no referencial do goleiro (+X do corpo = esquerda dele).
@@ -1864,6 +1984,11 @@ export class Mixamo3D {
         const ATRASO_BATIDO = 0.08;
         const cForcado = df ? CONTATO_NA_DEFESA[g] : undefined;
         const contato = (cForcado ?? CLIPES[g].contato ?? 0) - (batido ? ATRASO_BATIDO : 0);
+        this.mergulhoEhDefesa = !!df;
+        // ANIMAÇÕES · onda 1: a decisão nova vale sozinha — o mergulho que a anterior agendou pro mesmo chute entrava por
+        // cima 0,2 s depois (pega2 → pega no meio da defesa: a mão saía da bola e o corpo dava um tranco).
+        if (!this.semMaoNaJanela) this.mergulhos.delete(c);
+        this.mergulhoEm = this.relogio;
         this.mergulhoVisto.push({ g, chega, lateral: df ? latD : lateralAgora, batido, h: df ? df.h : hChega });
         if (this.semMergulhoNaHora || chega <= 0) this.golpe(c, g, undefined, undefined, undefined, cForcado);
         else if (chega >= contato) { this.mergulhos.set(c, { g, em: c.tempo + chega - contato, xGol: goleiroVoa.xAlvo, atraso: batido ? ATRASO_BATIDO : 0, contato: cForcado }); }
@@ -1925,6 +2050,14 @@ export class Mixamo3D {
         const k = f > this.freioTeto ? this.freioTeto / f : 1;
         if (dt > 0) { vxD = j.vx + (fx * k - c.freio.x) / dt; vzD = j.vz + (fz * k - c.freio.z) / dt; }
         c.freio.x = fx * k; c.freio.z = fz * k;
+      } else if (!this.semChaoPlantado && c.golpe && c.golpeNome && NO_CHAO_PLANTADO.has(c.golpeNome) && c.golpe.time >= (CLIPES[c.golpeNome].contato ?? 0)) {
+        // ANIMAÇÕES · onda 2 (10/12): CAIU, FICA NO LUGAR — no chão o corpo desenhado não anda com o ponto do 2D (que já
+        // corre de volta pro jogo): o tomboRola deslizava 4 m pela grama a 7 m/s. Passou de CHAO_TETO, levanta já e vai.
+        const fx = c.freio.x - j.vx * dt, fz = c.freio.z - j.vz * dt, f = Math.hypot(fx, fz);
+        const k = f > CHAO_TETO ? CHAO_TETO / f : 1;
+        if (dt > 0) { vxD = j.vx + (fx * k - c.freio.x) / dt; vzD = j.vz + (fz * k - c.freio.z) / dt; }
+        c.freio.x = fx * k; c.freio.z = fz * k;
+        if (f > CHAO_TETO - 0.3) this.golpe(c, 'levanta');
       } else if (c.freio.x || c.freio.z) {
         const r = Math.exp(-dt * this.freioVolta);
         const nx = c.freio.x * r, nz = c.freio.z * r;
@@ -1970,7 +2103,10 @@ export class Mixamo3D {
       const gesto = this.gestoAgora(j.f.id);
       const humor: Loco = festa
         ? (festa.lado === e.lado ? (j.f.id !== festa.id && e.sorte % 3 === 0 && c.loco.aplaude ? 'aplaude' : minhaFesta) : (e.sorte % 2 && c.loco.frustra ? 'frustra' : 'lamenta'))
-        : gesto && c.loco[gesto] ? gesto : organiza ? 'goleiroOrganiza' : e.goleiro ? 'goleiroParado' : 'parado';
+        : gesto && c.loco[gesto] ? (gesto === 'reclama' && !this.semBateria && e.sorte % 2 && c.loco.reclama2 ? 'reclama2' : gesto)
+        : organiza ? 'goleiroOrganiza' : e.goleiro ? 'goleiroParado'
+        // (F8 · bateria: depois do pique — fôlego alto —, parado, respira fundo)
+        : !this.semBateria && (c.folego ?? 0) > 0.8 && c.loco.ofegante ? 'ofegante' : 'parado';
       // Para a frente: trote até ~3,6 m/s, corrida a partir de ~5,4 m/s, sprint (se o clipe existir) de ~6,6 m/s.
       const sprint = THREE.MathUtils.smoothstep(velD, 3.6, 5.4);
       // Onda 2 — OITO DIREÇÕES: no trote (até ~4 m/s) a diagonal toca a corrida diagonal do pack, misturada só com a
@@ -2001,6 +2137,21 @@ export class Mixamo3D {
       w.esquerda = mov * pL;
       w.direita = mov * pR;
       w.frenteE = mov * pFE; w.frenteD = mov * pFD; w.costasE = mov * pBE; w.costasD = mov * pBD;
+      // F8 onda 4 (10/12) — O ANDAR DO MIXAMO (locomoção própria, sem a Epic): até ~1,5 m/s anda pra frente e de costas,
+      // de 2,1 m/s pra cima o trote/jog de antes. Antes, devagar era o trote em câmera lenta. De lado, o jog strafe de
+      // antes (o andar de lado do Mixamo cruza o pé e patinava). A direção é NÍTIDA (peso³): misturar passadas de ciclos
+      // diferentes na diagonal era o pé patinando (régua: P95 do andar 9–16 → 5–7 cm). O goleiro fica fora (o passo lateral
+      // dele, gkLado, é de outra família: misturado ao andar, 15–28 cm).
+      if (!c.loco.andar && !this.semPasso && !e.goleiro && c.loco.passo && c.loco.passoC) {
+        const a3 = 1 - THREE.MathUtils.smoothstep(velD, 1.5, 2.1);
+        if (a3 > 0) {
+          let pf = pF + (pFE + pFD) / 2, pc = pB + (pBE + pBD) / 2, pe = pL + (pFE + pBE) / 2, pd = pR + (pFD + pBD) / 2;
+          pf **= 3; pc **= 3; pe **= 3; pd **= 3; { const s4 = pf + pc + pe + pd || 1; pf /= s4; pc /= s4; pe /= s4; pd /= s4; }
+          for (const k of ['trote', 'frente', 'corrida', 'costas', 'esquerda', 'direita', 'frenteE', 'frenteD', 'costasE', 'costasD'] as Loco[]) w[k] *= 1 - a3;
+          w.passo = mov * pf * a3; w.passoC = mov * pc * a3;
+          w.esquerda += mov * pe * a3; w.direita += mov * pd * a3;
+        }
+      }
       // GASP (06/12) — A PASSADA DA EPIC: 8 direções andando (~2,3 m/s no X Bot) e correndo (~6 m/s), e a disparada
       // (~8 m/s) pra frente e nas diagonais da frente. Mistura bilinear (direção pelo ângulo, só com a vizinha; ritmo pela
       // velocidade), como o blendspace da Unreal, numa fase só. Com a passada inteira da Epic, o Mixamo sai da
@@ -2150,7 +2301,7 @@ export class Mixamo3D {
       if (c.tipo !== 'xbot') provedorDigital()?.quadro(c.boneco, j.f.id, c.tempo);
       // CABEÇA OLHA A BOLA (fecha o ímã do corpo.ts). Não na festa/lamento (a cabeça é do clipe), nem no chão,
       // no voo do goleiro ou no levantar; no meio de um chute/passe, só metade (o clipe já olha pra bola).
-      const noChao = c.golpeNome === 'tombo' || c.golpeNome === 'noChao' || c.golpeNome === 'tomboRola' || c.golpeNome === 'levanta' || c.golpeNome === 'levanta2' || c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir' || c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2';
+      const noChao = c.golpeNome === 'tombo' || c.golpeNome === 'noChao' || c.golpeNome === 'caiCorrendo' || c.golpeNome === 'dor' || c.golpeNome === 'tomboRola' || c.golpeNome === 'levanta' || c.golpeNome === 'levanta2' || c.golpeNome === 'defesaEsq' || c.golpeNome === 'defesaDir' || c.golpeNome === 'carrinho' || c.golpeNome === 'carrinho2';
       const forcaOlhar = festa || noChao || this.hino ? 0 : c.golpe ? 0.5 : 1;
       this.alvoOlhar.set(bola.x - C / 2, (bola.h ?? 0) + 0.11, bola.z - L / 2);
       olharPara(c.boneco, this.alvoOlhar, c.olhar, dtA, forcaOlhar);
@@ -2158,7 +2309,9 @@ export class Mixamo3D {
       // S3: por último, os pés no chão (o golpe solta: chute, carrinho, queda têm o pé no ar de propósito)
       // (só a corrida do GASP, sem o andar dele: o tornozelo travado arrasta a ponta acima de ~6 m/s — sem trava ali;
       // com a passada inteira do GASP a trava é na ponta e vale em qualquer velocidade)
-      const pontaG = this.gasp(c) && this.gaspAndar(c);
+      // LOCOMOÇÃO PRÓPRIA (10/12): a passada do Mixamo (a do site, sem o epic.glb) também trava a PONTA — com o tornozelo
+      // travado, o pé que rola do calcanhar pra ponta arrastava a ponta 2–3 cm em todo apoio (régua do site: P50 2,6 → 0 cm).
+      const pontaG = (this.gasp(c) && this.gaspAndar(c)) || (!this.gasp(c) && !this.semPontaMixamo);
       const apoio = this.peDeApoio(c, bola);
       // (LEGACY 5 · F3: no golpe de pé, o pé plantado fica travado o golpe inteiro — o deslize da raiz até a bola e o giro
       // pro alvo o arrastavam; na janela do contato, só o de apoio)
