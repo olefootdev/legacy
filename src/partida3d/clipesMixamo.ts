@@ -15,7 +15,11 @@ export type Loco = 'parado' | 'frente' | 'corrida' | 'costas' | 'esquerda' | 'di
   // frente) — só com o mixamo/epic.glb (fora do git); sem ele, a mistura antiga do Mixamo.
   | 'andarFE' | 'andarFD' | 'andarC' | 'andarCE' | 'andarCD' | 'andarE' | 'andarD'
   | 'corre' | 'correFE' | 'correFD' | 'correC' | 'correCE' | 'correCD' | 'correE' | 'correD'
-  | 'dispara' | 'disparaFE' | 'disparaFD';
+  | 'dispara' | 'disparaFE' | 'disparaFD'
+  // F8 onda 4 (10/12): o ANDAR DO MIXAMO pra frente e de costas (Standard Walk, Walking Backwards) — a locomoção própria
+  // do site (sem a Epic): devagar, anda em vez de trotar. (Os de lado — Left/Right Strafe Walking — patinavam 11–16 cm
+  // no P95 com qualquer `v`: a passada deles cruza o pé; de lado segue o jog strafe.)
+  | 'passo' | 'passoC';
 export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' | 'pega'
   // Fase A do 3D vendável (27/11): os gestos do pack que já estavam na máquina.
   | 'carrinho' | 'carrinho2' | 'tombo' | 'levanta' | 'dominio' | 'peito' | 'coxa' | 'lateral' | 'cobranca'
@@ -55,7 +59,9 @@ export type Golpe = 'passe' | 'chute' | 'cabeceio' | 'defesaEsq' | 'defesaDir' |
  */
 export const PASTA_NOVOS = 'novos';
 /** `corte`: trecho do arquivo que entra no pacote ([de, até] em s) — as comemorações longas não pesam no celular. */
-export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?: boolean; contato?: number; foraDoPack?: boolean; max?: number; opcional?: boolean; corte?: [number, number]; unreal?: boolean }> = {
+export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?: boolean; contato?: number; foraDoPack?: boolean; max?: number; opcional?: boolean; corte?: [number, number]; unreal?: boolean;
+  /** F8 onda 4 (10/12): laço baixado COM deslocamento — o quadril perde só a tendência (o andar), fica o balanço. */
+  balanco?: boolean }> = {
   parado: { arq: 'offensive idle' },
   goleiroParado: { arq: 'goalkeeper idle (2)' },
   frente: { arq: 'jog forward', v: 2.59 },
@@ -149,6 +155,8 @@ export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?
   // Goleiro: "scoop" (mão no chão, 0,22 m, aos 0,8 s), "catch" (bola no peito, mão a 0,5 m aos 0,8 s), "body block (3)"
   // (cai pra esquerda, mão a 2 m do corpo aos 1,0 s) e "body block (2)" (pra direita, aos 0,8 s).
   // Onda 3 (06/12): o ANDAR — era o do Manny (MoverExamples, a02_retarget.py); agora o do GASP (abaixo). Fora do git.
+  passo: { arq: 'novos/pack5/andarFrente', v: 1.39, foraDoPack: true, opcional: true, balanco: true },
+  passoC: { arq: 'novos/pack5/andarCostas', v: 1.02, foraDoPack: true, opcional: true, balanco: true },
   andar: { arq: 'novos/gasp/GX_M_Neutral_Walk_Loop_F', v: 2.35, foraDoPack: true, opcional: true, unreal: true },
   // GASP (06/12): Game Animation Sample (Epic, UE 5.8), retarget UEFN Mannequin → X Bot (OlefootUnreal/Scripts/anim/
   // a04_gasp.py) e no mundo pelo empacotador. `v` = a da raiz na Unreal (a05_vel_gasp.py: andar 2,0 / costas 1,5 / lado 1,8;

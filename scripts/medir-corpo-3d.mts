@@ -138,6 +138,11 @@ const preparoReal2D: number[] = [];
 const golpePorVel: number[][] = [[], [], [], []];
 const fasesGolpe: Record<string, number> = { entrada: 0, preparo: 0, contato: 0, depois: 0 };
 const { CLIPES: CLIPES_M } = await import('../src/partida3d/clipesMixamo');
+// F8 onda 4 (10/12): V_<clipe>=<m/s> troca a `v` de um clipe de locomoção (busca da v que zera o pé)
+for (const [k, val] of Object.entries(process.env)) if (k.startsWith('V_') && val) { const d = (CLIPES_M as Record<string, { v?: number }>)[k.slice(2)]; if (d) d.v = Number(val); }
+/** POR_LOCO=1: o pé patinando por clipe de locomoção que mais pesava no começo do apoio */
+const porLoco: Record<string, number[]> = {};
+const locoDominante = (c: { loco: Record<string, { getEffectiveWeight(): number } | undefined> }) => { let m = '', p = 0; for (const [k, a] of Object.entries(c.loco)) { const w = a?.getEffectiveWeight() ?? 0; if (w > p) { p = w; m = k; } } return m; };
 /** LEGACY 5 · F3: o contato dos toques em que o 2D pôs quem toca NA bola (≤ 1 m) — o resto é o chute fantasma do 2D. */
 const contatoNaBola2D: number[] = [], preparoNaBola2D: number[] = [];
 const preparo: number[] = [], peNaSaida: number[] = [], peNoContato: number[] = [], atraso: number[] = [], deslize: number[] = [];
@@ -200,7 +205,7 @@ for (const [n, e] of partidas.entries()) {
       else emCurso.delete(c);
     };
     const posAntes = new Map<string, { x: number; z: number; vx?: number; vz?: number }>();
-    const apoio = new Map<string, { x: number; z: number; soma: number; n: number; v: number; g: number; f?: boolean } | null>();
+    const apoio = new Map<string, { x: number; z: number; soma: number; n: number; v: number; g: number; f?: boolean; l?: string; w?: number; mix?: string } | null>();
     let seqVisto = co.quadro(0).toque?.seq ?? 0;
     const naAgendaDesde = new Map<string, { desde: number; ate: number; em: number; em0: number }>();
     let quadroN = 0;
@@ -332,13 +337,15 @@ for (const [n, e] of partidas.entries()) {
               ap.soma += passo; ap.x = v.x; ap.z = v.z;
               if (process.env.VER_ROLA && k.startsWith('R:' + process.env.VER_ROLA)) console.log('ROLA', k, 'tc', c.golpe?.time.toFixed(2), 'passo', (passo*100).toFixed(1), 'vj', vj.toFixed(2), 'raiz', c.raiz.position.x.toFixed(2), c.raiz.position.z.toFixed(2), '2d', (jv ? (jv.x - 52.5).toFixed(2) + ' ' + (jv.z - 34).toFixed(2) : '-'), 'pe', v.x.toFixed(2), v.z.toFixed(2));
               if (noGolpe && c.golpe) { const kc = (CLIPES_M as Record<string, { contato?: number }>)[c.golpeNome!]?.contato ?? 0; const u = c.golpe.time - kc; const w = c.golpe.getEffectiveWeight(); fasesGolpe[u < -0.15 ? (w < 0.95 ? 'entrada' : 'preparo') : u <= 0.12 ? 'contato' : 'depois'] += passo; } ap.n++; ap.v += vj; ap.g = Math.max(ap.g, giro); if (c.freio && Math.hypot(c.freio.x, c.freio.z) > 0.05) ap.f = true; }
-            else apoio.set(k, { x: v.x, z: v.z, soma: 0, n: 1, v: vj, g: giro });
+            else apoio.set(k, { x: v.x, z: v.z, soma: 0, n: 1, v: vj, g: giro, l: process.env.POR_LOCO ? locoDominante(c as never) : '', w: process.env.VER_LOCO ? Math.max(...Object.values(c.loco).map((a) => a?.getEffectiveWeight() ?? 0)) : 0, mix: process.env.VER_LOCO ? Object.entries(c.loco).filter(([, a]) => (a?.getEffectiveWeight() ?? 0) > 0.05).map(([k, a]) => `${k}:${a!.getEffectiveWeight().toFixed(2)}`).join(',') : '' });
           } else if (ap && k.startsWith('G|')) { if (ap.n >= 3) { deslizeGolpe.push(ap.soma); const vm = ap.v / ap.n; (vm < 1 ? golpePorVel[0] : vm < 3 ? golpePorVel[1] : vm < 5 ? golpePorVel[2] : golpePorVel[3])!.push(ap.soma); } apoio.set(k, null); }
           else if (ap && k.startsWith('R:')) { if (ap.n >= 3) (deslizeReacao[k.slice(2, k.indexOf('|'))] ??= []).push(ap.soma); apoio.set(k, null); }
           else if (ap && k.startsWith('V|')) { deslizeVirada.push(ap.soma); (porVirada[c.golpeNome ?? '?'] ??= []).push(ap.soma); apoio.set(k, null); }
           else if (ap) {
             deslize.push(ap.soma); duracaoApoio.push(ap.n / FPS); const vm = ap.v / ap.n; (vm < 1 ? porVel[0] : vm < 3 ? porVel[1] : vm < 6 ? porVel[2] : porVel[3])!.push(ap.soma);
             if (ap.f) comFreio.push(ap.soma);
+            if (ap.l) (porLoco[ap.l] ??= []).push(ap.soma);
+            if (process.env.VER_LOCO && ap.l === process.env.VER_LOCO && ap.soma > 0.08) console.log(`DBG ${ap.l} soma=${(ap.soma * 100).toFixed(1)} n=${ap.n} vm=${(ap.v / ap.n).toFixed(2)} g=${ap.g.toFixed(0)} w=${ap.w?.toFixed(2)} ${ap.mix ?? ''}`);
             (ap.g < 90 ? porGiro[0] : ap.g < 270 ? porGiro[1] : porGiro[2])!.push(ap.soma);
             if (ap.g >= 270) (vm < 3 ? giroLento : giroRapido).push(ap.soma);
             if (ap.g >= 270 && process.env.VER6 && ap.soma > 1) console.log(`GIRO ${c.dono} soma=${ap.soma.toFixed(2)} n=${ap.n} vm=${vm.toFixed(1)} g=${ap.g.toFixed(0)}`);
@@ -429,6 +436,7 @@ console.log(`   toques sem golpe no 3D       ${semGolpe} (${((semGolpe / Math.ma
 console.log(`C5 pé patinando por apoio       P50 ${(pct(deslize, 0.5) * 100).toFixed(1)} cm · P95 ${(pct(deslize, 0.95) * 100).toFixed(1)} cm (${deslize.length} apoios, duração mediana ${f2(pct(duracaoApoio, 0.5))} s; ${saltos} descartados por salto/troca de dono)`);
 console.log(`    por velocidade (P50 cm · n): < 1 m/s ${(pct(porVel[0]!, 0.5) * 100).toFixed(1)} · ${porVel[0]!.length} | 1–3 ${(pct(porVel[1]!, 0.5) * 100).toFixed(1)} · ${porVel[1]!.length} | 3–6 ${(pct(porVel[2]!, 0.5) * 100).toFixed(1)} · ${porVel[2]!.length} | > 6 ${(pct(porVel[3]!, 0.5) * 100).toFixed(1)} · ${porVel[3]!.length}`);
 const g3 = (a: number[]) => `P50 ${(pct(a, 0.5) * 100).toFixed(1)} · P95 ${(pct(a, 0.95) * 100).toFixed(1)} · ${a.length}`;
+if (process.env.POR_LOCO) console.log(`    por clipe de locomoção (P50/P95 cm · n): ${Object.entries(porLoco).sort((a, b) => b[1].length - a[1].length).map(([k, d]) => `${k} ${(pct(d, 0.5) * 100).toFixed(1)}/${(pct(d, 0.95) * 100).toFixed(1)} · ${d.length}`).join(' | ')}`);
 console.log(`    por giro da raiz (cm): < 90°/s ${g3(porGiro[0]!)} | 90–270 ${g3(porGiro[1]!)} | > 270 ${g3(porGiro[2]!)} (devagar < 3 m/s ${g3(giroLento)} · rápido ${g3(giroRapido)})`);
 console.log(`C7 troca de velocidade entre quadros  P50 ${pct(aceleracoes, 0.5).toFixed(1)} m/s² · P95 ${pct(aceleracoes, 0.95).toFixed(1)} m/s² · > 30 m/s²: ${((aceleracoes.filter((a) => a > 30).length / Math.max(1, aceleracoes.length)) * 100).toFixed(1)}% dos quadros`);
 console.log(`C6 mistura                      peso mínimo ${f2(pesoMin)} · quadros < 0,9: ${quadrosPesoBaixo} de ${quadrosCorpo}`);

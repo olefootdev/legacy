@@ -128,7 +128,7 @@ function luminancia(hex: string): number {
 
 const LOCOS: Loco[] = ['parado', 'frente', 'corrida', 'costas', 'esquerda', 'direita', 'goleiroParado', 'comemora', 'lamenta', 'goleiroOrganiza', 'sprint', 'conduz', 'comemora2', 'comemora3', 'comemora4', 'trote',
   'gkLadoE', 'gkLadoD', 'pedeBola', 'aponta', 'reclama', 'aplaude', 'frustra', 'torcida', 'frenteE', 'frenteD', 'costasE', 'costasD', 'andar',
-  'andarFE', 'andarFD', 'andarC', 'andarCE', 'andarCD', 'andarE', 'andarD', 'corre', 'correFE', 'correFD', 'correC', 'correCE', 'correCD', 'correE', 'correD', 'dispara', 'disparaFE', 'disparaFD', 'conduzG'];
+  'andarFE', 'andarFD', 'andarC', 'andarCE', 'andarCD', 'andarE', 'andarD', 'corre', 'correFE', 'correFD', 'correC', 'correCE', 'correCD', 'correE', 'correD', 'dispara', 'disparaFE', 'disparaFD', 'conduzG', 'passo', 'passoC'];
 /** GASP: as 8 direções (F, FE, E, CE, C, CD, D, FD — a ordem do `oito`) andando e correndo; a disparada só pra frente e nas diagonais da frente. */
 const GASP_ANDA: Loco[] = ['andar', 'andarFE', 'andarE', 'andarCE', 'andarC', 'andarCD', 'andarD', 'andarFD'];
 const GASP_CORRE: Loco[] = ['corre', 'correFE', 'correE', 'correCE', 'correC', 'correCD', 'correD', 'correFD'];
@@ -136,7 +136,7 @@ const GASP_DISPARA: (Loco | null)[] = ['dispara', 'disparaFE', null, null, null,
 /** A família GASP (tudo que vem da Epic): uma fase de passada só pra ela. */
 const CORRIDA_GASP = new Set<Loco>([...GASP_ANDA, ...GASP_CORRE, 'dispara', 'disparaFE', 'disparaFD', 'conduzG']);
 /** O que a mistura antiga do Mixamo usa pra se mover (no modo GASP fica tudo zerado). */
-const MIXAMO_MOVE: Loco[] = ['frente', 'corrida', 'costas', 'esquerda', 'direita', 'trote', 'sprint', 'frenteE', 'frenteD', 'costasE', 'costasD'];
+const MIXAMO_MOVE: Loco[] = ['frente', 'corrida', 'costas', 'esquerda', 'direita', 'trote', 'sprint', 'frenteE', 'frenteD', 'costasE', 'costasD', 'passo', 'passoC'];
 /** Golpe opcional que não veio no pacote → o que toca no lugar. */
 const SUBSTITUTO: Partial<Record<Golpe, Golpe>> = { cabeceioAlto: 'cabeceio', levanta2: 'levanta', lancamento: 'passe', passe2: 'passe', dominio2: 'dominio', bicicleta: 'cabeceioAlto', gkPegaAlto: 'pega', gkBloqueio: 'pega', gkErra: 'defesaEsq', gkScoop: 'pega', pega2: 'pega', gkBloqueioE: 'gkBloqueio', gkBloqueioD: 'gkBloqueio', coxa2: 'coxa' };
 const COMEMORACOES: Loco[] = ['comemora', 'comemora2', 'comemora3', 'comemora4', 'torcida'];
@@ -1466,6 +1466,9 @@ export class Mixamo3D {
   freioTeto = 1.0;
   /** Chave: a passada do Mixamo trava o tornozelo (o de antes). */
   semPontaMixamo = typeof process !== 'undefined' && !!process.env?.SEM_PONTA_MIXAMO;
+  /** F8 onda 4 (10/12): SEM_PASSO = sem o andar do Mixamo (devagar, o trote em câmera lenta, como antes) — pra régua comparar. */
+  semPasso = typeof process !== 'undefined' && !!process.env?.SEM_PASSO;
+
   /** Chave: o caído anda com o ponto do 2D (o de antes). */
   semChaoPlantado = typeof process !== 'undefined' && !!process.env?.SEM_CHAO_PLANTADO;
   freioVolta = 1.2;
@@ -2122,6 +2125,21 @@ export class Mixamo3D {
       w.esquerda = mov * pL;
       w.direita = mov * pR;
       w.frenteE = mov * pFE; w.frenteD = mov * pFD; w.costasE = mov * pBE; w.costasD = mov * pBD;
+      // F8 onda 4 (10/12) — O ANDAR DO MIXAMO (locomoção própria, sem a Epic): até ~1,5 m/s anda pra frente e de costas,
+      // de 2,1 m/s pra cima o trote/jog de antes. Antes, devagar era o trote em câmera lenta. De lado, o jog strafe de
+      // antes (o andar de lado do Mixamo cruza o pé e patinava). A direção é NÍTIDA (peso³): misturar passadas de ciclos
+      // diferentes na diagonal era o pé patinando (régua: P95 do andar 9–16 → 5–7 cm). O goleiro fica fora (o passo lateral
+      // dele, gkLado, é de outra família: misturado ao andar, 15–28 cm).
+      if (!c.loco.andar && !this.semPasso && !e.goleiro && c.loco.passo && c.loco.passoC) {
+        const a3 = 1 - THREE.MathUtils.smoothstep(velD, 1.5, 2.1);
+        if (a3 > 0) {
+          let pf = pF + (pFE + pFD) / 2, pc = pB + (pBE + pBD) / 2, pe = pL + (pFE + pBE) / 2, pd = pR + (pFD + pBD) / 2;
+          pf **= 3; pc **= 3; pe **= 3; pd **= 3; { const s4 = pf + pc + pe + pd || 1; pf /= s4; pc /= s4; pe /= s4; pd /= s4; }
+          for (const k of ['trote', 'frente', 'corrida', 'costas', 'esquerda', 'direita', 'frenteE', 'frenteD', 'costasE', 'costasD'] as Loco[]) w[k] *= 1 - a3;
+          w.passo = mov * pf * a3; w.passoC = mov * pc * a3;
+          w.esquerda += mov * pe * a3; w.direita += mov * pd * a3;
+        }
+      }
       // GASP (06/12) — A PASSADA DA EPIC: 8 direções andando (~2,3 m/s no X Bot) e correndo (~6 m/s), e a disparada
       // (~8 m/s) pra frente e nas diagonais da frente. Mistura bilinear (direção pelo ângulo, só com a vizinha; ritmo pela
       // velocidade), como o blendspace da Unreal, numa fase só. Com a passada inteira da Epic, o Mixamo sai da

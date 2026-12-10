@@ -634,6 +634,31 @@ Com todos os lances (12 partidas, sem a Epic): P95 7,9 cm, defesas 48 de 50, ges
 o Mixamo próprio cai no trote abaixo de ~2 m/s). Fecha com clipes do Mixamo (andar em 4–8 direções, virada correndo,
 parar), baixados pela conta do fundador — empacotados no `jogador.glb` como os outros.
 
+**Onda 4b · o ANDAR do Mixamo (10/12, "Sim, baixa").** Baixados pela conta do fundador no Mixamo (FBX, sem pele, fora do
+git em `mixamo/novos/pack5/`): Standard Walk (frente), Walking Backwards (costas), Left/Right Strafe Walking (lado). Entram
+no `jogador.glb` (4,62 → 4,68 MB) como `passo` e `passoC`: devagar (até ~1,5 m/s, troca até 2,1) o jogador ANDA em vez
+de trotar em câmera lenta. Três achados pela régua (`POR_LOCO=1` agora mostra o pé patinando por clipe; `V_<clipe>=`
+troca a `v` pra busca):
+- **o andar de lado do Mixamo não serve**: P95 11–16 cm com QUALQUER `v` (0,85× a 1,25×) — a passada dele cruza o pé e
+  o apoio não é constante. Saiu do pacote; de lado segue o jog strafe.
+- **diagonal nítida**: misturar passadas de ciclo diferente (frente 1,17 s × lado 1,03 s) na diagonal patinava; a direção
+  agora pesa ao cubo (a vizinha só entra perto do meio do caminho): andar P95 9–16 → 5–7 cm.
+- **goleiro fora**: o passo lateral dele (`gkLado`) é outra família — misturado ao andar, 15–28 cm. Ele segue como era.
+
+Jogadas dos gols, 36 partidas, como o site (`SEM_EPIC=1`; `SEM_PASSO=1` = antes):
+
+| | site antes | site com o andar | notebook (Epic) |
+|---|---|---|---|
+| pé patinando por apoio, P95 | 8,2 cm | **8,0 cm** | 6,9 cm (igual) |
+| andar pra frente · de costas, P95 | — (trote lento) | **5,2 · 5,6 cm** | — |
+| giro 90–270°/s, P95 | 11,1 cm | 11,4 cm | 7,9 cm |
+| giro rápido devagar (< 3 m/s), P95 | 5,2 cm | 6,1 cm | — |
+| perna curta na trava (> 1 cm) | 5,9% | 6,0% | — |
+
+Guardas: câmera ✓ (os dois conjuntos), espetáculo ✓, leitura ✓, goleiro G1/G2 0% ✓, relógio 87 ✓, diretor ✓ (90% · 98%),
+tsc ✓. Chrome do notebook (`/dev/3d-partida?semEpic=1`): o site carrega o `jogador.glb` novo, lance jogado, console limpo.
+Ainda falta: a virada correndo e o parar do Mixamo (o P95 nas viradas, 11 × 8 cm) — os de lado ficaram com o jog.
+
 **Onda 5 · o que de verdade precisa comprar ou baixar** (sem clipe hoje, nada se resolve no código):
 | falta | onde aparece | hoje |
 |---|---|---|
@@ -662,7 +687,7 @@ Jogadas dos gols (régua padrão, 36 partidas), antes → depois: preparo ≥ 0,
 | F5 ✓ | Fontes de animação | depende da decisão | clipes novos empacotados e medidos pelas réguas F1–F4 — **entregue 10/12 (disco + Mixamo): 7 clipes, tranco 1,2/partida e 0 sem contato, réguas F1–F4 iguais; voleio sem fonte** |
 | F6 ✓ | Bibliotecas visuais | baixo → alto | quadros por segundo no celular sem cair; conferência no Chrome — **entregue 10/12: tranco em meio corpo (pé na reação 847 → 9,4 cm P95) e respiração, +0,1 ms por quadro; 60 qps no Chrome do notebook; IK, pós e torcida já existiam; Rapier e motion matching adiados** |
 | F7 (ciclos 1–3) | Inteligência | alto | 2+ opções ≥ 80% · linha ≥ 90% · construção 100% · régua do legacy ≥ 9 — **ciclo 1 10/12: linha 73 → 79%, `test:leitura` volta a passar, NOTA 8,5; opções e construção não andaram (diagnóstico no §4); nota ≥ 9 depende do item 10 (produção) · ciclo 2 10/12: construção 87 → 97% (Relâmpago 100%), NOTA 8,7 · ciclo 3 10/12: opções 73 → 80%, linha 82 → 91%, lock do Supabase corrigido no código; produção medida: bola rolando em 8–10 s, item 10 4 → 6, NOTA 8,9** |
-| F8 ✓ (ondas 1–3, 5) | Evolução pesada das animações | médio | mão na bola na defesa ≥ 80% · clipes de contato tocando quando a ação acontece · gestos nos momentos — **10/12: 8 → 96% · tranco 0 → 7, tombo 0 → 6 · frustra 0 → 121, aplaude 0 → 75; onda 4: locomoção própria — pé no site P50 2,6 → 0 cm, P95 10,2 → 8,2 (notebook 6,9); falta o andar e as viradas do Mixamo** |
+| F8 ✓ (ondas 1–3, 5) | Evolução pesada das animações | médio | mão na bola na defesa ≥ 80% · clipes de contato tocando quando a ação acontece · gestos nos momentos — **10/12: 8 → 96% · tranco 0 → 7, tombo 0 → 6 · frustra 0 → 121, aplaude 0 → 75; onda 4: locomoção própria — pé no site P50 2,6 → 0 cm, P95 10,2 → 8,2 → 8,0 com o andar do Mixamo (frente/costas, P95 5,2/5,6; notebook 6,9); falta a virada correndo** |
 
 F1 e F2 primeiro (o que mais quebra a ilusão, e só usam clipes que já temos). F3 e F4 em seguida (dependem do
 alinhamento do contato). F5 corre em paralelo assim que o fundador decidir a fonte. F6 e F7 depois.
