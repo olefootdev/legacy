@@ -2322,9 +2322,13 @@ export function OleSmartHubPanel({ contratosVencidos = 0, propostas = 0 }: { con
 export function OleSmartHubDrawer({
   open,
   onClose,
+  contratosVencidos = 0,
+  propostas = 0,
 }: {
   open: boolean;
   onClose: () => void;
+  contratosVencidos?: number;
+  propostas?: number;
 }) {
   return (
     <AnimatePresence>
@@ -2343,10 +2347,16 @@ export function OleSmartHubDrawer({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            className="lg:hidden fixed top-0 right-0 bottom-0 z-[81]"
+            className="lg:hidden fixed top-0 right-0 bottom-0 z-[81] flex flex-col border-l border-linha bg-asfalto-27"
             style={{ width: 'min(88vw, 380px)' }}
           >
-            <HubBody onClose={onClose} />
+            <div className="min-h-0 flex-1 [&>div]:border-l-0">
+              <HubBody onClose={onClose} />
+            </div>
+            {/* O coach também na gaveta do celular (em pé), como no rodapé da Hub no PC. */}
+            <div className="pb-[env(safe-area-inset-bottom,0px)]">
+              <CoachRodape contratosVencidos={contratosVencidos} propostas={propostas} />
+            </div>
           </motion.div>
         </>
       )}

@@ -553,7 +553,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
       <CoachActionApproval />
       <ManagerScoreToast />
-      <OleSmartHubDrawer open={hubOpen && isHome} onClose={() => setHubOpen(false)} />
+      <OleSmartHubDrawer open={hubOpen && isHome} onClose={() => setHubOpen(false)} contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />
 
       {/* Mobile / Tablet Drawer — slides in below lg */}
       <AnimatePresence>
