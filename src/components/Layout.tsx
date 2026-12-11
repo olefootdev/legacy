@@ -40,6 +40,7 @@ import { useTotalManagers } from '@/hooks/useTotalManagers';
 import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
 import { OleSmartHubPanel, OleSmartHubDrawer, OleSmartHubTrigger } from '@/components/OleSmartHub';
 import { Cabine, CabineProvider } from '@/components/cabine/Cabine';
+import { CoachDeitado } from '@/components/cabine/CoachDeitado';
 import { useLegacyLeague } from '@/legacyLeague/useLegacyLeague';
 import { useMarcarPresenca } from '@/ligaGlobal/presenca';
 import { useLegendDrops } from '@/components/home/rua/useLegendDrops';
@@ -450,7 +451,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main
         className={cn(
           'flex min-w-0 flex-1 flex-col overflow-x-hidden lg:ml-64',
-          !semColunaDireita && 'lg:mr-80 xl:mr-[360px]',
+          !semColunaDireita && 'lg:mr-80 xl:mr-[360px] deitado:mr-[280px]',
           isQuickMatchRoute
             ? 'h-[100dvh] min-h-0 lg:h-auto lg:min-h-screen'
             : isImmersiveMatchRoute
@@ -547,6 +548,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <Cabine pendencias={pendencias} nowMs={nowMs} onJogar={() => setMatchModeSheetOpen(true)} />
           )
         )}
+        {/* Celular deitado: o coach numa coluna à direita (fora da partida). */}
+        {!semColunaDireita && <CoachDeitado contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />}
       </main>
       <CoachActionApproval />
       <ManagerScoreToast />
@@ -700,7 +703,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {!hideMobileBottomNav && (
         <nav
           aria-label={L('Navegação principal', 'Main navigation')}
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-50 grid grid-cols-5 items-start border-t-2 border-linha bg-concreto pb-safe"
+          className={cn("lg:hidden fixed bottom-0 left-0 right-0 z-50 grid grid-cols-5 items-start border-t-2 border-linha bg-concreto pb-safe", !semColunaDireita && "deitado:right-[280px]")}
         >
           {bottomNavItems.map((item) => {
             if (item.kind === 'action') {

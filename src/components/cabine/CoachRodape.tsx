@@ -43,7 +43,11 @@ function Balao({ m }: { m: ConversationMessage }) {
   );
 }
 
-export function CoachRodape({ contratosVencidos, propostas }: { contratosVencidos: number; propostas: number }) {
+export function CoachRodape({ contratosVencidos, propostas, coluna = false }: {
+  contratosVencidos: number; propostas: number;
+  /** Coluna inteira (celular deitado): a conversa ocupa a altura que sobrar. */
+  coluna?: boolean;
+}) {
   const { pathname } = useLocation();
   const dispatch = useGameDispatch();
   const coach = useGameStore((s) => s.manager.coach);
@@ -103,7 +107,7 @@ export function CoachRodape({ contratosVencidos, propostas }: { contratosVencido
   const nome = coach?.name ?? L('Assistente Técnico', 'Assistant Coach');
 
   return (
-    <section aria-label={L('Coach', 'Coach')} className="shrink-0 border-t-2 border-linha bg-concreto">
+    <section aria-label={L('Coach', 'Coach')} className={cn('flex flex-col bg-concreto', coluna ? 'min-h-0 flex-1' : 'shrink-0 border-t-2 border-linha')}>
       {/* Cabeçalho: quem fala */}
       <div className="flex items-center gap-2.5 px-4 pt-3">
         <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center bg-rua font-num text-[15px] font-black text-asfalto-27">
@@ -126,7 +130,7 @@ export function CoachRodape({ contratosVencidos, propostas }: { contratosVencido
 
       {/* A conversa (abre ali mesmo) */}
       {aberto && (
-        <div className="mx-4 mt-3 flex max-h-[38vh] flex-col gap-2 overflow-y-auto border border-linha bg-asfalto-27/60 p-2.5">
+        <div className={cn('mx-4 mt-3 flex flex-col gap-2 overflow-y-auto border border-linha bg-asfalto-27/60 p-2.5', coluna ? 'min-h-0 flex-1' : 'max-h-[38vh]')}>
           {conversa.length === 0 && !pensando && (
             <p className={cn(CHAT, 'text-[13px] text-mudo')}>{L('Pergunte o que quiser sobre o time, a liga ou o próximo jogo.', 'Ask anything about the squad, the league or the next match.')}</p>
           )}
@@ -147,7 +151,7 @@ export function CoachRodape({ contratosVencidos, propostas }: { contratosVencido
 
       {/* A dica (sem IA) */}
       {!aberto && (
-        <div className="px-4 pt-3">
+        <div className={cn('px-4 pt-3', coluna && 'min-h-0 flex-1 overflow-y-auto')}>
           <p className={cn(CHAT, 'relative rounded-[14px] rounded-tl-[4px] bg-asfalto-27 px-3 py-2.5 text-[13.5px] leading-[1.4] text-papel')}>
             {dica.texto}
           </p>

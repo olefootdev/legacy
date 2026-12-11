@@ -4,6 +4,10 @@
 @import "./styles/design-system.css";
 @import "./styles/mobile-responsive.css";
 
+/* CELULAR DEITADO — tela na horizontal e baixa (abaixo do layout de PC, lg).
+   O coach ganha uma coluna à direita (src/components/cabine/CoachDeitado.tsx). */
+@custom-variant deitado (@media (orientation: landscape) and (max-width: 1023.98px) and (max-height: 600px));
+
 @theme {
   /* Cores — alinhadas ao olefoot.ai */
   /* DS 2027: os nomes antigos ficam, os valores viram "Respeito é ouro". */
