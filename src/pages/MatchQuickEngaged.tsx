@@ -32,6 +32,7 @@ import { relatarPartidaSombra } from '@/smartProfile/sombra';
 import { getEffectiveFatigue } from '@/systems/fatigue';
 import { playerPortraitSrc } from '@/lib/playerPortrait';
 import { matchdayHomeCrestUrl } from '@/settings/matchdayCrest';
+import { estiloDoPlano } from '@/components/home/rua/PlanoDeJogo';
 import { fetchQuickPlan, applyLegacyBoostToLineup, type QuickPlanPlayerPayload } from '@/match/quickPlanClient';
 import { fetchQuickNarration, type QuickNarration } from '@/match/quickNarrateClient';
 import { fetchOpponentRoster } from '@/match/opponentRosterClient';
@@ -81,7 +82,10 @@ import { msParaMostrar } from '@/partidaViva/cronograma';
 import { ligarSom } from '@/partidaViva/som';
 import { gravarEntrega, salvarFilme, type FilmeDaPartida as Filme, type Trecho } from '@/partidaViva/gravacao';
 import { enviarFilme } from '@/partidaViva/filmeServidor';
-import { fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
+import { expCurto, fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
+import { relerLegacyLeague } from '@/legacyLeague/useLegacyLeague';
+import { applyPendingCredits } from '@/wallet/applyPendingCredits';
+import { trackMissionEvent } from '@/progression/trackEvent';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
 import { MomentosDaPartida, momentos3dLigados } from '@/partida3d/momentos3d';
 import type { ModoDeAssistir } from '@/partidaViva/diretor';
@@ -98,6 +102,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   const navigate = useNavigate();
   const dispatch = useGameDispatch();
   const players = useGameStore((s) => s.players);
+  // PLANO DE JOGO da home (F1): o estilo vira comando no minuto 1.
+  const estiloDaHome = useGameStore((s) => s.quickMatchIntensity?.current);
   // Moral por jogador — ponte Fase 4 até os atributos enviados ao motor.
   const playerMoral = useGameStore((s) => s.playerMoral);
   /** playerId → nome, pro bloco de consequências dizer QUEM levou. */
@@ -834,6 +840,10 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
       shootoutKicks: r.shootout?.homeKicks,
       lateHeroIds: r.lateHeroIds,
     });
+    // Missões (diárias/semanais): a partida Legacy conta como a partida rápida contava.
+    trackMissionEvent('fast_match_completed');
+    if (r.homeScore > r.awayScore) trackMissionEvent('match_won');
+    if (r.homeScore > 0) trackMissionEvent('goal_scored', r.homeScore);
     relatarPartidaSombra({
       seed: _p.seed,
       homeScore: r.homeScore,
@@ -852,7 +862,12 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
     // o servidor responde "aguardando" até os dois chegarem — o cliente insiste).
     if (ligaPartida) {
       setLigaFechamento({ status: 'aguardando' });
-      void fecharPartida(ligaPartida, _p.seed).then(setLigaFechamento);
+      void fecharPartida(ligaPartida, _p.seed).then((f) => {
+        setLigaFechamento(f);
+        relerLegacyLeague();
+        // Prêmio em EXP já creditado no servidor: puxa pro saldo agora, não só no próximo arranque.
+        if (f.premios?.length) void applyPendingCredits();
+      });
     }
   }, [dispatch, plan, opponent, fichasAoVivo, fichasDoBanco, club.name, club.shortName, ligaPartida]);
 
@@ -861,7 +876,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
     return (
       <main className="min-h-screen bg-black flex items-center justify-center px-5">
         <div className="flex w-full max-w-sm flex-col items-start gap-5">
-          <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {aoVivo ? 'Legacy Live' : classico ? 'Legacy Classic' : L('Partida rápida', 'Quick match')}</p>
+          <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {aoVivo ? 'Legacy TV' : 'Legacy Classic'}</p>
           {buscandoAdversario ? (
             <p className="font-voz text-[34px] leading-[1.02] text-papel animate-pulse">
               {L('Procurando adversário…', 'Finding an opponent…')}
@@ -894,7 +909,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
         <div className="flex min-w-0 items-center justify-between gap-3 mb-4">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-              — {aoVivo ? 'Legacy Live' : classico ? 'Legacy Classic' : L('Partida rápida', 'Quick match')}
+              — {aoVivo ? 'Legacy TV' : 'Legacy Classic'}
             </span>
             {isDerbyMatch && (
               <SeloRua tom="corre" className="-rotate-2">{L('Clássico', 'Derby')}</SeloRua>
@@ -943,7 +958,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
             <ConvocacaoRua
               homeName={club.name}
               awayName={opponent!.name}
-              rotuloEsq={aoVivo ? 'Legacy Live' : classico ? 'Legacy Classic' : L('Partida rápida', 'Quick match')}
+              rotuloEsq={aoVivo ? 'Legacy TV' : 'Legacy Classic'}
               rotuloDir={isDerbyMatch ? L('Clássico', 'Derby') : L('Agora', 'Now')}
               frase={L('Quem chega com respeito, entra.', 'Walk in with respect.')}
             />
@@ -965,6 +980,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
           <QuickPlanPlayer
             key={plan.seed}
             plan={plan}
+            estiloInicial={estiloDoPlano(estiloDaHome)}
             resultadoExp={lastBonuses && lastBonuses.length > 0 ? calculateTotalBonusRewards(lastBonuses).exp : null}
             narration={narration ?? undefined}
             buildShootout={buildShootout}
@@ -1079,6 +1095,16 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
                   {ligaFechamento.status === 'invalida' && ligaFechamento.motivo && (
                     <span className="mt-1 block font-prova text-[11px] text-mudo">{ligaFechamento.motivo}</span>
                   )}
+                  {ligaFechamento.campeao && (
+                    <span className="mt-1 inline-block -rotate-1 bg-ouro-27 px-2 py-1 font-impact text-[18px] uppercase leading-none text-asfalto-27">
+                      {L('♛ Campeão da escada · 1.000', '♛ Ladder champion · 1,000')}
+                    </span>
+                  )}
+                  {ligaFechamento.premios?.map((pr) => (
+                    <span key={pr.chave} className="mt-1 block font-prova text-[11px] uppercase tracking-[0.14em] text-ouro-27">
+                      +{expCurto(pr.exp)} EXP · {pr.rotulo}
+                    </span>
+                  ))}
                 </span>
                 <span aria-hidden className="font-impact text-[22px] text-rua">→</span>
               </Link>
@@ -1267,7 +1293,10 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
                     </motion.div>
                   );
                 })()}
-                <QuickStreakChallengesPanel challenges={streakChallenges.challenges} />
+                <QuickStreakChallengesPanel
+                  challenges={streakChallenges.challenges}
+                  onClaimReward={(challengeId) => dispatch({ type: 'CLAIM_STREAK_CHALLENGE_REWARD', challengeId })}
+                />
               </div>
             )}
 

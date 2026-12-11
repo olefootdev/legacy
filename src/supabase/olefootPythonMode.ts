@@ -15,7 +15,6 @@ import type {
   PersistentConsequence,
 } from '@/systems/consequences/types';
 import type {
-  LoginBonusClaimResult,
   ManagerPresence,
 } from '@/systems/engagement/types';
 
@@ -245,23 +244,3 @@ export async function upsertManagerPresence(
   }
 }
 
-export async function logLoginBonusClaim(claim: LoginBonusClaimResult): Promise<void> {
-  if (!claim.claimed || !isSupabaseConfigured()) return;
-  const sb = getSupabase();
-  if (!sb) return;
-  const uid = await currentUserId();
-  if (!uid) return;
-
-  const { error } = await sb.from('manager_login_bonus_claims').insert({
-    manager_id: uid,
-    claimed_at: new Date().toISOString(),
-    slot_index: claim.slotIndex ?? 1,
-    reward_kind: claim.reward?.kind ?? 'exp_small',
-    exp_granted: claim.reward?.expAmount ?? null,
-    is_weekend: claim.isWeekend ?? false,
-  });
-
-  if (error) {
-    console.warn('[olefootPythonMode] logBonusClaim error:', error.message);
-  }
-}

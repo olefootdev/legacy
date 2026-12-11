@@ -1,7 +1,7 @@
 /**
  * LEGACY LEAGUE — a liga que só se joga na Partida Viva (regras em lib/legacyLeague.ts).
  *
- *   GET  /api/legacy-league            — temporada, tabela, minha posição, minhas partidas
+ *   GET  /api/legacy-league            — a escada (0–1.000), divisões, hoje, minha linha, minhas partidas
  *   POST /api/legacy-league/partida    — abre uma partida da liga (o servidor sorteia o
  *                                        adversário: o time de outro manager real)
  *   POST /api/legacy-league/resultado  — fecha a partida: vale com custódia válida + filme
@@ -13,8 +13,9 @@ import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { donoDaSessao } from '../lib/sessao.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import {
-  fimDaTemporada, LIMITE_POR_DIA, montarTabela, temporadaAnterior, temporadaDe, VALIDADE_DA_PARTIDA_MS, veredito,
-  type PartidaValida,
+  campeaoDaEscada, diaBRT, divisaoDe, DIVISOES, ESCADA_INICIAL, idDaEscada, inicioDoDiaBRT, LIMITE_DURO_POR_DIA, linhaDaEscada, META_DA_ESCADA, montarEscada,
+  motivoDoPremio, PERDA_POR_DIA_FORA, PONTUAM_POR_DIA, proximosPremios, VALIDADE_DA_PARTIDA_MS, veredito,
+  type LinhaDaEscada, type PartidaDaEscada, type PremioDaEscada,
 } from '../lib/legacyLeague.js';
 
 export const legacyLeagueRoutes = new Hono();
@@ -39,42 +40,162 @@ async function expirarVelhas(sb: Sb, dono: string) {
     .eq('dono', dono).eq('status', 'aberta').lt('criado_em', limite);
 }
 
+interface Escada { numero: number; id: string }
+
+/** A escada aberta. Sem a tabela (migração não aplicada), é a E1 de sempre. */
+async function escadaAberta(sb: Sb): Promise<Escada> {
+  const { data, error } = await sb.from('legacy_league_escadas').select('numero, id')
+    .is('fechada_em', null).order('numero', { ascending: false }).limit(1).maybeSingle();
+  if (error) return { numero: 1, id: ESCADA_INICIAL };
+  if (data) return { numero: data.numero as number, id: data.id as string };
+  // Nenhuma aberta (fechou e a próxima não entrou): abre a seguinte.
+  const { data: ultima } = await sb.from('legacy_league_escadas').select('numero').order('numero', { ascending: false }).limit(1).maybeSingle();
+  const numero = ((ultima?.numero as number | undefined) ?? 0) + 1;
+  await sb.from('legacy_league_escadas').insert({ numero, id: idDaEscada(numero) });
+  return { numero, id: idDaEscada(numero) };
+}
+
+async function partidasValidas(sb: Sb, escada: string, dono?: string) {
+  let q = sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos, criado_em').eq('temporada', escada).eq('status', 'valida');
+  if (dono) q = q.eq('dono', dono);
+  return q;
+}
+
+/**
+ * Chegou a 1.000 (fundador, 10/12): o primeiro é o campeão, a escada FECHA e
+ * a próxima abre do zero. `.is('fechada_em', null)` faz só um pedido fechar.
+ * Devolve a escada nova quando fechou; null se a escada segue.
+ */
+async function fecharSeTemCampeao(sb: Sb, escada: Escada, linhas: readonly LinhaDaEscada[]): Promise<Escada | null> {
+  const campeao = campeaoDaEscada(linhas);
+  if (!campeao) return null;
+  const { data: fechou, error } = await sb.from('legacy_league_escadas')
+    .update({ fechada_em: new Date().toISOString(), campeao: campeao.dono, campeao_em: campeao.chegouAMetaEm })
+    .eq('numero', escada.numero).is('fechada_em', null).select('numero');
+  if (error) return null; // sem a tabela: a escada segue (como antes)
+  const proxima = { numero: escada.numero + 1, id: idDaEscada(escada.numero + 1) };
+  if (fechou?.length) {
+    await sb.from('legacy_league_escadas').insert({ numero: proxima.numero, id: proxima.id });
+    console.log(`[legacy-league] ${escada.id} fechou: campeão ${campeao.dono}; ${proxima.id} começou`);
+  }
+  return proxima;
+}
+
+/**
+ * Credita em EXP os prêmios da escada que ainda não foram pagos (docs/OLEFOOT-ENGAJADO.md §7).
+ * Cada prêmio é uma linha de wallet_credits com reason único por manager
+ * (índice wallet_credits_legacy_league_premio_uq): recontar a escada, dois
+ * pedidos ao mesmo tempo ou um GET depois do resultado nunca pagam duas vezes.
+ * O celular recebe pelo claim_pending_wallet_credits de sempre. Nunca lança.
+ */
+async function pagarPremios(sb: Sb, dono: string, escada: string, premios: readonly PremioDaEscada[]): Promise<PremioDaEscada[]> {
+  if (!premios.length) return [];
+  try {
+    const { data: pagos, error } = await sb.from('wallet_credits').select('reason').eq('user_id', dono).like('reason', 'legacy_league:%');
+    if (error) return [];
+    const ja = new Set((pagos ?? []).map((r) => r.reason as string));
+    const novos: PremioDaEscada[] = [];
+    for (const p of premios) {
+      const reason = motivoDoPremio(escada, p);
+      if (ja.has(reason) || p.exp <= 0) continue;
+      const { error: e } = await sb.from('wallet_credits').insert({ user_id: dono, bro_cents: 0, exp_amount: p.exp, reason });
+      if (!e) novos.push(p); // 23505 = outro pedido pagou antes: tudo certo
+      else if (e.code !== '23505') console.warn('[legacy-league] prêmio não creditado:', reason, e.message);
+    }
+    return novos;
+  } catch (e) {
+    console.warn('[legacy-league] pagarPremios:', e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+const premioPublico = (p: PremioDaEscada) => ({ chave: p.chave, tipo: p.tipo, exp: p.exp, rotulo: p.rotulo, quando: p.quando });
+
 legacyLeagueRoutes.get('/api/legacy-league', rateLimit(30), async (c) => {
   const sb = getSupabaseAdmin();
   if (!sb) return c.json({ ok: false }, 503);
   const eu = await donoDaSessao(c.req.header('Authorization'));
   if (!eu) return c.json({ ok: false, erro: 'sessão inválida' }, 401);
   await expirarVelhas(sb, eu);
-  const agora = new Date();
-  const temporada = temporadaDe(agora);
-  const anterior = temporadaAnterior(agora);
+  const agoraMs = Date.now();
+  const inicioDeHoje = new Date(inicioDoDiaBRT(diaBRT(agoraMs))).toISOString();
 
-  const [{ data: validas, error }, { data: passadas }, { data: minhas }] = await Promise.all([
-    sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos').eq('temporada', temporada).eq('status', 'valida'),
-    sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos').eq('temporada', anterior).eq('status', 'valida'),
+  // A ESCADA (docs/OLEFOOT-ENGAJADO.md): recontada das partidas válidas a cada leitura.
+  let escadaAtual = await escadaAberta(sb);
+  const [{ data: validasDaEscada, error }, { data: minhas }, { count: jogadasHoje }] = await Promise.all([
+    partidasValidas(sb, escadaAtual.id),
     sb.from('legacy_league_partidas').select('id, adversario, status, motivo, gols_pro, gols_contra, pontos, criado_em')
       .eq('dono', eu).order('criado_em', { ascending: false }).limit(12),
+    sb.from('legacy_league_partidas').select('id', { count: 'exact', head: true })
+      .eq('dono', eu).neq('status', 'expirada').gte('criado_em', inicioDeHoje),
   ]);
   if (error) return c.json({ ok: false, erro: 'liga indisponível' }, 503); // tabela ainda não existe
 
-  const tabela = montarTabela((validas ?? []) as PartidaValida[]);
-  const campeao = montarTabela((passadas ?? []) as PartidaValida[])[0] ?? null;
-  const hoje = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate())).toISOString();
-  const jogadasHoje = (minhas ?? []).filter((p) => (p.criado_em as string) >= hoje && p.status !== 'expirada').length;
-  const ids = [...new Set([...tabela.slice(0, 50).map((l) => l.dono), ...(minhas ?? []).map((p) => p.adversario as string), ...(campeao ? [campeao.dono] : []), eu])];
-  const nomes = await clubes(sb, ids);
-  const posicao = tabela.findIndex((l) => l.dono === eu);
+  let validas = (validasDaEscada ?? []) as PartidaDaEscada[];
+  let escada = montarEscada(validas, agoraMs);
+  // Alguém chegou a 1.000 e a escada ainda não tinha fechado: fecha e lê a nova.
+  const nova = await fecharSeTemCampeao(sb, escadaAtual, escada);
+  if (nova) {
+    // Prêmios da escada que fechou (o campeão recebe os 5 milhões mesmo lendo depois da virada).
+    const linhaVelha = escada.find((l) => l.dono === eu);
+    if (linhaVelha) await pagarPremios(sb, eu, escadaAtual.id, linhaVelha.premios);
+    escadaAtual = nova;
+    validas = ((await partidasValidas(sb, nova.id)).data ?? []) as PartidaDaEscada[];
+    escada = montarEscada(validas, agoraMs);
+  }
+  const minhaLinha: LinhaDaEscada = escada.find((l) => l.dono === eu) ?? linhaDaEscada(eu, [], agoraMs);
+  const posicao = escada.findIndex((l) => l.dono === eu);
+
+  // Os campeões das escadas que já fecharam (o último na página; os meus viram troféu da Lenda).
+  const { data: fechadas } = await sb.from('legacy_league_escadas').select('numero, id, campeao, campeao_em')
+    .not('campeao', 'is', null).order('numero', { ascending: false }).limit(50);
+  const ultimoCampeao = fechadas?.[0] ?? null;
+  const meusTitulos = (fechadas ?? []).filter((f) => f.campeao === eu).map((f) => ({ escada: f.id as string, numero: f.numero as number, quando: f.campeao_em as string | null }));
+
+  const ids = [...new Set([...escada.slice(0, 50).map((l) => l.dono), ...(minhas ?? []).map((p) => p.adversario as string), ...(ultimoCampeao ? [ultimoCampeao.campeao as string] : []), eu])];
+  const [nomes, novos] = await Promise.all([clubes(sb, ids), pagarPremios(sb, eu, escadaAtual.id, minhaLinha.premios)]);
+  const div = divisaoDe(minhaLinha.pontos);
+  const publica = (l: LinhaDaEscada, i: number) => ({
+    posicao: i + 1, voce: l.dono === eu, clube: nomes.get(l.dono) ?? null,
+    pontos: l.pontos, divisao: l.divisao, nivel: l.nivel, diasAtivos: l.diasAtivos, sequencia: l.sequencia,
+    jogos: l.jogos, v: l.v, e: l.e, d: l.d, gp: l.gp, gc: l.gc, saldo: l.saldo,
+  });
 
   return c.json({
     ok: true,
-    temporada,
-    terminaEm: fimDaTemporada(agora).toISOString(),
-    restantesHoje: Math.max(0, LIMITE_POR_DIA - jogadasHoje),
-    limitePorDia: LIMITE_POR_DIA,
+    escada: escadaAtual.id,
+    numero: escadaAtual.numero,
+    regras: { pontuamPorDia: PONTUAM_POR_DIA, limiteDuroPorDia: LIMITE_DURO_POR_DIA, meta: META_DA_ESCADA, perdaPorDiaFora: PERDA_POR_DIA_FORA, divisoes: DIVISOES },
+    hoje: {
+      jogadas: jogadasHoje ?? 0,
+      validas: minhaLinha.hoje.validas,
+      restamQuePontuam: minhaLinha.hoje.restamQuePontuam,
+      restantesHoje: Math.max(0, LIMITE_DURO_POR_DIA - (jogadasHoje ?? 0)),
+      ativo: minhaLinha.hoje.validas > 0,
+      perdeSeNaoJogar: minhaLinha.perdeSeNaoJogarHoje,
+    },
     // Na tabela, o id do manager não sai: só posição, clube e números (e "você").
-    tabela: tabela.slice(0, 50).map((l, i) => ({ ...l, dono: undefined, posicao: i + 1, voce: l.dono === eu, clube: nomes.get(l.dono) ?? null })),
-    minha: posicao >= 0 ? { ...tabela[posicao]!, dono: undefined, posicao: posicao + 1 } : null,
-    campeaoAnterior: campeao ? { clube: nomes.get(campeao.dono) ?? null, pontos: campeao.pontos, voce: campeao.dono === eu } : null,
+    tabela: escada.slice(0, 50).map(publica),
+    minha: {
+      ...publica(minhaLinha, posicao >= 0 ? posicao : escada.length),
+      ranqueado: posicao >= 0,
+      diasFora: minhaLinha.diasFora,
+      perdidosPorAusencia: minhaLinha.perdidosPorAusencia,
+      proximaDivisao: div.proxima ? { nome: div.proxima.nome, faltam: div.proxima.min - minhaLinha.pontos } : null,
+    },
+    // Prêmios em EXP (§7): o que já ganhou, o que entrou agora e o que vem a seguir.
+    premios: {
+      total: minhaLinha.premios.reduce((t, p) => t + p.exp, 0),
+      ganhos: [...minhaLinha.premios].reverse().slice(0, 30).map(premioPublico),
+      novos: novos.map(premioPublico),
+      proximos: proximosPremios(minhaLinha),
+    },
+    // O campeão da última escada que fechou (quem chegou primeiro a 1.000).
+    campeao: ultimoCampeao
+      ? { escada: ultimoCampeao.id, numero: ultimoCampeao.numero, clube: nomes.get(ultimoCampeao.campeao as string) ?? null, quando: ultimoCampeao.campeao_em, voce: ultimoCampeao.campeao === eu }
+      : null,
+    // Troféus da Lenda: as escadas que EU ganhei.
+    titulos: meusTitulos,
     partidas: (minhas ?? []).map((p) => ({
       id: p.id, status: p.status, motivo: p.motivo, golsPro: p.gols_pro, golsContra: p.gols_contra, pontos: p.pontos,
       quando: p.criado_em, adversario: nomes.get(p.adversario as string) ?? null,
@@ -88,8 +209,7 @@ legacyLeagueRoutes.post('/api/legacy-league/partida', rateLimit(10), async (c) =
   const eu = await donoDaSessao(c.req.header('Authorization'));
   if (!eu) return c.json({ ok: false, erro: 'sessão inválida' }, 401);
   await expirarVelhas(sb, eu);
-  const agora = new Date();
-  const temporada = temporadaDe(agora);
+  const temporada = (await escadaAberta(sb)).id;
 
   // Partida aberta e ainda válida: devolve a mesma (sair e voltar não queima jogo).
   const { data: aberta } = await sb.from('legacy_league_partidas').select('id, adversario')
@@ -97,10 +217,12 @@ legacyLeagueRoutes.post('/api/legacy-league/partida', rateLimit(10), async (c) =
   let partida = aberta as { id: string; adversario: string } | null;
 
   if (!partida) {
-    const hoje = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate())).toISOString();
+    // Dia de Brasília. Da 11ª em diante a partida não soma (a escada conta só 10);
+    // a trava dura (30) só segura abuso.
+    const hoje = new Date(inicioDoDiaBRT(diaBRT(Date.now()))).toISOString();
     const { count } = await sb.from('legacy_league_partidas').select('id', { count: 'exact', head: true })
       .eq('dono', eu).neq('status', 'expirada').gte('criado_em', hoje);
-    if ((count ?? 0) >= LIMITE_POR_DIA) return c.json({ ok: false, erro: 'limite do dia', limite: LIMITE_POR_DIA }, 429);
+    if ((count ?? 0) >= LIMITE_DURO_POR_DIA) return c.json({ ok: false, erro: 'limite do dia', limite: LIMITE_DURO_POR_DIA }, 429);
 
     // Sorteio do adversário: elenco completo, outro manager, de preferência inédito na temporada.
     const [{ data: elencos }, { data: enfrentados }] = await Promise.all([
@@ -146,7 +268,7 @@ legacyLeagueRoutes.post('/api/legacy-league/resultado', rateLimit(30), async (c)
   const seed = typeof corpo?.seed === 'string' ? corpo.seed.slice(0, 200) : '';
   if (!UUID.test(id) || !seed) return c.json({ ok: false, erro: 'partida inválida' }, 400);
 
-  const { data: partida } = await sb.from('legacy_league_partidas').select('id, adversario, status, pontos, gols_pro, gols_contra, motivo')
+  const { data: partida } = await sb.from('legacy_league_partidas').select('id, temporada, adversario, status, pontos, gols_pro, gols_contra, motivo')
     .eq('id', id).eq('dono', eu).maybeSingle();
   if (!partida) return c.json({ ok: false, erro: 'partida não encontrada' }, 404);
   if (partida.status !== 'aberta') {
@@ -171,5 +293,28 @@ legacyLeagueRoutes.post('/api/legacy-league/resultado', rateLimit(30), async (c)
   // `.eq('status','aberta')`: dois pedidos ao mesmo tempo não fecham duas vezes.
   const { error } = await sb.from('legacy_league_partidas').update(linha).eq('id', id).eq('status', 'aberta');
   if (error) return c.json({ ok: false, erro: 'não fechou' }, 500);
-  return c.json({ ok: true, status: linha.status, pontos: linha.pontos, golsPro: v.status === 'valida' ? v.gols_pro : null, golsContra: v.status === 'valida' ? v.gols_contra : null, motivo: linha.motivo });
+
+  // Partida válida: paga os prêmios que ela destravou (dia ativo, dia cheio, sequência, subida).
+  let novos: PremioDaEscada[] = [];
+  let campeao = false;
+  if (linha.status === 'valida') {
+    // A escada da PARTIDA (aberta antes de uma virada, ela fecha na escada dela).
+    const daPartida = String(partida.temporada);
+    const minhaLinha = linhaDaEscada(eu, ((await partidasValidas(sb, daPartida, eu)).data ?? []) as PartidaDaEscada[], Date.now());
+    novos = await pagarPremios(sb, eu, daPartida, minhaLinha.premios);
+    // Esta partida me levou a 1.000? Fecha a escada (se ainda está aberta) e abre a próxima.
+    if (minhaLinha.chegouAMetaEm) {
+      const aberta = await escadaAberta(sb);
+      if (aberta.id === daPartida) {
+        const todas = montarEscada(((await partidasValidas(sb, daPartida)).data ?? []) as PartidaDaEscada[], Date.now());
+        const nova = await fecharSeTemCampeao(sb, aberta, todas);
+        campeao = !!nova && campeaoDaEscada(todas)?.dono === eu;
+      }
+    }
+  }
+  return c.json({
+    ok: true, status: linha.status, pontos: linha.pontos, golsPro: v.status === 'valida' ? v.gols_pro : null, golsContra: v.status === 'valida' ? v.gols_contra : null, motivo: linha.motivo,
+    premios: novos.map(premioPublico),
+    campeao,
+  });
 });

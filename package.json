@@ -69,6 +69,7 @@
     "test:smart-profile": "tsx server/src/lib/smartProfile/runSmartProfileSelfTest.mts",
     "test:evolucao": "tsx server/src/lib/smartProfile/runEvolucaoSelfTest.mts",
     "test:legacy-league": "tsx server/src/lib/runLegacyLeagueSelfTest.mts",
+    "test:liga-global-presenca": "tsx server/src/lib/runLigaGlobalPresencaSelfTest.mts",
     "test:filme": "tsx server/src/lib/runFilmeSelfTest.mts",
     "test:custodia": "tsx server/src/lib/smartProfile/runCustodiaSelfTest.mts",
     "smart-profile:conferir": "tsx --env-file=server/.env scripts/smart-profile-conferir.mts",

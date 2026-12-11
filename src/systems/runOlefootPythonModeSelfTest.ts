@@ -41,13 +41,6 @@ import {
   evaluateAbsence,
   getAbsenceTier,
 } from './engagement/absencePenalty';
-import {
-  attemptClaim,
-  canClaimNow,
-  getIntervalHours,
-  previewNextReward,
-} from './engagement/loginBonus';
-import { autoDetectHooks } from './engagement/quickHooks';
 import { EMPTY_PRESENCE, type ManagerPresence } from './engagement/types';
 import {
   shouldApplyAbsenceEffects,
@@ -85,12 +78,10 @@ function testTimeCalibration(): void {
   // Quarta 2026-05-27 09:30 BRT = 12:30 UTC
   const wedMorning = Date.UTC(2026, 4, 27, 12, 30);
   assert(!isWeekendBrt(wedMorning), 'Quarta-feira não é fim de semana');
-  assert(getIntervalHours(wedMorning) === 3, 'Intervalo de bonus em dia útil = 3h');
 
   // Sábado 2026-05-30 14:00 BRT = 17:00 UTC
   const satAfternoon = Date.UTC(2026, 4, 30, 17, 0);
   assert(isWeekendBrt(satAfternoon), 'Sábado é fim de semana');
-  assert(getIntervalHours(satAfternoon) === 1, 'Intervalo de bonus no fim de semana = 1h');
 
   // Noite regen: 2026-05-27 23:30 BRT = 02:30 UTC do dia 28
   const lateNight = Date.UTC(2026, 4, 28, 2, 30);
@@ -306,124 +297,6 @@ function testCheckInAndAbsence(): void {
   assert(at0 === 'normal', '0h ausente → normal');
 }
 
-function testLoginBonus(): void {
-  section('Sistema E — Login bonus 3h/1h');
-
-  // Quarta 09:00 BRT = 12:00 UTC
-  const wedMorning = Date.UTC(2026, 4, 27, 12, 0);
-  let presence: ManagerPresence = recordCheckIn(undefined, 'mgr1', wedMorning);
-
-  // Primeira tentativa: pode reivindicar
-  assert(canClaimNow(presence, wedMorning), 'Sem claim prévio → pode reivindicar');
-  const first = attemptClaim(presence, wedMorning);
-  assert(first.result.claimed, 'Primeiro claim bem-sucedido');
-  assert(first.result.reward!.kind === 'exp_small', 'Primeiro slot → exp_small');
-  presence = first.nextPresence;
-
-  // Imediatamente: bloqueado
-  const second = attemptClaim(presence, wedMorning + 60 * 1000);
-  assert(!second.result.claimed, 'Claim 1min depois é bloqueado');
-  assert(second.result.blockedReason === 'too_soon', 'Razão = too_soon');
-
-  // 3h depois (semana): liberado
-  const third = attemptClaim(presence, wedMorning + 3 * MS_PER_HOUR + 1000);
-  assert(third.result.claimed, 'Claim 3h depois (semana) ok');
-  assert(third.result.slotIndex === 2, 'Slot 2 (streak crescendo)');
-  presence = third.nextPresence;
-
-  // Slot 4: pack basic
-  let t = wedMorning + 3 * MS_PER_HOUR + 1000;
-  for (let i = 0; i < 2; i++) {
-    t += 3 * MS_PER_HOUR + 1000;
-    const claim = attemptClaim(presence, t);
-    presence = claim.nextPresence;
-  }
-  // Agora estamos no slot 4 (3 + 1 = 4 claims feitos, próximo é slot 4)
-  // Próximo claim será slot 5? Verifica preview no slot 4
-  const previewAt4 = previewNextReward(presence, t + 3 * MS_PER_HOUR + 1000);
-  assert(
-    previewAt4.kind === 'pack_basic' || previewAt4.kind.startsWith('exp_'),
-    'Preview retorna recompensa válida',
-  );
-
-  // Fim de semana: intervalo 1h
-  const satMorning = Date.UTC(2026, 4, 30, 12, 0); // sábado 09:00 BRT
-  const weekendPresence: ManagerPresence = {
-    ...EMPTY_PRESENCE('mgr2'),
-    lastLoginAt: satMorning,
-  };
-  assert(getIntervalHours(satMorning) === 1, 'Fim de semana: intervalo 1h');
-  const wkClaim = attemptClaim(weekendPresence, satMorning);
-  assert(wkClaim.result.claimed, 'Primeiro claim fim de semana ok');
-  assert(wkClaim.result.isWeekend, 'Resultado marca como fim de semana');
-
-  // 30min depois (fim de semana): ainda bloqueado
-  const wkBlocked = attemptClaim(wkClaim.nextPresence, satMorning + 30 * 60 * 1000);
-  assert(!wkBlocked.result.claimed, 'Fim de semana: 30min ainda bloqueia');
-
-  // 1h depois: liberado
-  const wkOk = attemptClaim(wkClaim.nextPresence, satMorning + 60 * 60 * 1000 + 1000);
-  assert(wkOk.result.claimed, 'Fim de semana: 1h libera próximo claim');
-}
-
-function testQuickHooks(): void {
-  section('Sistema E — Quick hooks');
-
-  const t0 = Date.UTC(2026, 4, 27, 12, 0);
-
-  // Hooks com lesão grave recente
-  const hooks = autoDetectHooks(
-    {
-      recentResults: [],
-      activeConsequences: [
-        {
-          id: 'c1',
-          managerId: 'mgr1',
-          clubId: 'club1',
-          playerId: 'p1',
-          kind: 'injury_severe_out',
-          dimension: 'physical',
-          scope: 'player',
-          magnitude: 1,
-          decayCurve: 'step',
-          startsAt: t0 - 10 * 60 * 1000, // 10min atrás
-          expiresAt: t0 + 60 * MS_PER_HOUR,
-        },
-      ],
-      streakDays: 5,
-    },
-    t0,
-  );
-  assert(hooks.length > 0, 'Detectou pelo menos 1 hook');
-  assert(
-    hooks.some((h) => h.kind === 'cliffhanger'),
-    'Lesão grave gera cliffhanger',
-  );
-  assert(
-    hooks.some((h) => h.kind === 'streak_preservation'),
-    'Streak ativa gera preservation hook',
-  );
-
-  // Limite 3 hooks
-  const many = autoDetectHooks(
-    {
-      recentResults: [],
-      activeConsequences: [],
-      streakDays: 5,
-      nextMatchOpponent: 'Rival FC',
-      nextMatchAtMs: t0 + 5 * 60 * 1000,
-      pendingTransferOffers: [
-        { playerName: 'P1', expiresAtMs: t0 + 10 * 60 * 1000 },
-        { playerName: 'P2', expiresAtMs: t0 + 20 * 60 * 1000 },
-      ],
-    },
-    t0,
-  );
-  assert(many.length <= 3, 'Máximo 3 hooks simultâneos');
-  // Prioridade: match_starting (95) > time_limited_offer (90) > streak (85)
-  assert(many[0]!.kind === 'match_starting', 'Primeiro hook é o mais prioritário');
-}
-
 function testAbsenceActiveEffects(): void {
   section('Sistema E — Penalidades ATIVAS por ausência');
 
@@ -625,8 +498,6 @@ testConsequencesRedCard();
 testConsequencesInjuryAndOverlay();
 testConsequencesMvpAndDecay();
 testCheckInAndAbsence();
-testLoginBonus();
-testQuickHooks();
 testAbsenceActiveEffects();
 testGlobalFixtureBridge();
 

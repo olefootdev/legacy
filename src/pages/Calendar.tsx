@@ -285,7 +285,7 @@ export function Calendar() {
           voz={L('Rodada parada? A bola rola igual.', 'No fixture? The ball still rolls.')}
         >
           <BotaoRua to="/match/quick" className="mt-2 self-start">
-            {L('Partida rápida', 'Quick match')} <span aria-hidden>→</span>
+            Legacy Classic <span aria-hidden>→</span>
           </BotaoRua>
         </CabecalhoRua>
       )}

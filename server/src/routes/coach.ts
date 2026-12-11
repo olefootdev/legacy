@@ -3,8 +3,20 @@ import { rateLimit } from '../lib/rateLimit.js';
 import { sanitizePrompt } from '../lib/inputGuards.js';
 import { hasAnthropicKey, callAnthropic } from '../lib/anthropic.js';
 import { idiomaDoPedido } from '../lib/idioma.js';
+import { donoDaSessao } from '../lib/sessao.js';
 
 export const coachRoutes = new Hono();
+
+/**
+ * O coach gasta crédito de IA a cada pedido: só responde a quem está logado
+ * (sessão do Supabase no header Authorization). Sem sessão, 401 — o celular
+ * cai nas respostas prontas do coach (CoachConversationEngine.chatFallback).
+ */
+coachRoutes.use('*', async (c, next) => {
+  const eu = await donoDaSessao(c.req.header('Authorization'));
+  if (!eu) return c.json({ ok: false, error: 'sessão inválida' }, 401);
+  await next();
+});
 
 /**
  * POST /api/coach/chat

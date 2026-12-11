@@ -65,6 +65,7 @@ import { PenaltyShootout, type ShootoutSetup } from '@/components/matchquick/Pen
 import type { ShootoutResult } from '@/match/quickEngaged/penaltyShootout';
 import { renderQuickFeedRichText } from '@/match/quickMatchFeed';
 import { styleMomentumBias, nudgeMomentumCurve, STYLE_LABEL } from '@/match/quickTacticalLive';
+import { track } from '@/analytics/track';
 import { TACTICAL_INTENSITY_PRESETS, type TacticalIntensityLevel } from '@/match/quickTacticalIntensity';
 import { detectLiveArc, getArcDescription } from '@/match/quickNarrativeArcs';
 import { QuickNarrativeArcIndicator } from '@/components/matchquick/QuickNarrativeArcIndicator';
@@ -224,6 +225,9 @@ interface Props {
   modoDeAssistir?: ModoDeAssistir;
   /** A formação trocada no dock vai ao pai (é ele que monta a escalação do replan). */
   onFormationChange?: (formation: string) => void;
+  /** PLANO DE JOGO (F1 dos 3 menus): o estilo escolhido na home antes do jogo. Vira o
+   *  comando de estilo no minuto 1 — o mesmo do dock, replan no servidor e custódia. */
+  estiloInicial?: TacticalIntensityLevel;
 }
 
 /** Contexto de um replan: o do intervalo + o minuto do comando, o minuto em que o plano novo começa e quando cada reserva entrou. */
@@ -470,7 +474,7 @@ const CLOCK_MS = 240;
 export { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS, PRAZO_DECISIVO_MS } from './temposDoLance';
 
 
-export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, relogio, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, modoDeAssistir, onFormationChange }: Props) {
+export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, relogio, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, modoDeAssistir, onFormationChange, estiloInicial }: Props) {
   void speedMultiplier;
   const [phase, setPhase] = useState<PlayerPhase>('playing');
   const [minute, setMinute] = useState(0);
@@ -1728,6 +1732,17 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     replanAoVivo(motivo);
   };
   useEffect(() => { if (gritoAtivo && minute >= gritoAtivo.ate) setGritoAtivo(null); }, [minute, gritoAtivo]);
+  // PLANO DE JOGO — o estilo da home entra como comando no minuto 1 (uma vez por partida).
+  const planoAplicadoRef = useRef(false);
+  useEffect(() => {
+    if (planoAplicadoRef.current || minute < 1 || !estiloInicial) return;
+    planoAplicadoRef.current = true;
+    if (estiloInicial !== styleRef.current) {
+      changeStyle(estiloInicial);
+      track('plano_aplicado', { estilo: estiloInicial });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minute, estiloInicial]);
   // Fase 3 — a PROVA DE CAUSA: fechada a janela de 10 posses, a frase com × sem.
   // No campo (LEGACY), se houve um lance que só existiu SEM o comando, o Mundo Paralelo fica à mão.
   // CICLO 2 (09/12): o lance em cena está no `so_com` de uma prova aberta (só existe COM o comando) → o selo no campo.
@@ -2661,7 +2676,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
                     homeScore={homeScore}
                     awayScore={awayScore}
                     resultado={res}
-                    rotuloDir={L('Partida rápida', 'Quick match')}
+                    rotuloDir="Legacy Classic"
                     detalhe={detail}
                     mvp={mvp ? { name: shortName(mvp.name), goals: mvp.goals, assists: mvp.assists, rating: mvp.rating } : null}
                     exp={resultadoExp ?? null}

@@ -6,6 +6,7 @@
  * Não muda nada para o jogador: é enviado em segundo plano, sem esperar
  * resposta, e qualquer falha é ignorada. Servidor: server/src/lib/smartProfile/sombra.ts.
  */
+import { atualizarPresenca } from '@/ligaGlobal/presenca';
 import type { OlefootGameState } from '@/game/types';
 import { olefootApiBase } from '@/gamespirit/admin/runtimeTruth';
 import { getSupabase } from '@/supabase/client';
@@ -65,9 +66,12 @@ export function relatarPartidaSombra(args: {
         }),
         keepalive: true,
       });
-      if (!args.aoAplicar || !resposta.ok) return;
+      if (!resposta.ok) return;
       const corpo = (await resposta.json().catch(() => null)) as
-        { aplicar?: Array<{ id?: unknown; attrs?: unknown; xp?: unknown }> } | null;
+        { aplicar?: Array<{ id?: unknown; attrs?: unknown; xp?: unknown }>; presenca?: unknown } | null;
+      // Olefoot engajado (fase 3): a partida conferida conta presença; a vitória reativa a Liga Global.
+      atualizarPresenca(corpo?.presenca);
+      if (!args.aoAplicar) return;
       const aplicar = (corpo?.aplicar ?? []).flatMap((j) =>
         typeof j?.id === 'string' && j.attrs && typeof j.attrs === 'object' && typeof j.xp === 'number'
           ? [{ id: j.id, attrs: j.attrs as Record<string, number>, xp: j.xp }]

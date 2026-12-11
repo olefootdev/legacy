@@ -39,6 +39,34 @@ import { ManagerScoreToast } from '@/components/ManagerScoreToast';
 import { useTotalManagers } from '@/hooks/useTotalManagers';
 import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
 import { OleSmartHubPanel, OleSmartHubDrawer, OleSmartHubTrigger } from '@/components/OleSmartHub';
+import { Cabine, CabineProvider } from '@/components/cabine/Cabine';
+import { CoachDeitado } from '@/components/cabine/CoachDeitado';
+import { useLegacyLeague } from '@/legacyLeague/useLegacyLeague';
+import { useMarcarPresenca } from '@/ligaGlobal/presenca';
+import { useLegendDrops } from '@/components/home/rua/useLegendDrops';
+import { track } from '@/analytics/track';
+import { usePendencias } from '@/hooks/usePendencias';
+
+/** Selo de pendência ao lado da porta do menu (F0 dos 3 menus): o menu diz onde tem coisa te esperando. */
+/** Item do menu aceso? LIGAS (10/12) junta as páginas de todas as competições. */
+const ROTAS_DAS_LIGAS = ['/competicao', '/liga-global', '/liga-ole', '/legends-cup', '/legacy-league', '/match/global', '/rewards'];
+function rotaAtiva(pathname: string, path: string): boolean {
+  if (pathname === path || pathname.startsWith(path + '/')) return true;
+  return path === '/ligas' && ROTAS_DAS_LIGAS.some((r) => pathname === r || pathname.startsWith(r + '/'));
+}
+
+function SeloNav({ texto, ativo }: { texto: string; ativo: boolean }) {
+  return (
+    <span
+      className={cn(
+        'ml-auto shrink-0 whitespace-nowrap px-1.5 py-0.5 font-prova text-[10px] font-bold leading-none tracking-[0.08em] tabular-nums',
+        ativo ? 'bg-asfalto-27 text-rua' : 'bg-rua text-asfalto-27',
+      )}
+    >
+      {texto}
+    </span>
+  );
+}
 
 type NavItem = {
   icon: typeof Home;
@@ -52,7 +80,7 @@ type NavItem = {
 const mainNavItems: NavItem[] = [
   { icon: Home, label: 'HOME', path: '/' },
   { icon: Users, label: L('CLUBE', 'CLUB'), path: '/clube' },
-  { icon: Trophy, label: L('COMPETIÇÃO', 'COMPETITION'), path: '/competicao' },
+  { icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
   { icon: Crown, label: 'LEGENDS', path: '/legend' },
   { icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
   { icon: User, label: 'MANAGER', path: '/manager' },
@@ -88,7 +116,7 @@ const bottomNavItems: BottomNavItem[] = [
   { kind: 'link', icon: Users, label: L('CLUBE', 'CLUB'), path: '/clube' },
   { kind: 'action', label: L('JOGAR', 'PLAY'), actionId: 'open-match-modes' },
   { kind: 'link', icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
-  { kind: 'link', icon: Trophy, label: L('COMPETIÇÃO', 'COMPETITION'), path: '/competicao' },
+  { kind: 'link', icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
 ];
 
 /** Item secundário — mora no rodapé do menu lateral, perto do SAIR.
@@ -102,6 +130,20 @@ export function Layout({ children }: { children: ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [matchModeSheetOpen, setMatchModeSheetOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
+  // Relógio dos selos e da cabine (dia de jogo, contagem até o kickoff).
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const iv = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(iv);
+  }, []);
+  const pendencias = usePendencias(nowMs);
+  // F4: drop de lenda novo (últimos 14 dias) acende o selo do LEGENDS.
+  const dropNovo = useLegendDrops(6).some((l) => l.isNew);
+  // Olefoot engajado (fase 2): sem partida da Legacy League hoje, o LIGAS avisa.
+  const liga = useLegacyLeague();
+  // Fase 3: abrir o app marca presença na Liga Global (o servidor decide pausa e reativação).
+  useMarcarPresenca();
+  const ligaInativaHoje = typeof liga === 'object' && liga !== null && !liga.hoje.ativo;
   const oleBalance = useGameStore((s) => s.finance.ole);
   const totalManagers = useTotalManagers();
   const localManagerFirst = useGameStore((s) => s.userSettings?.managerProfile?.firstName?.trim() ?? '');
@@ -146,9 +188,10 @@ export function Layout({ children }: { children: ReactNode }) {
     };
   }, [localManagerFirst]);
 
-  // Close mobile menu when route changes
+  // Close mobile menu (e a gaveta da Smart Hub) when route changes
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setHubOpen(false);
   }, [location.pathname]);
 
   // Swipe da borda direita para abrir o Smart Hub (mobile/tablet, < xl)
@@ -190,7 +233,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const coachGreetingName = remoteManagerFirst ?? (localManagerFirst || null);
   const coachGreetingLine = coachGreetingName ? L(`Olá, ${coachGreetingName}`, `Hi, ${coachGreetingName}`) : L('Olá, Treinador', 'Hi, Coach');
-  const isQuickMatchRoute = location.pathname === '/match/quick' || location.pathname === '/match/ao-vivo' || location.pathname.startsWith('/match/filme/');
+  const isQuickMatchRoute = location.pathname === '/match/quick' || location.pathname === '/match/classic' || location.pathname === '/match/ao-vivo' || location.pathname.startsWith('/match/filme/');
   const isPenaltyRoute =
     location.pathname === '/match/penalty' ||
     location.pathname === '/match/penalty-legacy';
@@ -198,6 +241,19 @@ export function Layout({ children }: { children: ReactNode }) {
     location.pathname === '/match' ||
     location.pathname === '/match/live' ||
     isPenaltyRoute;
+  // 3 MENUS (F0, aprovado 10/12): a direita aparece em 1024 px+. Na HOME ela é a
+  // Ole Smart Hub (a Smart Hub abre só na home); nas outras páginas, a Cabine.
+  // Partida imersiva não tem coluna da direita: o palco tem a própria barra.
+  const isHome = location.pathname === '/';
+  const semColunaDireita = isQuickMatchRoute || isImmersiveMatchRoute;
+  const seloDe = (path: string): string | null => {
+    if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
+    if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
+    if (path === '/ligas' && ligaInativaHoje) return '!';
+    if (path === '/ligas' && pendencias.diaDeJogo) return '●';
+    if (path === '/legend' && dropNovo) return L('NOVO', 'NEW');
+    return null;
+  };
   const hideMobileBottomNav =
     location.pathname === '/match' ||
     location.pathname === '/match/live' ||
@@ -209,12 +265,12 @@ export function Layout({ children }: { children: ReactNode }) {
       case '/':
         return (
           <Link
-            to="/match/quick"
+            to="/match/classic"
             className="btn-primary flex shrink-0 items-center gap-1 px-3 py-2 text-[10px] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
           >
             <span className="btn-primary-inner px-1 sm:px-2">
               <Play className="h-3 w-3 shrink-0 fill-black" />
-              <span className="hidden min-[360px]:inline">{L('RÁPIDA', 'QUICK')}</span>
+              <span className="hidden min-[360px]:inline">CLASSIC</span>
               <span className="min-[360px]:hidden">{L('JOGO', 'MATCH')}</span>
             </span>
           </Link>
@@ -237,6 +293,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
+    <CabineProvider>
     <div
       className="rua-grao flex min-h-[100dvh] w-full max-w-[100vw] min-w-0 flex-col overflow-x-hidden bg-black font-sans lg:flex-row"
       onTouchStart={onTouchStart}
@@ -267,12 +324,17 @@ export function Layout({ children }: { children: ReactNode }) {
         <nav className="flex-1 overflow-y-auto space-y-1 px-4">
           {mainNavItems.map((item) => {
             const isActive =
-              location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+              rotaAtiva(location.pathname, item.path);
             const isAccent = item.accent === true;
             return (
               <Link
                 key={item.path}
                 to={item.path}
+                onClick={() => {
+                  // F5 (3 menus): o selo puxa o clique? (seção, o que o selo dizia)
+                  const selo = seloDe(item.path);
+                  if (selo) track('cabine_acao', { pagina: 'menu', acao: `selo:${item.path}`, selo });
+                }}
                 className={cn(
                   'flex items-center gap-4 px-4 py-2.5 transition-colors duration-200 group relative',
                   isAccent
@@ -308,6 +370,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 ) : (
                   <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
                 )}
+                {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} />}
               </Link>
             );
           })}
@@ -330,7 +393,7 @@ export function Layout({ children }: { children: ReactNode }) {
             visual de footer link (não compete com nav principal) */}
         <div className="px-8 pt-1 pb-2">
           {secondaryNavItems.map((item) => {
-            const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+            const isActive = rotaAtiva(location.pathname, item.path);
             return (
               <Link
                 key={item.path}
@@ -387,7 +450,8 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Main Content */}
       <main
         className={cn(
-          'flex min-w-0 flex-1 flex-col overflow-x-hidden lg:ml-64 xl:mr-72',
+          'flex min-w-0 flex-1 flex-col overflow-x-hidden lg:ml-64',
+          !semColunaDireita && 'lg:mr-80 xl:mr-[360px] deitado:mr-[280px]',
           isQuickMatchRoute
             ? 'h-[100dvh] min-h-0 lg:h-auto lg:min-h-screen'
             : isImmersiveMatchRoute
@@ -448,11 +512,13 @@ export function Layout({ children }: { children: ReactNode }) {
               <Settings className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.25} />
             </Link>
 
-            {/* Smart Hub trigger (mobile/tablet) */}
-            <OleSmartHubTrigger
-              onClick={() => setHubOpen(true)}
-              hasActivity={true}
-            />
+            {/* Smart Hub trigger (mobile/tablet) — a Smart Hub abre só na home */}
+            {isHome && (
+              <OleSmartHubTrigger
+                onClick={() => setHubOpen(true)}
+                hasActivity={true}
+              />
+            )}
           </div>
         </header>
         )}
@@ -475,11 +541,19 @@ export function Layout({ children }: { children: ReactNode }) {
         >
           {children}
         </div>
-        <OleSmartHubPanel />
+        {isHome ? (
+          <OleSmartHubPanel contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />
+        ) : (
+          !semColunaDireita && (
+            <Cabine pendencias={pendencias} nowMs={nowMs} onJogar={() => setMatchModeSheetOpen(true)} />
+          )
+        )}
+        {/* Celular deitado: o coach numa coluna à direita (fora da partida). */}
+        {!semColunaDireita && <CoachDeitado contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />}
       </main>
       <CoachActionApproval />
       <ManagerScoreToast />
-      <OleSmartHubDrawer open={hubOpen} onClose={() => setHubOpen(false)} />
+      <OleSmartHubDrawer open={hubOpen && isHome} onClose={() => setHubOpen(false)} contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />
 
       {/* Mobile / Tablet Drawer — slides in below lg */}
       <AnimatePresence>
@@ -518,7 +592,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
               <nav className="flex-1 overflow-y-auto py-4 space-y-1 px-4">
                 {mainNavItems.map((item) => {
-                  const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                  const isActive = rotaAtiva(location.pathname, item.path);
                   const isAccent = item.accent === true;
                   return (
                     <Link
@@ -560,6 +634,7 @@ export function Layout({ children }: { children: ReactNode }) {
                       ) : (
                         <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
                       )}
+                      {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} />}
                     </Link>
                   );
                 })}
@@ -568,7 +643,7 @@ export function Layout({ children }: { children: ReactNode }) {
               {/* Link "| Como jogar" em Inter regular */}
               <div className="px-8 pt-1 pb-2">
                 {secondaryNavItems.map((item) => {
-                  const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                  const isActive = rotaAtiva(location.pathname, item.path);
                   return (
                     <Link
                       key={item.path}
@@ -628,7 +703,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {!hideMobileBottomNav && (
         <nav
           aria-label={L('Navegação principal', 'Main navigation')}
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-50 grid grid-cols-5 items-start border-t-2 border-linha bg-concreto pb-safe"
+          className={cn("lg:hidden fixed bottom-0 left-0 right-0 z-50 grid grid-cols-5 items-start border-t-2 border-linha bg-concreto pb-safe", !semColunaDireita && "deitado:right-[280px]")}
         >
           {bottomNavItems.map((item) => {
             if (item.kind === 'action') {
@@ -650,7 +725,7 @@ export function Layout({ children }: { children: ReactNode }) {
             }
 
             const isActive =
-              location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+              rotaAtiva(location.pathname, item.path);
             const Icon = item.icon;
             return (
               <Link
@@ -681,5 +756,6 @@ export function Layout({ children }: { children: ReactNode }) {
         onClose={() => setMatchModeSheetOpen(false)}
       />
     </div>
+    </CabineProvider>
   );
 }

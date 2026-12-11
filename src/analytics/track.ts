@@ -73,7 +73,17 @@ export type ProductEvent =
   /** Fase 4 (arena): fechou o lance — saldo contra o dono do filme e contra ficar parado. */
   | 'arena_fechou'
   /** Fase 4 (arena): o dono abriu o filme como desafio. */
-  | 'arena_desafio_aberto';
+  | 'arena_desafio_aberto'
+  /** 3 menus (F1): escolheu o plano do próximo jogo na home (estilo, de qual, origem). */
+  | 'plano_escolhido'
+  /** 3 menus (F1): o plano da home virou comando no minuto 1 da partida. */
+  | 'plano_aplicado'
+  /** 3 menus (F2): trocou a aba da Ole Smart Hub. */
+  | 'hub_aba'
+  /** 3 menus (F3): agiu pela cabine (qual página, qual ação). */
+  | 'cabine_acao'
+  /** 3 menus (F4): o drop de lenda foi visto na home/hub/menu (onde). */
+  | 'drop_visto';
 
 /** Só escalar e booleano. Ver a proibição de PII no cabeçalho. */
 export type EventProps = Record<string, string | number | boolean | null>;

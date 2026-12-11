@@ -637,9 +637,11 @@ function buildAwayQuickRoster(opponent: OpponentStub, sessionKey: number): Quick
  * Rápida roda no motor Python + Analyst Beats (MatchQuickEngaged). Sem a flag,
  * o motor tick-by-tick legado abaixo segue intocado (default em produção).
  */
+/** A Partida Rápida virou o LEGACY CLASSIC (decisão do fundador, 10/12): /match/quick
+ *  continua de pé (Liga Olé, Legends Cup, calendário e desafios mandam pra cá), mas
+ *  abre o Classic — só o painel, o mesmo plano do servidor. */
 export function MatchQuick() {
-  if (QUICK_PLAN_ENABLED) return <MatchQuickEngaged />;
-  return <MatchQuickLegacy />;
+  return <MatchClassic />;
 }
 
 /**

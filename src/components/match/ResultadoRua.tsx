@@ -186,7 +186,7 @@ export function ConvocacaoRua({
       <div className="relative bg-rua px-5 pb-10 pt-5 text-asfalto-27 sm:px-7">
         <span aria-hidden className="rua-alambrado absolute inset-x-0 top-0 h-32 [--alambrado:rgba(13,13,12,0.28)]" />
         <div className="relative mb-5 flex min-w-0 items-center justify-between gap-3 font-prova text-[11px] font-bold uppercase tracking-[0.22em]">
-          <span className="truncate">{rotuloEsq ?? L('Partida rápida', 'Quick match')}</span>
+          <span className="truncate">{rotuloEsq ?? 'Legacy Classic'}</span>
           {rotuloDir && <span className="shrink-0">{rotuloDir}</span>}
         </div>
         <span className={cn(NOME, 'relative')} style={TAM}>

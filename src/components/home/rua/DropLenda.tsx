@@ -6,6 +6,8 @@
  * Coladas tortas como lambe (até 6°). Dado real: `legacy_players` listadas,
  * mais novas primeiro — sem drop listado, a seção some.
  */
+import { useEffect } from 'react';
+import { track } from '@/analytics/track';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { DEGRAU_CLASSES, MarcaRua, SecaoRua, degrauDe, type Degrau } from '@/components/ui/Rua';
@@ -25,7 +27,15 @@ const DEGRAU_INFO: Record<Degrau, { n: string; nome: string }> = {
 /** Inclinações de lambe colado — alternam pra não parecer grade. */
 export const TORTO = [-3, 2.5, -1.5, 3, -2.5, 1.5];
 
+let vistoNaSessao = false;
+
 export function DropLenda({ legends }: { legends: LegendMini[] }) {
+  // F4 (3 menus): telemetria — o drop foi visto na home (uma vez por sessão).
+  useEffect(() => {
+    if (!legends.length || vistoNaSessao) return;
+    vistoNaSessao = true;
+    track('drop_visto', { onde: 'home', novo: legends.some((l) => l.isNew) });
+  }, [legends]);
   if (legends.length === 0) return null;
   return (
     <section aria-label={L('Drop de lenda', 'Legend drop')} className="flex min-w-0 flex-col gap-2">

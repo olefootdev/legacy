@@ -1,6 +1,19 @@
 import type { CoachAgent, TeamContext, ManagerInstruction } from './types';
 import { L } from '@/i18n/L';
 import { CABECALHO_IDIOMA } from '@/i18n/cabecalho';
+import { getSupabase } from '@/supabase/client';
+
+/** O servidor só responde a quem está logado (o coach gasta crédito de IA). */
+async function cabecalhos(): Promise<Record<string, string>> {
+  const h: Record<string, string> = { 'Content-Type': 'application/json', ...CABECALHO_IDIOMA };
+  try {
+    const t = (await getSupabase()?.auth.getSession())?.data.session?.access_token;
+    if (t) h.Authorization = `Bearer ${t}`;
+  } catch {
+    /* sem sessão: o servidor recusa e o coach usa as respostas prontas */
+  }
+  return h;
+}
 
 // Prioriza VITE_OLEFOOT_API_URL sempre (inclusive em dev) — assim o dev que
 // não roda o server local também consegue testar contra o Railway.
@@ -54,7 +67,7 @@ export async function chatWithCoach(
   try {
     const response = await fetch(`${API_BASE}/api/coach/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...CABECALHO_IDIOMA },
+      headers: await cabecalhos(),
       body: JSON.stringify({
         coach,
         teamContext,
@@ -85,7 +98,7 @@ export async function suggestTraining(
   try {
     const response = await fetch(`${API_BASE}/api/coach/suggest-training`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...CABECALHO_IDIOMA },
+      headers: await cabecalhos(),
       body: JSON.stringify({ coach, teamContext }),
     });
 
@@ -111,7 +124,7 @@ export async function suggestStaff(
   try {
     const response = await fetch(`${API_BASE}/api/coach/suggest-staff`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...CABECALHO_IDIOMA },
+      headers: await cabecalhos(),
       body: JSON.stringify({ coach, teamContext }),
     });
 

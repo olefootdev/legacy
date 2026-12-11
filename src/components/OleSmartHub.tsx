@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { CoachRodape } from '@/components/cabine/CoachRodape';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -35,6 +36,10 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGameStore } from '@/game/store';
+import { DecretoHub } from '@/components/hub/DecretoHub';
+import { DropHub } from '@/components/hub/DropHub';
+import { LigaHub } from '@/components/hub/LigaHub';
+import { track } from '@/analytics/track';
 import { useGameDispatch } from '@/game/store';
 import { formatOle } from '@/systems/economy';
 import { computeUsername, findProfileByUsername } from '@/supabase/managerUsername';
@@ -1355,8 +1360,9 @@ function CoachInlineChat() {
           {/* Histórico de mensagens */}
           <div
             ref={scrollRef}
+            data-chat-lista
             className="flex flex-col gap-1.5 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-            style={{ maxHeight: 180 }}
+            style={{ maxHeight: 'var(--chat-lista-max, 180px)' }}
           >
             {localMessages.slice(-12).map((m, i) => (
               <div
@@ -2149,7 +2155,7 @@ const QUICK_TILES: Array<{ label: string; to: string; Icon: React.ElementType }>
   { label: L('Elenco', 'Squad'), to: '/clube/elenco', Icon: Users },
   { label: L('Treino', 'Training'), to: '/clube/treino', Icon: Dumbbell },
   { label: L('Mercado', 'Market'), to: '/mercado', Icon: ArrowRightLeft },
-  { label: L('Competição', 'Competition'), to: '/competicao', Icon: Trophy },
+  { label: L('Ligas', 'Leagues'), to: '/ligas', Icon: Trophy },
   { label: 'Legends Cup', to: '/legends-cup', Icon: Crown },
   { label: 'Manager', to: '/manager', Icon: User },
   { label: 'Wallet', to: '/wallet', Icon: Wallet },
@@ -2201,42 +2207,113 @@ function HubCard({ children }: { children: React.ReactNode }) {
   );
 }
 
+type HubAba = 'agora' | 'rodada' | 'tecnico' | 'decreto';
+const HUB_ABAS: { id: HubAba; label: string; tecla: string }[] = [
+  { id: 'agora', label: L('Agora', 'Now'), tecla: 'A' },
+  { id: 'rodada', label: L('Rodada', 'Round'), tecla: 'R' },
+  { id: 'tecnico', label: L('Técnico', 'Coach'), tecla: 'T' },
+  { id: 'decreto', label: L('Decreto', 'Decree'), tecla: 'D' },
+];
+
+/** F2 dos 3 menus: a Smart Hub em ABAS (era tudo empilhado + chat espremido no pé).
+ *  AGORA = atalhos e o estado do XI; RODADA = forma, notícia, mercado; TÉCNICO = o
+ *  chat com altura inteira; DECRETO = o voto da semana, que mexe nos jogos. */
 function HubBody({ onClose }: { onClose?: () => void }) {
+  const [aba, setAba] = useState<HubAba>('agora');
+  const trocar = (id: HubAba) => {
+    if (id === aba) return;
+    track('hub_aba', { aba: id, de: aba });
+    setAba(id);
+  };
+  // Teclas A/R/T/D (só no painel fixo; fora de campos de texto).
+  useEffect(() => {
+    if (onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const hit = HUB_ABAS.find((x) => x.tecla.toLowerCase() === e.key.toLowerCase());
+      if (hit) trocar(hit.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba, onClose]);
+
   return (
     <div className="flex flex-col h-full overflow-hidden bg-asfalto-27 border-l border-linha">
       <HubHeader onClose={onClose} />
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
-        <HubQuickMenu />
-        <ScoutsStatusWidget />
-        <HubCard>
-          <RadarWidget />
-        </HubCard>
-        <HubCard>
-          <FormWidget />
-        </HubCard>
-        <HubCard>
-          <NewsWidget />
-        </HubCard>
-        <HubCard>
-          <MarketWidget />
-        </HubCard>
+      <div role="tablist" aria-label={L('Abas da Smart Hub', 'Smart Hub tabs')} className="mx-4 mb-3 grid shrink-0 grid-cols-4 gap-1">
+        {HUB_ABAS.map((x) => {
+          const ativa = x.id === aba;
+          return (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              aria-selected={ativa}
+              onClick={() => trocar(x.id)}
+              aria-keyshortcuts={x.tecla}
+              className={cn(
+                'min-w-0 truncate px-1 py-2 font-impact text-[14px] uppercase leading-none transition-colors',
+                ativa ? 'bg-rua text-asfalto-27' : 'border border-linha bg-concreto text-mudo hover:text-papel',
+              )}
+            >
+              {x.label}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="px-4 pb-4 shrink-0">
-        <ChatPanel />
-      </div>
+      {aba === 'tecnico' ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 [--chat-lista-max:calc(100vh-330px)]">
+          <ChatPanel />
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
+          {aba === 'agora' && (
+            <>
+              <LigaHub />
+              <DropHub />
+              <HubQuickMenu />
+              <ScoutsStatusWidget />
+              <HubCard>
+                <RadarWidget />
+              </HubCard>
+            </>
+          )}
+          {aba === 'rodada' && (
+            <>
+              <HubCard>
+                <FormWidget />
+              </HubCard>
+              <HubCard>
+                <NewsWidget />
+              </HubCard>
+              <HubCard>
+                <MarketWidget />
+              </HubCard>
+            </>
+          )}
+          {aba === 'decreto' && <DecretoHub />}
+        </div>
+      )}
     </div>
   );
 }
 
 // ─── Exports ──────────────────────────────────────────────────────────────────
 
-/** Painel desktop fixo (xl+), lado direito, w-72, fixed right-0 top-0 h-screen z-40 */
-export function OleSmartHubPanel() {
+/** Painel desktop fixo (lg+), lado direito — a coluna direita da HOME (3 menus, F0): w-80, 360 px em xl. */
+export function OleSmartHubPanel({ contratosVencidos = 0, propostas = 0 }: { contratosVencidos?: number; propostas?: number } = {}) {
   return (
-    <div className="hidden xl:flex fixed right-2 top-2 bottom-2 w-72 z-40 flex-col  overflow-hidden">
-      <HubBody />
+    <div className="hidden lg:flex fixed right-0 top-0 bottom-0 w-80 xl:w-[360px] z-40 flex-col overflow-hidden border-l border-linha bg-asfalto-27">
+      <div className="min-h-0 flex-1 [&>div]:border-l-0">
+        <HubBody />
+      </div>
+      {/* O coach no rodapé, como na cabine das outras páginas: a dica do momento + o chat. */}
+      <CoachRodape contratosVencidos={contratosVencidos} propostas={propostas} />
     </div>
   );
 }
@@ -2245,9 +2322,13 @@ export function OleSmartHubPanel() {
 export function OleSmartHubDrawer({
   open,
   onClose,
+  contratosVencidos = 0,
+  propostas = 0,
 }: {
   open: boolean;
   onClose: () => void;
+  contratosVencidos?: number;
+  propostas?: number;
 }) {
   return (
     <AnimatePresence>
@@ -2259,17 +2340,23 @@ export function OleSmartHubDrawer({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="xl:hidden fixed inset-0 bg-black/80 z-[80]"
+            className="lg:hidden fixed inset-0 bg-black/80 z-[80]"
           />
           <motion.div
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            className="xl:hidden fixed top-0 right-0 bottom-0 z-[81]"
+            className="lg:hidden fixed top-0 right-0 bottom-0 z-[81] flex flex-col border-l border-linha bg-asfalto-27"
             style={{ width: 'min(88vw, 380px)' }}
           >
-            <HubBody onClose={onClose} />
+            <div className="min-h-0 flex-1 [&>div]:border-l-0">
+              <HubBody onClose={onClose} />
+            </div>
+            {/* O coach também na gaveta do celular (em pé), como no rodapé da Hub no PC. */}
+            <div className="pb-[env(safe-area-inset-bottom,0px)]">
+              <CoachRodape contratosVencidos={contratosVencidos} propostas={propostas} />
+            </div>
           </motion.div>
         </>
       )}
@@ -2289,7 +2376,7 @@ export function OleSmartHubTrigger({
     <button
       type="button"
       onClick={onClick}
-      className="xl:hidden relative flex h-10 w-10 items-center justify-center border border-linha bg-nav text-papel transition-colors hover:border-papel hover:text-papel"
+      className="lg:hidden relative flex h-10 w-10 items-center justify-center border border-linha bg-nav text-papel transition-colors hover:border-papel hover:text-papel"
       aria-label={L('Abrir Smart Hub', 'Open Smart Hub')}
     >
       <Zap className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.25} />

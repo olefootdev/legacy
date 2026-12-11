@@ -167,7 +167,9 @@ export function applyWorldCatchUp(state: OlefootGameState, nowMs: number): Olefo
 
   crowd = {
     ...crowd,
-    supportPercent: Math.min(98, Math.max(22, crowd.supportPercent + (gm > 180 ? 0.4 : -0.15))),
+    // Ausência longa ESFRIA a torcida (antes subia +0,4 — estava invertido; docs/OLEFOOT-ENGAJADO.md §2.3).
+    // Volta curta não mexe: recarregar a página não pode drenar nem inflar a torcida.
+    supportPercent: Math.min(98, Math.max(22, crowd.supportPercent + (gm > 180 ? -0.4 : 0))),
   };
 
   // Sem accrual diário: OLEXP e GAT foram removidos (2026-07-16). A wallet só

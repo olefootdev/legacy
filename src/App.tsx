@@ -131,7 +131,7 @@ const FundacaoElenco = lazy(() => import('./pages/FundacaoElenco'));
 const FundacaoEstreia = lazy(() => import('./pages/FundacaoEstreia'));
 const ClubHub = lazy(() => import('./pages/ClubHub').then((m) => ({ default: m.ClubHub })));
 const ClubeUniforme = lazy(() => import('./pages/ClubeUniforme'));
-const CompetitionHub = lazy(() => import('./pages/CompetitionHub').then((m) => ({ default: m.CompetitionHub })));
+const Ligas = lazy(() => import('./pages/Ligas'));
 const MarketHub = lazy(() => import('./pages/MarketHub').then((m) => ({ default: m.MarketHub })));
 const HelpHub = lazy(() => import('./pages/HelpHub').then((m) => ({ default: m.HelpHub })));
 const Legend = lazy(() => import('./pages/Legend').then((m) => ({ default: m.Legend })));
@@ -665,7 +665,9 @@ as a nice MVP. Let's Play Together! ⚽
             <Route element={<RequireSquad />}>
             {/* Hub pages */}
             <Route path="/clube" element={<ClubHub />} />
-            <Route path="/competicao" element={<CompetitionHub />} />
+            {/* LIGAS (fundador, 10/12): o menu que junta todas as competições + troféus, conquistas e badges. */}
+            <Route path="/ligas" element={<Ligas />} />
+            <Route path="/competicao" element={<Navigate to="/ligas" replace />} />
             <Route path="/mercado" element={<MarketHub />} />
             <Route path="/ajuda" element={<HelpHub />} />
 
@@ -812,7 +814,8 @@ as a nice MVP. Let's Play Together! ⚽
             <Route path="/match/arena/:idNuvem" element={<ArenaDoLance />} />
             <Route path="/match/quick-plan-preview" element={<QuickPlanPreview />} />
             <Route path="/liga-ole" element={<LigaOle />} />
-            <Route path="/match/penalty" element={<MatchPenaltyV2 />} />
+            {/* PÊNALTI bloqueado — "em breve" (fundador, 10/12: vai mudar). Volta trocando por <MatchPenaltyV2 />. */}
+            <Route path="/match/penalty" element={<Navigate to="/" replace />} />
             {/* Pênalti V1 aposentado — redireciona pra versão atual. */}
             <Route path="/match/penalty-legacy" element={<Navigate to="/match/penalty" replace />} />
             <Route path="/match/penalty-v2" element={<Navigate to="/match/penalty" replace />} />
