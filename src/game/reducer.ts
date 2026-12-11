@@ -87,7 +87,6 @@ import {
 import { buildGlobalImpactSummary } from '@/systems/consequences/fromGlobalFixture';
 import { recordCheckIn } from '@/systems/engagement/checkIn';
 import { evaluateAbsence } from '@/systems/engagement/absencePenalty';
-import { attemptClaim } from '@/systems/engagement/loginBonus';
 import { computeEngagementScore } from '@/systems/engagement/engagementScore';
 import {
   shouldApplyAbsenceEffects,
@@ -5114,33 +5113,6 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         inbox,
       };
     }
-
-    case 'CLAIM_LOGIN_BONUS': {
-      const now = Date.now();
-      // Garante presença mínima (caso UI dispatche antes de RECORD_CHECK_IN)
-      const presence = state.managerPresence ?? recordCheckIn(undefined, 'guest', now);
-      const { result, nextPresence } = attemptClaim(presence, now);
-
-      // Se claim teve sucesso e é EXP, credita no saldo
-      let finance = state.finance;
-      if (result.claimed && result.reward?.kind?.startsWith('exp_') && result.reward.expAmount) {
-        const rounded = Math.round(result.reward.expAmount);
-        finance = {
-          ...finance,
-          ole: Math.max(0, Math.round((finance.ole ?? 0) + rounded)),
-          expLifetimeEarned: (finance.expLifetimeEarned ?? 0) + rounded,
-        };
-      }
-      return {
-        ...state,
-        managerPresence: nextPresence,
-        lastLoginBonusClaim: result,
-        finance,
-      };
-    }
-
-    case 'CLEAR_LAST_BONUS_CLAIM':
-      return { ...state, lastLoginBonusClaim: undefined };
 
     case 'ADD_CONSEQUENCES': {
       if (!action.consequences.length) return state;

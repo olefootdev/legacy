@@ -85,6 +85,7 @@ import { enviarFilme } from '@/partidaViva/filmeServidor';
 import { expCurto, fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
 import { relerLegacyLeague } from '@/legacyLeague/useLegacyLeague';
 import { applyPendingCredits } from '@/wallet/applyPendingCredits';
+import { trackMissionEvent } from '@/progression/trackEvent';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
 import { MomentosDaPartida, momentos3dLigados } from '@/partida3d/momentos3d';
 import type { ModoDeAssistir } from '@/partidaViva/diretor';
@@ -839,6 +840,10 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
       shootoutKicks: r.shootout?.homeKicks,
       lateHeroIds: r.lateHeroIds,
     });
+    // Missões (diárias/semanais): a partida Legacy conta como a partida rápida contava.
+    trackMissionEvent('fast_match_completed');
+    if (r.homeScore > r.awayScore) trackMissionEvent('match_won');
+    if (r.homeScore > 0) trackMissionEvent('goal_scored', r.homeScore);
     relatarPartidaSombra({
       seed: _p.seed,
       homeScore: r.homeScore,
@@ -1283,7 +1288,10 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
                     </motion.div>
                   );
                 })()}
-                <QuickStreakChallengesPanel challenges={streakChallenges.challenges} />
+                <QuickStreakChallengesPanel
+                  challenges={streakChallenges.challenges}
+                  onClaimReward={(challengeId) => dispatch({ type: 'CLAIM_STREAK_CHALLENGE_REWARD', challengeId })}
+                />
               </div>
             )}
 

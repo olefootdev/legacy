@@ -35,7 +35,7 @@ import type { CompetitiveRankingState } from './competitiveRanking';
 import type { CoachAgent } from '@/coach/types';
 import type { PlayerHealth } from '@/systems/playerHealth/types';
 import type { ConsequenceStoreState, PersistentConsequence } from '@/systems/consequences/types';
-import type { LoginBonusClaimResult, ManagerPresence } from '@/systems/engagement/types';
+import type { ManagerPresence } from '@/systems/engagement/types';
 
 export type { ExpExchangeOrder, ExpExchangeState } from '@/economy/expExchange';
 export type { InboxItem, InboxCategory } from './inboxTypes';
@@ -456,10 +456,8 @@ export interface OlefootGameState {
    * consomem via `applyOverlay` pra obter snapshots vivos.
    */
   consequenceStore?: ConsequenceStoreState;
-  /** OLEFOOT PYTHON MODE — Presença do manager (ausência + bonus 3h/1h). */
+  /** OLEFOOT PYTHON MODE — Presença do manager (ausência). */
   managerPresence?: ManagerPresence;
-  /** Último resultado de claim de login bonus — UI consome após dispatch. */
-  lastLoginBonusClaim?: LoginBonusClaimResult;
   /**
    * FABLE — DNA Tático do Clube (eixo Romântico ↔ Pragmático). Alimentado
    * pelas escolhas de estilo ao vivo na Partida Rápida; muda devagar.
@@ -1000,13 +998,6 @@ export type GameAction =
    * `managerPresence.lastLoginAt`, incrementa sessões. UI dispara no mount.
    */
   | { type: 'RECORD_CHECK_IN'; managerId: string }
-  /**
-   * OLEFOOT PYTHON MODE — Tenta resgatar bonus de login (3h/1h cycle).
-   * Resultado fica em `state.lastLoginBonusClaim` pra UI consumir.
-   */
-  | { type: 'CLAIM_LOGIN_BONUS' }
-  /** OLEFOOT PYTHON MODE — Limpa lastLoginBonusClaim após UI ler. */
-  | { type: 'CLEAR_LAST_BONUS_CLAIM' }
   /** OLEFOOT PYTHON MODE — Adiciona consequências (chamado por FINALIZE_MATCH e cronos). */
   | { type: 'ADD_CONSEQUENCES'; consequences: PersistentConsequence[] }
   /** OLEFOOT PYTHON MODE — Remove consequências expiradas (idempotente). */

@@ -13,7 +13,6 @@ import {
   persistConsequencesBatch,
   purgeExpiredConsequences,
   upsertManagerPresence,
-  logLoginBonusClaim,
 } from '@/supabase/olefootPythonMode';
 
 // Actions que disparam persistência dos slices críticos no Supabase
@@ -553,15 +552,6 @@ function syncOlefootPythonMode(
       const newOnes = Object.values(nextActive).filter((c) => !prevIds.has(c.id));
       if (newOnes.length) {
         void persistConsequencesBatch(newOnes);
-      }
-      return;
-    }
-    case 'CLAIM_LOGIN_BONUS': {
-      if (next.lastLoginBonusClaim?.claimed) {
-        void logLoginBonusClaim(next.lastLoginBonusClaim);
-      }
-      if (next.managerPresence) {
-        void upsertManagerPresence(next.managerPresence);
       }
       return;
     }

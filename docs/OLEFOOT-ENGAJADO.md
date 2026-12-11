@@ -103,9 +103,9 @@ Legenda: **VIVO** funciona hoje · **MEIO** ligado pela metade · **MORTO** exis
 | Regra | Números | Status | Destino |
 |---|---|---|---|
 | Bônus diário de 7 dias (`onboarding/dailyBonus.ts`) | 50 mil → 1 mi EXP + pacotes; zera após 48 h | MORTO (só o dia 1 no onboarding, sem crédito) | **Vira o prêmio de "dia ativo"** da Legacy League (1.5) |
-| Bônus de login a cada 3 h / 1 h fim de semana (`engagement/loginBonus.ts`) | 25–400 mil EXP | MORTO (sem botão) | **Apagar** — paga por abrir o app, não por jogar |
+| Bônus de login a cada 3 h / 1 h fim de semana (`engagement/loginBonus.ts`) | 25–400 mil EXP | MORTO (sem botão) | ✅ **Apagado** (fase 5) |
 | Check-in (`checkIn.ts`) | grava `lastLoginAt`, conta sessões | VIVO | **Fica** — é o sinal de "entrou" pra Liga Global reativar |
-| Missões diárias/semanais (`progression/missions`) | login 3,5 mil, partida 9 mil… | MEIO (a partida Legacy não conta) | **Ligar** à Legacy League: "3 partidas" vira a missão do dia |
+| Missões diárias/semanais (`progression/missions`) | login 3,5 mil, partida 9 mil… | MEIO (a partida Legacy não conta) | ✅ **Ligado** (fase 5): a partida Legacy conta partida, vitória e gols |
 | Desafios do dia (`game/dailyChallenges.ts`) | 3/dia, 1–3,5 mil EXP | VIVO (contador de sequência sempre 0) | **Fica**; a sequência passa a ser a de dias ativos |
 
 ### 2.2 Por partida / volume
@@ -113,7 +113,7 @@ Legenda: **VIVO** funciona hoje · **MEIO** ligado pela metade · **MORTO** exis
 | Regra | Números | Status | Destino |
 |---|---|---|---|
 | Sequência de vitórias (`quickMatchStreak.ts`) | 3=1,5× · 5=2× · 7=2,5× · 10=3× | VIVO | **Fica** (vale nas partidas Legacy) |
-| Desafios de sequência da semana (`quickStreakChallenges.ts`) | 3 mil / 10 mil / 30 mil | MEIO (não dá pra resgatar no Classic/TV) | **Ligar o botão de resgate** |
+| Desafios de sequência da semana (`quickStreakChallenges.ts`) | 3 mil / 10 mil / 30 mil | MEIO (não dá pra resgatar no Classic/TV) | ✅ **Botão de resgate ligado** no fim da partida Legacy (fase 5) |
 | Bônus de desempenho (`quickPerformanceBonuses.ts`) | 38–120 | VIVO | Fica |
 | Limite da Legacy League (`LIMITE_POR_DIA`) | 3/dia | VIVO | **Vira 10/dia contando pontos** |
 
@@ -123,7 +123,7 @@ Legenda: **VIVO** funciona hoje · **MEIO** ligado pela metade · **MORTO** exis
 |---|---|---|---|
 | Faixas de ausência (`engagement/absencePenalty.ts`) | 12/24/36/48/72 h: treino para, fôlego não volta… | MEIO (risco de lesão, evolução, mercado e saída de craque nunca são lidos) | **Fica e se completa**; os efeitos mortos ou se ligam ou saem |
 | Torcida cai ao voltar (`absenceEffects.ts`) | −2/−4/−8 | VIVO | Fica |
-| Torcida no catch-up (`worldCatchUp.ts`) | ausência **sobe** +0,4 | VIVO, **invertido** | **Corrigir** (ausência baixa) |
+| Torcida no catch-up (`worldCatchUp.ts`) | ausência **sobe** +0,4 | VIVO, **invertido** | ✅ **Corrigido** (fase 5): ausência longa −0,4; volta curta não mexe |
 | Escore de engajamento zera após 48 h (`engagementScore.ts`) | só no aparelho | MEIO | Ver 2.5 |
 
 ### 2.4 Ligas
@@ -132,7 +132,7 @@ Legenda: **VIVO** funciona hoje · **MEIO** ligado pela metade · **MORTO** exis
 |---|---|---|
 | Liga Global | **joga sozinha pra sempre**; mantém o bônus de engajamento antigo; prêmio só é pago quando o dono abre o app | **Pausa + perde pontos + W.O.** (1.6) |
 | Legacy League | ausente joga pelo **plano salvo** quando outro o enfrenta | Fica (o rival sempre tem adversário); mas o ausente **não ganha pontos** com isso |
-| Ligas locais | GameSpirit joga e paga EXP cheio ao ausente | **Esconder/apagar** (já fora do menu LIGAS) |
+| Ligas locais | GameSpirit joga e paga EXP cheio ao ausente | ✅ **Fase 5:** a jornada que o GameSpirit joga pelo ausente não paga mais EXP nem prêmio de troféu (a tabela segue andando). Já estavam fora do menu LIGAS; apagar o sistema inteiro fica pra depois (calendário, ranking e troféus leem dele) |
 | Liga Olé / Legends Cup | sob demanda, sem regra de presença | Ficam como modos de campanha; contam como "entrou" pra Liga Global |
 
 ### 2.5 Ranking e escore
@@ -147,7 +147,7 @@ Legenda: **VIVO** funciona hoje · **MEIO** ligado pela metade · **MORTO** exis
 
 | Regra | Status | Destino |
 |---|---|---|
-| Ganchos de sequência/partida (`quickHooks.ts`) | MORTO | **Ligar** como avisos na home: "faltam 2 partidas pra ficar ativo", "amanhã você perde 6 pontos" |
+| Ganchos de sequência/partida (`quickHooks.ts`) | MORTO | ✅ **Apagado** (fase 5) — os avisos já vivem no herói da home e no Hub (fase 2) |
 | Aviso por e-mail do servidor (`notify_manager_by_email`) | a função não existe nas migrações — pode estar falhando calada | Conferir no banco |
 | Push no celular | não existe | Fora deste plano (próximo passo) |
 

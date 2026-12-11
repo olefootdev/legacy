@@ -133,7 +133,6 @@ export function createInitialGameState(): OlefootGameState {
     // OLEFOOT PYTHON MODE — sistemas A + E
     consequenceStore: EMPTY_CONSEQUENCE_STORE,
     managerPresence: undefined,
-    lastLoginBonusClaim: undefined,
   };
 }
 

@@ -3,19 +3,17 @@ import { defaultLiveMatchShell } from '@/game/initialState';
 import type { OlefootGameState } from '@/game/types';
 import { makeInboxItem } from '@/game/inboxItem';
 import { buildPostMatchStaffInboxItem } from '@/game/postMatchStaffInbox';
-import type { FinanceState } from '@/entities/types';
 import type { Fixture, OpponentStub } from '@/entities/types';
 import { mergeLineupWithDefaults } from '@/entities/lineup';
 import { pitchPlayersFromLineup } from '@/engine/pitchFromLineup';
 import { tripKmForFixture, applyTravelFatigueToSquad } from '@/systems/logistics';
 import { buildFatigueByIdMap } from '@/systems/fatigue';
-import { addBroCents, grantEarnedExp } from '@/systems/economy';
-import { diffNewMemorableTrophyIds, memorableTrophyFinanceReward } from '@/trophies/memorablePrizes';
+import { diffNewMemorableTrophyIds } from '@/trophies/memorablePrizes';
 import { tickRecoveryMatches } from '@/systems/injury';
 import { tickHealthRecovery } from '@/systems/playerHealth/reducer';
 import { selectEffectiveTeamStrength } from '@/match/availabilityReport';
 import { computeMatchContextModifiers, daysSinceLastMatchFromHistory } from '@/match/contextFactors';
-import { effectiveCrowdSupportPercent, structureMatchExpBonuses } from '@/clubStructures/benefits';
+import { effectiveCrowdSupportPercent } from '@/clubStructures/benefits';
 import { applyResultToLeagueSeason } from '@/match/leagueSeason';
 import { appendMemorableTrophyUnlocks } from '@/trophies/memorableCatalog';
 import { evaluateOfficialSquad } from '@/match/squadEligibility';
@@ -48,20 +46,6 @@ import { L } from '@/i18n/L';
 
 /** Evita simular meses de uma vez no mesmo WORLD_CATCH_UP; o resto fica para a próxima sincronização. */
 export const MAX_LEAGUE_FIXTURES_PER_WORLD_CATCHUP = 12;
-
-function appendExpHistory(finance: FinanceState, amount: number, source: string): FinanceState {
-  if (!amount) return finance;
-  const next = [
-    {
-      id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      amount: Math.round(amount),
-      source,
-      createdAt: new Date().toISOString(),
-    },
-    ...(finance.expHistory ?? []),
-  ].slice(0, 120);
-  return { ...finance, expHistory: next };
-}
 
 function homeRosterFromLineupState(state: OlefootGameState): import('@/entities/types').PlayerEntity[] {
   const fatigueById = buildFatigueByIdMap(state.players, state.playerHealth);
@@ -224,31 +208,17 @@ function applyUserMatchResolution(
   const userAgainst = userHome ? officialSA : officialSH;
   const userWin = userFor > userAgainst;
   const draw = userFor === userAgainst;
-  const oleGainBase = 80 + userFor * 35 + (userWin ? 120 : 0);
-  const structBonuses = structureMatchExpBonuses({
-    structures: state.structures,
-    baseCrowdSupportPercent: state.crowd.supportPercent,
-    isHomeFixture: userHome,
-    userWin,
-  });
-  const oleGain = oleGainBase + structBonuses.totalExtra;
-
+  // Olefoot engajado (fase 5, docs/OLEFOOT-ENGAJADO.md §2.4): a jornada que o
+  // GameSpirit joga pelo manager AUSENTE não paga EXP nem prêmio de troféu — a
+  // tabela anda, mas só ganha quem entra pra jogar.
   const staffNote = buildPostMatchStaffInboxItem(state, liveMatch);
-  const financeNote = makeInboxItem(`finance-${fx.id}`, 'FINANCE_EXP_GAIN', 'FINANCEIRO', L(`+${oleGain} EXP (jogo simulado)`, `+${oleGain} EXP (simulated match)`), {
-    body:
-      structBonuses.totalExtra > 0
-        ? L(`Resultado processado automaticamente pelo GameSpirit. Bónus de estruturas: estádio +${structBonuses.stadiumExp}${userWin ? `, Megaloja +${structBonuses.megastoreExp}` : ''} EXP.`, `Result processed automatically by GameSpirit. Facility bonus: stadium +${structBonuses.stadiumExp}${userWin ? `, Megastore +${structBonuses.megastoreExp}` : ''} EXP.`)
-        : L('Resultado processado automaticamente pelo GameSpirit.', 'Result processed automatically by GameSpirit.'),
-    deepLink: '/wallet',
-    hideFromHomeFeed: true,
-  });
   const simNote = makeInboxItem(
     `league-sim-${fx.id}`,
     'LEAGUE_MATCH_SIMULATED',
     'COMPETIÇÃO',
     `${fx.homeName} ${officialSH}–${officialSA} ${fx.awayName}`,
     {
-      body: L(`Você não estava em campo na hora marcada — o GameSpirit jogou a partida. ${walkover && walkoverUserLoses ? 'WO por elenco incompleto.' : 'Veja o calendário da próxima rodada.'}`, `You weren't there at kick-off — GameSpirit played the match. ${walkover && walkoverUserLoses ? 'Walkover: incomplete squad.' : 'Check the calendar for the next matchday.'}`),
+      body: L(`Você não estava em campo na hora marcada — o GameSpirit jogou a partida, sem EXP. ${walkover && walkoverUserLoses ? 'WO por elenco incompleto.' : 'Veja o calendário da próxima rodada.'}`, `You weren't there at kick-off — GameSpirit played the match, no EXP. ${walkover && walkoverUserLoses ? 'Walkover: incomplete squad.' : 'Check the calendar for the next matchday.'}`),
       deepLink: '/calendar',
     },
   );
@@ -285,20 +255,11 @@ function applyUserMatchResolution(
   }
   const newTrophies = diffNewMemorableTrophyIds(prevMem, memorableTrophyUnlockedIds);
 
-  let finance = grantEarnedExp(state.finance, oleGain);
-  finance = appendExpHistory(finance, oleGain, L('Jornada (GameSpirit)', 'Matchday (GameSpirit)'));
-  for (const tid of newTrophies) {
-    const { exp: te, broCents: tb } = memorableTrophyFinanceReward(tid);
-    if (te > 0) {
-      finance = grantEarnedExp(finance, te);
-      finance = appendExpHistory(finance, te, L('Prémio de competição (troféu)', 'Competition prize (trophy)'));
-    }
-    if (tb > 0) finance = addBroCents(finance, tb);
-  }
+  const finance = state.finance;
 
   let adminLeagues = patchStandingsAfterResult(state.adminLeagues, leagueId, fx.homeTeamId, fx.awayTeamId, officialSH, officialSA);
 
-  let inbox = [simNote, staffNote, financeNote, ...state.inbox].slice(0, 20);
+  let inbox = [simNote, staffNote, ...state.inbox].slice(0, 20);
   if (newTrophies.length > 0) {
     const trophyNote = makeInboxItem(
       `trophy-${fx.id}-${Date.now()}`,
@@ -306,7 +267,7 @@ function applyUserMatchResolution(
       'COMPETIÇÃO',
       L('Prémios de título memorável creditados.', 'Memorable title prizes credited.'),
       {
-        body: L(`Novos troféus: ${newTrophies.join(', ')}. EXP e BRO na carteira de jogo.`, `New trophies: ${newTrophies.join(', ')}. EXP and BRO in your game wallet.`),
+        body: L(`Novos troféus: ${newTrophies.join(', ')}. o prêmio em EXP/BRO só sai em partida jogada.`, `New trophies: ${newTrophies.join(', ')}. EXP/BRO prizes only come from matches you play.`),
         deepLink: '/manager',
       },
     );
