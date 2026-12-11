@@ -542,7 +542,7 @@ export function Layout({ children }: { children: ReactNode }) {
           {children}
         </div>
         {isHome ? (
-          <OleSmartHubPanel />
+          <OleSmartHubPanel contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />
         ) : (
           !semColunaDireita && (
             <Cabine pendencias={pendencias} nowMs={nowMs} onJogar={() => setMatchModeSheetOpen(true)} />

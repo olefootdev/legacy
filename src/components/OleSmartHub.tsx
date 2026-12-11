@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { CoachRodape } from '@/components/cabine/CoachRodape';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -2305,10 +2306,14 @@ function HubBody({ onClose }: { onClose?: () => void }) {
 // ─── Exports ──────────────────────────────────────────────────────────────────
 
 /** Painel desktop fixo (lg+), lado direito — a coluna direita da HOME (3 menus, F0): w-80, 360 px em xl. */
-export function OleSmartHubPanel() {
+export function OleSmartHubPanel({ contratosVencidos = 0, propostas = 0 }: { contratosVencidos?: number; propostas?: number } = {}) {
   return (
-    <div className="hidden lg:flex fixed right-0 top-0 bottom-0 w-80 xl:w-[360px] z-40 flex-col overflow-hidden">
-      <HubBody />
+    <div className="hidden lg:flex fixed right-0 top-0 bottom-0 w-80 xl:w-[360px] z-40 flex-col overflow-hidden border-l border-linha bg-asfalto-27">
+      <div className="min-h-0 flex-1 [&>div]:border-l-0">
+        <HubBody />
+      </div>
+      {/* O coach no rodapé, como na cabine das outras páginas: a dica do momento + o chat. */}
+      <CoachRodape contratosVencidos={contratosVencidos} propostas={propostas} />
     </div>
   );
 }
