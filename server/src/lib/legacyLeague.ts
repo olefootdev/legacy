@@ -158,6 +158,43 @@ export interface LinhaDaEscada {
   chegouAMetaEm: string | null;
   /** Instante da última partida que somou pontos (desempate "quem chegou antes"). */
   ultimaQueSomou: string | null;
+  /** Prêmios em EXP já ganhos nesta escada (docs/OLEFOOT-ENGAJADO.md §7). */
+  premios: PremioDaEscada[];
+}
+
+/**
+ * PRÊMIOS EM EXP (docs/OLEFOOT-ENGAJADO.md §7). Cada prêmio tem uma CHAVE
+ * única na escada — o servidor credita cada chave uma vez só, então recontar
+ * a escada não paga de novo.
+ */
+export const PREMIO_DIA_ATIVO_POR_NIVEL = 5_000; // × divisão (Várzea 1 … Elite 6)
+export const PREMIO_DIA_CHEIO = 25_000;
+export const PREMIO_SEQUENCIA: Readonly<Record<number, number>> = { 7: 50_000, 14: 150_000, 30: 500_000 };
+export const PREMIO_SUBIU: Readonly<Record<string, number>> = {
+  terrao: 50_000, acesso: 100_000, serie_b: 200_000, serie_a: 400_000, elite: 800_000,
+};
+export const PREMIO_CAMPEAO = 5_000_000;
+
+export type TipoDePremio = 'dia_ativo' | 'dia_cheio' | 'sequencia' | 'subiu' | 'campeao';
+export interface PremioDaEscada {
+  /** Única na escada: 'dia_ativo:2026-12-10', 'sequencia:7:2026-12-16', 'subiu:terrao', 'campeao'. */
+  chave: string;
+  tipo: TipoDePremio;
+  exp: number;
+  rotulo: string;
+  /** Quando foi ganho (ISO da partida que deu o prêmio). */
+  quando: string;
+}
+
+/** O `reason` da linha em wallet_credits — é ele que impede pagar duas vezes. */
+export function motivoDoPremio(escada: string, chave: string): string {
+  return `legacy_league:${escada}:${chave}`;
+}
+
+/** 'Dia ativo', '+5 mil' … pro celular. */
+export function milhares(exp: number): string {
+  if (exp >= 1_000_000) return `${(exp / 1_000_000).toLocaleString('pt-BR')} milhões`.replace(/^1 milhões/, '1 milhão');
+  return `${(exp / 1000).toLocaleString('pt-BR')} mil`;
 }
 
 /**
@@ -178,19 +215,29 @@ export function linhaDaEscada(dono: string, partidas: readonly PartidaDaEscada[]
     dono, pontos: 0, divisao: DIVISOES[0]!.id, nivel: 1, jogos: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, saldo: 0,
     diasAtivos: 0, sequencia: 0, diasFora: 0, perdidosPorAusencia: 0,
     hoje: { validas: 0, pontuam: 0, restamQuePontuam: PONTUAM_POR_DIA },
-    perdeSeNaoJogarHoje: 0, chegouAMetaEm: null, ultimaQueSomou: null,
+    perdeSeNaoJogarHoje: 0, chegouAMetaEm: null, ultimaQueSomou: null, premios: [],
   };
   const dias = [...porDia.keys()].sort();
   if (!dias.length) return l;
 
   let fora = 0;
   let seq = 0;
+  // A divisão mais alta que já pisou nesta escada: subir paga só na 1ª vez na faixa.
+  let maiorNivel = 1;
+  const premio = (chave: string, tipo: TipoDePremio, exp: number, rotulo: string, quando: string) =>
+    l.premios.push({ chave, tipo, exp, rotulo, quando });
   for (let dia = dias[0]!; dia <= hoje; dia = proximoDia(dia)) {
     const doDia = porDia.get(dia) ?? [];
     if (doDia.length) {
       fora = 0;
       seq += 1;
       l.diasAtivos += 1;
+      // Dia ativo: vale a divisão em que o dia COMEÇOU (Lenda paga como Elite).
+      const nivelDoDia = Math.min(6, divisaoDe(l.pontos).nivel);
+      premio(`dia_ativo:${dia}`, 'dia_ativo', PREMIO_DIA_ATIVO_POR_NIVEL * nivelDoDia, 'Dia ativo', doDia[0]!.criado_em);
+      if (doDia.length >= PONTUAM_POR_DIA) premio(`dia_cheio:${dia}`, 'dia_cheio', PREMIO_DIA_CHEIO, 'Dia cheio · 10 partidas', doDia[PONTUAM_POR_DIA - 1]!.criado_em);
+      const daSeq = PREMIO_SEQUENCIA[seq];
+      if (daSeq) premio(`sequencia:${seq}:${dia}`, 'sequencia', daSeq, `${seq} dias seguidos`, doDia[0]!.criado_em);
       doDia.forEach((p, i) => {
         if (i >= PONTUAM_POR_DIA) return; // da 11ª em diante: jogou, não soma
         l.jogos++; l.gp += p.gols_pro; l.gc += p.gols_contra;
@@ -199,6 +246,13 @@ export function linhaDaEscada(dono: string, partidas: readonly PartidaDaEscada[]
         l.pontos = Math.min(META_DA_ESCADA, l.pontos + p.pontos);
         if (l.pontos > antes) l.ultimaQueSomou = p.criado_em;
         if (antes < META_DA_ESCADA && l.pontos >= META_DA_ESCADA) l.chegouAMetaEm = p.criado_em;
+        const nivel = divisaoDe(l.pontos).nivel;
+        for (; maiorNivel < nivel; ) {
+          maiorNivel += 1;
+          const d = DIVISOES[maiorNivel - 1]!;
+          if (d.id === 'lenda') premio('campeao', 'campeao', PREMIO_CAMPEAO, 'Campeão da escada · 1.000', p.criado_em);
+          else premio(`subiu:${d.id}`, 'subiu', PREMIO_SUBIU[d.id] ?? 0, `Subiu pra ${d.nome}`, p.criado_em);
+        }
       });
       if (dia === hoje) l.hoje = { validas: doDia.length, pontuam: Math.min(doDia.length, PONTUAM_POR_DIA), restamQuePontuam: Math.max(0, PONTUAM_POR_DIA - doDia.length) };
     } else if (dia < hoje) {
@@ -219,6 +273,34 @@ export function linhaDaEscada(dono: string, partidas: readonly PartidaDaEscada[]
   l.divisao = div.atual.id;
   l.nivel = div.nivel;
   return l;
+}
+
+/** O que dá pra ganhar a seguir — pro celular mostrar "falta pouco". */
+export interface ProximoPremio { tipo: TipoDePremio; rotulo: string; exp: number; falta: string }
+export function proximosPremios(l: LinhaDaEscada): ProximoPremio[] {
+  const out: ProximoPremio[] = [];
+  const jogouHoje = l.hoje.validas > 0;
+  if (!jogouHoje) out.push({ tipo: 'dia_ativo', rotulo: 'Dia ativo', exp: PREMIO_DIA_ATIVO_POR_NIVEL * Math.min(6, l.nivel), falta: '1 partida hoje' });
+  if (l.hoje.validas < PONTUAM_POR_DIA) {
+    const f = PONTUAM_POR_DIA - l.hoje.validas;
+    out.push({ tipo: 'dia_cheio', rotulo: 'Dia cheio', exp: PREMIO_DIA_CHEIO, falta: `${f} partida${f > 1 ? 's' : ''} hoje` });
+  }
+  // A sequência conta hoje só depois de jogar hoje.
+  const alvo = Object.keys(PREMIO_SEQUENCIA).map(Number).sort((a, b) => a - b).find((n) => n > l.sequencia);
+  if (alvo) {
+    const f = alvo - l.sequencia;
+    out.push({ tipo: 'sequencia', rotulo: `${alvo} dias seguidos`, exp: PREMIO_SEQUENCIA[alvo]!, falta: `${f} dia${f > 1 ? 's' : ''}` });
+  }
+  const pagas = new Set(l.premios.filter((x) => x.tipo === 'subiu' || x.tipo === 'campeao').map((x) => x.chave));
+  const prox = DIVISOES.find((d) => d.min > l.pontos && !pagas.has(d.id === 'lenda' ? 'campeao' : `subiu:${d.id}`));
+  if (prox) {
+    const lenda = prox.id === 'lenda';
+    out.push({
+      tipo: lenda ? 'campeao' : 'subiu', rotulo: lenda ? 'Campeão da escada' : `Subir pra ${prox.nome}`,
+      exp: lenda ? PREMIO_CAMPEAO : PREMIO_SUBIU[prox.id] ?? 0, falta: `${prox.min - l.pontos} pontos`,
+    });
+  }
+  return out;
 }
 
 /** A escada inteira, ordenada pelos desempates. */

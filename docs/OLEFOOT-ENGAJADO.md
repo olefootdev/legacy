@@ -211,3 +211,13 @@ a escada segue.
 | Sequência de dias ativos | 7 / 14 / 30 dias seguidos | 50 mil / 150 mil / 500 mil |
 | Subiu de divisão | primeira vez na faixa | Terrão 50 mil · Acesso 100 mil · Série B 200 mil · Série A 400 mil · Elite 800 mil |
 | Campeão da escada | chegou a 1.000 | 5 milhões + troféu |
+
+**Feito (fase 4, 10/12).** As regras estão em `server/src/lib/legacyLeague.ts` (`linhaDaEscada` → `premios`,
+`proximosPremios`), com os testes em `npm run test:legacy-league`. Cada prêmio tem uma chave única na escada
+(`dia_ativo:2026-12-10`, `sequencia:7:<dia>`, `subiu:terrao`, `campeao`) e o servidor o credita como uma
+linha de `wallet_credits` com `reason = 'legacy_league:E1:<chave>'`. O índice único
+`wallet_credits_legacy_league_premio_uq` (migração `20261210130000_legacy_league_premios.sql`) impede que a
+mesma chave seja paga duas vezes. O celular recebe o EXP pelo `claim_pending_wallet_credits` de sempre, logo
+depois da partida. O dia ativo paga conforme a divisão em que o dia começou (a Lenda paga como a Elite). A
+subida de divisão paga só na primeira vez em cada faixa, mesmo que o time caia e volte. O troféu da Lenda
+ainda não foi feito: hoje só existe o selo "primeiro a chegar a 1.000" na página da liga.

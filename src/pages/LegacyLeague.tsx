@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { L, LOCALE } from '@/i18n/L';
 import { useGameDispatch } from '@/game/store';
-import { abrirPartida, lerLiga, type EstadoDaLiga, type PartidaDaLiga } from '@/legacyLeague/cliente';
+import { abrirPartida, expCurto, lerLiga, type EstadoDaLiga, type PartidaDaLiga } from '@/legacyLeague/cliente';
 import { deitarTela } from '@/partidaViva/orientacao';
 import { ligarSom } from '@/partidaViva/som';
 
@@ -155,6 +155,46 @@ export default function LegacyLeague() {
             `1 match makes the day active. Each day without playing costs ${e.regras.perdaPorDiaFora} points × consecutive days away. Your opponent is another manager's team; only matches watched on the pitch and verified count.`)}
         </p>
       </section>
+
+      {/* Prêmios em EXP (docs/OLEFOOT-ENGAJADO.md §7) */}
+      {e.premios && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className={`${ROTULO} text-mudo`}>— {L('Prêmios em EXP', 'EXP rewards')}</p>
+            {e.premios.total > 0 && (
+              <p className="font-prova text-[11px] text-suave">{L('ganhos na escada:', 'earned on the ladder:')} <span className="font-bold text-ouro-27">{expCurto(e.premios.total)} EXP</span></p>
+            )}
+          </div>
+          <ol className="flex flex-col gap-1">
+            {e.premios.proximos.map((pr) => (
+              <li key={pr.tipo} className="flex items-center gap-3 bg-concreto px-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-sans text-[14px] font-bold">{pr.rotulo}</span>
+                  <span className="block font-prova text-[11px] text-mudo">{L(`falta ${pr.falta}`, `${pr.falta} to go`)}</span>
+                </span>
+                <span className="shrink-0 font-impact text-[18px] leading-none text-ouro-27">+{expCurto(pr.exp)}</span>
+              </li>
+            ))}
+          </ol>
+          {e.premios.ganhos.length > 0 && (
+            <ol className="flex flex-col">
+              {e.premios.ganhos.slice(0, 5).map((pr) => (
+                <li key={pr.chave} className="flex items-center gap-2 border-b border-linha px-2 py-1.5 font-prova text-[11px]">
+                  <span className="text-rua">✓</span>
+                  <span className="min-w-0 flex-1 truncate text-suave">
+                    {pr.rotulo} · {new Date(pr.quando).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' })}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-papel">+{expCurto(pr.exp)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="font-prova text-[11px] leading-snug text-mudo">
+            {L('O EXP cai na sua carteira na hora. Dia ativo paga mais quanto mais alta a divisão; subir de divisão paga na primeira vez.',
+              'EXP lands in your wallet right away. Active days pay more in higher divisions; each promotion pays the first time.')}
+          </p>
+        </section>
+      )}
 
       {/* Tabela */}
       <section>

@@ -23,6 +23,9 @@ export interface PartidaDaLiga {
   golsPro: number | null; golsContra: number | null; pontos: number | null; quando: string; adversario: Clube | null;
 }
 export interface Divisao { id: string; nome: string; min: number }
+/** Prêmio em EXP da escada (docs/OLEFOOT-ENGAJADO.md §7). Creditado pelo servidor em wallet_credits. */
+export interface PremioDaLiga { chave: string; tipo: 'dia_ativo' | 'dia_cheio' | 'sequencia' | 'subiu' | 'campeao'; exp: number; rotulo: string; quando: string }
+export interface ProximoPremio { tipo: PremioDaLiga['tipo']; rotulo: string; exp: number; falta: string }
 export interface EstadoDaLiga {
   escada: string;
   regras: { pontuamPorDia: number; limiteDuroPorDia: number; meta: number; perdaPorDiaFora: number; divisoes: Divisao[] };
@@ -31,6 +34,8 @@ export interface EstadoDaLiga {
   minha: LinhaDaTabela & { ranqueado: boolean; diasFora: number; perdidosPorAusencia: number; proximaDivisao: { nome: string; faltam: number } | null };
   campeao: { clube: Clube | null; quando: string | null; voce: boolean } | null;
   partidas: PartidaDaLiga[];
+  /** Ausente no motor antigo. */
+  premios?: { total: number; ganhos: PremioDaLiga[]; novos: PremioDaLiga[]; proximos: ProximoPremio[] };
 }
 
 async function cabecalhos(): Promise<Record<string, string> | null> {
@@ -52,7 +57,10 @@ export async function lerLiga(): Promise<EstadoDaLiga | 'sem_sessao' | 'indispon
     // Motor antigo (o site sai antes do deploy manual do motor): sem a escada,
     // a liga conta como fora do ar — nunca derruba a tela.
     const escada = !!corpo && typeof corpo.hoje === 'object' && corpo.hoje !== null && typeof corpo.regras === 'object' && corpo.regras !== null && typeof corpo.minha === 'object' && corpo.minha !== null;
-    return r.ok && corpo?.ok && escada ? corpo : 'indisponivel';
+    if (!(r.ok && corpo?.ok && escada)) return 'indisponivel';
+    // O servidor acabou de creditar prêmio em EXP: puxa pro saldo agora.
+    if (corpo.premios?.novos?.length) void import('@/wallet/applyPendingCredits').then((m) => m.applyPendingCredits());
+    return corpo;
   } catch {
     return 'indisponivel';
   }
@@ -75,7 +83,20 @@ export async function abrirPartida(): Promise<PartidaAberta | { erro: string }> 
   }
 }
 
-export interface FechamentoDaLiga { status: 'valida' | 'invalida' | 'expirada' | 'aberta' | 'aguardando' | 'erro'; pontos?: number | null; motivo?: string | null }
+export interface FechamentoDaLiga {
+  status: 'valida' | 'invalida' | 'expirada' | 'aberta' | 'aguardando' | 'erro'; pontos?: number | null; motivo?: string | null;
+  /** Prêmios em EXP que esta partida destravou (já creditados no servidor). */
+  premios?: PremioDaLiga[];
+}
+
+/** 5000 → '5 mil', 5000000 → '5 milhões'. */
+export function expCurto(exp: number): string {
+  if (exp >= 1_000_000) {
+    const m = exp / 1_000_000;
+    return `${m.toLocaleString('pt-BR')} ${m === 1 ? 'milhão' : 'milhões'}`;
+  }
+  return exp >= 1000 ? `${(exp / 1000).toLocaleString('pt-BR')} mil` : exp.toLocaleString('pt-BR');
+}
 
 /**
  * Fecha a partida. O servidor responde `aguardando` enquanto a custódia e o

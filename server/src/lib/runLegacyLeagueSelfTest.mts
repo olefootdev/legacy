@@ -1,7 +1,7 @@
 /**
  * LEGACY LEAGUE — regras puras. npm run test:legacy-league
  */
-import { diaBRT, divisaoDe, fimDaTemporada, linhaDaEscada, montarEscada, montarTabela, pontosDe, seedDaPartida, temporadaAnterior, temporadaDe, veredito, type PartidaDaEscada } from './legacyLeague.js';
+import { diaBRT, divisaoDe, proximosPremios, fimDaTemporada, linhaDaEscada, montarEscada, montarTabela, pontosDe, seedDaPartida, temporadaAnterior, temporadaDe, veredito, type PartidaDaEscada } from './legacyLeague.js';
 
 let ok = 0, falhas = 0;
 function confere(cond: boolean, msg: string) {
@@ -83,6 +83,31 @@ const maratona = Array.from({ length: 2 }, (_, i) => P('m', '2026-12-03', 3, i))
 const constante = [P('k', '2026-12-02', 3), P('k', '2026-12-03', 3)];
 const e = montarEscada([...maratona, ...constante], NOITE('2026-12-03'));
 confere(e[0]!.dono === 'k', `6 pts em 2 dias passa 6 pts em 1 dia (${e.map((x) => `${x.dono}:${x.pontos}/${x.diasAtivos}d`).join(' ')})`);
+
+console.log('\n💰 Prêmios em EXP (§7)');
+const soma = (ps: { exp: number }[]) => ps.reduce((t, x) => t + x.exp, 0);
+const tipo = (l: { premios: { tipo: string }[] }, t: string) => l.premios.filter((x) => x.tipo === t).length;
+const p1 = linhaDaEscada('a', [P('a', '2026-12-01', 0)], NOITE('2026-12-01'));
+confere(p1.premios.length === 1 && p1.premios[0]!.chave === 'dia_ativo:2026-12-01' && p1.premios[0]!.exp === 5_000, 'perdeu a única do dia na Várzea: dia ativo, 5 mil');
+confere(tipo(l12, 'dia_ativo') === 1 && tipo(l12, 'dia_cheio') === 1 && soma(l12.premios) === 5_000 + 25_000, `12 no dia: 1 dia ativo + 1 dia cheio (${soma(l12.premios)})`);
+const nove = linhaDaEscada('a', Array.from({ length: 9 }, (_, i) => P('a', '2026-12-01', 3, i)), NOITE('2026-12-01'));
+confere(tipo(nove, 'dia_cheio') === 0, '9 no dia: sem dia cheio');
+confere(tipo(lc, 'campeao') === 1 && tipo(lc, 'subiu') === 5, `até 1.000: sobe 5 vezes e é campeão 1 vez (${lc.premios.filter((x) => x.tipo !== 'dia_ativo' && x.tipo !== 'dia_cheio').map((x) => x.chave).join(' ')})`);
+confere(lc.premios.filter((x) => x.tipo === 'sequencia').map((x) => x.chave.split(':')[1]).join(',') === '7,14,30', 'sequências 7, 14 e 30 pagas uma vez cada');
+confere(new Set(lc.premios.map((x) => x.chave)).size === lc.premios.length, 'nenhuma chave repetida');
+const diaTerrao = lc.premios.find((x) => x.chave === 'dia_ativo:2026-11-05');
+confere(diaTerrao?.exp === 10_000, `dia que começa no Terrão (120 pts) paga 5 mil × 2 (${diaTerrao?.exp})`);
+// Sobe pro Terrão, cai por ausência, volta a subir: o Terrão paga uma vez só.
+const sobe = Array.from({ length: 4 }, (_, d) => Array.from({ length: 10 }, (_, i) => P('s', `2026-12-0${d + 1}`, 3, i))).flat();
+const volta2 = [...sobe, ...Array.from({ length: 10 }, (_, i) => P('s', '2026-12-09', 3, i))];
+const ls = linhaDaEscada('s', volta2, NOITE('2026-12-09'));
+confere(ls.premios.filter((x) => x.chave === 'subiu:terrao').length === 1, `caiu do Terrão e voltou: Terrão pago uma vez (${ls.pontos} pts)`);
+
+const px = proximosPremios(linhaDaEscada('a', [P('a', '2026-12-01', 3)], NOITE('2026-12-01')));
+confere(!px.some((x) => x.tipo === 'dia_ativo') && px.find((x) => x.tipo === 'dia_cheio')?.falta === '9 partidas hoje' && px.find((x) => x.tipo === 'sequencia')?.falta === '6 dias' && px.find((x) => x.tipo === 'subiu')?.falta === '97 pontos',
+  `próximos depois de 1 vitória: ${px.map((x) => `${x.rotulo} (${x.falta})`).join(' · ')}`);
+const pxNada = proximosPremios(linhaDaEscada('z', [], NOITE('2026-12-01')));
+confere(pxNada[0]?.tipo === 'dia_ativo' && pxNada[0].exp === 5_000, 'sem jogar hoje: o primeiro próximo é o dia ativo');
 
 console.log(`\n${falhas ? '🔴' : '🟢'} ${ok} passaram, ${falhas} falharam`);
 if (falhas) process.exit(1);

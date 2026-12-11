@@ -9,6 +9,7 @@
 import { Link } from 'react-router-dom';
 import { useJogarLiga, useLegacyLeague } from '@/legacyLeague/useLegacyLeague';
 import { L } from '@/i18n/L';
+import { expCurto } from '@/legacyLeague/cliente';
 
 const ROTULO = 'font-prova text-[11px] font-bold uppercase tracking-[0.18em]';
 
@@ -41,6 +42,8 @@ export function LegacyLeagueRua() {
   const divNome = e.regras.divisoes.find((d) => d.id === m.divisao)?.nome ?? m.divisao;
   const somaram = Math.min(e.hoje.validas, e.regras.pontuamPorDia);
   const semJogo = e.hoje.restantesHoje <= 0;
+  // O próximo prêmio em EXP que está ao alcance (dia ativo ou dia cheio primeiro).
+  const premio = e.premios?.proximos[0] ?? null;
 
   return (
     <section aria-label="Legacy League" className="relative flex flex-col gap-3 bg-concreto p-4 text-papel">
@@ -74,6 +77,12 @@ export function LegacyLeagueRua() {
           <span className="font-prova text-[10px] uppercase tracking-[0.12em] text-mudo">{L('dias seguidos', 'day streak')}</span>
         </span>
       </div>
+
+      {premio && (
+        <p className="border-l-[3px] border-ouro-27 pl-3 font-prova text-[12px]">
+          <span className="font-bold text-ouro-27">+{expCurto(premio.exp)} EXP</span> · {premio.rotulo} · <span className="text-mudo">{L(`falta ${premio.falta}`, `${premio.falta} to go`)}</span>
+        </p>
+      )}
 
       {e.hoje.perdeSeNaoJogar > 0 && (
         <p className="border-l-[3px] border-baixa pl-3 font-prova text-[12px]">

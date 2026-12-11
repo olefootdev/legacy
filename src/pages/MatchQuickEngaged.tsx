@@ -82,8 +82,9 @@ import { msParaMostrar } from '@/partidaViva/cronograma';
 import { ligarSom } from '@/partidaViva/som';
 import { gravarEntrega, salvarFilme, type FilmeDaPartida as Filme, type Trecho } from '@/partidaViva/gravacao';
 import { enviarFilme } from '@/partidaViva/filmeServidor';
-import { fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
+import { expCurto, fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
 import { relerLegacyLeague } from '@/legacyLeague/useLegacyLeague';
+import { applyPendingCredits } from '@/wallet/applyPendingCredits';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
 import { MomentosDaPartida, momentos3dLigados } from '@/partida3d/momentos3d';
 import type { ModoDeAssistir } from '@/partidaViva/diretor';
@@ -856,7 +857,12 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
     // o servidor responde "aguardando" até os dois chegarem — o cliente insiste).
     if (ligaPartida) {
       setLigaFechamento({ status: 'aguardando' });
-      void fecharPartida(ligaPartida, _p.seed).then((f) => { setLigaFechamento(f); relerLegacyLeague(); });
+      void fecharPartida(ligaPartida, _p.seed).then((f) => {
+        setLigaFechamento(f);
+        relerLegacyLeague();
+        // Prêmio em EXP já creditado no servidor: puxa pro saldo agora, não só no próximo arranque.
+        if (f.premios?.length) void applyPendingCredits();
+      });
     }
   }, [dispatch, plan, opponent, fichasAoVivo, fichasDoBanco, club.name, club.shortName, ligaPartida]);
 
@@ -1084,6 +1090,11 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
                   {ligaFechamento.status === 'invalida' && ligaFechamento.motivo && (
                     <span className="mt-1 block font-prova text-[11px] text-mudo">{ligaFechamento.motivo}</span>
                   )}
+                  {ligaFechamento.premios?.map((pr) => (
+                    <span key={pr.chave} className="mt-1 block font-prova text-[11px] uppercase tracking-[0.14em] text-ouro-27">
+                      +{expCurto(pr.exp)} EXP · {pr.rotulo}
+                    </span>
+                  ))}
                 </span>
                 <span aria-hidden className="font-impact text-[22px] text-rua">→</span>
               </Link>

@@ -14,7 +14,8 @@ import { donoDaSessao } from '../lib/sessao.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import {
   diaBRT, divisaoDe, DIVISOES, ESCADA_ATUAL, inicioDoDiaBRT, LIMITE_DURO_POR_DIA, linhaDaEscada, META_DA_ESCADA, montarEscada,
-  PERDA_POR_DIA_FORA, PONTUAM_POR_DIA, VALIDADE_DA_PARTIDA_MS, veredito, type LinhaDaEscada, type PartidaDaEscada,
+  motivoDoPremio, PERDA_POR_DIA_FORA, PONTUAM_POR_DIA, proximosPremios, VALIDADE_DA_PARTIDA_MS, veredito,
+  type LinhaDaEscada, type PartidaDaEscada, type PremioDaEscada,
 } from '../lib/legacyLeague.js';
 
 export const legacyLeagueRoutes = new Hono();
@@ -38,6 +39,37 @@ async function expirarVelhas(sb: Sb, dono: string) {
   await sb.from('legacy_league_partidas').update({ status: 'expirada', fechado_em: new Date().toISOString(), motivo: 'não jogada a tempo' })
     .eq('dono', dono).eq('status', 'aberta').lt('criado_em', limite);
 }
+
+/**
+ * Credita em EXP os prêmios da escada que ainda não foram pagos (docs/OLEFOOT-ENGAJADO.md §7).
+ * Cada prêmio é uma linha de wallet_credits com reason único por manager
+ * (índice wallet_credits_legacy_league_premio_uq): recontar a escada, dois
+ * pedidos ao mesmo tempo ou um GET depois do resultado nunca pagam duas vezes.
+ * O celular recebe pelo claim_pending_wallet_credits de sempre. Nunca lança.
+ */
+async function pagarPremios(sb: Sb, dono: string, premios: readonly PremioDaEscada[]): Promise<PremioDaEscada[]> {
+  if (!premios.length) return [];
+  try {
+    const prefixo = motivoDoPremio(ESCADA_ATUAL, '');
+    const { data: pagos, error } = await sb.from('wallet_credits').select('reason').eq('user_id', dono).like('reason', `${prefixo}%`);
+    if (error) return [];
+    const ja = new Set((pagos ?? []).map((r) => r.reason as string));
+    const novos: PremioDaEscada[] = [];
+    for (const p of premios) {
+      const reason = motivoDoPremio(ESCADA_ATUAL, p.chave);
+      if (ja.has(reason) || p.exp <= 0) continue;
+      const { error: e } = await sb.from('wallet_credits').insert({ user_id: dono, bro_cents: 0, exp_amount: p.exp, reason });
+      if (!e) novos.push(p); // 23505 = outro pedido pagou antes: tudo certo
+      else if (e.code !== '23505') console.warn('[legacy-league] prêmio não creditado:', reason, e.message);
+    }
+    return novos;
+  } catch (e) {
+    console.warn('[legacy-league] pagarPremios:', e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+const premioPublico = (p: PremioDaEscada) => ({ chave: p.chave, tipo: p.tipo, exp: p.exp, rotulo: p.rotulo, quando: p.quando });
 
 legacyLeagueRoutes.get('/api/legacy-league', rateLimit(30), async (c) => {
   const sb = getSupabaseAdmin();
@@ -63,7 +95,7 @@ legacyLeagueRoutes.get('/api/legacy-league', rateLimit(30), async (c) => {
   const posicao = escada.findIndex((l) => l.dono === eu);
   const campeao = escada.filter((l) => l.chegouAMetaEm).sort((a, b) => a.chegouAMetaEm!.localeCompare(b.chegouAMetaEm!))[0] ?? null;
   const ids = [...new Set([...escada.slice(0, 50).map((l) => l.dono), ...(minhas ?? []).map((p) => p.adversario as string), ...(campeao ? [campeao.dono] : []), eu])];
-  const nomes = await clubes(sb, ids);
+  const [nomes, novos] = await Promise.all([clubes(sb, ids), pagarPremios(sb, eu, minhaLinha.premios)]);
   const div = divisaoDe(minhaLinha.pontos);
   const publica = (l: LinhaDaEscada, i: number) => ({
     posicao: i + 1, voce: l.dono === eu, clube: nomes.get(l.dono) ?? null,
@@ -91,6 +123,13 @@ legacyLeagueRoutes.get('/api/legacy-league', rateLimit(30), async (c) => {
       diasFora: minhaLinha.diasFora,
       perdidosPorAusencia: minhaLinha.perdidosPorAusencia,
       proximaDivisao: div.proxima ? { nome: div.proxima.nome, faltam: div.proxima.min - minhaLinha.pontos } : null,
+    },
+    // Prêmios em EXP (§7): o que já ganhou, o que entrou agora e o que vem a seguir.
+    premios: {
+      total: minhaLinha.premios.reduce((t, p) => t + p.exp, 0),
+      ganhos: [...minhaLinha.premios].reverse().slice(0, 30).map(premioPublico),
+      novos: novos.map(premioPublico),
+      proximos: proximosPremios(minhaLinha),
     },
     campeao: campeao ? { clube: nomes.get(campeao.dono) ?? null, quando: campeao.chegouAMetaEm, voce: campeao.dono === eu } : null,
     partidas: (minhas ?? []).map((p) => ({
@@ -190,5 +229,16 @@ legacyLeagueRoutes.post('/api/legacy-league/resultado', rateLimit(30), async (c)
   // `.eq('status','aberta')`: dois pedidos ao mesmo tempo não fecham duas vezes.
   const { error } = await sb.from('legacy_league_partidas').update(linha).eq('id', id).eq('status', 'aberta');
   if (error) return c.json({ ok: false, erro: 'não fechou' }, 500);
-  return c.json({ ok: true, status: linha.status, pontos: linha.pontos, golsPro: v.status === 'valida' ? v.gols_pro : null, golsContra: v.status === 'valida' ? v.gols_contra : null, motivo: linha.motivo });
+
+  // Partida válida: paga os prêmios que ela destravou (dia ativo, dia cheio, sequência, subida).
+  let novos: PremioDaEscada[] = [];
+  if (linha.status === 'valida') {
+    const { data: minhas } = await sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos, criado_em')
+      .eq('temporada', ESCADA_ATUAL).eq('status', 'valida').eq('dono', eu);
+    novos = await pagarPremios(sb, eu, linhaDaEscada(eu, (minhas ?? []) as PartidaDaEscada[], Date.now()).premios);
+  }
+  return c.json({
+    ok: true, status: linha.status, pontos: linha.pontos, golsPro: v.status === 'valida' ? v.gols_pro : null, golsContra: v.status === 'valida' ? v.gols_contra : null, motivo: linha.motivo,
+    premios: novos.map(premioPublico),
+  });
 });
