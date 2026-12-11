@@ -148,7 +148,7 @@ playerProfilesRoutes.post('/api/player-profiles/sombra/partida', rateLimit(30), 
   // `ignoreDuplicates` na linha de sombra é o que impede creditar duas vezes a
   // mesma seed; por isso a gravação da ficha vem DEPOIS dela ter entrado.
   const { error } = await sb.from('evolucao_sombra').upsert(
-    { owner_id: dono, seed: relato.seed, ...semCredito(cmp), planos: relato.planos, custodia, custodia_motivos },
+    { owner_id: dono, seed: relato.seed, ...semCredito(cmp), planos: relato.planos, custodia, custodia_motivos, placar: relato.placar },
     { onConflict: 'owner_id,seed', ignoreDuplicates: true },
   );
   // A TRAVA DO CRÉDITO é a custódia valer, não o upsert acima ter dado erro:

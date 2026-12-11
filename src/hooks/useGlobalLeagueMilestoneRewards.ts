@@ -2,7 +2,8 @@
  * Observa o time do manager na Liga Global e dispara CLAIM_GLOBAL_LEAGUE_MILESTONES
  * para cada marco atingido (10/50/100/300/1000 em partidas, gols, pontos, vitórias).
  *
- * REGRA CRÍTICA (fix 2026-05-18d):
+ * (Até a virada de temporada de 10/12 — ver o comentário no efeito.)
+ * REGRA ANTIGA (fix 2026-05-18d):
  *   Marcos NÃO pagam retroativo. Se o `globalLeagueMilestonesClaimed` está
  *   vazio E o time já tem stats acumuladas (ex.: simuladas pela Edge Function
  *   global-league-tick ANTES do user logar), todos os marcos já atingidos
@@ -42,19 +43,11 @@ export function useGlobalLeagueMilestoneRewards() {
     const fresh = reached.filter((id) => !alreadyClaimed.has(id));
     if (fresh.length === 0) return;
 
-    // FIX 2026-05-18d: PRIMEIRA VEZ que o hook vê o time (claimed array vazio)
-    // significa que o user acabou de entrar na liga global. Tudo que já está
-    // "atingido" é stat retroativa (Edge Function simula partidas pra deixar
-    // a liga viva). NÃO paga EXP — só marca os marcos como vistos. A partir
-    // dessa baseline, qualquer marco NOVO que o user atingir paga normalmente.
-    if (alreadyClaimed.size === 0) {
-      dispatch({
-        type: 'CLAIM_GLOBAL_LEAGUE_MILESTONES_SILENT',
-        milestoneIds: fresh,
-      });
-      return;
-    }
-
+    // Até 10/12 a 1ª vez que o hook via o time (lista vazia) marcava tudo como
+    // visto SEM pagar: os times tinham stats de antes do controle de marcos.
+    // A virada de temporada (10/12, src/game/temporada.ts) zerou as stats
+    // all-time de TODOS os times junto com a lista de marcos — tudo o que um
+    // time atinge daqui em diante foi jogado e paga.
     dispatch({ type: 'CLAIM_GLOBAL_LEAGUE_MILESTONES', milestoneIds: fresh });
   }, [globalLeagueMVP, claimed, club?.id, managerProfile?.email, dispatch]);
 }
