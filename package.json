@@ -41,6 +41,7 @@
     "test:penalty-shootout": "tsx scripts/test-penalty-shootout.ts",
     "test:playing-style": "tsx src/playerDecision/runPlayingStyleSelfTest.ts",
     "test:onboarding": "tsx src/onboarding/runOnboardingSelfTest.ts",
+    "test:temporada": "tsx src/game/runTemporadaSelfTest.ts",
     "test:olefoot-python-mode": "tsx src/systems/runOlefootPythonModeSelfTest.ts",
     "test:context-factors": "tsx src/match/runContextFactorsSelfTest.ts",
     "test:spirit-rng": "tsx shared/gamespirit/runSpiritRngSelfTest.ts",

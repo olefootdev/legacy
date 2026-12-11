@@ -254,6 +254,9 @@ export interface ManagerProspectArtRequest {
 
 export interface OlefootGameState {
   version: 1;
+  /** Temporada em que este save nasceu (game/temporada.ts). Save de outra
+   *  temporada recomeça os pontos e as conquistas ao ser carregado. */
+  temporada?: string;
   club: ClubEntity;
   /** Coleções NFT-style (off-chain): maxSupply global por coleção. */
   cardCollections: Record<string, CardCollection>;

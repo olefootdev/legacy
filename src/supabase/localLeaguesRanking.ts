@@ -5,6 +5,7 @@
  * Escala: o jogo está abrindo agora; um SELECT * com cap em 200 rows é
  * suficiente. Se passar de mil managers, denormalizar pra tabela própria.
  */
+import { eDaTemporadaAtual } from '@/game/temporada';
 import { getSupabase, isSupabaseConfigured } from './client';
 import type { LocalLeagueId, LocalLeaguesState } from '@/match/localLeagues';
 
@@ -32,7 +33,7 @@ export async function fetchLocalLeagueLeaderboard(
 
   const { data, error } = await sb
     .from('manager_game_state')
-    .select('user_id, local_leagues')
+    .select('user_id, local_leagues, onboarding_flags')
     .not('local_leagues', 'is', null)
     .limit(200);
 
@@ -43,6 +44,8 @@ export async function fetchLocalLeagueLeaderboard(
 
   const entries: LocalLeaderboardEntry[] = [];
   for (const row of data ?? []) {
+    // Virada de temporada: linha sem a marca de agora é da temporada velha.
+    if (!eDaTemporadaAtual((row.onboarding_flags as { temporada?: string } | null)?.temporada)) continue;
     const ll = row.local_leagues as LocalLeaguesState | null;
     const standing = ll?.[league];
     if (!standing || standing.played === 0) continue;

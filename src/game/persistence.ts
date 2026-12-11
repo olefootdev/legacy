@@ -1,3 +1,4 @@
+import { semPontosDeTemporadaVelha, TEMPORADA_ATUAL } from './temporada';
 import type { CardCollection, ClubEntity, PlayerEntity } from '@/entities/types';
 import type {
   ManagerProspectArtRequest,
@@ -300,7 +301,10 @@ function hydrateCardCollections(
   return out;
 }
 
-function hydrateState(raw: OlefootGameState): OlefootGameState {
+function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
+  // Virada de temporada (game/temporada.ts): save de antes da virada perde só
+  // os pontos e as conquistas — a hidratação abaixo os recria zerados.
+  const raw = semPontosDeTemporadaVelha(rawSalvo);
   const base = createInitialGameState();
   let players: OlefootGameState['players'] = { ...base.players };
   for (const [id, p] of Object.entries(raw.players ?? {})) {
@@ -615,6 +619,7 @@ function hydrateState(raw: OlefootGameState): OlefootGameState {
     playerEvolutionTimeline,
     shopCatalog,
     shopInventory,
+    temporada: TEMPORADA_ATUAL,
   };
 }
 

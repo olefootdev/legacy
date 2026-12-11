@@ -3,6 +3,7 @@
  * Complementa managerSquad.ts (players/lineup) cobrindo dados que ficavam
  * apenas no localStorage e se perdiam ao trocar de browser/dispositivo.
  */
+import { eDaTemporadaAtual, TEMPORADA_ATUAL } from '@/game/temporada';
 import { getSupabase, isSupabaseConfigured } from './client';
 import type { OlefootGameState } from '@/game/types';
 import {
@@ -35,7 +36,7 @@ export interface ManagerGameStateSnapshot {
    * `clubIdentidade`: a fundação do clube (DNA, camisa, frase) mora aqui — é o
    * onboarding novo, e a coluna já é jsonb (sem migration).
    */
-  onboardingFlags:          { hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null } | null;
+  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null } | null;
   /** Saldo do manager (ole, broCents, expLifetimeEarned, etc) — sem isto, logout zera tudo. */
   finance:                  OlefootGameState['finance'] | null;
 }
@@ -99,6 +100,8 @@ export async function persistManagerGameState(s: OlefootGameState): Promise<void
       global_league_milestones_claimed: s.globalLeagueMilestonesClaimed ?? null,
       local_leagues:               s.localLeagues ?? null,
       onboarding_flags:            {
+        // Marca da temporada (game/temporada.ts): snapshot sem ela é de antes da virada.
+        temporada: TEMPORADA_ATUAL,
         hasDoneOnboarding: hasDone,
         clubIdentidade: s.club?.identidade ?? null,
         // A camisa editada no Clube (14/10): mora aqui também (jsonb, sem migration).
@@ -132,7 +135,7 @@ export async function loadManagerGameState(): Promise<ManagerGameStateSnapshot |
   if (error) { console.warn('[managerGameState] load falhou:', error.message); return null; }
   if (!data) return null;
 
-  return {
+  return snapshotDaTemporada({
     structures:              (data.structures                   as OlefootGameState['structures'])         ?? null,
     leagueSeason:            (data.league_season                as OlefootGameState['leagueSeason'])       ?? null,
     results:                 (data.results                      as OlefootGameState['results'])             ?? null,
@@ -153,6 +156,27 @@ export async function loadManagerGameState(): Promise<ManagerGameStateSnapshot |
     localLeagues: (data.local_leagues as OlefootGameState['localLeagues']) ?? null,
     onboardingFlags: (data.onboarding_flags as ManagerGameStateSnapshot['onboardingFlags']) ?? null,
     finance: (data.finance as OlefootGameState['finance']) ?? null,
+  });
+}
+
+/**
+ * Virada de temporada (game/temporada.ts): um snapshot salvo antes da virada
+ * não devolve pontos nem conquistas — senão o merge "nunca regredir" traria a
+ * temporada velha de volta pro aparelho que acabou de zerar.
+ */
+export function snapshotDaTemporada(s: ManagerGameStateSnapshot): ManagerGameStateSnapshot {
+  if (eDaTemporadaAtual(s.onboardingFlags?.temporada)) return s;
+  return {
+    ...s,
+    leagueSeason: null,
+    results: null,
+    trophyIds: null,
+    competitiveRanking: null,
+    olefootRanked: null,
+    playerSeasonLedger: null,
+    olefootLeague: null,
+    globalLeagueMilestonesClaimed: null,
+    localLeagues: null,
   };
 }
 
