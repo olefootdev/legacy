@@ -9,7 +9,7 @@
  * número, meião com listras, chuteira com detalhe, luvas do goleiro, trama do tecido.
  * Só dois canvases pequenos por jogador (frente e costas).
  */
-import { CORPO_COMPRADO, IRIS_NA_TEXTURA, PASTA_CORPO, ehPeca } from '@/player-lab/character/corpoBase';
+import { IRIS_NA_TEXTURA, PASTA_CORPO, ehPeca } from '@/player-lab/character/corpoBase';
 import { eixoDaManga, vestirJusto } from './caimento';
 import * as THREE from 'three';
 import { ASPEREZA_DE_LONGE, BRILHO_RASANTE, DETALHE_TEXELS, ESTAMPA_ALTURA, GLSL_ESTAMPA, GLSL_TECIDO, LADRILHO, texturaDeEstampa, texturaDeTecido, tomDaEstampa, type EstampaId, type TecidoId } from './tecido3d';
@@ -756,15 +756,16 @@ export function soltarAtleta(cena: THREE.Object3D): void {
   });
 }
 
-const temPecaLivre = (cena: THREE.Object3D): boolean => { let r = false; cena.traverse((o) => { if (/^livre_/.test(String(o.userData.matOriginal ?? ((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? ''))) r = true; }); return r; };
+const temCorte = (cena: THREE.Object3D, corte: string): boolean => { let r = false; cena.traverse((o) => { if (String(o.userData.matOriginal ?? ((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? '').toLowerCase() === `cabelo_${corte}`) r = true; }); return r; };
 
 /** Aplica o uniforme e acerta pele/olhos/cabelo (cada atleta com materiais próprios). */
 export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
   vestirJusto(cena, marcosDe(cena));   // caimento atlético (caimento.ts): mexe na malha e no marco da barra, antes de medir
   const mc = marcosDe(cena);
   if (u.estampa) mc.eixoManga = eixoDaManga(cena, mc.ombroX) ?? undefined;   // a estampa contorna a manga em volta deste eixo
-  // (o corpo livre não traz este corte: o arquivo dele vem marcado AGPL3; quem o usava veste o curto)
-  const pedido = u.cabelo ?? cortePadrao(cena), corte = !CORPO_COMPRADO && pedido === 'culturalibre_hair_02' && temPecaLivre(cena) ? 'short01' : pedido;
+  // corte que o arquivo não traz vira o curto: o culturalibre_hair_02 vem marcado AGPL3 e sai dos arquivos publicados
+  // (corpo livre e o JOHN do site, olefootdev/olefoot-arte); só o JOHN desta máquina ainda tem ele
+  const pedido = u.cabelo ?? cortePadrao(cena), corte = pedido && pedido !== 'careca' && !temCorte(cena, pedido) ? 'short01' : pedido;
   const pasta = u.pastaTexturas ?? '/partida3d/atletas/texturas/';
   cena.traverse((o) => {
     const malha = o as THREE.Mesh;

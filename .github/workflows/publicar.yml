@@ -30,6 +30,25 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # O JOHN (corpo comprado) e os rostos digitalizados moram no repositório PRIVADO olefootdev/olefoot-arte.
+      # Segredo ARTE_DEPLOY_KEY = chave SSH de leitura daquele repositório (deploy key). Sem o segredo, o site sai com o corpo livre.
+      - name: arte privada (JOHN)
+        id: arte
+        env:
+          TEM: ${{ secrets.ARTE_DEPLOY_KEY != '' }}
+        run: echo "tem=$TEM" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.arte.outputs.tem == 'true'
+        with:
+          repository: olefootdev/olefoot-arte
+          ssh-key: ${{ secrets.ARTE_DEPLOY_KEY }}
+          path: _arte
+      - if: steps.arte.outputs.tem == 'true'
+        run: |
+          mkdir -p public/partida3d
+          rm -rf public/partida3d/comprado && cp -r _arte/comprado public/partida3d/comprado && rm -rf _arte
+          echo "VITE_CORPO=john" >> "$GITHUB_ENV"
+          ls public/partida3d/comprado
       # npm ci recusa o lock (dependência opcional fora de sincronia); install tolera
       - run: npm install --no-audit --no-fund
       - name: build (Vite)
