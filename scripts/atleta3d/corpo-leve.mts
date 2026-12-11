@@ -1,7 +1,6 @@
 /**
  * CORPO LEVE — simplifica o JOHN (linha e goleiro) pros jogadores longe do lance.
  *   npx tsx scripts/atleta3d/corpo-leve.mts
- *   npx tsx scripts/atleta3d/corpo-leve.mts livre    (o corpo livre, MakeHuman CC0: o que vai pro ar)
  * Lê public/partida3d/comprado/jogador01*.glb e grava leve_{linha,goleiro}.bin na MESMA pasta (fora do git: é derivado
  * do corpo comprado, não pode ser distribuído cru). Formato: u32 tamanho do JSON + JSON + blocos alinhados em 4.
  * Os dedos somam no osso da mão. Cada vértice leva a parte (camisa, calção…) e a cor amostrada da textura.
@@ -10,14 +9,13 @@ import fs from 'node:fs';
 import sharp from 'sharp';
 import { MeshoptSimplifier as Simp } from 'meshoptimizer';
 
-const LIVRE = process.argv[2] === 'livre';
-const DIR = LIVRE ? 'public/partida3d/livre/' : 'public/partida3d/comprado/';
+const DIR = 'public/partida3d/comprado/';
 export const PARTES = ['pele', 'cabeca', 'camisa', 'calcao', 'meiao', 'chuteira', 'luva', 'cabelo'];
 /** Triângulos por peça (o par conta duas vezes). */
-const ALVO: Record<string, number> = LIVRE ? { cabeca: 900, camisa: 1300, calcao: 620, meiao: 340, chuteira: 400, luva: 380, perna: 240, braco: 520, manga: 240 } : { cabeca: 900, camisa: 900, calcao: 360, meiao: 170, chuteira: 200, luva: 190, perna: 120, braco: 260, manga: 240 };
+const ALVO: Record<string, number> = { cabeca: 900, camisa: 900, calcao: 360, meiao: 170, chuteira: 200, luva: 190, perna: 120, braco: 260, manga: 240 };
 await Simp.ready;
 
-for (const [arq, sai] of LIVRE ? [['linha.glb', 'leve_linha.bin'], ['goleiro.glb', 'leve_goleiro.bin']] : [['jogador01.glb', 'leve_linha.bin'], ['jogador01_goleiro.glb', 'leve_goleiro.bin']]) {
+for (const [arq, sai] of [['jogador01.glb', 'leve_linha.bin'], ['jogador01_goleiro.glb', 'leve_goleiro.bin']]) {
   const b = fs.readFileSync(DIR + arq), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()), bin = b.subarray(28 + n);
   const ler = (i: number): number[] => {
     const a = j.accessors[i], v = j.bufferViews[a.bufferView], nc = ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as Record<string, number>)[a.type]!;

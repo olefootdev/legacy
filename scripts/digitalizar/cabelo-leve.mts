@@ -1,13 +1,13 @@
 /**
  * Cabelo do corpo leve: npx tsx scripts/digitalizar/cabelo-leve.mts
- * Lê arte-comprada/digital-livre/cabelo_XXX.json e grava cabelo_XXX.bin (inteiro, laboratório), cabelo_meio_XXX.bin
+ * Lê arte-comprada/digital-john/cabelo_XXX.json (o rosto do JOHN; o corpo livre foi apagado em 11/12) e grava cabelo_XXX.bin (inteiro, laboratório), cabelo_meio_XXX.bin
  * (corpo completo na partida) e cabelo_leve_XXX.bin (corpo leve), fora do git.
  * Binário com inteiros de 16 bits: ~1/4 do JSON. Quem lê é `carregarCabelo` (rostoDigital.ts). Lâminas: fica 1 mecha em cada N, mais
  * larga pra cobrir o mesmo couro. Dreads: a malha simplificada. Alvo ~2 mil triângulos.
  */
 import fs from 'node:fs';
 import { MeshoptSimplifier as Simp } from 'meshoptimizer';
-const D = 'public/partida3d/livre/digital/', FONTE = 'arte-comprada/digital-livre/';
+const D = 'public/partida3d/comprado/digital/', FONTE = 'arte-comprada/digital-john/';
 /** u32 tamanho do cabeçalho + cabeçalho + blocos alinhados em 4. Posição ×16000, normal ×127, uv ×3000, tom ×100. */
 function empacotar(c: { tipo: string; cor?: number[]; mecha?: number[]; p: number[]; n: number[]; u: number[]; c: number[]; i: number[]; faixa: { p: number[]; n: number[]; i: number[] } }): Buffer {
   const b: Record<string, [number, number]> = {}, partes: Buffer[] = []; let o = 0;

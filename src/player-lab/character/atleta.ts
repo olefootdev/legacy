@@ -1,6 +1,6 @@
 /**
  * CHARACTER CORE — monta um atleta a partir do DNA em cima dos corpos do jogo
- * (o corpo do padrão: JOHN em DEV, corpo livre no build — corpoBase.ts; os bonecos MakeHuman por porte foram apagados em 05/12).
+ * (o corpo do padrão: o JOHN — corpoBase.ts; o corpo livre foi apagado em 11/12; os bonecos MakeHuman por porte foram apagados em 05/12).
  * É o mesmo caminho da partida: uniforme (uniforme3d), rosto (face-engine), corpo (body-engine).
  */
 import { ARQUIVO_CORPO } from './corpoBase';

@@ -1,7 +1,7 @@
 /**
  * VITRINE DE UNIFORMES — página solta (vitrine/index.html, `npm run vitrine:build`) pra ver o tecido e a
- * estampa da camisa e do calção (PLAYER-LAB § 12) nos atletas de verdade: os GENESIS digitalizados sobre o corpo
- * livre (o mesmo da partida), as mesmas animações e o MESMO `vestirAtleta`. Os bonecos MakeHuman
+ * estampa da camisa e do calção (PLAYER-LAB § 12) nos atletas de verdade: os GENESIS digitalizados sobre o JOHN
+ * (o mesmo da partida), as mesmas animações e o MESMO `vestirAtleta`. Os bonecos MakeHuman
  * (atletas/<porte>.gltf) não aparecem aqui: o fundador não quer esses jogadores. Tudo por caminho relativo.
  *   ?comparar=1  sem tecido e sem estampa (o uniforme de antes)     ?caimento=0  a roupa folgada do arquivo
  */
@@ -23,7 +23,7 @@ import { aplicarRostoDigital, carregarRosto, pastaDosRostos, piscarSozinho, tomH
 const PASTA = './partida3d/';
 const TEXTURAS = `${PASTA}atletas/texturas/`;
 
-pastaDosRostos(`${PASTA}livre/digital/`);
+pastaDosRostos(`${PASTA}comprado/digital/`);
 /** `genesis`: o atleta digitalizado (elencoDigital.ts) que veste o kit; o porte e o número vêm dele. */
 interface Ficha { nome: string; genesis: string; kit: Uniforme }
 
@@ -158,7 +158,7 @@ desenharBotoes();
 // ── carga ───────────────────────────────────────────────────────────────────────────────
 const ld = new GLTFLoader();
 const bases = new Map<string, Promise<GLTF>>();
-const base = (gol: boolean) => { const p = `${PASTA}livre/${gol ? 'goleiro' : 'linha'}.glb`; let g = bases.get(p); if (!g) { g = ld.loadAsync(p); bases.set(p, g); } return g; };
+const base = (gol: boolean) => { const p = `${PASTA}comprado/${gol ? 'jogador01_goleiro' : 'jogador01'}.glb`; let g = bases.get(p); if (!g) { g = ld.loadAsync(p); bases.set(p, g); } return g; };
 let bytes = 0;
 THREE.DefaultLoadingManager.onProgress = (_u, feitos, total) => { estado.textContent = `Carregando atletas… ${feitos} de ${total} arquivos`; };
 
