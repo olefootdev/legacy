@@ -33,7 +33,11 @@ function preloadSemVite(arquivo: string, override: boolean): void {
  * O que NÃO pode ir pro ar, mesmo estando em public/ nesta máquina: o corpo comprado (licença de terceiros), os FBX crus do
  * Mixamo (proibido redistribuir) e os corpos antigos, que trazem um corte marcado AGPL3. Vale pra qualquer build e confere.
  */
-const NAO_PUBLICA = /^partida3d\/(comprado|mixamo)(\/|$)|^partida3d\/atletas\/[^/]+\.(gltf|bin)$|culturalibre_hair_02|(^|\/)\.DS_Store$/;
+// VITE_CORPO=john (publicar.yml, com a arte do repositório privado olefootdev/olefoot-arte): o JOHN vai pro ar — licença
+// conferida pelo fundador em 11/12; o arquivo publicado já vem sem o corte culturalibre. Fora isso, o corpo comprado fica.
+const NAO_PUBLICA = process.env.VITE_CORPO === 'john'
+  ? /^partida3d\/mixamo(\/|$)|^partida3d\/comprado\/digital\/forma_img_|_900\.|^partida3d\/atletas\/[^/]+\.(gltf|bin)$|culturalibre_hair_02|(^|\/)\.DS_Store$/
+  : /^partida3d\/(comprado|mixamo)(\/|$)|^partida3d\/atletas\/[^/]+\.(gltf|bin)$|culturalibre_hair_02|(^|\/)\.DS_Store$/;
 function soOQuePodePublicar() {
   let saida = '';
   return {

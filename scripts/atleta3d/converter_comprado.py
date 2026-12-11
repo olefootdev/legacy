@@ -349,7 +349,9 @@ PESCOCO = (_nuca + 0.042) if _nuca else _pesc.z
 marcos = {
     "pescoco_y": PESCOCO, "ombro_x": abs(_ombro.x), "ombro_y": _ombro.z, "axila_y": _ombro.z - 0.105,
     "barra_y": min(p.z for p in _cam), "punho_x": max(abs(p.x) for p in _cam), "cos_y": max(p.z for p in _cal),
-    "gancho_y": min((p.z for p in _cal if abs(p.x) < 0.012), default=_quadril.z - 0.1), "barra_calcao_y": min(p.z for p in _cal),
+    # gancho: o ponto mais baixo do meio do calção do JOHN é a "teia" entre as pernas (0,742 m), não a virilha; com ele o número
+    # do calção caía na barra e as dobras/costura do fundilho saíam do lugar (11/12). Virilha = 18,7 cm abaixo do cós (medida do corpo livre).
+    "gancho_y": max(min((p.z for p in _cal if abs(p.x) < 0.012), default=_quadril.z - 0.1), max(p.z for p in _cal) - 0.187), "barra_calcao_y": min(p.z for p in _cal),
     "meiao_topo_y": MEIAO_TOPO, "tronco_z": -sum(p.y for p in _cam) / len(_cam), "v_fundo": V_FUNDO, "v_incl": V_INCL,
     "frente_pescoco_z": -(_pesc.y + 0.005), "luva_x": 0.0, "nariz_y": 0.0, "nariz_z": 0.0,
 }
