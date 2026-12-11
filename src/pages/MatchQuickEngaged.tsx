@@ -1095,6 +1095,11 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
                   {ligaFechamento.status === 'invalida' && ligaFechamento.motivo && (
                     <span className="mt-1 block font-prova text-[11px] text-mudo">{ligaFechamento.motivo}</span>
                   )}
+                  {ligaFechamento.campeao && (
+                    <span className="mt-1 inline-block -rotate-1 bg-ouro-27 px-2 py-1 font-impact text-[18px] uppercase leading-none text-asfalto-27">
+                      {L('♛ Campeão da escada · 1.000', '♛ Ladder champion · 1,000')}
+                    </span>
+                  )}
                   {ligaFechamento.premios?.map((pr) => (
                     <span key={pr.chave} className="mt-1 block font-prova text-[11px] uppercase tracking-[0.14em] text-ouro-27">
                       +{expCurto(pr.exp)} EXP · {pr.rotulo}

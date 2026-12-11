@@ -27,6 +27,7 @@ import { roundOf } from '@/match/legendsCup/legendsCupModel';
 import { LIGA_OLE_ROUNDS } from '@/match/ligaOle/ligaOleModel';
 import type { GlobalTeam } from '@/match/globalLeagueMVP';
 import { L, LOCALE } from '@/i18n/L';
+import { useLegacyLeague } from '@/legacyLeague/useLegacyLeague';
 
 type Aba = 'ligas' | 'trofeus' | 'conquistas' | 'badges';
 const ABAS: { id: Aba; label: string }[] = [
@@ -115,7 +116,7 @@ function AbaLigas({ meuTime }: { meuTime: GlobalTeam | null }) {
       destaque: true,
       como: L('Você entra e joga no Legacy TV contra o clube de outro manager de verdade. Só vale partida jogada.', 'You enter and play in Legacy TV against another real manager’s club. Only played matches count.'),
       quando: L('Todo dia · até 10 partidas somam · 1 já deixa o dia ativo', 'Every day · up to 10 matches count · 1 makes the day active'),
-      premio: L('Escada de 0 a 1.000 em 7 divisões · dia fora custa 3 × dias seguidos', '0–1,000 ladder in 7 divisions · a day away costs 3 × days in a row'),
+      premio: L('Escada de 0 a 1.000 em 7 divisões · o primeiro a 1.000 leva a Lenda e a escada zera', '0–1,000 ladder in 7 divisions · first to 1,000 takes the Legend and the ladder resets'),
       status: null,
       cta: { to: '/legacy-league', label: L('Entrar na liga', 'Enter league') },
     },
@@ -198,7 +199,7 @@ function AbaLigas({ meuTime }: { meuTime: GlobalTeam | null }) {
 }
 
 // ─── Aba SALA DE TROFÉUS ─────────────────────────────────────────────────────
-function Prateleira({ nome, qtd, como, ouro }: { nome: string; qtd: number; como: string; ouro?: boolean }) {
+function Prateleira({ nome, qtd, como, ouro, detalhe }: { nome: string; qtd: number; como: string; ouro?: boolean; detalhe?: string }) {
   const tem = qtd > 0;
   return (
     <li className={cn('flex min-w-0 flex-col items-center gap-2 p-5 text-center', tem ? (ouro ? 'border-[3px] border-ouro-27' : 'border-2 border-rua') : 'border-2 border-dashed border-fio')}>
@@ -207,7 +208,7 @@ function Prateleira({ nome, qtd, como, ouro }: { nome: string; qtd: number; como
       </span>
       <span className={cn('font-impact text-[22px] uppercase leading-[0.95]', tem ? 'text-papel' : 'text-mudo')}>{nome}</span>
       <span className={cn('font-spray text-[40px] font-black leading-none tabular-nums', tem ? (ouro ? 'text-ouro-27' : 'text-rua') : 'text-fio')}>×{qtd}</span>
-      <span className="font-prova text-[11px] leading-snug text-mudo">{tem ? L('Na estante.', 'On the shelf.') : como}</span>
+      <span className="font-prova text-[11px] leading-snug text-mudo">{tem ? detalhe ?? L('Na estante.', 'On the shelf.') : como}</span>
     </li>
   );
 }
@@ -216,20 +217,30 @@ function AbaTrofeus({ meuTime }: { meuTime: GlobalTeam | null }) {
   const ligaOleTitles = useGameStore((s) => s.ligaOleTitles ?? 0);
   const legendsCupTitles = useGameStore((s) => s.legendsCupTitles ?? 0);
   const coroas = meuTime?.allTimeCrowns ?? 0;
-  const total = ligaOleTitles + legendsCupTitles + coroas;
+  // Troféu da Lenda: chegou primeiro a 1.000 numa escada da Legacy League (guardado no servidor).
+  const liga = useLegacyLeague();
+  const lendas = liga && typeof liga === 'object' ? liga.titulos ?? [] : [];
+  const total = ligaOleTitles + legendsCupTitles + coroas + lendas.length;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-voz text-[clamp(30px,6vw,44px)] leading-none text-papel">{total ? L('A estante do clube', 'The club’s shelf') : L('A estante está vazia.', 'The shelf is empty.')}</span>
         <span className="font-prova text-[12px] font-bold uppercase tracking-[0.2em] text-mudo">{total} {L('títulos', 'titles')}</span>
       </div>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Prateleira
+          nome={L('A Lenda', 'The Legend')}
+          qtd={lendas.length}
+          ouro
+          como={L('Chegue primeiro a 1.000 na escada da Legacy League.', 'Be first to 1,000 on the Legacy League ladder.')}
+          detalhe={lendas.length ? lendas.map((t) => L(`Escada ${t.numero}`, `Ladder ${t.numero}`)).join(' · ') : undefined}
+        />
         <Prateleira nome="Legends Cup" qtd={legendsCupTitles} ouro como={L('Vença as 5 fases contra as lendas.', 'Beat the 5 rounds against the legends.')} />
         <Prateleira nome="Liga Olé" qtd={ligaOleTitles} como={L('Ganhe a final do mata-mata de 32.', 'Win the 32-club knockout final.')} />
         <Prateleira nome={L('Coroa do Dia', 'Crown of the Day')} qtd={coroas} como={L('Vença o mata-mata das 19h da Liga Global.', 'Win the Global League 7pm knockout.')} />
       </ul>
       <p className="font-prova text-[11px] leading-[1.5] text-mudo">
-        {L('Os títulos de temporada da Liga Global e da Legacy League entram aqui quando o servidor passar a guardá-los por clube.', 'Global League and Legacy League season titles land here once the server stores them per club.')}
+        {L('Os títulos de temporada da Liga Global entram aqui quando o servidor passar a guardá-los por clube.', 'Global League season titles land here once the server stores them per club.')}
       </p>
     </div>
   );

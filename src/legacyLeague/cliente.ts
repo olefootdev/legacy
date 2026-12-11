@@ -32,7 +32,12 @@ export interface EstadoDaLiga {
   hoje: { jogadas: number; validas: number; restamQuePontuam: number; restantesHoje: number; ativo: boolean; perdeSeNaoJogar: number };
   tabela: LinhaDaTabela[];
   minha: LinhaDaTabela & { ranqueado: boolean; diasFora: number; perdidosPorAusencia: number; proximaDivisao: { nome: string; faltam: number } | null };
-  campeao: { clube: Clube | null; quando: string | null; voce: boolean } | null;
+  /** Número da escada aberta (1, 2, …). Ausente no motor antigo. */
+  numero?: number;
+  /** O campeão da última escada que fechou (quem chegou primeiro a 1.000). */
+  campeao: { escada?: string; numero?: number; clube: Clube | null; quando: string | null; voce: boolean } | null;
+  /** Troféus da Lenda: as escadas que você ganhou. */
+  titulos?: { escada: string; numero: number; quando: string | null }[];
   partidas: PartidaDaLiga[];
   /** Ausente no motor antigo. */
   premios?: { total: number; ganhos: PremioDaLiga[]; novos: PremioDaLiga[]; proximos: ProximoPremio[] };
@@ -87,6 +92,8 @@ export interface FechamentoDaLiga {
   status: 'valida' | 'invalida' | 'expirada' | 'aberta' | 'aguardando' | 'erro'; pontos?: number | null; motivo?: string | null;
   /** Prêmios em EXP que esta partida destravou (já creditados no servidor). */
   premios?: PremioDaLiga[];
+  /** Esta partida te levou a 1.000 primeiro: campeão, a escada fechou e outra começou. */
+  campeao?: boolean;
 }
 
 /** 5000 → '5 mil', 5000000 → '5 milhões'. */

@@ -1,7 +1,7 @@
 /**
  * LEGACY LEAGUE — regras puras. npm run test:legacy-league
  */
-import { diaBRT, divisaoDe, proximosPremios, fimDaTemporada, linhaDaEscada, montarEscada, montarTabela, pontosDe, seedDaPartida, temporadaAnterior, temporadaDe, veredito, type PartidaDaEscada } from './legacyLeague.js';
+import { campeaoDaEscada, diaBRT, divisaoDe, idDaEscada, motivoDoPremio, proximosPremios, fimDaTemporada, linhaDaEscada, montarEscada, montarTabela, pontosDe, seedDaPartida, temporadaAnterior, temporadaDe, veredito, type PartidaDaEscada } from './legacyLeague.js';
 
 let ok = 0, falhas = 0;
 function confere(cond: boolean, msg: string) {
@@ -108,6 +108,16 @@ confere(!px.some((x) => x.tipo === 'dia_ativo') && px.find((x) => x.tipo === 'di
   `próximos depois de 1 vitória: ${px.map((x) => `${x.rotulo} (${x.falta})`).join(' · ')}`);
 const pxNada = proximosPremios(linhaDaEscada('z', [], NOITE('2026-12-01')));
 confere(pxNada[0]?.tipo === 'dia_ativo' && pxNada[0].exp === 5_000, 'sem jogar hoje: o primeiro próximo é o dia ativo');
+
+console.log('\n🏆 Campeão e escada nova (fundador, 10/12)');
+const corrida = montarEscada([...mil, ...Array.from({ length: 10 }, (_, i) => P('a', '2026-12-04', 3, i))], NOITE('2026-12-04'));
+confere(campeaoDaEscada(corrida)?.dono === 'c', 'o primeiro a chegar a 1.000 é o campeão');
+confere(campeaoDaEscada(montarEscada(doze, NOITE('2026-12-01'))) === null, 'ninguém em 1.000: sem campeão, a escada segue');
+confere(idDaEscada(2) === 'E2', 'a próxima escada é E2');
+confere(motivoDoPremio('E1', { tipo: 'dia_ativo', chave: 'dia_ativo:2026-12-10' }) === motivoDoPremio('E2', { tipo: 'dia_ativo', chave: 'dia_ativo:2026-12-10' }),
+  'dia ativo no dia da virada de escada paga uma vez só');
+confere(motivoDoPremio('E1', { tipo: 'subiu', chave: 'subiu:terrao' }) !== motivoDoPremio('E2', { tipo: 'subiu', chave: 'subiu:terrao' }),
+  'subir pro Terrão paga de novo na escada nova');
 
 console.log(`\n${falhas ? '🔴' : '🟢'} ${ok} passaram, ${falhas} falharam`);
 if (falhas) process.exit(1);

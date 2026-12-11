@@ -78,13 +78,16 @@ export default function LegacyLeague() {
         <p className={`${ROTULO} text-rua`}>— {L('A liga principal · quem entra todo dia sobe', 'The main league · show up daily, climb')}</p>
         <h1 className="mt-1 font-impact text-[44px] uppercase leading-none">Legacy League</h1>
         <p className="mt-1 font-prova text-[12px] text-mudo">
-          {L(`Escada de 0 a ${e.regras.meta} pontos · até ${e.regras.pontuamPorDia} partidas por dia somam`, `A 0–${e.regras.meta} point ladder · up to ${e.regras.pontuamPorDia} matches a day count`)}
+          {e.numero ? L(`Escada ${e.numero} · `, `Ladder ${e.numero} · `) : ''}
+          {L(`de 0 a ${e.regras.meta} pontos · até ${e.regras.pontuamPorDia} partidas por dia somam · o primeiro a chegar a ${e.regras.meta} é campeão e a escada zera`, `0–${e.regras.meta} points · up to ${e.regras.pontuamPorDia} matches a day count · first to ${e.regras.meta} wins and the ladder resets`)}
         </p>
       </header>
 
       {e.campeao?.clube && (
         <div className="-rotate-1 self-start bg-ouro-27 px-3 py-2 text-asfalto-27">
-          <p className="font-prova text-[10px] font-bold uppercase tracking-[0.18em]">{L(`Primeiro a chegar a ${e.regras.meta}`, `First to reach ${e.regras.meta}`)}</p>
+          <p className="font-prova text-[10px] font-bold uppercase tracking-[0.18em]">
+            {e.campeao.numero ? L(`♛ Campeão da escada ${e.campeao.numero}`, `♛ Ladder ${e.campeao.numero} champion`) : L(`Primeiro a chegar a ${e.regras.meta}`, `First to reach ${e.regras.meta}`)}
+          </p>
           <p className="font-impact text-[22px] uppercase leading-none">{e.campeao.voce ? L('Você!', 'You!') : e.campeao.clube.nome}</p>
         </div>
       )}

@@ -102,7 +102,14 @@ export function veredito(args: {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** A escada atual (o `temporada` das partidas novas). Uma escada nova = outro id. */
-export const ESCADA_ATUAL = 'E1';
+/**
+ * As escadas (fundador, 10/12): quem chega primeiro a 1.000 é o campeão, a
+ * escada fecha e começa uma nova do zero. 'E1', 'E2', … (tabela legacy_league_escadas).
+ */
+export const ESCADA_INICIAL = 'E1';
+export function idDaEscada(numero: number): string {
+  return `E${numero}`;
+}
 export const PONTUAM_POR_DIA = 10;
 export const LIMITE_DURO_POR_DIA = 30;
 export const META_DA_ESCADA = 1000;
@@ -186,9 +193,19 @@ export interface PremioDaEscada {
   quando: string;
 }
 
-/** O `reason` da linha em wallet_credits — é ele que impede pagar duas vezes. */
-export function motivoDoPremio(escada: string, chave: string): string {
-  return `legacy_league:${escada}:${chave}`;
+/**
+ * O `reason` da linha em wallet_credits — é ele que impede pagar duas vezes.
+ * Os prêmios do DIA (dia ativo, dia cheio, sequência) não levam a escada: no
+ * dia em que uma escada fecha e outra abre, o mesmo dia não paga duas vezes.
+ * Subida e campeão são de cada escada.
+ */
+export function motivoDoPremio(escada: string, p: Pick<PremioDaEscada, 'tipo' | 'chave'>): string {
+  return p.tipo === 'subiu' || p.tipo === 'campeao' ? `legacy_league:${escada}:${p.chave}` : `legacy_league:${p.chave}`;
+}
+
+/** O campeão da escada: o primeiro a chegar a 1.000 (null se ninguém chegou). */
+export function campeaoDaEscada(linhas: readonly LinhaDaEscada[]): LinhaDaEscada | null {
+  return linhas.filter((l) => l.chegouAMetaEm).sort((a, b) => a.chegouAMetaEm!.localeCompare(b.chegouAMetaEm!))[0] ?? null;
 }
 
 /** 'Dia ativo', '+5 mil' … pro celular. */

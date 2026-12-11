@@ -198,9 +198,12 @@ jogar. O ingresso da Liga Global fica abaixo, com o estado (jogando / pausado).
 4. **Prêmios em EXP** (valores na seção 7).
 5. **Virada do dia = Brasília** pra tudo (UTC−3).
 
-Ainda aberto: **quando alguém chega a 1.000**, a escada zera pra todos ou cada um volta pro
-começo da própria divisão? Até decidir, o primeiro a chegar a 1.000 aparece como campeão e
-a escada segue.
+6. **Chegou a 1.000 (decidido em 10/12):** o primeiro a chegar fica em primeiro, é o campeão
+   e leva o **troféu da Lenda**; a escada **zera pra todo mundo** e uma nova começa (E1, E2, …).
+   Feito: tabela `legacy_league_escadas` (migração `20261210140000_legacy_league_escadas.sql`),
+   o servidor fecha a escada na partida que cruza 1.000 (e na leitura, se escapou) e abre a
+   próxima; o troféu aparece na Sala de troféus. Os prêmios do dia não pagam duas vezes no dia
+   da virada; subida de divisão volta a pagar na escada nova.
 
 ## 7. Prêmios em EXP (proposta de valores)
 
