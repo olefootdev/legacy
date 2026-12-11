@@ -1,3 +1,4 @@
+import { TEMPORADA_ATUAL } from './temporada';
 import type { FormationSchemeId } from '@/match-engine/types';
 import type { LiveMatchSnapshot } from '@/engine/types';
 import type { FinanceState } from '@/entities/types';
@@ -27,12 +28,13 @@ import { createEmptyOlefootRankedState } from '@/olefootLeague/types';
 import { L } from '@/i18n/L';
 
 function startingExpBonusForTests(): number {
-  const raw = import.meta.env.VITE_STARTING_EXP;
+  // `?.`: fora do Vite (self-tests no tsx) import.meta.env não existe.
+  const raw = import.meta.env?.VITE_STARTING_EXP;
   if (raw !== undefined && String(raw).trim() !== '') {
     const n = Number(String(raw).replace(/\s/g, ''));
     if (Number.isFinite(n) && n > 0) return Math.min(Math.floor(n), 999_999_999);
   }
-  if (import.meta.env.DEV) return 10_000_000;
+  if (import.meta.env?.DEV) return 10_000_000;
   return 0;
 }
 
@@ -76,6 +78,7 @@ export function createInitialGameState(): OlefootGameState {
   }
   return {
     version: 1,
+    temporada: TEMPORADA_ATUAL,
     club: DEFAULT_CLUB,
     cardCollections: {},
     players,

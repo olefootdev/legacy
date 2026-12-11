@@ -224,3 +224,21 @@ mesma chave seja paga duas vezes. O celular recebe o EXP pelo `claim_pending_wal
 depois da partida. O dia ativo paga conforme a divisão em que o dia começou (a Lenda paga como a Elite). A
 subida de divisão paga só na primeira vez em cada faixa, mesmo que o time caia e volte. O troféu da Lenda
 ainda não foi feito: hoje só existe o selo "primeiro a chegar a 1.000" na página da liga.
+
+## 8. Virada de temporada (10/12) — tudo recomeça do zero
+
+Decisão do fundador: zerar todas as ligas e recomeçar pontos e conquistas do zero a partir de hoje. Só pontos
+e conquistas: o EXP, o elenco, o clube e as contas ficam.
+
+- **Aparelho** (`src/game/temporada.ts`): todo save carrega a marca `temporada`. Um save com outra marca (ou
+  sem marca) perde ao carregar os campos de `CAMPOS_DA_TEMPORADA` — tabela e calendário da liga, resultados,
+  troféus, títulos da Liga Ole e do Legends Cup, recordes, sequências, desafios, rankings, ligas Classic/Fast,
+  marcos da Liga Global, pontuação do manager, renome e os números da temporada dos jogadores — e a
+  hidratação os recria como num clube novo. O snapshot do servidor sem a marca (`onboarding_flags.temporada`)
+  não devolve pontos no merge, e o ranking das ligas locais ignora linhas sem a marca.
+- **Servidor** (`supabase/manual-patches/20261210_virada_de_temporada.sql`): uma transação que copia tudo pro
+  schema `arquivo` (tabelas `t0_*`), zera os times da Liga Global, apaga jogos/rodadas/lances e deixa a liga
+  em `waiting_teams` (o motor monta a temporada nova às 05:30 de Brasília), recomeça a escada da Legacy League
+  em E1, tira os prêmios da Legacy já pagos da trava de "uma vez só" e zera os pontos dos saves.
+- Prêmios de campeão e do mata-mata da Liga Global ainda não resgatados **continuam valendo** (é EXP devido).
+- Pra uma próxima virada: trocar `TEMPORADA_ATUAL` e rodar um SQL do mesmo molde. `npm run test:temporada`.
