@@ -6,7 +6,7 @@ Criado em 05/12/2026, depois do primeiro dia com Unreal 5.8 + MetaHuman no noteb
 
 **Jogador completo com o uniforme Olefoot, rodando no navegador** — `/dev/digital?so=001&cam=corpo&corpo=john`.
 
-**Corpo-base = JOHN (comprado).** Sem `?corpo=john` o lab abre o corpo livre (MakeHuman), que está descartado como referência visual.
+**Corpo-base = JOHN (comprado).** É o único corpo: o corpo livre (MakeHuman) foi reprovado e apagado em 11/12, e o site publicado veste o JOHN (arte no repositório privado `olefootdev/olefoot-arte`).
 
 | | |
 |---|---|

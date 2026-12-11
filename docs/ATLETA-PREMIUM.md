@@ -16,7 +16,9 @@ Os três caminhos (A: escultor, B: escaneamento, C: feito em casa) entregam **o 
 
 Um glTF binário por atleta, em metros, Y para cima, rosto para +Z (padrão glTF).
 
-**Ponto de partida obrigatório:** o `kit_cabeca.glb` (gerado por `scripts/atleta3d/kit_premium.py`). Ele traz o corpo livre em pose de repouso, o esqueleto (52 ossos `mixamorig:*`) e a cabeça-base. A cabeça nova é feita **em cima** desse kit, no mesmo lugar e na mesma escala.
+> **11/12:** o corpo livre e o `kit_premium.py` foram apagados (o jogo só veste o JOHN). Um kit novo, sobre o JOHN, tem que ser refeito antes da próxima cabeça Premium.
+
+**Ponto de partida obrigatório (até 11/12):** o `kit_cabeca.glb` (gerado por `scripts/atleta3d/kit_premium.py`, apagado). Ele traz o corpo livre em pose de repouso, o esqueleto (52 ossos `mixamorig:*`) e a cabeça-base. A cabeça nova é feita **em cima** desse kit, no mesmo lugar e na mesma escala.
 
 ### Peças (pelo nome do material)
 

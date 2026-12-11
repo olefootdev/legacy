@@ -8,7 +8,7 @@ const nar=V.filter(v=>Math.abs(v.x)<.02&&v.y>topo-.2&&v.y<topo-.07).reduce((a,b)
 log.push('topo '+topo.toFixed(3)+' base '+base0.toFixed(3)+' nariz '+nar.toArray().map(x=>x.toFixed(3)));
 const g0=new T.BufferGeometry();g0.setAttribute('position',P.clone());g0.setAttribute('uv',UV);g0.setAttribute('normal',N);g0.setIndex(geo.index);
 const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(1024,1024);
-const s=new T.Scene();s.background=new T.Color('#777');const lisa=await new T.TextureLoader().loadAsync('/partida3d/livre/cabeca_lisa.jpg');lisa.flipY=false;lisa.colorSpace='srgb';
+const s=new T.Scene();s.background=new T.Color('#777');const lisa=await new T.TextureLoader().loadAsync('/partida3d/comprado/cabeca_lisa.jpg');lisa.flipY=false;lisa.colorSpace='srgb';
 const mesh=new T.Mesh(g0,new T.MeshBasicMaterial({map:m.material.map}));s.add(mesh);
 const H=.44,cy=topo-.15,cam=new T.OrthographicCamera(-H/2,H/2,H/2,-H/2,.01,10);cam.position.set(0,cy,3);cam.lookAt(0,cy,0);r.render(s,cam);await postPng('base_f.png',r.domElement);
 const cv=document.createElement('canvas');cv.width=cv.height=1024;cv.getContext('2d').drawImage(r.domElement,0,0);

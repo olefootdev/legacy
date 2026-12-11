@@ -764,7 +764,7 @@ export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
   const mc = marcosDe(cena);
   if (u.estampa) mc.eixoManga = eixoDaManga(cena, mc.ombroX) ?? undefined;   // a estampa contorna a manga em volta deste eixo
   // corte que o arquivo não traz vira o curto: o culturalibre_hair_02 vem marcado AGPL3 e sai dos arquivos publicados
-  // (corpo livre e o JOHN do site, olefootdev/olefoot-arte); só o JOHN desta máquina ainda tem ele
+  // (o JOHN do site, olefootdev/olefoot-arte, já vem sem ele)
   const pedido = u.cabelo ?? cortePadrao(cena), corte = pedido && pedido !== 'careca' && !temCorte(cena, pedido) ? 'short01' : pedido;
   const pasta = u.pastaTexturas ?? '/partida3d/atletas/texturas/';
   cena.traverse((o) => {

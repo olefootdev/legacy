@@ -95,14 +95,14 @@ const pts = (cena: THREE.Object3D, re: RegExp) => {
   return r;
 };
 
-for (const [nome, arq] of [['corpo livre', 'public/partida3d/livre/linha.glb'], ['JOHN', 'public/partida3d/comprado/jogador01.glb']] as const) {
+for (const [nome, arq] of [['JOHN', 'public/partida3d/comprado/jogador01.glb']] as const) {
   if (!existsSync(arq)) { console.log(`  --  caimento no ${nome}: arquivo fora desta máquina, pulado`); continue; }
   await t(`caimento atlético no ${nome}`, () => {
     const cena = cenaDoGlb(arq);
     const mc0 = marcosDe(cena);
     const camAntes = pts(cena, /^camisa/), calAntes = pts(cena, /^calcao/);
     vestirJusto(cena, mc0);
-    const cam = pts(cena, /^camisa/), cal = pts(cena, /^calcao/), coxa = pts(cena, /^(comprado|livre)_perna/);
+    const cam = pts(cena, /^camisa/), cal = pts(cena, /^calcao/), coxa = pts(cena, /^comprado_perna/);
     // mexeu (é mais justo): a perna do calção afinou e a barriga recuou
     const largura = (ps: THREE.Vector3[], y0: number, y1: number) => { const s = ps.filter((p) => p.y > y0 && p.y < y1 && p.x > 0); return Math.max(...s.map((p) => p.x)) - Math.min(...s.map((p) => p.x)); };
     assert.ok(largura(cal, mc0.barraCalcaoY + 0.02, mc0.barraCalcaoY + 0.06) < largura(calAntes, mc0.barraCalcaoY, mc0.barraCalcaoY + 0.04), 'perna do calção mais fina');
