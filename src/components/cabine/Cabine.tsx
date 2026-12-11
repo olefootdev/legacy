@@ -14,6 +14,7 @@
  * O conteúdo da página chega por PORTAL no slot: a página continua dona do
  * próprio estado, a cabine só empresta o lugar.
  */
+import { CoachRodape } from './CoachRodape';
 import {
   createContext,
   useCallback,
@@ -186,6 +187,8 @@ export function Cabine({ pendencias, nowMs, onJogar }: { pendencias: Pendencias;
             <CabinePadrao pendencias={pendencias} nowMs={nowMs} onJogar={onJogar} />
           ))}
       </div>
+      {/* O coach mora no rodapé de toda cabine: a dica do momento + o chat com a IA. */}
+      <CoachRodape contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />
     </aside>
   );
 }
