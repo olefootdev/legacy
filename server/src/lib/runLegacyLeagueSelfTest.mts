@@ -40,6 +40,14 @@ confere(s1.status === 'invalida', 'custódia suspeita: inválida (0 pontos)');
 const v = veredito({ seed, partidaId: pid, adversario: adv, sombra: { custodia: 'valida', resultado: 'win' }, filme: { placarCasa: 2, placarFora: 1 } });
 confere(v.status === 'valida' && v.pontos === 3 && v.gols_pro === 2, 'custódia válida + filme 2×1 + vitória: 3 pontos');
 confere(veredito({ seed, partidaId: pid, adversario: adv, sombra: { custodia: 'valida', resultado: 'loss' }, filme: { placarCasa: 3, placarFora: 0 } }).status === 'invalida', 'filme diz vitória, custódia diz derrota: inválida');
+// Revisão de 11/12: com o placar conferido pela custódia, o filme tem de bater EXATAMENTE.
+const conf = (placar: number[], casa: number, fora: number, resultado = 'loss') =>
+  veredito({ seed, partidaId: pid, adversario: adv, sombra: { custodia: 'valida', resultado, placar }, filme: { placarCasa: casa, placarFora: fora } });
+confere(conf([0, 2], 0, 0).status === 'invalida', 'derrota de 0×2 enviada como empate 0×0: inválida');
+confere(conf([1, 0], 9, 0, 'win').status === 'invalida', 'vitória de 1×0 enviada como 9×0: inválida');
+const certo = conf([2, 1], 2, 1, 'win');
+confere(certo.status === 'valida' && certo.pontos === 3 && certo.gols_pro === 2, 'filme igual ao placar conferido: vale');
+confere(conf([1, 1], 1, 1, 'win').status === 'valida', 'empate que foi aos pênaltis: vale como empate');
 const pen = veredito({ seed, partidaId: pid, adversario: adv, sombra: { custodia: 'valida', resultado: 'win' }, filme: { placarCasa: 1, placarFora: 1 } });
 confere(pen.status === 'valida' && pen.pontos === 1, 'empate que foi aos pênaltis: vale, 1 ponto');
 

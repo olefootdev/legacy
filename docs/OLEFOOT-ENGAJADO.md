@@ -242,3 +242,15 @@ e conquistas: o EXP, o elenco, o clube e as contas ficam.
   em E1, tira os prêmios da Legacy já pagos da trava de "uma vez só" e zera os pontos dos saves.
 - Prêmios de campeão e do mata-mata da Liga Global ainda não resgatados **continuam valendo** (é EXP devido).
 - Pra uma próxima virada: trocar `TEMPORADA_ATUAL` e rodar um SQL do mesmo molde. `npm run test:temporada`.
+
+## 9. Revisão antes de abrir (11/12)
+
+- **Placar conferido:** a sombra da custódia guarda o placar (`evolucao_sombra.placar`, migração
+  `20261211100000`) e a Legacy League exige que o filme bata com ele — derrota não vira empate, saldo não infla.
+- **Os 5 milhões:** só pra quem ficou gravado como campeão ao fechar a escada (`pagarCampeao`). Chegar a 1.000
+  depois que ela fechou não paga.
+- **Adversário da liga:** o quick-plan de uma partida da liga (seed `…-LL<id>`) confere que a partida é do
+  manager, que os 11 de fora são do elenco do adversário sorteado, e os atributos contra as fichas dele.
+- **Marcos da Liga Global:** depois da virada não há "retroativo" — todo marco atingido paga.
+- Ficou pra depois (menor): a meia-noite antes do tick, a escada errada se o banco falhar por um instante,
+  e a sequência de dias que recomeça quando a escada fecha (decisão do fundador).

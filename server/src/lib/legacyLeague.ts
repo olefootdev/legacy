@@ -1,15 +1,18 @@
 /**
  * LEGACY LEAGUE — regras puras (sem banco). Rotas em routes/legacyLeague.ts.
  *
- * Temporada semanal ISO (segunda a domingo, UTC). Até 3 partidas da liga por
- * dia. Uma partida só VALE quando o servidor tem as duas provas:
- *   - custódia válida do relato (evolucao_sombra.custodia = 'valida'), e
- *   - o filme da partida (partidas_filme) — só existe se o campo esteve aberto.
+ * A escada de 0 a 1.000 (decisões de 10/12, docs/OLEFOOT-ENGAJADO.md §6): até 10
+ * partidas por dia somam pontos, 1 já deixa o dia ativo, dia fora custa 3 × os
+ * dias seguidos fora, virada do dia em Brasília. O primeiro a 1.000 é o campeão
+ * e a escada recomeça (E1, E2, …). Uma partida só VALE quando o servidor tem:
+ *   - custódia válida do relato (evolucao_sombra.custodia = 'valida', com o
+ *     placar conferido em evolucao_sombra.placar), e
+ *   - o filme da partida (partidas_filme) com o MESMO placar.
  * Sem as duas, fica `aguardando` (o celular tenta de novo por alguns segundos);
  * com custódia suspeita ou placar que não bate, `invalida` (0 pontos).
+ * (`temporadaDe` — semana ISO — fica pra Arena, que ainda usa a semana.)
  */
 
-export const LIMITE_POR_DIA = 3;
 /** Partida aberta e não jogada vira `expirada` depois disto. */
 export const VALIDADE_DA_PARTIDA_MS = 3 * 3600 * 1000;
 
@@ -71,7 +74,8 @@ export type Veredito =
  */
 export function veredito(args: {
   seed: string; partidaId: string; adversario: string;
-  sombra: { custodia: string; resultado: string } | null;
+  /** `placar`: o placar [casa, fora] que a custódia conferiu (nulo em linhas antigas). */
+  sombra: { custodia: string; resultado: string; placar?: number[] | null } | null;
   filme: { placarCasa: number; placarFora: number } | null;
 }): Veredito {
   if (!seedDaPartida(args.seed, args.partidaId, args.adversario)) return { status: 'invalida', motivo: 'a seed não é desta partida da liga' };
@@ -79,6 +83,13 @@ export function veredito(args: {
   if (args.sombra.custodia !== 'valida') return { status: 'invalida', motivo: `custódia ${args.sombra.custodia}` };
   if (!args.filme) return { status: 'aguardando', falta: 'filme' };
   const { placarCasa: pro, placarFora: contra } = args.filme;
+  // O filme vem do aparelho: o placar que vale é o que a custódia conferiu
+  // contra os planos do servidor. Filme diferente = partida inválida.
+  const conferido = args.sombra.placar;
+  if (Array.isArray(conferido) && conferido.length === 2) {
+    if (pro !== conferido[0] || contra !== conferido[1]) return { status: 'invalida', motivo: 'o placar do filme não bate com o da custódia' };
+    return { status: 'valida', gols_pro: pro, gols_contra: contra, pontos: pontosDe(pro, contra) };
+  }
   // Empate no tempo normal pode ter ido aos pênaltis (a custódia grava quem
   // venceu a disputa): na liga, empate é empate — 1 ponto, qualquer desfecho.
   const resultado = pro > contra ? 'win' : pro === contra ? 'draw' : 'loss';

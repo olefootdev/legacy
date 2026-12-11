@@ -530,6 +530,60 @@ async function planoSalvoDoRival(donoRival: string | null): Promise<RegraDoPlano
   }
 }
 
+/**
+ * O ADVERSÁRIO DA LEGACY LEAGUE É O DO SERVIDOR (revisão de 11/12). Quem
+ * sorteia o adversário é /api/legacy-league/partida, mas o time de fora que
+ * chega aqui é montado pelo celular — dava pra jogar a liga contra um time
+ * inventado e fraco. Numa partida da liga (seed `…-LL<id da partida>`):
+ *   · a partida tem de ser deste manager;
+ *   · os titulares de fora têm de ser do elenco do adversário sorteado;
+ *   · os atributos são conferidos contra as fichas DELE (como os da casa);
+ *   · a força não desce abaixo da das fichas (subir só deixa o jogo mais difícil).
+ * Fora da liga: não mexe em nada. Devolve a recusa, se houver.
+ */
+const SEED_DA_LIGA = /-LL([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+async function conferirAdversarioDaLiga(dono: string | null, body: QuickPlanRequestBody): Promise<string | null> {
+  const m = SEED_DA_LIGA.exec(String(body.seed ?? ''));
+  if (!m) return null;
+  if (!dono) return 'partida da liga sem sessão';
+  const sb = getSupabaseAdmin();
+  if (!sb) return null;
+  const { data: partida } = await sb.from('legacy_league_partidas').select('dono, adversario').eq('id', m[1]!).maybeSingle();
+  if (!partida || partida.dono !== dono) return 'esta partida da liga não é sua';
+  const rival = String(partida.adversario);
+  const { data: elenco } = await sb.from('manager_squad').select('players').eq('user_id', rival).maybeSingle();
+  const doElenco = new Set(
+    (Array.isArray(elenco?.players) ? (elenco!.players as Array<{ id?: unknown }>) : [])
+      .map((p) => (typeof p?.id === 'string' ? p.id : '')).filter(Boolean),
+  );
+  const fora = Array.isArray(body.away_team?.lineup) ? body.away_team.lineup : [];
+  // A mesma carta nos dois times ganha `@fora` no id do visitante (src/match/quickEngaged/buildQuickPlanInputs.ts).
+  const origem = (id: unknown) => (typeof id === 'string' ? id.replace(/@fora\d*$/, '') : '');
+  if (fora.length === 0 || fora.some((p) => !doElenco.has(origem(p.id)))) {
+    return 'o time de fora não é o do adversário da liga';
+  }
+  try {
+    const { fichas: doRival } = await sincronizarFichas(sb, rival);
+    if (doRival.length) {
+      const porJogador = new Map<string, FichaDoMotor>(
+        doRival.map((f) => [f.player_id, { atributos: f.atributos, ovr: f.ovr, tracos: f.tracos, cerebro: f.cerebro }]),
+      );
+      // Chaveada pelo id COMO VEIO (com o `@fora`), que é o que a conferência procura.
+      const fichas = new Map<string, FichaDoMotor>();
+      for (const p of fora) {
+        const f = porJogador.get(origem(p.id));
+        if (f && typeof p.id === 'string') fichas.set(p.id, f);
+      }
+      body.away_team.lineup = conferirEscalacao(body.away_team.lineup, fichas).escalacao;
+      const daFicha = forcaDaEscalacao(body.away_team.lineup, fichas);
+      if (daFicha !== null) body.away_team.strength = Math.max(daFicha, Number(body.away_team.strength) || 0);
+    }
+  } catch (e) {
+    console.warn('[liga] conferir adversário:', e instanceof Error ? e.message : e);
+  }
+  return null;
+}
+
 export const matchPlanRoutes = new Hono();
 
 /**
@@ -622,8 +676,9 @@ matchPlanRoutes.post('/api/match/quick-plan', rateLimit(20), async (c) => {
     return conferencia;
   })();
   // UMA VERDADE SÓ: o estado do replan vem da cadeia de planos + escolhas (não do celular).
-  const [, conferencia, estado] = await Promise.all([cadeiaDoDna, cadeiaDasFichas, estadoDaCustodia(dono, body)]);
+  const [, conferencia, estado, recusaDaLiga] = await Promise.all([cadeiaDoDna, cadeiaDasFichas, estadoDaCustodia(dono, body), conferirAdversarioDaLiga(dono, body)]);
   if (estado.recusa) return c.json({ ok: false, error: estado.recusa }, 409);
+  if (recusaDaLiga) return c.json({ ok: false, error: recusaDaLiga }, 409);
   const { agentes, plano_fora: planoFora } = body as QuickPlanRequestBody & { agentes?: Record<string, Record<string, number>>; plano_fora?: RegraDoPlano[] };
 
   const cacheKey = JSON.stringify({

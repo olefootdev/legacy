@@ -15,7 +15,7 @@ import { rateLimit } from '../lib/rateLimit.js';
 import {
   campeaoDaEscada, diaBRT, divisaoDe, DIVISOES, ESCADA_INICIAL, idDaEscada, inicioDoDiaBRT, LIMITE_DURO_POR_DIA, linhaDaEscada, META_DA_ESCADA, montarEscada,
   motivoDoPremio, PERDA_POR_DIA_FORA, PONTUAM_POR_DIA, proximosPremios, VALIDADE_DA_PARTIDA_MS, veredito,
-  type LinhaDaEscada, type PartidaDaEscada, type PremioDaEscada,
+  PREMIO_CAMPEAO, type LinhaDaEscada, type PartidaDaEscada, type PremioDaEscada,
 } from '../lib/legacyLeague.js';
 
 export const legacyLeagueRoutes = new Hono();
@@ -96,6 +96,8 @@ async function pagarPremios(sb: Sb, dono: string, escada: string, premios: reado
     const ja = new Set((pagos ?? []).map((r) => r.reason as string));
     const novos: PremioDaEscada[] = [];
     for (const p of premios) {
+      // Os 5 milhões são só do campeão da escada (o que a fechou): pagarCampeao.
+      if (p.tipo === 'campeao') continue;
       const reason = motivoDoPremio(escada, p);
       if (ja.has(reason) || p.exp <= 0) continue;
       const { error: e } = await sb.from('wallet_credits').insert({ user_id: dono, bro_cents: 0, exp_amount: p.exp, reason });
@@ -107,6 +109,19 @@ async function pagarPremios(sb: Sb, dono: string, escada: string, premios: reado
     console.warn('[legacy-league] pagarPremios:', e instanceof Error ? e.message : e);
     return [];
   }
+}
+
+/**
+ * O prêmio de campeão: só pra quem ficou gravado como campeão da escada
+ * (legacy_league_escadas.campeao). Chegar a 1.000 depois que a escada fechou
+ * não paga. Idempotente pelo mesmo índice único dos outros prêmios.
+ */
+async function pagarCampeao(sb: Sb, dono: string, escada: string): Promise<PremioDaEscada | null> {
+  const premio: PremioDaEscada = { chave: 'campeao', tipo: 'campeao', exp: PREMIO_CAMPEAO, rotulo: 'Campeão da escada · 1.000', quando: new Date().toISOString() };
+  const { error } = await sb.from('wallet_credits').insert({ user_id: dono, bro_cents: 0, exp_amount: premio.exp, reason: motivoDoPremio(escada, premio) });
+  if (!error) return premio;
+  if (error.code !== '23505') console.warn('[legacy-league] prêmio de campeão não creditado:', escada, error.message);
+  return null;
 }
 
 const premioPublico = (p: PremioDaEscada) => ({ chave: p.chave, tipo: p.tipo, exp: p.exp, rotulo: p.rotulo, quando: p.quando });
@@ -151,6 +166,8 @@ legacyLeagueRoutes.get('/api/legacy-league', rateLimit(30), async (c) => {
     .not('campeao', 'is', null).order('numero', { ascending: false }).limit(50);
   const ultimoCampeao = fechadas?.[0] ?? null;
   const meusTitulos = (fechadas ?? []).filter((f) => f.campeao === eu).map((f) => ({ escada: f.id as string, numero: f.numero as number, quando: f.campeao_em as string | null }));
+  // Campeão gravado e ainda sem os 5 milhões (o pedido que fechou a escada caiu)? Paga agora.
+  await Promise.all(meusTitulos.map((t) => pagarCampeao(sb, eu, t.escada)));
 
   const ids = [...new Set([...escada.slice(0, 50).map((l) => l.dono), ...(minhas ?? []).map((p) => p.adversario as string), ...(ultimoCampeao ? [ultimoCampeao.campeao as string] : []), eu])];
   const [nomes, novos] = await Promise.all([clubes(sb, ids), pagarPremios(sb, eu, escadaAtual.id, minhaLinha.premios)]);
@@ -276,7 +293,7 @@ legacyLeagueRoutes.post('/api/legacy-league/resultado', rateLimit(30), async (c)
   }
 
   const [{ data: sombra }, { data: filme }] = await Promise.all([
-    sb.from('evolucao_sombra').select('custodia, resultado').eq('owner_id', eu).eq('seed', seed).maybeSingle(),
+    sb.from('evolucao_sombra').select('custodia, resultado, placar').eq('owner_id', eu).eq('seed', seed).maybeSingle(),
     sb.from('partidas_filme').select('resumo').eq('dono', eu).eq('seed', seed).maybeSingle(),
   ]);
   const v = veredito({
@@ -308,7 +325,13 @@ legacyLeagueRoutes.post('/api/legacy-league/resultado', rateLimit(30), async (c)
       if (aberta.id === daPartida) {
         const todas = montarEscada(((await partidasValidas(sb, daPartida)).data ?? []) as PartidaDaEscada[], Date.now());
         const nova = await fecharSeTemCampeao(sb, aberta, todas);
-        campeao = !!nova && campeaoDaEscada(todas)?.dono === eu;
+        // Campeão é quem ficou gravado ao fechar a escada (só ele recebe os 5 milhões).
+        const { data: fechada } = await sb.from('legacy_league_escadas').select('campeao').eq('id', daPartida).maybeSingle();
+        campeao = !!nova && fechada?.campeao === eu;
+        if (campeao) {
+          const premio = await pagarCampeao(sb, eu, daPartida);
+          if (premio) novos = [...novos, premio];
+        }
       }
     }
   }
