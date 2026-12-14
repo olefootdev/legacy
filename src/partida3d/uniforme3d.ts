@@ -11,6 +11,7 @@
  */
 import { IRIS_NA_TEXTURA, PASTA_CORPO, ehPeca } from '@/player-lab/character/corpoBase';
 import { eixoDaManga, vestirJusto } from './caimento';
+import { chuteiraOlefoot, corpoLigado, melhorarMalhas, panoVivo, peleDoCorpo, type ModeloChuteira } from './corpoAtleta';
 import * as THREE from 'three';
 import { ASPEREZA_DE_LONGE, BRILHO_RASANTE, DETALHE_TEXELS, ESTAMPA_ALTURA, GLSL_ESTAMPA, GLSL_TECIDO, LADRILHO, texturaDeEstampa, texturaDeTecido, tomDaEstampa, type EstampaId, type TecidoId } from './tecido3d';
 
@@ -55,6 +56,8 @@ export interface Uniforme {
   gola?: 'v' | 'redonda';
   /** Braçadeira de capitão no braço esquerdo. */
   capitao?: boolean;
+  /** Corpo de atleta (corpoAtleta.ts): manga térmica nesta cor, esparadrapo (1 = punho esquerdo, 2 = os dois), modelo da chuteira. */
+  segundaPele?: string; esparadrapo?: 0 | 1 | 2; modeloChuteira?: ModeloChuteira;
   barba?: number;
   estiloBarba?: 'rala' | 'cheia' | 'cavanhaque' | 'bigode';
   corCabelo?: string;
@@ -516,16 +519,14 @@ function materialDoMeiao(base: THREE.MeshStandardMaterial, u: Uniforme, mc: Marc
   // Canhão: listra fina, listra larga.
   if (d > 0.022 && d < 0.034) cor = uL1;
   if (d > 0.034 && d < 0.052) cor = uL2;
-  // Chevron dourado na canela (frente).
-  float cx = vRep.x - sign(vRep.x) * 0.105;
-  float v = abs(cx) * 0.9 + (vRep.y - (uTopo - 0.20));
-  if (vNRep.z > 0.25) cor = mix(cor, uDet, friso(v, 0.003) * step(abs(cx), 0.035));
+  // Eixo da canela (no JOHN, 0,152). O chevron da frente saiu em 12/12: caía fora do meio e lia como um risco no meião.
+  float cx = vRep.x - sign(vRep.x) * 0.152;
   // Canelado: relevo de verdade (some de longe pra não cintilar).
   float a = atan(vRep.z, cx) * 70.0;
   float some = 1.0 - smoothstep(0.07, 0.13, fwidth(a) / 6.2832);
   float rib = sin(a);
   // sanfona do tornozelo: o meião enruga onde o pé dobra
-  float sanfona = sin(vRep.y * 520.0 + 1.5 * sin(atan(vRep.z, cx) * 3.0)) * smoothstep(0.20, 0.13, vRep.y);
+  float sanfona = sin(vRep.y * 520.0 + 1.5 * sin(atan(vRep.z, cx) * 3.0)) * smoothstep(0.20, 0.13, vRep.y) * (1.0 - smoothstep(0.6, 1.4, fwidth(vRep.y) * 520.0));
   gAltura = rib * 0.0005 * some + sanfona * 0.0009;
   gRug = 0.06 * rib * some;
   cor *= 1.0 + 0.04 * rib * some;
@@ -760,13 +761,15 @@ const temCorte = (cena: THREE.Object3D, corte: string): boolean => { let r = fal
 
 /** Aplica o uniforme e acerta pele/olhos/cabelo (cada atleta com materiais próprios). */
 export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
-  vestirJusto(cena, marcosDe(cena));   // caimento atlético (caimento.ts): mexe na malha e no marco da barra, antes de medir
+  vestirJusto(cena, marcosDe(cena)); melhorarMalhas(cena, marcosDe(cena));   // caimento atlético (caimento.ts): mexe na malha e no marco da barra, antes de medir
   const mc = marcosDe(cena);
   if (u.estampa) mc.eixoManga = eixoDaManga(cena, mc.ombroX) ?? undefined;   // a estampa contorna a manga em volta deste eixo
   // corte que o arquivo não traz vira o curto: o culturalibre_hair_02 vem marcado AGPL3 e sai dos arquivos publicados
   // (o JOHN do site, olefootdev/olefoot-arte, já vem sem ele)
   const pedido = u.cabelo ?? cortePadrao(cena), corte = pedido && pedido !== 'careca' && !temCorte(cena, pedido) ? 'short01' : pedido;
   const pasta = u.pastaTexturas ?? '/partida3d/atletas/texturas/';
+  let john = false;   // corpo de atleta (corpoAtleta.ts): só no padrão JOHN, e desligável com ?corpo=0
+  cena.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && /^comprado_/i.test(String(q.userData.matOriginal ?? (q.material as THREE.Material).name))) john = corpoLigado(); });
   cena.traverse((o) => {
     const malha = o as THREE.Mesh;
     if (!malha.isMesh) return;
@@ -780,9 +783,9 @@ export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
     malha.castShadow = true;
     malha.receiveShadow = true;
     malha.frustumCulled = false;
-    if (nome.startsWith('camisa')) { malha.material = materialDaCamisa(mat, u, mc); return; }
-    if (nome.startsWith('calcao')) { malha.material = materialDoCalcao(mat, u, mc); return; }
-    if (nome.startsWith('meiao')) { malha.material = materialDoMeiao(mat, u, mc); return; }
+    if (nome.startsWith('camisa')) { const mm = materialDaCamisa(mat, u, mc); if (john) panoVivo(mm, cena, 'camisa', mc); malha.material = mm; return; }
+    if (nome.startsWith('calcao')) { const mm = materialDoCalcao(mat, u, mc); if (john) panoVivo(mm, cena, 'calcao', mc); malha.material = mm; return; }
+    if (nome.startsWith('meiao')) { const mm = materialDoMeiao(mat, u, mc); if (john) panoVivo(mm, cena, 'meiao', mc); malha.material = mm; return; }
     if (nome.startsWith('chuteira')) { malha.material = materialDaChuteira(mat, u); return; }
     if (nome.startsWith('luva')) { malha.material = materialDaLuva(mat, u, mc); return; }
     const m = mat.clone();
@@ -790,7 +793,7 @@ export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
       // PADRÃO JOHN (corpo comprado, convertido): pele, cabelo e barba vêm numa textura só. O tom de pele
       // multiplica só o que é pele (o branco do olho e o dente ficam); o que é escuro (cabelo, barba,
       // sobrancelha) recebe a cor do cabelo do jogador. Chuteira: a cor do time multiplica a textura.
-      if (ehPeca(nome, 'chuteira')) { m.color.set(u.chuteira ?? '#121316'); m.roughness = 0.45; malha.material = m; return; }
+      if (ehPeca(nome, 'chuteira')) { m.color.set(u.chuteira ?? '#121316'); m.roughness = 0.45; if (john) chuteiraOlefoot(m, cena, u); malha.material = m; return; }
       const tom = u.tomPele ? new THREE.Color(u.tomPele) : null;
       const naCabeca = ehPeca(nome, 'cabeca');
       const pelo = u.corCabelo && naCabeca ? new THREE.Color(u.corCabelo) : null;
@@ -866,6 +869,7 @@ export function vestirAtleta(cena: THREE.Object3D, u: Uniforme): void {
   #endif`);
         };
       }
+      if (john && ehPeca(nome, 'braco|perna')) peleDoCorpo(m, cena, ehPeca(nome, 'perna') ? 'perna' : 'braco', mc, u);
       malha.material = m;
       return;
     }

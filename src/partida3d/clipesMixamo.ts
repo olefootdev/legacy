@@ -111,12 +111,12 @@ export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?
   // Frenagem ("Run To Stop"): 2,55 → 0,16 m/s em 0,9 s.
   freia: { arq: 'novos/freia', foraDoPack: true, opcional: true, contato: 0, max: 0.85 },
   // `contato`: segundo do clipe em que o pé/cabeça toca a bola — começa dali (a bola já saiu).
-  passe: { arq: 'kick soccerball', contato: 0.22 },
+  passe: { arq: 'kick soccerball', contato: 0.15 },
   // Passe de chapa com balanço ("Soccer Pass", 1,6 s): pé na bola aos ~0,45 s (pico da ponta 0,40–0,53 s).
-  passe2: { arq: 'novos/novos3/Soccer Pass', foraDoPack: true, opcional: true, contato: 0.45, max: 0.9 },
+  passe2: { arq: 'novos/novos3/Soccer Pass', foraDoPack: true, opcional: true, contato: 0.465, max: 0.9 },
   // Domínio curto no lugar ("Receive", 1,4 s): o pé amortece aos ~0,33 s (o do pack anda 2,8 m em 5 s).
   dominio2: { arq: 'novos/novos3/Receive', foraDoPack: true, opcional: true, contato: 0, max: 1.2 },
-  chute: { arq: 'kick soccerball (2)', contato: 0.36 },
+  chute: { arq: 'kick soccerball (2)', contato: 0.13 },
   cabeceio: { arq: 'header soccerball', contato: 0.75 },
   defesaEsq: { arq: 'goalkeeper diving save', manterRaiz: true, contato: 0.35 },
   defesaDir: { arq: 'goalkeeper diving save (2)', manterRaiz: true, contato: 0.35 },
@@ -133,11 +133,11 @@ export const CLIPES: Record<Loco | Golpe, { arq: string; v?: number; manterRaiz?
   peito: { arq: 'stall soccerball (3)', contato: 0.8, max: 1.3 },
   // Bola parada e chute em velocidade.
   lateral: { arq: 'throw in', contato: 1.45 },
-  cobranca: { arq: 'soccer penalty kick', contato: 0.62 },
-  chuteCorrendo: { arq: 'strike foward jog', contato: 0.32 },
+  cobranca: { arq: 'soccer penalty kick', contato: 0.74 },
+  chuteCorrendo: { arq: 'strike foward jog', contato: 0.41 },
   // Goleiro com a bola: na mão (lança ou dá o chutão) ou rolando no chão.
   maoGoleiro: { arq: 'goalkeeper overhand throw', contato: 1.45 },
-  chutao: { arq: 'goalkeeper drop kick', contato: 2.0 },
+  chutao: { arq: 'goalkeeper drop kick', contato: 2.08 },
   rolaGoleiro: { arq: 'goalkeeper pass', contato: 1.05 },
   // Cabeceio com salto ("Soccer Header"): cabeça no alto aos 1,15 s (+0,3 m sobre o de pé), aterrissa 1,6 s.
   cabeceioAlto: { arq: 'novos/cabeceioAlto', contato: 1.1, max: 0.75, foraDoPack: true, opcional: true },
@@ -236,3 +236,12 @@ export const TROCA_EPIC: Partial<Record<Loco | Golpe, { arq: string; v?: number;
   virada180E: { arq: 'novos/gasp/GX_M_Neutral_Run_Turn_L_180_Lfoot', contato: 0.85, max: 0.75 },
   freia: { arq: 'novos/gasp/GX_M_Neutral_Run_Stop_F_Lfoot', contato: 0.65, max: 0.6 },
 };
+
+/**
+ * MOVIMENTO 2 (12/12): as marcas de contato antigas dos golpes de pé. Estavam até 0,23 s fora: no chute correndo a perna
+ * ainda vinha atrás quando a bola saía, no chute parado ela já voltava. A régua não via (contava o pé de apoio, que fica
+ * ao lado da bola). As novas são o instante em que o pé que bate passa mais rápido pela altura da bola. Fica pra comparar.
+ */
+export const CONTATO_ANTIGO: Partial<Record<Golpe, number>> = { passe: 0.22, passe2: 0.45, chute: 0.36, cobranca: 0.62, chuteCorrendo: 0.32, chutao: 2.0 };
+export function usarContatoAntigo(): void { for (const [g, t] of Object.entries(CONTATO_ANTIGO)) CLIPES[g as Golpe].contato = t; }
+if (globalThis.process?.env?.CONTATO_ANTIGO) usarContatoAntigo();

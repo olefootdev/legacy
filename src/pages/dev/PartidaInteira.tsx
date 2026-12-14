@@ -6,6 +6,7 @@
  * Os comandos (gritos, estilo, ordens) e o intervalo refazem o plano no servidor, como no jogo.
  * Os times são os 22 do laboratório (golReal.json), com atributos sorteados pela semente.
  *
+ *   ?escalar=900:home-2 — põe um atleta na vaga · ?seguir=home-2 — a câmera acompanha ele (setas giram/aproximam, C solta)
  *   ?seed=abc  — a mesma partida de novo · ?forca=78&rival=74 — força dos times · ?3d=0 — só o 2D
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,6 +19,7 @@ import { montarFichas } from '@/partidaViva/escalacao';
 import { RelogioDaPartida } from '@/partidaViva/relogio';
 import { MomentosDaPartida, momentos3dLigados } from '@/partida3d/momentos3d';
 import { DIGITAL_LIGADO, NOMES_DO_LAB, desligarDigitais, ligarDigitaisDoLab } from './digitaisDoLab';
+import { seguirAtleta } from './seguirAtleta';
 import golReal from '@/partida3d/golReal.json';
 import type { CamisaDoClube } from '@/club/camisa';
 
@@ -57,6 +59,7 @@ function escalar(lista: JogadorDoFixture[], forca: number, seed: string): QuickP
 export default function PartidaInteira() {
   const [pronto, setPronto] = useState(false);
   useEffect(() => { void ligarDigitaisDoLab().then(() => setPronto(true)); return desligarDigitais; }, []);
+  useEffect(() => seguirAtleta(), []);
   return pronto ? <Partida /> : <div style={{ position: 'fixed', inset: 0, background: '#07090f' }} />;
 }
 

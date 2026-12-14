@@ -1,8 +1,9 @@
 /** Os Genesis digitalizados (piloto de 5 + 2ª leva de 10), e o provedor que os veste na partida 3D (ver registro.ts). */
+import { malhaCheia } from '@/partida3d/corpoAtleta';
 import * as THREE from 'three';
 import { ELENCO_JOHN } from '../player-dna/elenco';
 import type { PlayerDNA } from '../types/dna';
-import { PORTES, aplicarPorte, campoDoPorte, ombroNatural } from './corpoDigital';
+import { PORTES, aplicarPorte, porteDoJogador, campoDoPorte, ombroNatural } from './corpoDigital';
 import type { ProvedorDigital } from './registro';
 import { aplicarRostoDigital, carregarCabeloLeve, carregarRosto, texturaDoCabelo, piscarSozinho, tomHex, type RostoDigital } from './rostoDigital';
 
@@ -47,7 +48,25 @@ export const GENESIS: GenesisDigital[] = [
   { id: '047', nome: 'Dario Tcheco', n: 34, altura: 1.79, porte: 'atletico' },
   { id: '048', nome: 'Caue Ubirajara', n: 35, altura: 1.8, porte: 'robusto' },
   { id: '050', nome: 'Zimbabwe Konolulo', n: 36, gol: true, altura: 1.92, porte: 'goleiro' },
+  // 5ª leva (11/12): os 3 que só tinham card dourado/sépia (cor refeita por scripts/digitalizar/colorir_card.py)
+  { id: '013', nome: 'Bernard Gustave', n: 37, altura: 1.78, porte: 'atletico' },
+  { id: '028', nome: 'Marcelinho Souza', n: 38, altura: 1.8, porte: 'atletico' },
+  { id: '040', nome: 'Ruiz Pacheco', n: 39, altura: 1.84, porte: 'forte' },
+  // Jogador real sob contrato (refeito do zero em 11/12: forma do rosto do UIKA, pele do close neutro): *_900.* fora do git.
+  { id: '900', nome: 'Diego Lugano', n: 2, altura: 1.88, porte: 'forte' },
 ];
+/**
+ * Edições especiais (raridade) do catálogo GEN-001…050 que são a MESMA pessoa de outro card: usam o 3D dele.
+ * (O 015 é o Helinho num retrato antigo, sépia — o rosto do card não bate com o 014; fica no 014 até haver decisão.)
+ */
+export const MESMO_3D: Record<string, string> = {
+  '002': '001', '003': '001', '005': '004', '015': '014', '018': '019', '023': '022', '024': '022', '027': '026', '035': '034', '038': '037', '041': '040',
+};
+/** Id do catálogo (GEN-xxx ou xxx) → id do Genesis com 3D, ou null se ele ainda não tem. */
+export function genesisDoCatalogo(id: string): string | null {
+  const n = id.replace(/^GEN-/, ''), alvo = MESMO_3D[n] ?? n;
+  return GENESIS.some((g) => g.id === alvo) ? alvo : null;
+}
 const ZERO = { ombros: 0, torax: 0, cintura: 0, quadril: 0, bracosComprimento: 0, bracosEspessura: 0, pernasComprimento: 0, coxas: 0, panturrilhas: 0, musculo: 0 };
 
 /** O corpo como veio, por malha, e o cabelo de cada jogador já preso neste boneco. */
@@ -69,6 +88,7 @@ export async function criarProvedorDigital(mapa: Record<string, string>): Promis
     tem: (id) => gente.has(id),
     dna: (id) => gente.get(id)?.dna,
     vestir(boneco, id) {
+      malhaCheia(boneco);
       let gu = guardas.get(boneco);
       const p = id ? gente.get(id) : undefined;
       if (!gu) {
@@ -81,7 +101,7 @@ export async function criarProvedorDigital(mapa: Record<string, string>): Promis
       for (const l of gu.cabelos.values()) for (const o of l) o.visible = false;
       boneco.userData.uPisca = undefined;
       if (!id || !p) return;
-      aplicarPorte(boneco, PORTES[p.g.porte], p.porte);
+      aplicarPorte(boneco, porteDoJogador(p.g.id, p.g.porte), p.porte);
       let cab = gu.cabelos.get(id);
       const novos = aplicarRostoDigital(boneco, p.rosto, !cab);
       if (!cab) { cab = novos; gu.cabelos.set(id, cab); }
@@ -94,15 +114,17 @@ export async function criarProvedorDigital(mapa: Record<string, string>): Promis
     async leve(id) {
       const p = gente.get(id);
       if (!p) return undefined;
-      const { rosto: r, g } = p, k = r.cabelo.tipo === 'lamina' ? 1.9 : 2.2;
+      const { rosto: r, g } = p, k = r.cabelo.atlas === 3 ? 0.62 : r.cabelo.tipo === 'lamina' ? 1.9 : 2.2;
       try {
         return { gol: !!g.gol, forma: r.forma, normal: r.normal, rosto: r.rosto, cabelo: await carregarCabeloLeve(g.id),
-          corCabelo: [r.cabelo.cor[0]! * k, r.cabelo.cor[1]! * k, r.cabelo.cor[2]! * k], mecha: r.cabelo.mecha as [number, number, number] | undefined, fio: texturaDoCabelo(r.cabelo.tipo), mover: (os) => campoDoPorte(os, PORTES[g.porte]) };
+          corCabelo: [r.cabelo.cor[0]! * k, r.cabelo.cor[1]! * k, r.cabelo.cor[2]! * k], mecha: r.cabelo.mecha as [number, number, number] | undefined, fio: texturaDoCabelo(r.cabelo.tipo, r.cabelo), mover: (os) => campoDoPorte(os, porteDoJogador(g.id, g.porte)) };
       } catch (e) { console.warn('[digital] sem cabelo leve', g.id, e); return undefined; }
     },
     cores(id) {
       const p = gente.get(id);
       if (!p) return undefined;
+      // jogador real: a cor vem medida (pele) e o cabelo tem a cor na textura — aqui vale a média dela
+      if (p.rosto.pele) return { pele: `#${new THREE.Color().setRGB(...(p.rosto.pele as [number, number, number]), THREE.SRGBColorSpace).getHexString()}`, cabelo: '#3a2818' };
       // a textura do John já é pele: o corpo leve leva o tom dela × o do jogador
       const c = p.rosto.cabelo.cor, k = 2.2;
       return { pele: `#${new THREE.Color(...p.rosto.palp.map((x) => Math.min(1, x / 0.74)) as [number, number, number]).getHexString()}`, cabelo: `#${new THREE.Color(c[0]! * k, c[1]! * k, c[2]! * k).getHexString()}` };

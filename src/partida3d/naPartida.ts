@@ -310,6 +310,7 @@ export class Momentos3DNaPartida {
 
   /** Um quadro do laço do 2D. Devolve true se o 3D desenhou (o 2D pode pular o desenho). */
   quadro(f: QuadroDoMomento): boolean {
+    if (this.palco.mixamo && f.ultimo) this.palco.mixamo.minuto = f.ultimo.minuto;   // suor e barro do corpo
     const quer = this.quer3d(f);
     if (quer && !this.ativo) this.entrar(!!f.ultimo?.gol);
     if (!this.ativo) return false;

@@ -17,7 +17,7 @@ import { unificarEsqueleto } from '@/partida3d/mixamo3d';
 import { fundoDeEstadio, materialDeGrama } from '@/partida3d/cenario3d';
 import { animarSemAcumular, bracosDeAtleta, nivelarCabeca, posturaDeAtleta, relaxarMaos } from '@/partida3d/postura';
 import { GENESIS } from '@/player-lab/digital/elencoDigital';
-import { PORTES, aplicarPorte } from '@/player-lab/digital/corpoDigital';
+import { porteDoJogador, aplicarPorte } from '@/player-lab/digital/corpoDigital';
 import { aplicarRostoDigital, carregarRosto, pastaDosRostos, piscarSozinho, tomHex } from '@/player-lab/digital/rostoDigital';
 
 const PASTA = './partida3d/';
@@ -175,7 +175,7 @@ THREE.DefaultLoadingManager.onProgress = (_u, feitos, total) => { estado.textCon
     // o mesmo caminho da partida: veste o kit, depois rosto digital e o porte do Genesis
     vestirAtleta(raiz, { ...f.kit, pastaTexturas: TEXTURAS, tomPele: tomHex(rosto), cabelo: 'careca', barba: 0, ...(comparar ? { tecido: undefined, estampa: undefined } : {}) });
     aplicarRostoDigital(raiz, rosto);
-    aplicarPorte(raiz, PORTES[gen[i]!.porte]);
+    aplicarPorte(raiz, porteDoJogador(gen[i]!.id, gen[i]!.porte));
     raiz.position.x = xDe(i);
     raiz.rotation.y = (i % 2 ? -1 : 1) * 0.08;
     cena.add(raiz);

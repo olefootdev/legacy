@@ -100,6 +100,7 @@ export function montarFichas(
       passe: j.entidade?.attrs.passe,
       drible: j.entidade?.attrs.drible,
       ovr: j.ovr,
+      ...(j.entidade?.strongFoot ? { canhoto: j.entidade.strongFoot === 'left' } : {}),
       pos: j.pos,
     }));
 }

@@ -89,6 +89,8 @@ export interface UniformeDna {
   contorno?: string;
   chuteira?: string;
   chuteira2?: string;
+  /** Corpo de atleta (partida3d/corpoAtleta.ts): modelo da chuteira, manga térmica nesta cor, esparadrapo no punho. */
+  modeloChuteira?: 'classica' | 'veloz' | 'controle'; segundaPele?: string; esparadrapo?: 0 | 1 | 2;
   luva?: string;
   numero: number;
   nome: string;
@@ -110,6 +112,21 @@ export interface UniformeDna {
   estampaCalcao?: boolean;
 }
 
+/**
+ * MOVIMENTO (12/12): o jeito de correr deste atleta (partida3d/jeito.ts). Tudo opcional: o que faltar sai do porte, da
+ * posição e da semente dele. Só muda o desenho do corpo; nada aqui entra na conta da partida.
+ */
+export interface MovimentoDna {
+  /** Ritmo da passada (0,92–1,08; 1 = o do clipe). */ ritmo?: number;
+  /** Balanço do braço (0,6–1,5). */ braco?: number;
+  /** Cotovelo pra fora (−0,25–0,3 rad). */ abre?: number;
+  /** Cotovelo mais dobrado (+) ou solto (−) (−0,5–0,5 rad). */ cotovelo?: number;
+  /** Tronco pra frente (+) ou reto (−) (−0,12–0,15 rad). */ tronco?: number;
+  /** Cabeça baixa (+) ou alta (−) (−0,1–0,1 rad). */ cabeca?: number;
+  /** Ombro que ele leva mais alto (−0,08–0,08 rad). */ ombro?: number;
+}
+export const FAIXAS_MOVIMENTO: Record<keyof MovimentoDna, [number, number]> = { ritmo: [0.92, 1.08], braco: [0.6, 1.5], abre: [-0.25, 0.3], cotovelo: [-0.5, 0.5], tronco: [-0.12, 0.15], cabeca: [-0.1, 0.1], ombro: [-0.08, 0.08] };
+
 export interface QcDna {
   /** Clipes que o usuário rodou no Animation Lab antes de aprovar. */
   animTestadas: string[];
@@ -130,6 +147,10 @@ export interface PlayerDNA {
   body: CorpoDna;
   appearance: AparenciaDna;
   uniform: UniformeDna;
+  /** O jeito de correr (sem o campo = o que o porte, a posição e a semente dão). */
+  movimento?: MovimentoDna;
+  /** Pé bom (o canhoto bate com os clipes espelhados). Sem o campo: o do cadastro do jogador, ou 1 em 5 pela semente. */
+  peBom?: 'direito' | 'esquerdo';
   status: StatusJogador;
   notas?: string;
   qc: QcDna;
@@ -204,6 +225,9 @@ export function validarDna(bruto: unknown): ResultadoValidacao {
     numero: Math.round(lim(u.numero, 1, 99, 10)), nome: texto(u.nome, 11, 'ATLETA').toUpperCase(), sigla: texto(u.sigla, 4) || undefined, patrocinador: texto(u.patrocinador, 10) || undefined,
     gola: u.gola === 'redonda' ? 'redonda' : undefined, capitao: u.capitao === true ? true : undefined,
   };
+  if (u.modeloChuteira === 'classica' || u.modeloChuteira === 'veloz' || u.modeloChuteira === 'controle') d.uniform.modeloChuteira = u.modeloChuteira;
+  const manga = corOpc(u.segundaPele); if (manga) d.uniform.segundaPele = manga;
+  if (u.esparadrapo === 1 || u.esparadrapo === 2) d.uniform.esparadrapo = u.esparadrapo;
   // tecido e estampa (06/12): sem os campos, o uniforme fica exatamente como era (nenhuma chave nova aparece)
   if (u.tecido !== undefined) { if (ehTecido(u.tecido)) d.uniform.tecido = u.tecido; else avisos.push(`tecido desconhecido: ${String(u.tecido)}`); }
   if (u.estampa !== undefined) { if (ehEstampa(u.estampa)) d.uniform.estampa = u.estampa; else avisos.push(`estampa desconhecida: ${String(u.estampa)}`); }
@@ -212,6 +236,18 @@ export function validarDna(bruto: unknown): ResultadoValidacao {
     if (u.estampaForca !== undefined) d.uniform.estampaForca = Math.round(lim(u.estampaForca, 0, 1, 1) * 100) / 100;
     if (u.estampaCalcao === false) d.uniform.estampaCalcao = false;
   }
+  if (e.movimento && typeof e.movimento === 'object') {
+    const mv: MovimentoDna = {};
+    for (const k of Object.keys(FAIXAS_MOVIMENTO) as (keyof MovimentoDna)[]) {
+      const v = (e.movimento as Record<string, unknown>)[k];
+      if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+      const [a0, b0] = FAIXAS_MOVIMENTO[k], n = Math.min(b0, Math.max(a0, v));
+      if (n !== v) avisos.push(`movimento.${k} fora da faixa`);
+      mv[k] = Math.round(n * 1000) / 1000;
+    }
+    if (Object.keys(mv).length) d.movimento = mv;
+  }
+  if (e.peBom === 'direito' || e.peBom === 'esquerdo') d.peBom = e.peBom;
   d.status = um(e.status, STATUS, 'draft');
   d.notas = texto(e.notas, 2000) || undefined;
   const q = (e.qc ?? {}) as Record<string, any>;

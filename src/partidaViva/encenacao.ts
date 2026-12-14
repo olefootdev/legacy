@@ -15,7 +15,7 @@ import type { CadeiaDeLance, MatchPlanEvent } from '@/match/quickPlanTypes';
 import { bolaParadaDe, cronogramaDaCadeia, tempoDeVoo, VEL_CONDUCAO, VEL_PONTE } from './cronograma';
 import { montarBolaParada, soltarBolaParada } from './bolaParada';
 import { caudaDoGol } from './compressao';
-import { C, L, PE_NA_BOLA, lim, type Corpo } from './fisica';
+import { C, L, PE_NA_BOLA, TELEPORTE_ANTIGO, lim, type Corpo } from './fisica';
 import type { Coreografo } from './coreografo';
 import { PREPARO_DO_PE_S } from './coreografo';
 import { forcaDoToque, CHUTE_FORTE_2D } from './forca';
@@ -298,6 +298,12 @@ function comemorar(co: Coreografo, autor: Corpo, lado: 'home' | 'away'): void {
     if (c.f.lado === lado && c.f.slot === 'gol') co.festaAlvos.set(c, { x: lado === 'home' ? 32 : C - 32, z: L / 2, v: 6 });
     else if (c.f.lado !== lado && c.f.slot !== 'gol') co.depois(0.5 + (c.ancora.z % 5) * 0.18, () => { if (co.festa === autor) co.festaAlvos.set(c, { x: lado === 'home' ? lim(C / 2 + Math.abs(c.ancora.x - C / 2) * 0.5, C / 2 + 2, C - 14) : lim(C / 2 - Math.abs(c.ancora.x - C / 2) * 0.5, 14, C / 2 - 2), z: c.ancora.z, v: 1.5 }); });
   }
+  // TELEPORTE DA SAÍDA (13/12, bateria do corpo: "corpo pula de lugar" 6 por partida): quem vai dar a saída (o mesmo que
+  // `recomecar` escolhe) não volta de cabeça baixa com os outros — vai buscar a bola no centro durante a festa, trotando.
+  // Antes ele aparecia no círculo central de uma vez (5–15 m num quadro, sem corte) quando a festa acabava.
+  const sofreu = lado === 'home' ? 'away' : 'home';
+  const saida = co.achar(sofreu, 'ata') ?? co.achar(sofreu, 'mc1');
+  if (saida && !TELEPORTE_ANTIGO) co.depois(0.9, () => { if (co.festa === autor) co.festaAlvos.set(saida, { x: C / 2 + (sofreu === 'home' ? -1 : 1), z: L / 2, v: 3.2 }); });
 }
 
 /**
@@ -889,7 +895,8 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
   co.depois(voa + 0.75, () => {
     if (goleiro) goleiro.alvo = null;
     if (como === 'trave' || como === 'fora') {
-      // Pra fora: tiro de meta — corte (a bola está fora de jogo) com a bola na marca e o goleiro nela. Na trave: o
+      // Pra fora: tiro de meta — corte (a bola está fora de jogo) com a bola na marca; o goleiro vai até ela correndo
+      // (13/12: com prazo 0,4 s ele entrava pelo corte e o 3D o via pular 6–9 m; a 1,6 s quem está perto chega à vista). Na trave: o
       // rebote fica com o goleiro, que vai buscá-la (a bola está em jogo).
       const g = co.achar(autor.f.lado === 'home' ? 'away' : 'home', 'gol');
       if (g && !co.festa) {
@@ -898,7 +905,7 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
           const marca = { x: g.f.lado === 'home' ? 5.5 : C - 5.5, z: L / 2 + (co.bola.z < L / 2 ? -8 : 8) };
           co.bola = { x: marca.x, z: marca.z, h: 0 }; co.pbola = { ...co.bola };
           co.montandoBolaParada = true;
-          try { co.marcarCorte(); co.cobradorNaBola(g, marca, 0.4, g.f.lado); } finally { co.montandoBolaParada = false; }
+          try { co.marcarCorte(); co.cobradorNaBola(g, marca, TELEPORTE_ANTIGO ? 0.4 : 1.6, g.f.lado); } finally { co.montandoBolaParada = false; }
           g.alvo = null;
         }
         co.dono = g;

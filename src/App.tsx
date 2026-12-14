@@ -153,6 +153,9 @@ const Lab3d = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3d')) : ()
 const Lab3dPartida = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dPartida')) : () => null;
 const PartidaInteira = import.meta.env.DEV ? lazy(() => import('./pages/dev/PartidaInteira')) : () => null;
 const NoiteDeFinal = import.meta.env.DEV ? lazy(() => import('./pages/dev/NoiteDeFinal')) : () => null;
+const CorpoAntesDepois = import.meta.env.DEV ? lazy(() => import('./pages/dev/CorpoAntesDepois')) : () => null;
+import { ALTURA_DO_MENU, MenuDosLabs } from './pages/dev/MenuDosLabs';
+const MovimentoLab = import.meta.env.DEV ? lazy(() => import('./pages/dev/MovimentoLab')) : () => null;
 const Lab3dDigital = import.meta.env.DEV ? lazy(() => import('./pages/dev/Lab3dDigital')) : () => null;
 const LabUika = import.meta.env.DEV ? lazy(() => import('./pages/dev/LabUika')) : () => null;
 // Player Lab: fábrica de atletas 3D (ferramenta interna — painel admin; no dev abre direto em /dev/player-lab).
@@ -880,7 +883,23 @@ as a nice MVP. Let's Play Together! ⚽
                 path="/dev/player-lab"
                 element={
                   <Suspense fallback={<RouteFallback />}>
-                    <PlayerLab />
+                    <MenuDosLabs /><div style={{ paddingTop: ALTURA_DO_MENU }}><PlayerLab /></div>
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/corpo"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <MenuDosLabs /><div style={{ paddingTop: ALTURA_DO_MENU }}><CorpoAntesDepois /></div>
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/movimento"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <MenuDosLabs /><div style={{ paddingTop: ALTURA_DO_MENU }}><MovimentoLab /></div>
                   </Suspense>
                 }
               />
@@ -888,7 +907,7 @@ as a nice MVP. Let's Play Together! ⚽
                 path="/dev/digital"
                 element={
                   <Suspense fallback={<RouteFallback />}>
-                    <Lab3dDigital />
+                    <MenuDosLabs /><div style={{ paddingTop: ALTURA_DO_MENU }}><Lab3dDigital /></div>
                   </Suspense>
                 }
               />

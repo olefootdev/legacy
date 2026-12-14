@@ -1,4 +1,5 @@
 /** /dev/digital — PILOTO dos jogadores digitalizados (só DEV): foto do card × 3D no corpo e na luz do jogo. ?cam=&p=&clip=&ang= */
+import type { Uniforme } from '../../partida3d/uniforme3d';
 import { aplicarCabecaPremium, carregarCabecaPremium } from '@/player-lab/premium/cabecaPremium';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -14,8 +15,11 @@ import { animarSemAcumular, bracosDeAtleta, nivelarCabeca, posturaDeAtleta, rela
 import { carregarBase, montarAtleta } from '@/player-lab/character/atleta';
 import { ELENCO_JOHN } from '@/player-lab/player-dna/elenco';
 import { GENESIS, type GenesisDigital } from '@/player-lab/digital/elencoDigital';
-import { PORTES, aplicarPorte, ombroNatural, pernasParado } from '@/player-lab/digital/corpoDigital';
-import { aplicarRostoDigital, carregarRosto, piscarSozinho, tomHex } from '@/player-lab/digital/rostoDigital';
+import { porteDoJogador, aplicarPorte, ombroNatural, pernasParado } from '@/player-lab/digital/corpoDigital';
+import { cos, poseDoCorpo, torcao, torcerAntebraco, virilha } from '@/partida3d/corpoAtleta';
+import { aplicarRostoDigital, carregarRosto, piscarSozinho, tomHex, type RostoDigital } from '@/player-lab/digital/rostoDigital';
+import { EXPRESSOES, aplicarCamadas, carregarDNA, formaDosGenes, genesDe, type Camadas, type Expressao } from '@/player-lab/digital/motorRosto';
+import { gerarTurma, type JovemDigital } from '@/player-lab/digital/jovemDigital';
 import { ehEstampa, ehTecido, type EstampaId, type TecidoId } from '@/partida3d/tecidoCatalogo';
 import { exportarGlb } from '@/player-lab/export-engine/exportar';
 import type { PlayerDNA } from '@/player-lab/types/dna';
@@ -24,10 +28,21 @@ import type { PlayerDNA } from '@/player-lab/types/dna';
 const SO = new URLSearchParams(window.location.search).get('so')?.split(',');
 const TEC = ((v) => (ehTecido(v) ? v : v === 'nenhum' ? undefined : 'dryfit'))(new URLSearchParams(window.location.search).get('tecido')) as TecidoId | undefined;
 const EST = ((v) => (ehEstampa(v) ? v : undefined))(new URLSearchParams(window.location.search).get('estampa')) as EstampaId | undefined;
-const GENTE: GenesisDigital[] = [...GENESIS.filter((g) => !SO || SO.includes(g.id)), { id: 'john', nome: 'O JOHN', n: 17, altura: 1.8, porte: 'atletico' }];
+/** Motor do rosto (motorRosto.ts) pela URL, para as fotos de conferência: ?idade=34&expr=raiva&suor=1&barro=.6&corte=1&genes=1.5,,-2
+ *  ?jovem=SEMENTE&n=10 troca o elenco por jovens da base gerados (jovemDigital.ts). ?motor=1 abre o painel. */
+const QS = new URLSearchParams(window.location.search), NUM = (k: string) => (QS.get(k) === null ? undefined : Number(QS.get(k)));
+const CAMADAS_URL: Camadas = { idade: NUM('idade'), suor: NUM('suor'), barro: NUM('barro'), corte: NUM('corte'), detalhe: NUM('detalhe'), expressao: (QS.get('expr') as Expressao | null) ?? undefined,
+  genes: QS.get('genes')?.split(',').map((x) => (x === '' ? undefined : Number(x))) };
+const TEM_CAMADAS = Object.values(CAMADAS_URL).some((v) => v !== undefined);
+const JOVEM = NUM('jovem');
+const GENTE: GenesisDigital[] = JOVEM !== undefined
+  ? Array.from({ length: NUM('n') ?? 10 }, (_, i) => ({ id: `j${i}`, nome: `Jovem ${i + 1}`, n: 40 + i, altura: 1.76 + (i % 4) * 0.03, porte: 'atletico' as const }))
+  : [...GENESIS.filter((g) => !SO || SO.includes(g.id)), { id: 'john', nome: 'O JOHN', n: 17, altura: 1.8, porte: 'atletico' }];
 // peito / tecido / calcao: os closes do uniforme (peito a ~0,8 m, a malha a ~0,45 m), onde a textura do pano aparece
 const CAMS = { corpo: [4.6, 0, 26], rosto: [1.25, 0, 24], busto: [2.6, 0, 26], peito: [0.8, 0.05, 30], tecido: [0.45, 0.02, 30], calcao: [0.95, 0.1, 30], decisao: [6.5, 0.9, 36], orbita: [7, 1.2, 38], tv: [30, 12, 30] } as const;
 type Cam = keyof typeof CAMS;
+/** RÉGUA DO CORPO (12/12): câmeras fixas presas num osso — ?alvo=LeftLeg&d=1.1&a=0.1&dy=0 (docs/PLANO-CORPO-ATLETA.md, etapa 0). */
+const ALVO = QS.get('alvo');
 
 export default function Lab3dDigital() {
   const q = new URLSearchParams(window.location.search);
@@ -40,7 +55,10 @@ export default function Lab3dDigital() {
   const [foto, setFoto] = useState(q.get('foto') !== '0');
   const est = useRef({ cam, p, clip, ang });
   /** o jogador na tela, para baixar em GLB (corpo + rosto + uniforme com nome de material + clipes) */
-  const doc = useRef<{ raizes: THREE.Object3D[]; dnas: PlayerDNA[]; clipes: THREE.AnimationClip[][] }>({ raizes: [], dnas: [], clipes: [] });
+  const doc = useRef<{ raizes: THREE.Object3D[]; dnas: PlayerDNA[]; clipes: THREE.AnimationClip[][]; rostos: (RostoDigital | null)[]; jovens: JovemDigital[]; formas: (Float32Array | undefined)[] }>({ raizes: [], dnas: [], clipes: [], rostos: [], jovens: [], formas: [] });
+  const [motor, setMotor] = useState<Camadas>(CAMADAS_URL);
+  const [genes0, setGenes0] = useState<number[]>([]);
+  const [nomes, setNomes] = useState<string[]>([]);
   est.current = { cam, p, clip, ang };
 
   useEffect(() => {
@@ -71,19 +89,27 @@ export default function Lab3dDigital() {
     let morto = false, tocando = '';
     (async () => {
       const x = await new GLTFLoader().loadAsync('/partida3d/jogador.glb');
+      const turma = JOVEM !== undefined ? gerarTurma(await carregarDNA(), JOVEM, GENTE.length) : [];
+      doc.current.jovens = turma;
       for (const [i, g] of GENTE.entries()) {
-        const rosto = g.id === 'john' ? null : await carregarRosto(g.id);
+        const rosto = g.id === 'john' ? null : await carregarRosto(turma[i]?.parecido ?? g.id);
         const b0 = g.gol ? ELENCO_JOHN.goleiros[0]! : ELENCO_JOHN.linha[0]!;
         const base = await carregarBase(b0.body.base);
         const zero = { ombros: 0, torax: 0, cintura: 0, quadril: 0, bracosComprimento: 0, bracosEspessura: 0, pernasComprimento: 0, coxas: 0, panturrilhas: 0, musculo: 0 };
         const dna = { ...b0, name: g.nome, face: { ...b0.face, morphs: {} }, body: { ...b0.body, ...zero, altura: g.altura }, appearance: { ...b0.appearance, tomPele: rosto ? tomHex(rosto) : undefined, cabelo: 'careca' as const, corCabelo: rosto ? b0.appearance.corCabelo : '', estiloBarba: 'cheia' as const, barba: 1, olhos: undefined, sobrancelha: undefined },
-          uniform: { ...b0.uniform, camisa: g.gol ? '#e5d21c' : '#f2c61e', camisa2: g.gol ? '#e5d21c' : '#15161a', camisa3: undefined, padrao: g.gol ? ('liso' as const) : ('listras' as const), calcao: '#15161a', calcao2: '#f2c61e', meiao: g.gol ? '#15161a' : '#f2c61e', detalhe: '#15161a', contorno: '#f4f1ea', sigla: 'OLE', chuteira: '#f1f0ec', chuteira2: '#15161a', patrocinador: undefined, numero: g.n, nome: g.nome.split(' ').pop()!.toUpperCase(), gola: 'redonda' as const,
+          uniform: { ...b0.uniform, camisa: g.gol ? '#e5d21c' : '#f2c61e', camisa2: g.gol ? '#e5d21c' : '#15161a', camisa3: undefined, padrao: g.gol ? ('liso' as const) : ('listras' as const), calcao: '#15161a', calcao2: '#f2c61e', meiao: g.gol ? '#15161a' : '#f2c61e', detalhe: '#15161a', contorno: '#f4f1ea', sigla: 'OLE', chuteira: q.get('chuteira') ? `#${q.get('chuteira')}` : '#f1f0ec', chuteira2: '#15161a', modeloChuteira: (q.get('modelo') ?? undefined) as Uniforme['modeloChuteira'], segundaPele: q.get('manga') ? `#${q.get('manga')}` : undefined, esparadrapo: (Number(q.get('fita') ?? 0) as 0 | 1 | 2), patrocinador: undefined, numero: g.n, nome: g.nome.split(' ').pop()!.toUpperCase(), gola: 'redonda' as const,
             // tecido e estampa (tecido3d.ts): ?tecido=dryfit|piquet|microfibra|nenhum, ?estampa=<id> (padrão: dry-fit, sem estampa)
             tecido: TEC, estampa: EST } };
         const { boneco } = await montarAtleta(dna);
         if (morto) return;
-        if (rosto && q.get('semrosto') !== '1') aplicarRostoDigital(boneco, rosto);
-        if (rosto) aplicarPorte(boneco, PORTES[g.porte]);
+        if (rosto && q.get('semrosto') !== '1') {
+          aplicarRostoDigital(boneco, rosto, q.get('semcabelo') !== '1');
+          const forma = turma[i] ? formaDosGenes(await carregarDNA(), turma[i]!.genes) : undefined;
+          if (forma || TEM_CAMADAS) await aplicarCamadas(boneco, rosto, { ...CAMADAS_URL, forma });
+          doc.current.formas[i] = forma;
+        }
+        doc.current.rostos[i] = rosto;
+        if (rosto) aplicarPorte(boneco, porteDoJogador(g.id, g.porte));
         if (g.premium && q.get('premium') !== '0') {
           try { aplicarCabecaPremium(boneco, await carregarCabecaPremium(g.premium)); } catch (e) { console.warn('[premium] sem a cabeça, segue o rosto digital', e); }
         }
@@ -108,8 +134,11 @@ export default function Lab3dDigital() {
       const perto = s.cam === 'rosto' || s.cam === 'busto' || s.cam === 'corpo' || s.cam === 'peito' || s.cam === 'tecido' || s.cam === 'calcao';
       v.set(0, 1, 0);
       if (alvo && perto) { let k: THREE.Object3D | undefined; alvo.traverse((o) => { if (o.name.endsWith('Head')) k = o; }); k?.getWorldPosition(v); if (s.cam === 'corpo') v.y = 0.98; else if (s.cam === 'calcao') v.y = 0.86; else v.y += s.cam === 'rosto' ? 0.07 : s.cam === 'peito' || s.cam === 'tecido' ? -0.34 : -0.05; }
-      camera.fov = fov; camera.position.set(v.x + Math.sin(s.ang) * dist, v.y + alt, v.z + Math.cos(s.ang) * dist); camera.lookAt(v); camera.updateProjectionMatrix();
+      let D = dist as number, A = alt as number;
+      if (alvo && ALVO) { let k: THREE.Object3D | undefined; alvo.traverse((o) => { if ((o as THREE.Bone).isBone && o.name.endsWith(ALVO)) k = o; }); k?.getWorldPosition(v); v.y += NUM('dy') ?? 0; D = NUM('d') ?? 1.2; A = NUM('a') ?? 0; }
+      camera.fov = fov; camera.position.set(v.x + Math.sin(s.ang) * D, v.y + A, v.z + Math.cos(s.ang) * D); camera.lookAt(v); camera.updateProjectionMatrix();
       if (q.get('pose') !== '0') raizes.forEach((b) => ombroNatural(b));
+      raizes.forEach((b) => { b.updateMatrixWorld(true); torcao.ligada = (q.get('torcao') !== '0'); virilha.ligada = (q.get('virilha') !== '0'); cos.ligado = (q.get('cos') === '1'); torcerAntebraco(b); b.updateMatrixWorld(true); poseDoCorpo(b, dt, { suor: NUM('suor') ?? 0, barro: [NUM('sujo') ?? NUM('barro') ?? 0, NUM('sujo') ?? NUM('barro') ?? 0, Math.max(0.15, NUM('sujo') ?? NUM('barro') ?? 0)], resp: 0.5 + 0.5 * Math.sin(t / 900) }); });
       raizes.forEach((b, i) => { if (q.get('pisca')) { if (b.userData.uPisca) b.userData.uPisca.value = Number(q.get('pisca')); } else piscarSozinho(b, t / 1000, i); });
       raizes.forEach((b, i) => { b.visible = !perto || i === s.p; });
       if (comp) comp.render(); else r.render(cena, camera);
@@ -145,6 +174,34 @@ export default function Lab3dDigital() {
         }}>baixar GLB</button>
         <span id="estado" style={{ fontSize: 12 }}>{info}</span>
       </div>
+      {q.get('motor') === '1' && <PainelMotor camadas={motor} genes0={genes0} nomes={nomes} jovem={doc.current.jovens[p]} onAbrir={async () => {
+        const r0 = doc.current.rostos[p]; if (!r0) return; const m = await carregarDNA(); setNomes(m.nomes); setGenes0(genesDe(m, doc.current.formas[p] ?? r0.forma).map((x) => +x.toFixed(2)));
+      }} onMudar={async (c) => {
+        setMotor(c); const r0 = doc.current.rostos[p], b0 = doc.current.raizes[p];
+        if (r0 && b0) await aplicarCamadas(b0, r0, { ...c, forma: doc.current.formas[p] });
+      }} />}
     </div>
   );
+}
+
+/** Painel do motor do rosto (?motor=1): genes do DNA, idade, expressão e marcas da partida no jogador da tela. */
+function PainelMotor({ camadas: c, genes0, nomes, jovem, onAbrir, onMudar }: { camadas: Camadas; genes0: number[]; nomes: string[]; jovem?: JovemDigital; onAbrir: () => void; onMudar: (c: Camadas) => void }) {
+  const linha = (rotulo: string, v: number | undefined, min: number, max: number, passo: number, mudar: (x: number) => void) => (
+    <label style={{ display: 'grid', gridTemplateColumns: '130px 1fr 40px', gap: 6, alignItems: 'center', fontSize: 12 }}>
+      <span>{rotulo}</span><input type="range" min={min} max={max} step={passo} value={v ?? 0} onChange={(e) => mudar(Number(e.target.value))} /><span>{(v ?? 0).toFixed(passo < 1 ? 1 : 0)}</span>
+    </label>);
+  const gene = (i: number) => c.genes?.[i] ?? genes0[i];
+  return (
+    <div style={{ position: 'absolute', left: 10, bottom: 10, width: 330, maxHeight: '70vh', overflow: 'auto', background: 'rgba(0,0,0,.72)', padding: 10, display: 'grid', gap: 4, font: '500 12px Inter, sans-serif' }}>
+      <b>Motor do rosto {jovem ? `· jovem (parecido ${jovem.parecido}, distância ${jovem.distanciaMinima.toFixed(1)})` : ''}</b>
+      {linha('idade', c.idade ?? 24, 17, 42, 1, (x) => onMudar({ ...c, idade: x }))}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>{(Object.keys(EXPRESSOES) as Expressao[]).map((e) => (
+        <button key={e} onClick={() => onMudar({ ...c, expressao: e })} style={{ background: (c.expressao ?? 'neutra') === e ? '#F2E61E' : '#222', color: (c.expressao ?? 'neutra') === e ? '#111' : '#eee', padding: '4px 6px', fontSize: 11 }}>{e}</button>))}</div>
+      {linha('suor', c.suor, 0, 1, 0.1, (x) => onMudar({ ...c, suor: x }))}
+      {linha('barro', c.barro, 0, 1, 0.1, (x) => onMudar({ ...c, barro: x }))}
+      {linha('corte', c.corte, 0, 1, 0.1, (x) => onMudar({ ...c, corte: x }))}
+      {linha('detalhe', c.detalhe ?? 1, 0, 2.5, 0.1, (x) => onMudar({ ...c, detalhe: x }))}
+      <button onClick={onAbrir} style={{ background: '#222', color: '#eee', padding: 4 }}>DNA deste rosto (genes 1–8)</button>
+      {genes0.length > 0 && genes0.slice(0, 8).map((_, i) => linha(`${i + 1} ${nomes[i] ?? ''}`, gene(i), -3, 3, 0.1, (x) => { const g = [...(c.genes ?? [])]; g[i] = x; onMudar({ ...c, genes: g }); }))}
+    </div>);
 }

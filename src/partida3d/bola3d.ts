@@ -130,6 +130,14 @@ export class Bola3D {
     }
   }
 
+  /** A bola presa nas mãos do goleiro (mixamo3d `bolaPresa`): vai até as mãos, na medida em que ele já a segura. */
+  segurar(p: { x: number; y: number; z: number; peso: number } | null): void {
+    if (!p) return;
+    this.malha.position.lerp(this.vPresa.set(p.x, p.y, p.z), p.peso);
+    this.sombra.position.x = this.malha.position.x; this.sombra.position.z = this.malha.position.z;
+  }
+  private vPresa = new THREE.Vector3();
+
   /** NOITE DE FINAL: a cerimônia esconde a bola (ela fica longe, só pra os jogadores olharem pra lá). */
   mostrar(sim: boolean): void {
     this.malha.visible = sim;

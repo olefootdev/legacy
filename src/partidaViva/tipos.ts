@@ -129,6 +129,8 @@ export interface Ficha {
   rosto: string | null;
   /** 0–100 (100 = exausto). */
   fadiga: number;
+  /** Pé bom do cadastro do jogador (true = esquerdo). Sem valor, o 3D decide pelo DNA ou pela semente. Só desenho. */
+  canhoto?: boolean;
   /** 0–100, só pra velocidade da ficha. */
   velocidade: number;
   /** Classe do SMART-PROFILE (regista, velocista, matador…) — vem do servidor com o plano. */

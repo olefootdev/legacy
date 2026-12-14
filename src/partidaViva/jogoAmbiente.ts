@@ -16,7 +16,7 @@
  * plano antigo. O campo toca a posse real (`jogadaReal.ts`); `lateral` e
  * `tiroDeMeta` daqui são reusados quando o motor diz que aconteceram.
  */
-import { C, L, lim, type Corpo } from './fisica';
+import { C, L, TELEPORTE_ANTIGO, lim, type Corpo } from './fisica';
 import { profundidade } from './forma';
 import type { Coreografo } from './coreografo';
 import { L as T } from '@/i18n/L';
@@ -101,24 +101,49 @@ export function lateral(co: Coreografo, lado: 'home' | 'away', daJogada = false)
 export function tiroDeMeta(co: Coreografo, lado: 'home' | 'away', daJogada = false): void {
   const linha = lado === 'home' ? 0.3 : C - 0.3;
   const goleiro = co.achar(lado, 'gol');
-  const marca = { x: lado === 'home' ? 5.5 : C - 5.5, z: L / 2 + (co.rnd() < 0.5 ? -8 : 8) };
+  // TELEPORTE NO CORTE (13/12, bateria do corpo: o goleiro "pulava" 8–9 m no clarão do corte): a bola vai pra linha da
+  // pequena área do lado do goleiro, a 2,5 m dele (vale qualquer ponto da área de meta), e ele já sai andando pra ela
+  // enquanto a bola sai — chega à vista em vez de aparecer nela. Sem goleiro, o ponto de antes (canto da pequena área).
+  const ladoDaMarca = co.rnd() < 0.5 ? -1 : 1;
+  const marca = { x: lado === 'home' ? 5.5 : C - 5.5, z: goleiro && !TELEPORTE_ANTIGO ? lim(goleiro.z + ladoDaMarca * 2.5, L / 2 - 8, L / 2 + 8) : L / 2 + ladoDaMarca * 8 };
   const total = daJogada ? 1.2 : 3.6;
   co.reinicioAte = co.t + total;
   co.proxToque = co.t + total;
+  // A BOLA JÁ ESTÁ NA ÁREA DE META, parada (o chute pra fora do lance já a pôs lá — encenacao.ts): o goleiro vai nela e
+  // cobra. Antes ela saía DE NOVO pela linha de fundo (do pé do goleiro, que o corte tinha posto nela) e voltava num
+  // corte; com o goleiro chegando correndo (13/12), virava dois cortes.
+  const armada = !TELEPORTE_ANTIGO && goleiro && !co.voo && Math.abs(co.bola.x - (lado === 'home' ? 5.5 : C - 5.5)) < 1.5 && Math.abs(co.bola.z - L / 2) < 9.2 && co.bola.h < 0.2;
+  if (armada) {
+    const p = { x: co.bola.x, z: co.bola.z };
+    co.dono = null;
+    co.fita(T('TIRO DE META', 'GOAL KICK'), p.x, p.z, 1.8);
+    co.cobradorNaBola(goleiro, p, daJogada ? 0.95 : 2.75, lado);
+    co.depois(daJogada ? 1.0 : 2.8, () => {
+      co.posse = lado;
+      goleiro.alvo = null; co.passoNormal(goleiro); co.voo = null; co.dono = goleiro;
+      if (daJogada) return;
+      const alvo = co.corpos.filter((c) => c.f.lado === lado && c.f.slot !== 'gol').sort((a, b) => Math.abs(a.x - C / 2) - Math.abs(b.x - C / 2))[0];
+      if (alvo) { co.passar(alvo, 1.4, 4); co.sons.push('passe'); }
+    });
+    return;
+  }
   // 27/11: a bola passa da linha de fundo saindo do pé de alguém (ou é corte direto); depois, CORTE pra cobrança:
   // a bola na marca e o goleiro nela — a bola nunca rola sozinha da linha até a marca.
   const voa = co.bolaParaFora({ x: linha, z: lim(co.bola.z, L / 2 - 18, L / 2 + 18) }, daJogada ? 0.45 : 0.7, 0.8);
   co.fita(T('TIRO DE META', 'GOAL KICK'), linha, co.bola.z, 1.8);
+  if (goleiro && co.dono !== goleiro && !TELEPORTE_ANTIGO && goleiro.x > 0.3 && goleiro.x < C - 0.3) co.correr(goleiro, marca, daJogada ? 0.95 : 2.6);
   // Um corte só: se a bola já saiu pelo corte (ninguém nela), ele já volta com a bola na marca e o goleiro nela.
+  // (o prazo do goleiro é o que falta de verdade até a cobrança: com a bola saindo pelo corte direto, o tempo todo)
+  const cobraEm = daJogada ? 1.0 : 2.8, cortaEm = voa === 0 ? 0 : daJogada ? 0.5 : 1.2;
   const naMarca = () => {
     co.voo = null; co.vooEspera = null; co.dono = null;
     co.bola = { x: marca.x, z: marca.z, h: 0 }; co.pbola = { ...co.bola };
     co.marcarCorte();
-    if (goleiro) co.cobradorNaBola(goleiro, marca, daJogada ? 0.45 : 1.5, lado);
+    if (goleiro) co.cobradorNaBola(goleiro, marca, TELEPORTE_ANTIGO ? (daJogada ? 0.45 : 1.5) : Math.max(0.45, cobraEm - cortaEm - 0.05), lado);
   };
   if (voa === 0) naMarca();
-  else co.depois(daJogada ? 0.5 : 1.2, naMarca);
-  co.depois(daJogada ? 1.0 : 2.8, () => {
+  else co.depois(cortaEm, naMarca);
+  co.depois(cobraEm, () => {
     co.posse = lado;
     if (goleiro) { goleiro.alvo = null; co.passoNormal(goleiro); co.voo = null; co.dono = goleiro; }
     if (daJogada) return;

@@ -32,6 +32,7 @@ globalThis.fetch = (async (u: RequestInfo | URL, init?: RequestInit) => {
   const s = u instanceof Request ? u.url : String(u);
   // (LOCOMOÇÃO PRÓPRIA, 10/12: SEM_EPIC=1 = o site — sem o mixamo/epic.glb, que não sai desta máquina)
   if (process.env.SEM_EPIC && s.endsWith('mixamo/epic.glb')) return new Response('não', { status: 404 });
+  if (process.env.BATERIA && s.startsWith('/partida3d/')) return new Response(readFileSync(join('public', s.split('?')[0]!)));
   if (s.startsWith('http://local/')) return new Response(readFileSync(join('public', s.slice('http://local/'.length))));
   return fetchOriginal(u, init);
 }) as typeof fetch;
@@ -42,12 +43,24 @@ const { Mixamo3D } = await import('../src/partida3d/mixamo3d');
 
 type Entrada = { plan: MatchPlan; home: { id: string; pos: string }[]; away: { id: string; pos: string }[] };
 if (process.argv.includes('--camadas')) { process.env.N ??= '12'; process.env.LANCES ??= '1'; process.env.TRANCO_TESTE ??= '1'; }   // npm run regua:camadas (LEGACY 5 · F6)
-const partidas = (JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as Entrada[]).slice(0, Number(process.env.N ?? 1e9));   // (N=12: só as 12 primeiras)
+const partidas = (JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as Entrada[]).slice(Number(process.env.DESDE ?? 0), Number(process.env.DESDE ?? 0) + Number(process.env.N ?? 1e9));   // (DESDE=13 N=2: só a 14ª e a 15ª)   // (N=12: só as 12 primeiras)
 const FPS = 30;
 const C = 105, L = 68;
 const scene = new THREE.Scene();
 const cores = { home: { camisa: '#e9e4d8', calcao: '#c8102e' }, away: { camisa: '#1f4fbf', calcao: '#ffffff' } };
-const mix = new Mixamo3D(scene, cores, 10, false);
+// BATERIA=1: o corpo de verdade (JOHN) no lugar do X Bot — as texturas não importam sem tela (imagem de mentira de 1 px)
+if (process.env.BATERIA) (globalThis as unknown as { createImageBitmap: unknown }).createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} });
+if (process.env.BATERIA) { (globalThis as unknown as { self: unknown }).self ??= globalThis; const R = globalThis.Request; globalThis.Request = class extends R { constructor(u: RequestInfo | URL, i?: RequestInit) { super(typeof u === 'string' && u.startsWith('/') ? 'http://local' + u : u, i); } } as typeof Request; }   // (o site pede o corpo por caminho)
+if (process.env.BATERIA && typeof document === 'undefined') {   // (a roupa pinta texturas numa tela: sem tela, uma de mentira que aceita tudo)
+  const pixels = new Uint8ClampedArray(4);
+  const nada: unknown = new Proxy(function () {}, { get: (_t, k) => (k === 'data' ? pixels : k === 'width' || k === 'height' ? 1 : k === 'then' || typeof k === 'symbol' ? undefined : nada), apply: () => nada, construct: () => nada as object, set: () => true });
+  const peca = (nome: string) => (String(nome).toLowerCase() === 'img'
+    ? { width: 1, height: 1, style: {}, addEventListener(ev: string, f: () => void) { if (ev === 'load') setTimeout(f, 0); }, removeEventListener() {} }
+    : { width: 1, height: 1, style: {}, getContext: () => nada, toDataURL: () => '', addEventListener() {}, removeEventListener() {} });
+  (globalThis as unknown as { document: unknown }).document = { createElement: peca, createElementNS: (_n: string, nome: string) => peca(nome), body: nada, documentElement: nada, addEventListener() {}, removeEventListener() {} };
+}
+const mix = new Mixamo3D(scene, cores, 10, !!process.env.BATERIA);
+const deitaLado: number[] = []; (mix as unknown as { deitaVisto?: (l: number) => void }).deitaVisto = (l) => { deitaLado.push(Math.abs(l)); };
 // GASP_V=0.9: escala a velocidade dos clipes da Epic (procurar a `v` que não patina)
 if (process.env.GASP_V) { const { CLIPES } = await import('../src/partida3d/clipesMixamo'); for (const d of Object.values(CLIPES)) if (d.unreal && d.v) d.v *= Number(process.env.GASP_V); }
 await mix.carregar('http://local/partida3d/jogador.glb');
@@ -91,6 +104,13 @@ const PES = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
 const GOLPES_DE_BOLA: ReadonlySet<string> = (await import('../src/partida3d/mixamo3d')).DE_BOLA;
 const v = new THREE.Vector3();
 const bolaMundo = (b: { x: number; z: number; h: number }) => new THREE.Vector3(b.x - C / 2, b.h + 0.11, b.z - L / 2);
+/** 12/12: o osso que vale no golpe de pé é o do pé que BATE (antes contava o mais perto, que podia ser o de apoio). */
+const doGolpe = (c: CorpoVisto, g: string): string[] => {
+  if (OSSOS_DO_GOLPE[g]) return OSSOS_DO_GOLPE[g]!;
+  if (process.env.PE_MAIS_PERTO) return PES;
+  const l = mix.peDoGolpe(c, g);
+  return l ? [`${l}Foot`, `${l}ToeBase`] : PES;
+};
 const distOsso = (c: CorpoVisto, nomes: string[], p: THREE.Vector3) => {
   let m = Infinity;
   for (const n of nomes) { const o = ossos.get(c)![n]; if (!o) continue; o.getWorldPosition(v); m = Math.min(m, v.distanceTo(p)); }
@@ -110,6 +130,7 @@ const donoAntes = new Map<object, string | null>();
 let saltos = 0;
 const contatoPreparado: number[] = [], contatoSemPreparo: number[] = [];
 const GOLPES_DE_PE = new Set(['passe', 'passe2', 'chute', 'chuteCorrendo', 'lancamento', 'cobranca', 'chutao']);
+const tempoAntes = new Map<unknown, number>(); let estatua = 0, estatuaAnda = 0;
 /** C5g: quanto o pé de apoio anda no chão durante o golpe de pé (m, por apoio de ≥ 3 quadros). */
 const deslizeGolpe: number[] = [];
 // LEGACY 5 · F4 — a régua do chute (regua:chute)
@@ -126,6 +147,9 @@ const gestosVistos = new WeakMap<object, number>();
 const deslizeReacao: Record<string, number[]> = {};
 /** LEGACY 5 · F6: LANCES=1 toca também os lances que não são gol (chute, defesa, construção, contra-ataque) — onde estão os duelos. */
 const TODOS_OS_LANCES = !!process.env.LANCES;
+// BATERIA=1 (npm run bateria:corpo): corpo atravessando corpo, pé debaixo do gramado e trancos, em todo quadro
+const ambiente = process.env.AMBIENTE ? (await import('./bateria-ambiente.mts')).criarAmbiente() : null;
+const bateria = process.env.BATERIA ? (await import('./bateria-corpo.mts')).criarBateria() : null;
 const toquesDePe = new Map<number, number>();
 const chutesF4: { fora: boolean; g: string }[] = [];
 const forcaPorGesto: Record<string, number[]> = {};
@@ -211,12 +235,14 @@ for (const [n, e] of partidas.entries()) {
     let seqVisto = co.quadro(0).toque?.seq ?? 0;
     const naAgendaDesde = new Map<string, { desde: number; ate: number; em: number; em0: number }>();
     let quadroN = 0;
+    let cortesVistos = co.cortesN;   // (13/12: o corte do 2D que caiu desde o quadro anterior — entrega de quadro incluída)
     const umQuadro = () => {
       // LEGACY 5 · F6 (TRANCO_TESTE=1): a cada 3 s de lance, um tranco num jogador correndo (> 2 m/s, sem a bola) — só pra medir
       // o pé na reação (nos lances gravados quase não há roubada). Não é o jogo.
       if (process.env.TRANCO_TESTE && ++quadroN % (3 * FPS) === 0) { const alvo = co.corpos.filter((k) => k !== co.dono && Math.hypot(k.vx, k.vz) > 2 && k.f.slot !== 'gol').sort((a, b) => Math.hypot(a.x - co.bola.x, a.z - co.bola.z) - Math.hypot(b.x - co.bola.x, b.z - co.bola.z))[0]; if (alvo) co.gesto(alvo, 'tranco'); }
       acumulado += (1 / FPS) * co.escalaDoTempo();
       let entrou = false;
+      const cortes0 = cortesVistos; cortesVistos = co.cortesN;
       while (acumulado >= DT) { co.passo(); acumulado -= DT; if (co.consumirCongelamento()) { entrou = true; acumulado = 0; break; } }
       const q = co.quadro(acumulado / DT);
       for (const gs of q.gestos ?? []) if (!gestosVistos.has(co) || gs.seq > gestosVistos.get(co)!) { gestosVistos.set(co, gs.seq); gestosEmitidos.set(gs.g, (gestosEmitidos.get(gs.g) ?? 0) + 1); }   // (ANIMAÇÕES · onda 2: o que o 2D pediu)
@@ -226,6 +252,9 @@ for (const [n, e] of partidas.entries()) {
       mix.atualizar(q, (1 / FPS) * co.escalaDoTempo(), d.emFoco);
       msAtualizar.push(performance.now() - t0a);
       scene.updateMatrixWorld(true);
+      // (a bola que o palco desenha: presa nas mãos do goleiro, ela sai do centro dele pra frente do peito)
+      bateria?.quadro(n, agora(), corpos as never, mix.bolaPresa ? { x: q.bola.x + (mix.bolaPresa.x + 52.5 - q.bola.x) * mix.bolaPresa.peso, z: q.bola.z + (mix.bolaPresa.z + 34 - q.bola.z) * mix.bolaPresa.peso, h: q.bola.h + (mix.bolaPresa.y - 0.11 - q.bola.h) * mix.bolaPresa.peso } : q.bola, co.cortesN !== cortes0);
+      ambiente?.quadro(n, agora(), corpos as never, q as never);
       for (const c of corpos) if (c.dono && !ganhouCorpo.has(c.dono + '|' + n)) ganhouCorpo.set(c.dono + '|' + n, agora());
       for (const [k] of ganhouCorpo) { const id = k.split('|')[0]!; if (k.endsWith('|' + n) && !corpos.some((c) => c.dono === id)) ganhouCorpo.delete(k); }
       // Toque novo: quem bateu tem corpo animado?
@@ -267,7 +296,7 @@ for (const [n, e] of partidas.entries()) {
         if (!c.golpe || c.golpeNome !== g.g || !c.dono) { emCurso.delete(c); continue; }
         if (!g.cruzou && c.golpe.time >= g.contato - 1e-3) {
           g.cruzou = true;
-          contatos.push({ id: c.dono, t: agora(), g: g.g, dist: distOsso(c, OSSOS_DO_GOLPE[g.g] ?? PES, bolaMundo(q.bola)), preparo: Math.max(0, g.contato - g.inicio), real: agora() - g.real });
+          contatos.push({ id: c.dono, t: agora(), g: g.g, dist: distOsso(c, doGolpe(c, g.g), bolaMundo(q.bola)), preparo: Math.max(0, g.contato - g.inicio), real: agora() - g.real });
           if (process.env.DBG_CHUTE && g.g === 'chute') { const b = bolaMundo(q.bola); const jq = q.jogadores.find((x) => x.f.id === c.dono); const dd = distOsso(c, OSSOS_DO_GOLPE[g.g] ?? PES, b); if (dd > 1) console.log(`DBGC raiz ${c.raiz.position.x.toFixed(2)},${c.raiz.position.z.toFixed(2)} bola3D ${b.x.toFixed(2)},${b.y.toFixed(2)},${b.z.toFixed(2)} bola2D ${q.bola.x.toFixed(2)},${q.bola.h.toFixed(2)},${q.bola.z.toFixed(2)} j2D ${jq?.x.toFixed(2)},${jq?.z.toFixed(2)} rotY ${c.raiz.rotation.y.toFixed(2)} dd ${dd.toFixed(2)} ag ${JSON.stringify((q.agenda ?? []).filter((a) => a.id === c.dono).map((a) => [a.g, a.h, +(a.em - (q.t ?? 0)).toFixed(2)]))} prep ${(g.contato - g.inicio).toFixed(2)} slot ${(jq?.f as { slot?: string })?.slot} noGol ${noGol} cnp ${!!(co as unknown as { chuteNoPe: unknown }).chuteNoPe} dono ${(co as unknown as { dono: { f: { id: string } } | null }).dono?.f.id === c.dono}`); }
           if (process.env.CABECA && (g.g === 'cabeceio' || g.g === 'cabeceioAlto')) { const hd = ossos.get(c)!.Head; if (hd) { hd.getWorldPosition(v); const b = bolaMundo(q.bola); console.log(`CABECA ${g.g} dy ${(b.y - v.y).toFixed(2)} dxz ${Math.hypot(b.x - v.x, b.z - v.z).toFixed(2)} bolaH ${q.bola.h.toFixed(2)} prep ${(g.contato - g.inicio).toFixed(2)} slot ${(jq?.f as { slot?: string })?.slot} noGol ${noGol} cnp ${!!(co as unknown as { chuteNoPe: unknown }).chuteNoPe} dono ${(co as unknown as { dono: { f: { id: string } } | null }).dono?.f.id === c.dono}`); } }
         }
@@ -307,6 +336,8 @@ for (const [n, e] of partidas.entries()) {
         const naVirada = /^(giro|virada|freia)/.test(c.golpeNome ?? '');
         // LEGACY 5 · F3 (C5g): o pé de APOIO no golpe de pé (passe, chute, lançamento) — o que fica no chão não patina
         const noGolpe = !!c.golpeNome && GOLPES_DE_PE.has(c.golpeNome);
+        // MOVIMENTO 2 (E1): a ESTÁTUA — golpe de pé armado com o clipe parado (e o corpo andando)
+        if (noGolpe && c.golpe) { const jv0 = q.jogadores.find((x) => x.f.id === c.dono); if (tempoAntes.get(c) === c.golpe.time && c.golpe.time < (c.golpe.getClip().duration - 0.05)) { estatua++; if (jv0 && Math.hypot(jv0.vx, jv0.vz) > 2) estatuaAnda++; } tempoAntes.set(c, c.golpe.time); } else tempoAntes.delete(c);
         const naReacao = /^(tranco|tomboRola|roleta)/.test(c.golpeNome ?? '') || !!c.camadaNome;
         if (c.golpeNome && !naVirada && !noGolpe && !naReacao) continue;
         // (na janela do contato, o pé mais perto da bola é o que BATE — o IK o leva à bola rasteira; o apoio é o outro)
@@ -324,6 +355,7 @@ for (const [n, e] of partidas.entries()) {
           const tornozelo = v.y;
           o.getWorldPosition(v);
           if (tornozelo > 0.14) v.y = 1;
+          if (process.env.VER_GOLPE && noGolpe && c.golpe) { const kc = (CLIPES_M as Record<string, { contato?: number }>)[c.golpeNome!]?.contato ?? 0; const t = (c as unknown as { pes: Record<string, { on: boolean; peso: number; passo: { s: number } | null }> }).pes[lado]!; const jj = q.jogadores.find((x) => x.f.id === c.dono)!; console.log('GP', c.golpeNome, c.dono, lado, 'u', (c.golpe.time - kc).toFixed(2), 'w', c.golpe.getEffectiveWeight().toFixed(2), 'v', Math.hypot(jj.vx, jj.vz).toFixed(1), 'torn', tornozelo.toFixed(2), 'y', v.y.toFixed(2), 'x', v.x.toFixed(2), v.z.toFixed(2), 'raiz', c.raiz.position.x.toFixed(2), c.raiz.position.z.toFixed(2), 'on', t.on ? 1 : 0, t.peso.toFixed(2), t.passo ? 'passo' + t.passo.s.toFixed(1) : '-'); }
           const k = `${naReacao ? `R:${c.camadaNome ?? c.golpeNome}|` : naVirada ? 'V|' : noGolpe ? 'G|' : ''}${c.dono}|${lado}`;
           const ap = apoio.get(k);
           if (v.y < 0.06) {
@@ -411,6 +443,10 @@ console.log(`    quem toca a > 2 m da bola (chute fantasma do 2D): ${(((toquesCo
 }
 console.log(`    NA JOGADA DO GOL: ${toquesNoGol} toques · a > 2 m ${((fantGol.length / Math.max(1, toquesNoGol)) * 100).toFixed(1)}% · > 4 m ${((fantGol.filter((d) => d > 4).length / Math.max(1, toquesNoGol)) * 100).toFixed(1)}% · > 8 m ${fantGol.filter((d) => d > 8).length} · P95 ${f2(pct(fantGol.length ? fantGol : [0], 0.95))} m · por tipo ${JSON.stringify(tiposGol)}`);
 console.log(`C2a pé na bola na SAÍDA         P50 ${f2(pct(peNaSaida, 0.5))} m · P95 ${f2(pct(peNaSaida, 0.95))} m`);
+console.log(`M2 corpo deitado na curva: P95 ${(pct(deitaLado, 0.95) * 57.3).toFixed(1)}° · máx ${(pct(deitaLado, 1) * 57.3).toFixed(1)}° · quadros > 5° ${((deitaLado.filter((x) => x > 0.087).length / Math.max(1, deitaLado.length)) * 100).toFixed(1)}%`);
+console.log('M4 golpes batidos de esquerda (canhotos)', mix.canhotosVistos);
+console.log('M3 gestos nossos', JSON.stringify((mix as unknown as { nossos?: unknown }).nossos ?? {}));
+console.log(`M1 estátua (golpe armado e parado): ${(estatua / 30).toFixed(1)} s no total · andando a > 2 m/s ${(estatuaAnda / 30).toFixed(1)} s · golpes que voltaram pra corrida ${(mix as unknown as { golpesSoltos?: number }).golpesSoltos ?? 0}`);
 console.log(`C5g pé de apoio no golpe de pé   P50 ${(pct(deslizeGolpe, 0.5) * 100).toFixed(1)} cm · P95 ${(pct(deslizeGolpe, 0.95) * 100).toFixed(1)} cm · ≤ 3 cm ${((deslizeGolpe.filter((d) => d <= 0.03).length / Math.max(1, deslizeGolpe.length)) * 100).toFixed(1)}% de ${deslizeGolpe.length} (meta ≤ 3 cm)`);
 console.log(`    LEGACY 5 · F3: preparo em tempo de tela (do golpe começar ao contato, com a espera segurando) ≥ 0,2 s, com o 2D na bola: ${(preparoReal2D.filter((x) => x >= 0.195).length / Math.max(1, preparoReal2D.length) * 100).toFixed(1)}% de ${preparoReal2D.length}`);
 console.log(`    onde o pé anda (m somados): ${Object.entries(fasesGolpe).map(([k, x]) => `${k} ${x.toFixed(1)}`).join(' · ')}`);
@@ -459,3 +495,5 @@ console.log(`R3 pé DURANTE a virada (apoios no clipe de virada): P50 ${(pct(des
 console.log(`    por clipe (P50/P95 cm · n): ${Object.entries(porVirada).map(([k, v]) => `${k} ${(pct(v, 0.5) * 100).toFixed(1)}/${(pct(v, 0.95) * 100).toFixed(1)} · ${v.length}`).join(' | ')}`);
 console.log(`R3 gestos de comportamento: ${JSON.stringify(mix.gestosVistos)}`);
 { const mv = mix.mergulhoVisto; const por: Record<string, number> = {}; for (const m of mv) por[m.g] = (por[m.g] ?? 0) + 1; console.log(`R3 mergulhos do goleiro: ${mv.length} · bola chega em P50 ${pct(mv.map((m) => m.chega), 0.5).toFixed(2)} s (antes o voo começava no quadro do chute, já no contato do clipe) · ${JSON.stringify(por)}`); }
+bateria?.fim(process.env.BATERIA_SAIDA);
+ambiente?.fim(process.env.AMBIENTE_SAIDA);

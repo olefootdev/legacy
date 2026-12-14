@@ -1,4 +1,5 @@
 /** Liga 22 dos 36 Genesis nos laboratórios da partida (só DEV): os dois times inteiros. `?digital=0` = como antes. */
+import { GENESIS } from '@/player-lab/digital/elencoDigital';
 import { definirProvedorDigital } from '@/player-lab/digital/registro';
 
 /** Ficha do lance de laboratório (golReal.json) → Genesis. home-10 é quem faz o gol. */
@@ -16,6 +17,12 @@ export const NOMES_DO_LAB: Record<string, string> = {
 if (new URLSearchParams(window.location.search).get('leva') === '4') {
   Object.assign(DIGITAIS_DO_LAB, { 'home-0': '033', 'home-2': '036', 'home-3': '047', 'home-5': '048', 'home-6': '031', 'home-7': '021', 'home-8': '009', 'home-9': '008', 'home-10': '017', 'away-0': '050', 'away-6': '022', 'away-7': '049' });
   Object.assign(NOMES_DO_LAB, { 'home-0': 'Omar Khalid', 'home-2': 'Polk Idea', 'home-3': 'Dario Tcheco', 'home-5': 'Caue Ubirajara', 'home-6': 'Moacir Ruda', 'home-7': 'Juan Figueroa', 'home-8': 'Felipe Ybere', 'home-9': 'Adriano Carioca', 'home-10': 'James Oliver', 'away-0': 'Zimbabwe Konolulo', 'away-6': 'Julio Camargo', 'away-7': 'Victor Suarez' });
+}
+/** `?escalar=900:home-2,043:home-10`: põe um atleta na vaga de outro (conferir um jogador novo numa partida). */
+for (const par of (new URLSearchParams(window.location.search).get('escalar') ?? '').split(',')) {
+  const [gid, vaga] = par.split(':'), g = GENESIS.find((x) => x.id === gid);
+  if (!g || !vaga || !(vaga in DIGITAIS_DO_LAB)) continue;
+  DIGITAIS_DO_LAB[vaga] = g.id; NOMES_DO_LAB[vaga] = g.id === '900' ? 'Lugano' : g.nome;   // (na camisa dele vai o sobrenome)
 }
 export const DIGITAL_LIGADO = new URLSearchParams(window.location.search).get('digital') !== '0';
 

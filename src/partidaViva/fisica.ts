@@ -8,6 +8,12 @@ import type { FormationSchemeId } from '@/match-engine/types';
 import type { Ficha } from './tipos';
 
 export const DT = 0.1;
+/**
+ * TELEPORTE_ANTIGO=1 (13/12, bateria do corpo §8): volta os reinícios em que um jogador só pulava de lugar — quem dá a saída
+ * aparecendo no centro depois do gol, o goleiro entrando pelo corte no tiro de meta, o cobrador que chegava a tempo
+ * entrando pelo corte. Só pra comparar antes × depois.
+ */
+export const TELEPORTE_ANTIGO = typeof process !== 'undefined' && !!process.env?.TELEPORTE_ANTIGO;
 export const C = 105;
 export const L = 68;
 /** Bola "no pé" de quem a tem (mais longe que isso, ele vai buscá-la). */

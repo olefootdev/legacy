@@ -20,17 +20,18 @@ const esq = new THREE.Vector3(), frente = new THREE.Vector3(), cima = new THREE.
  * `animarSemAcumular` devolve os ossos ao que a animação deixou ANTES de atualizar o mixer, e guarda de
  * novo depois. Toda tela que aplica postura atualiza o mixer por aqui.
  */
-const poseDaAnimacao = new WeakMap<THREE.Object3D, { osso: THREE.Object3D; q: THREE.Quaternion }[]>();
+const poseDaAnimacao = new WeakMap<THREE.Object3D, { osso: THREE.Object3D; q: THREE.Quaternion; p?: THREE.Vector3 }[]>();
 export function animarSemAcumular(raiz: THREE.Object3D, mixer: THREE.AnimationMixer, dt: number): void {
   let lista = poseDaAnimacao.get(raiz);
-  if (lista) for (const { osso, q } of lista) osso.quaternion.copy(q);
+  // (a posição volta junto: o quadril que desce ou deita na curva não pode somar quadro a quadro)
+  if (lista) for (const { osso, q, p } of lista) { osso.quaternion.copy(q); if (p) osso.position.copy(p); }
   mixer.update(dt);
   if (!lista) {
     lista = [];
-    raiz.traverse((o) => { if ((o as THREE.Bone).isBone) lista!.push({ osso: o, q: new THREE.Quaternion() }); });
+    raiz.traverse((o) => { if ((o as THREE.Bone).isBone) lista!.push({ osso: o, q: new THREE.Quaternion(), p: /Hips$/.test(o.name) ? new THREE.Vector3() : undefined }); });
     poseDaAnimacao.set(raiz, lista);
   }
-  for (const p of lista) p.q.copy(p.osso.quaternion);
+  for (const p of lista) { p.q.copy(p.osso.quaternion); p.p?.copy(p.osso.position); }
 }
 /** Esquece a pose guardada (quando alguém põe o esqueleto em repouso por fora do mixer). */
 export function esquecerPose(raiz: THREE.Object3D): void { poseDaAnimacao.delete(raiz); }
@@ -528,4 +529,29 @@ export function pesJuntos(raiz: THREE.Object3D, forca = 1): void {
     hAlvo.lerp(hOff, forca);
     ikPerna(p.coxa, p.canela, p.pe, hAlvo);
   }
+}
+
+/**
+ * MOVIMENTO 2 · etapa 2 (12/12) — O CORPO DEITA NA CURVA: quem muda de direção correndo joga o corpo pra dentro da curva,
+ * quem freia senta o quadril pra trás, quem arranca cai pra frente. Gira o corpo inteiro em torno do chão debaixo dele
+ * (não a coluna) e devolve os dois pés onde estavam (IK): o peso sai de cima do pé, como no atleta.
+ * `lado` > 0 = pra esquerda do corpo; `frente` > 0 = pra frente (rad); `desce` = quanto o quadril baixa (m).
+ */
+const dPe = [new THREE.Vector3(), new THREE.Vector3()], dH = new THREE.Vector3(), dChao = new THREE.Vector3(), dE = new THREE.Vector3(), dF = new THREE.Vector3();
+const dQ = new THREE.Quaternion(), dQ2 = new THREE.Quaternion();
+export type Perna = { coxa: THREE.Object3D; canela: THREE.Object3D; pe: THREE.Object3D; ponta: THREE.Object3D };
+export function deitarCorpo(raiz: THREE.Object3D, quadril: THREE.Object3D | null, pernas: { Left: Perna | null; Right: Perna | null }, lado: number, frente: number, desce: number): void {
+  if (!quadril?.parent || !pernas.Left || !pernas.Right || Math.abs(lado) + Math.abs(frente) + desce * 4 < 0.006) return;
+  raiz.updateMatrixWorld(true);
+  pernas.Left.pe.getWorldPosition(dPe[0]!); pernas.Right.pe.getWorldPosition(dPe[1]!);
+  raiz.getWorldPosition(dChao); raiz.getWorldQuaternion(dQ2);
+  dE.set(1, 0, 0).applyQuaternion(dQ2); dF.set(0, 0, 1).applyQuaternion(dQ2);
+  dQ.setFromAxisAngle(dF, -lado).multiply(dQ2.setFromAxisAngle(dE, frente));
+  quadril.getWorldPosition(dH).sub(dChao).applyQuaternion(dQ).add(dChao); dH.y -= desce;
+  quadril.position.copy(quadril.parent.worldToLocal(dH));
+  quadril.updateMatrixWorld(true);
+  girarOssoNoMundo(quadril, dQ);
+  quadril.updateMatrixWorld(true);
+  ikPerna(pernas.Left.coxa, pernas.Left.canela, pernas.Left.pe, dPe[0]!);
+  ikPerna(pernas.Right.coxa, pernas.Right.canela, pernas.Right.pe, dPe[1]!);
 }

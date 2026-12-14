@@ -1,0 +1,303 @@
+{
+ "partidas": 20,
+ "quadros": 157969,
+ "corposQuadro": 1359557,
+ "quadrosDeBola": 157969,
+ "contas": {
+  "jogador atravessa a rede (lateral)": {
+   "quadros": 21,
+   "episodios": 7,
+   "pior": 1,
+   "porClipe": {
+    "defesaEsq": 4,
+    "defesaDir": 16,
+    "gkBloqueioE": 1
+   },
+   "exemplos": [
+    {
+     "partida": 0,
+     "t": 87.34,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 14,
+     "t": 29.28,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 14,
+     "t": 38.67,
+     "id": "home-0",
+     "clipe": "gkBloqueioE",
+     "valor": 1
+    },
+    {
+     "partida": 14,
+     "t": 110.17,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 14,
+     "t": 268.64,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 17,
+     "t": 57.4,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 19,
+     "t": 240.5,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    }
+   ]
+  },
+  "bola dentro do poste": {
+   "quadros": 4,
+   "episodios": 4,
+   "pior": 1,
+   "porClipe": {
+    "bola": 4
+   },
+   "exemplos": [
+    {
+     "partida": 0,
+     "t": 126.76,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 5,
+     "t": 52.57,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 13,
+     "t": 98.69,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 15,
+     "t": 107.65,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    }
+   ]
+  },
+  "jogador dentro da trave": {
+   "quadros": 20,
+   "episodios": 11,
+   "pior": 7.080821937862347,
+   "porClipe": {
+    "gkScoop": 2,
+    "defesaDir": 4,
+    "corrida": 6,
+    "rolaGoleiro": 6,
+    "gkBloqueio": 2
+   },
+   "exemplos": [
+    {
+     "partida": 1,
+     "t": 214.78,
+     "id": "away-0",
+     "clipe": "gkScoop",
+     "valor": 3.8
+    },
+    {
+     "partida": 7,
+     "t": 265.85,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 2.9
+    },
+    {
+     "partida": 8,
+     "t": 28.37,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 1.7
+    },
+    {
+     "partida": 14,
+     "t": 72.89,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 0.8
+    },
+    {
+     "partida": 14,
+     "t": 198.47,
+     "id": "away-0",
+     "clipe": "rolaGoleiro",
+     "valor": 1.3
+    },
+    {
+     "partida": 15,
+     "t": 270.03,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 5.9
+    },
+    {
+     "partida": 15,
+     "t": 271.53,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 2.5
+    },
+    {
+     "partida": 17,
+     "t": 57.57,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 0.8
+    }
+   ]
+  },
+  "jogador atravessa a rede (fundo)": {
+   "quadros": 52,
+   "episodios": 23,
+   "pior": 1,
+   "porClipe": {
+    "defesaDir": 40,
+    "defesaEsq": 12
+   },
+   "exemplos": [
+    {
+     "partida": 2,
+     "t": 30.14,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 264.41,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 4,
+     "t": 97.26,
+     "id": "home-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 4,
+     "t": 221.89,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 4,
+     "t": 235.11,
+     "id": "home-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 6,
+     "t": 11.78,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 7,
+     "t": 175.19,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 7,
+     "t": 234.47,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    }
+   ]
+  },
+  "bola atravessa a rede (lateral)": {
+   "quadros": 9,
+   "episodios": 7,
+   "pior": 1,
+   "porClipe": {
+    "bola": 9
+   },
+   "exemplos": [
+    {
+     "partida": 11,
+     "t": 178.01,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 12,
+     "t": 26.31,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 12,
+     "t": 109.58,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 14,
+     "t": 206.8,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 15,
+     "t": 216.35,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 17,
+     "t": 87.89,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 18,
+     "t": 70.93,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    }
+   ]
+  }
+ }
+}
