@@ -1,6 +1,12 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { recarregarPorVersaoNova } from './lib/lazyRetry';
+
+// Deploy novo com a aba aberta (14/12): o Vite avisa quando um pedaço do jogo não existe mais → recarrega uma vez.
+window.addEventListener('vite:preloadError', (e) => {
+  if (recarregarPorVersaoNova((e as Event & { payload?: unknown }).payload ?? new Error('Failed to fetch dynamically imported module'))) e.preventDefault();
+});
 // Fontes do VOLT2 servidas do próprio domínio (a CSP não aceita Google Fonts).
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/inter-tight';

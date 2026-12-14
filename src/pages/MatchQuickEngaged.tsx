@@ -19,7 +19,7 @@
  * só roda com a flag desligada.
  */
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EsperaDoEstadio } from '@/components/match/EsperaDoEstadio';
 import { Link, useNavigate } from 'react-router-dom';
 import { overallFromAttributes } from '@/entities/player';
@@ -102,11 +102,12 @@ import { applyPendingCredits } from '@/wallet/applyPendingCredits';
 import { trackMissionEvent } from '@/progression/trackEvent';
 import type { QuadroAoVivo } from '@/partidaViva/tipos';
 import { MomentosDaPartida, momentos3dLigados } from '@/partida3d/momentos3d';
+import { lazyRetry } from '@/lib/lazyRetry';
 import type { ModoDeAssistir } from '@/partidaViva/diretor';
 import { RelogioDaPartida } from '@/partidaViva/relogio';
 
 // PARTIDA VIVA (beta): o palco em campo só carrega o PixiJS quando é aberto.
-const PartidaVivaPalco = lazy(() =>
+const PartidaVivaPalco = lazyRetry(() =>
   import('@/partidaViva/PartidaVivaPalco').then((m) => ({ default: m.PartidaVivaPalco })),
 );
 

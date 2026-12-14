@@ -8,7 +8,7 @@
  * Quem ataca decide o lance; o lance do rival segura o jogo até a escolha dele chegar. Quem não estava no
  * apito toma W.O.; quem cai depois não (vai na escolha automática). Tudo o que decide está no servidor (server/src/lib/sala.ts).
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { L } from '@/i18n/L';
 import { useGameStore } from '@/game/store';
@@ -20,7 +20,8 @@ import {
 } from '@/match/salaClient';
 import type { SalaNoJogo } from '@/pages/MatchQuickEngaged';
 
-const MatchQuickEngaged = lazy(() => import('@/pages/MatchQuickEngaged'));
+import { lazyRetry } from '@/lib/lazyRetry';
+const MatchQuickEngaged = lazyRetry(() => import('@/pages/MatchQuickEngaged'));
 
 const ROTULO = 'font-prova text-[11px] font-bold uppercase tracking-[0.18em]';
 const POSTURAS: { id: Postura; rotulo: string; sub: string }[] = [
