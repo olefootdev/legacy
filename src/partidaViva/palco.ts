@@ -136,8 +136,20 @@ export class PalcoPixi {
     if (f.rosto) this.carregarRosto(f.rosto, raiz, ini);
   }
 
+  /**
+   * PERFORMANCE (14/12): com o 3D na frente (cabine ou momento), o PixiJS seguia redesenhando o campo escondido 60 vezes
+   * por segundo, em resolução de retina. Descansa enquanto o 3D desenha; acorda no primeiro quadro que volta pro 2D.
+   */
+  descansar(sim: boolean): void {
+    if (!this.vivo) return;
+    const t = this.app.ticker;
+    if (sim && t.started) t.stop();
+    else if (!sim && !t.started) t.start();
+  }
+
   desenhar(q: QuadroDoPalco, giz?: { pontos: PontoDoGiz[]; progresso: number }, leituras?: Leituras): void {
     if (!this.vivo) return;
+    this.descansar(false);
     this.usadas = 0;
     const W = this.app.screen.width, H = this.app.screen.height;
     const base = Math.min((W - 8) / (C + 4), (H - 8) / (L + 4));

@@ -252,11 +252,17 @@ const deLonge = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 const cheia = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 const indices = new WeakMap<number[], THREE.BufferAttribute>();
 function malhaDeLonge(g: THREE.BufferGeometry): THREE.BufferGeometry | null {
+  if (cheia.has(g)) return g;   // já é a de longe
   const i = g.userData.indiceDeLonge as number[] | undefined;
   if (!i) return null;
   let l = deLonge.get(g);
   if (!l) {
     l = new THREE.BufferGeometry();
+    // PERFORMANCE (14/12, fundador: "injogável, trava constantemente" num iMac): a de longe divide os PONTOS da cheia,
+    // mas nascia com as marcas vazias (`atleta`, `caimento`). Quem era vestido de longe — quase todo mundo na cabine —
+    // passava de novo pelo caimento (5–15 s parado, por troca de dono) e pela escultura, e o aperto somava de novo nos
+    // mesmos pontos. As marcas agora são as mesmas da cheia.
+    l.userData = g.userData;
     for (const k of Object.keys(g.attributes)) l.setAttribute(k, g.attributes[k]!);
     let a = indices.get(i); if (!a) { l.setIndex(i); a = l.index!; indices.set(i, a); }
     l.setIndex(a); l.boundingBox = g.boundingBox; l.boundingSphere = g.boundingSphere;

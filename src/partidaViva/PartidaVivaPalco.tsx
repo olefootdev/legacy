@@ -573,7 +573,8 @@ export function PartidaVivaPalco(p: Props) {
         const selo = no3d ? q.fitas.find((f) => SELO_DO_COMANDO.test(f.texto))?.texto ?? null : null;
         if (selo !== seloVisto) { seloVisto = selo; setSeloNo3d(selo); }
         const corr = ult?.decisao?.tipo === 'analista' ? ult.decisao.corredores : undefined;
-        if (!no3d) palco.desenhar(
+        if (no3d) palco.descansar(true);
+        else palco.desenhar(
           q,
           filme?.fase === 'giz' ? { pontos: filme.pontos, progresso: Math.min(1, (agora - filme.ini) / (GIZ_MS * 0.7)) } : undefined,
           {
