@@ -92,8 +92,24 @@ export function convitePendente(): string | null {
   try { return sessionStorage.getItem(CHAVE_DESTINO); } catch { return null; }
 }
 
+const CHAVE_SALA = 'olefoot.convite.sala';
+
+/**
+ * CRIAR PARTIDA (14/12): o amigo chega pelo link da sala sem estar logado — o login/cadastro não pode
+ * engolir o desafio. O código fica guardado e `destinoAposEntrar` devolve a pessoa pra sala.
+ */
+export function guardarSalaPendente(caminho: string): void {
+  const m = /^\/match\/sala\/([A-Za-z0-9]{4,8})/.exec(caminho);
+  if (!m) return;
+  try { sessionStorage.setItem(CHAVE_SALA, m[1]!.toUpperCase()); } catch { /* janela privada */ }
+}
+
 /** Para onde ir depois de entrar/cadastrar. CONSOME o pendente. */
 export function destinoAposEntrar(): string {
+  try {
+    const sala = sessionStorage.getItem(CHAVE_SALA);
+    if (sala) { sessionStorage.removeItem(CHAVE_SALA); return `/match/sala/${encodeURIComponent(sala)}`; }
+  } catch { /* idem */ }
   let u: string | null = null;
   try {
     u = sessionStorage.getItem(CHAVE_DESTINO);

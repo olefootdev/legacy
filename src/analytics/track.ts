@@ -68,6 +68,10 @@ export type ProductEvent =
   | 'duelo_escolhido'
   /** A cabine 3D pesou no aparelho e a partida voltou pro campo 2D. */
   | 'cabine_caiu'
+  /** CRIAR PARTIDA (14/12): sala criada (o convite saiu), aceita pelo amigo e fechada (placar oficial). */
+  | 'sala_criada'
+  | 'sala_aceita'
+  | 'sala_fim'
   /** Fase 4 (arena): pegou um filme e jogou dali (a prancheta voltou com os momentos). */
   | 'arena_assumiu'
   /** Fase 4 (arena): fechou o lance — saldo contra o dono do filme e contra ficar parado. */

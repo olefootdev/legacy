@@ -95,6 +95,7 @@ def momento_decisivo(
     home_lineup: List[Dict[str, Any]],
     away_lineup: List[Dict[str, Any]],
     agentes: Optional[Dict[str, Dict[str, int]]] = None,
+    pvp: bool = False,
 ) -> Dict[str, Any]:
     """O bloco `decisivo` de um gol natural: contexto, duelo e o desfecho de cada opção.
 
@@ -104,12 +105,15 @@ def momento_decisivo(
     responde no prazo (a lenda decide como o atleta decidiria). Não mexe em
     nenhum sorteio: só em qual desfecho já calculado vale sem escolha.
     """
-    ataque = kind == "goal_home"
+    # CRIAR PARTIDA (14/12, docs/CRIAR-PARTIDA.md): no duelo entre dois managers, quem decide é quem ATACA —
+    # o gol do time de fora também vem com as opções de ataque (do ponto de vista dele). Fora do duelo, nada muda.
+    casa = kind == "goal_home"
+    ataque = casa or pvp
     pool = CONTEXTOS_ATAQUE if ataque else CONTEXTOS_DEFESA
     r_ctx = random.Random(f"{seed}|decisivo|{minute}|{kind}|ctx")
     contexto, melhor, rival = pool[int(r_ctx.random() * len(pool)) % len(pool)]
     if ataque:
-        nosso, deles = actor, _rival(away_lineup, rival)
+        nosso, deles = actor, _rival(away_lineup if casa else home_lineup, rival)
     else:
         nosso, deles = _rival(home_lineup, rival), actor
     opcoes = OPCOES_ATAQUE if ataque else OPCOES_DEFESA
@@ -175,3 +179,10 @@ def penalti_da_casa(seed: str, minute: int, sugerido: Dict[str, Any], candidatos
 def penalti_de_fora(seed: str, minute: int, batedor: Dict[str, Any]) -> Dict[str, Any]:
     """O pênalti do adversário: o motor decide (o manager não escolhe nada)."""
     return {"batedor": batedor.get("id", ""), "gol": cobranca(seed, minute, batedor)}
+
+
+def penalti_de_fora_no_duelo(seed: str, minute: int, sugerido: Dict[str, Any], candidatos: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """CRIAR PARTIDA: no duelo o manager de fora também escolhe o batedor — a tabela por batedor, e `gol` = o sugerido."""
+    p = penalti_da_casa(seed, minute, sugerido, candidatos)
+    p["gol"] = p["por_batedor"][sugerido["id"]]
+    return p

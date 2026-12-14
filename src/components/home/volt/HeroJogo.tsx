@@ -129,6 +129,10 @@ export function HeroJogo({
             </>
           )}
         </div>
+        {/* CRIAR PARTIDA (14/12): o duelo ao vivo contra um amigo (docs/CRIAR-PARTIDA.md). */}
+        <Link to="/match/criar" className="self-start font-prova text-[12px] font-bold uppercase tracking-[0.14em] text-giz underline decoration-neon-yellow underline-offset-4 hover:text-white">
+          {L('⚔ Desafiar um amigo ao vivo', '⚔ Challenge a friend live')}
+        </Link>
       </div>
     </section>
   );
