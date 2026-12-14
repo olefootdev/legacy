@@ -90,8 +90,11 @@ async function sincronizarAgora(sb: SupabaseClient, ownerId: string, agora: stri
 
   // Ficha antes do evento: o evento aponta para a ficha (chave estrangeira).
   for (let i = 0; i < gravar.length; i += 200) {
-    const lote = gravar.slice(i, i + 200).map(({ ...f }) => f);
-    const { error } = await sb.from('player_profiles').upsert(lote, { onConflict: 'owner_id,player_id' });
+    // 14/12 (log do Render a cada partida: "null value in column criado_em"): as fichas que vêm do banco trazem
+    // criado_em e as novas não; no lote misto o supabase-js manda NULL nas novas e o banco recusa o lote inteiro.
+    // criado_em sai do lote (o banco põe na inserção e mantém na atualização) e o que faltar usa o DEFAULT.
+    const lote = gravar.slice(i, i + 200).map(({ ...f }) => { delete (f as { criado_em?: unknown }).criado_em; return f; });
+    const { error } = await sb.from('player_profiles').upsert(lote, { onConflict: 'owner_id,player_id', defaultToNull: false });
     if (error) throw new Error(`gravar fichas: ${error.message}`);
   }
   for (let i = 0; i < eventos.length; i += 500) {

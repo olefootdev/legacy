@@ -189,7 +189,7 @@ playerProfilesRoutes.post('/api/player-profiles/sombra/partida', rateLimit(30), 
           atributos: c.atributos, ovr: ovrDe(c.atributos, c.posicao), xp: c.xp,
           nivel, tracos, vinculo: { ...(base.vinculo ?? {}), ...carreira }, atualizado_em: agora };
       });
-      const { error: eFicha } = await sb.from('player_profiles').upsert(linhas, { onConflict: 'owner_id,player_id' });
+      const { error: eFicha } = await sb.from('player_profiles').upsert(linhas, { onConflict: 'owner_id,player_id', defaultToNull: false });
       if (eFicha) {
         console.error('[credito] gravar fichas', eFicha.message);
       } else {
