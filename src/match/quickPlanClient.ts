@@ -296,14 +296,44 @@ export function applyLegacyBoostToLineup(
   }));
 }
 
+/**
+ * MOTOR DORMINDO (14/12, fundador no Safari: "ENGINE DOWN"). O Render grátis dorme depois de 15 min e acorda em 50 s
+ * ou mais; o Safari desiste do pedido por volta de 1 min (o Chrome espera bem mais), e a partida caía em "motor
+ * offline" com o servidor de pé. Agora a queda de REDE (não a recusa do servidor) espera o /health responder — até
+ * ~2 min — e tenta de novo; 502/503/504 (o Render no meio do acordar) também.
+ */
+async function esperarOMotorAcordar(limiteMs = 120_000): Promise<boolean> {
+  const fim = Date.now() + limiteMs;
+  while (Date.now() < fim) {
+    try {
+      const r = await fetch(`${API_BASE}/health`, { method: 'GET', cache: 'no-store' });
+      if (r.ok) return true;
+    } catch { /* ainda dormindo */ }
+    await new Promise((ok) => setTimeout(ok, 3000));
+  }
+  return false;
+}
+
+async function pedirComMotorAcordado(fazer: () => Promise<Response>): Promise<Response> {
+  for (let tentativa = 0; ; tentativa++) {
+    let res: Response | null = null;
+    try { res = await fazer(); } catch (e) { if (tentativa >= 2) throw e; }
+    const acordando = !res || res.status === 502 || res.status === 503 || res.status === 504;
+    if (!acordando || tentativa >= 2) return res!;
+    console.warn('[quickPlan] motor dormindo — esperando acordar', res?.status ?? 'rede');
+    if (!(await esperarOMotorAcordar())) return res ?? Promise.reject(new Error('motor não acordou'));
+  }
+}
+
 export async function fetchQuickPlan(input: FetchQuickPlanInput): Promise<MatchPlan | null> {
   try {
     // Com sessão, o servidor guarda a custódia do plano (SMART-PROFILE 2B).
-    const res = await fetch(`${API_BASE}/api/match/quick-plan`, {
+    const corpo = JSON.stringify(corpoDoMotor(input));
+    const res = await pedirComMotorAcordado(async () => fetch(`${API_BASE}/api/match/quick-plan`, {
       method: 'POST',
       headers: await cabecalhos(),
-      body: JSON.stringify(corpoDoMotor(input)),
-    });
+      body: corpo,
+    }));
     if (!res.ok) {
       console.warn('[quickPlan] backend returned', res.status);
       return null;
