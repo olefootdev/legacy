@@ -1,0 +1,1994 @@
+{
+ "cortes": 81,
+ "giroPorQuadro": [
+  570063,
+  542020,
+  145717,
+  66960,
+  25961,
+  882,
+  180,
+  89,
+  73
+ ],
+ "partidas": 20,
+ "quadros": 157969,
+ "corposQuadro": 1359557,
+ "limpos": 0.6333342404915718,
+ "sujoPor": {
+  "fantasma": 390406,
+  "gramado": 128857,
+  "irregular": 20915
+ },
+ "peNaCorrida": {
+  "p5": -3.000539113157963,
+  "p50": 2.0362950837684726,
+  "p95": 9.33629816057158
+ },
+ "joelho": {
+  "frente": 2659851,
+  "tras": 768
+ },
+ "contas": {
+  "antebraço dentro do tronco": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 172398,
+   "episodios": 84849,
+   "pior": 12.74233373342531,
+   "soma": 664109.9468045183,
+   "porClipe": {
+    "loco:passo": 8758,
+    "loco:trote": 2828,
+    "loco:frente": 3866,
+    "loco:frenteD": 14255,
+    "loco:frenteE": 3694,
+    "loco:corrida": 39030,
+    "loco:esquerda": 1637,
+    "loco:costas": 22830,
+    "loco:direita": 13920,
+    "loco:costasE": 3222,
+    "loco:sprint": 43245,
+    "loco:conduz": 1274,
+    "loco:passoC": 4247,
+    "passe2": 124,
+    "loco:ofegante": 3630,
+    "cabeceioAlto": 2,
+    "defesaDir": 662,
+    "lancamento": 61,
+    "passe": 208,
+    "defesaEsq": 705,
+    "loco:costasD": 1076,
+    "loco:goleiroParado": 1145,
+    "chute": 15,
+    "pega2": 371,
+    "loco:aplaude": 50,
+    "chuteCorrendo": 28,
+    "loco:reclama2": 167,
+    "loco:goleiroOrganiza": 670,
+    "dominio": 45,
+    "gkBloqueioE": 15,
+    "viradaCorrendoE": 9,
+    "pega": 189,
+    "maoGoleiro": 37,
+    "carrinho2": 8,
+    "loco:gkLadoE": 58,
+    "chutao": 10,
+    "gkScoop": 68,
+    "loco:gkLadoD": 52,
+    "lateral": 4,
+    "carrinho": 15,
+    "loco:reclama": 119,
+    "rolaGoleiro": 1,
+    "freia": 5,
+    "cobranca": 5,
+    "loco:frustra": 16,
+    "virada180E": 3,
+    "tombo": 4,
+    "peito": 2,
+    "gkBloqueio": 1,
+    "gkPegaAlto": 2,
+    "loco:parado": 3,
+    "giro180E": 4,
+    "loco:lamenta": 2,
+    "cabeceio": 1
+   },
+   "exemplos": [
+    {
+     "partida": 1,
+     "t": 15.6,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.53,
+     "valor": 12.74233373342531
+    },
+    {
+     "partida": 5,
+     "t": 90.96666666666577,
+     "id": "away-0",
+     "clipe": "loco:gkLadoE",
+     "noClipe": 0.11138031612391616,
+     "valor": 12.733731300002967
+    },
+    {
+     "partida": 1,
+     "t": 149.03445999999582,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "noClipe": 2.3498816780594334,
+     "valor": 12.619784179172402
+    },
+    {
+     "partida": 18,
+     "t": 257.7,
+     "id": "home-0",
+     "clipe": "loco:goleiroParado",
+     "noClipe": 0.39,
+     "valor": 12.590914491400582
+    },
+    {
+     "partida": 18,
+     "t": 223.27,
+     "id": "home-0",
+     "clipe": "loco:goleiroParado",
+     "noClipe": 3.13,
+     "valor": 12.589534961848777
+    },
+    {
+     "partida": 5,
+     "t": 64.67,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "noClipe": 2.36,
+     "valor": 12.504260235382608
+    }
+   ]
+  },
+  "cotovelo dentro do tronco": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 11033,
+   "episodios": 6112,
+   "pior": 12.810515616137893,
+   "soma": 36576.14713781732,
+   "porClipe": {
+    "loco:passo": 2974,
+    "loco:sprint": 3483,
+    "loco:ofegante": 940,
+    "defesaDir": 505,
+    "defesaEsq": 430,
+    "loco:direita": 61,
+    "loco:corrida": 724,
+    "loco:goleiroParado": 713,
+    "loco:frenteD": 13,
+    "loco:passoC": 122,
+    "pega2": 335,
+    "loco:frente": 67,
+    "loco:aplaude": 77,
+    "loco:costas": 281,
+    "loco:costasD": 2,
+    "carrinho2": 15,
+    "maoGoleiro": 28,
+    "loco:esquerda": 86,
+    "loco:trote": 44,
+    "lateral": 5,
+    "loco:conduz": 10,
+    "pega": 67,
+    "loco:frenteE": 2,
+    "chutao": 5,
+    "loco:gkLadoE": 3,
+    "loco:gkLadoD": 1,
+    "loco:costasE": 5,
+    "passe2": 11,
+    "loco:reclama2": 3,
+    "lancamento": 4,
+    "gkBloqueio": 1,
+    "dominio": 2,
+    "loco:reclama": 1,
+    "loco:goleiroOrganiza": 5,
+    "passe": 2,
+    "loco:frustra": 6
+   },
+   "exemplos": [
+    {
+     "partida": 18,
+     "t": 280.56,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "noClipe": 1.08,
+     "valor": 12.810515616137893
+    },
+    {
+     "partida": 14,
+     "t": 86.78,
+     "id": "away-0",
+     "clipe": "pega2",
+     "noClipe": 1.3,
+     "valor": 12.46380771853841
+    },
+    {
+     "partida": 1,
+     "t": 15.401639999999961,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.334973333333334,
+     "valor": 11.719783641751386
+    },
+    {
+     "partida": 11,
+     "t": 159.85,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.34,
+     "valor": 11.69644793406492
+    },
+    {
+     "partida": 6,
+     "t": 151.5,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.33,
+     "valor": 11.687523590117008
+    },
+    {
+     "partida": 19,
+     "t": 185.1,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.34,
+     "valor": 11.68480901737415
+    }
+   ]
+  },
+  "mão dentro da coxa": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 16501,
+   "episodios": 8426,
+   "pior": 8.115261506135038,
+   "soma": 61081.74069241875,
+   "porClipe": {
+    "loco:passo": 5691,
+    "loco:corrida": 1559,
+    "loco:passoC": 2151,
+    "loco:frente": 146,
+    "loco:sprint": 181,
+    "loco:ofegante": 5194,
+    "defesaEsq": 10,
+    "loco:reclama2": 244,
+    "loco:direita": 334,
+    "passe2": 71,
+    "levanta": 3,
+    "loco:frenteE": 39,
+    "loco:frenteD": 77,
+    "loco:costasE": 34,
+    "loco:esquerda": 192,
+    "defesaDir": 5,
+    "chute": 2,
+    "pega2": 77,
+    "passe": 9,
+    "pega": 9,
+    "loco:frustra": 8,
+    "loco:conduz": 160,
+    "loco:costas": 65,
+    "gkBloqueioD": 43,
+    "loco:reclama": 148,
+    "lancamento": 4,
+    "giro90E": 2,
+    "loco:costasD": 19,
+    "chuteCorrendo": 1,
+    "loco:parado": 1,
+    "loco:trote": 13,
+    "giro90": 1,
+    "freia": 3,
+    "virada180E": 1,
+    "virada180": 1,
+    "dominio2": 2,
+    "cobranca": 1
+   },
+   "exemplos": [
+    {
+     "partida": 16,
+     "t": 51.74,
+     "id": "home-6",
+     "clipe": "loco:passo",
+     "noClipe": 0.48,
+     "valor": 8.115261506135038
+    },
+    {
+     "partida": 19,
+     "t": 3.07,
+     "id": "home-8",
+     "clipe": "loco:passo",
+     "noClipe": 0.49,
+     "valor": 7.948467713481515
+    },
+    {
+     "partida": 14,
+     "t": 82.43,
+     "id": "away-4",
+     "clipe": "loco:reclama",
+     "noClipe": 1.41,
+     "valor": 7.9468754744178725
+    },
+    {
+     "partida": 14,
+     "t": 126.77,
+     "id": "away-6",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.47,
+     "valor": 7.916507868829006
+    },
+    {
+     "partida": 4,
+     "t": 195.67,
+     "id": "away-4",
+     "clipe": "loco:passoC",
+     "noClipe": 0.65,
+     "valor": 7.907511168997239
+    },
+    {
+     "partida": 9,
+     "t": 269.07,
+     "id": "home-9",
+     "clipe": "loco:passo",
+     "noClipe": 0.49,
+     "valor": 7.904906668148132
+    }
+   ]
+  },
+  "mão dentro do tronco": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 370053,
+   "episodios": 156615,
+   "pior": 12.619405359713443,
+   "soma": 1829444.25424748,
+   "porClipe": {
+    "loco:conduz": 14458,
+    "loco:trote": 1972,
+    "loco:direita": 50023,
+    "loco:esquerda": 22693,
+    "loco:frente": 32367,
+    "loco:frenteD": 41299,
+    "loco:frenteE": 16679,
+    "loco:corrida": 50122,
+    "loco:costasE": 10817,
+    "loco:passoC": 4583,
+    "loco:costas": 10145,
+    "loco:costasD": 12094,
+    "loco:passo": 2252,
+    "loco:sprint": 92671,
+    "loco:ofegante": 146,
+    "defesaDir": 575,
+    "lancamento": 63,
+    "passe": 566,
+    "passe2": 166,
+    "chuteCorrendo": 88,
+    "defesaEsq": 465,
+    "loco:parado": 118,
+    "dominio2": 762,
+    "chute": 32,
+    "pega2": 514,
+    "loco:frustra": 101,
+    "carrinho": 26,
+    "dominio": 823,
+    "loco:goleiroOrganiza": 1911,
+    "loco:lamenta": 46,
+    "loco:goleiroParado": 394,
+    "cabeceio": 3,
+    "viradaCorrendoE": 86,
+    "gkBloqueioE": 39,
+    "loco:gkLadoD": 66,
+    "pega": 471,
+    "maoGoleiro": 15,
+    "carrinho2": 20,
+    "loco:gkLadoE": 100,
+    "chutao": 7,
+    "gkScoop": 145,
+    "freia": 14,
+    "lateral": 3,
+    "loco:reclama": 2,
+    "cobranca": 31,
+    "rolaGoleiro": 1,
+    "coxa2": 1,
+    "virada180": 7,
+    "peito": 9,
+    "virada180E": 5,
+    "loco:pedeBola": 6,
+    "tombo": 15,
+    "cabeceioAlto": 2,
+    "giro180E": 17,
+    "gkBloqueio": 1,
+    "loco:reclama2": 8,
+    "loco:aponta": 1,
+    "tomboRola": 4,
+    "loco:comemora5": 2,
+    "giro90E": 1
+   },
+   "exemplos": [
+    {
+     "partida": 7,
+     "t": 203.8,
+     "id": "home-10",
+     "clipe": "loco:sprint",
+     "noClipe": 0.37,
+     "valor": 12.619405359713443
+    },
+    {
+     "partida": 0,
+     "t": 158.74,
+     "id": "home-10",
+     "clipe": "loco:sprint",
+     "noClipe": 0.35,
+     "valor": 12.59671189374843
+    },
+    {
+     "partida": 1,
+     "t": 265.3759083333252,
+     "id": "home-10",
+     "clipe": "loco:sprint",
+     "noClipe": 0.38958482949046674,
+     "valor": 12.580056787835838
+    },
+    {
+     "partida": 12,
+     "t": 35.1,
+     "id": "home-10",
+     "clipe": "loco:sprint",
+     "noClipe": 0.39,
+     "valor": 12.570336563905594
+    },
+    {
+     "partida": 14,
+     "t": 150.2,
+     "id": "home-10",
+     "clipe": "loco:frenteD",
+     "noClipe": 0.2,
+     "valor": 12.558512051060108
+    },
+    {
+     "partida": 7,
+     "t": 101.23,
+     "id": "home-10",
+     "clipe": "loco:frenteE",
+     "noClipe": 0.18,
+     "valor": 12.54220408790987
+    }
+   ]
+  },
+  "pé abaixo do gramado": {
+   "familia": "gramado",
+   "unidade": "cm",
+   "quadros": 104099,
+   "episodios": 69593,
+   "pior": 38.93005540797329,
+   "soma": 430400.9154971785,
+   "porClipe": {
+    "loco:esquerda": 30405,
+    "loco:frente": 3726,
+    "loco:corrida": 31584,
+    "loco:frenteE": 7697,
+    "loco:passo": 1299,
+    "loco:costasE": 2495,
+    "carrinho": 263,
+    "passe": 504,
+    "loco:direita": 6090,
+    "loco:costas": 7571,
+    "loco:sprint": 2938,
+    "loco:conduz": 379,
+    "loco:passoC": 320,
+    "loco:parado": 935,
+    "defesaDir": 857,
+    "loco:costasD": 752,
+    "lancamento": 308,
+    "rolaGoleiro": 160,
+    "loco:trote": 607,
+    "loco:gkLadoD": 421,
+    "chuteCorrendo": 83,
+    "defesaEsq": 1805,
+    "loco:frenteD": 389,
+    "loco:gkLadoE": 318,
+    "loco:goleiroParado": 43,
+    "pega2": 73,
+    "loco:ofegante": 145,
+    "lateral": 60,
+    "carrinho2": 685,
+    "dominio": 96,
+    "passe2": 132,
+    "gkBloqueioE": 145,
+    "cabeceio": 12,
+    "cobranca": 65,
+    "chute": 33,
+    "caiCorrendo": 25,
+    "levanta": 163,
+    "loco:goleiroOrganiza": 18,
+    "maoGoleiro": 36,
+    "chutao": 11,
+    "loco:lamenta": 2,
+    "cabeceioAlto": 17,
+    "virada180E": 7,
+    "gkBloqueioD": 254,
+    "dominio2": 5,
+    "virada180": 4,
+    "gkBloqueio": 111,
+    "viradaCorrendoE": 5,
+    "pega": 1,
+    "tombo": 23,
+    "coxa": 1,
+    "freia": 2,
+    "tomboRola": 17,
+    "coxa2": 1,
+    "gkScoop": 1
+   },
+   "exemplos": [
+    {
+     "partida": 14,
+     "t": 110.73,
+     "id": "home-0",
+     "clipe": "maoGoleiro",
+     "noClipe": 1.48,
+     "valor": 38.93005540797329
+    },
+    {
+     "partida": 1,
+     "t": 227.15,
+     "id": "home-0",
+     "clipe": "rolaGoleiro",
+     "noClipe": 1.08,
+     "valor": 35.48883099515929
+    },
+    {
+     "partida": 9,
+     "t": 190.04,
+     "id": "home-0",
+     "clipe": "rolaGoleiro",
+     "noClipe": 1.08,
+     "valor": 35.264185820393315
+    },
+    {
+     "partida": 4,
+     "t": 43.65,
+     "id": "home-0",
+     "clipe": "rolaGoleiro",
+     "noClipe": 1.08,
+     "valor": 35.12152166961968
+    },
+    {
+     "partida": 0,
+     "t": 145.17,
+     "id": "away-0",
+     "clipe": "gkBloqueioE",
+     "noClipe": 1.03,
+     "valor": 34.430570019642545
+    },
+    {
+     "partida": 14,
+     "t": 269.24,
+     "id": "away-0",
+     "clipe": "rolaGoleiro",
+     "noClipe": 1.08,
+     "valor": 34.25910813750734
+    }
+   ]
+  },
+  "canela atravessa canela": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 8504,
+   "episodios": 6610,
+   "pior": 11.822236535222638,
+   "soma": 56002.35888046591,
+   "porClipe": {
+    "loco:esquerda": 5828,
+    "passe": 496,
+    "lancamento": 716,
+    "loco:frenteE": 323,
+    "loco:direita": 432,
+    "passe2": 343,
+    "chuteCorrendo": 61,
+    "loco:passo": 63,
+    "loco:frenteD": 23,
+    "loco:corrida": 56,
+    "loco:passoC": 7,
+    "loco:costasE": 27,
+    "loco:sprint": 13,
+    "cobranca": 27,
+    "loco:conduz": 8,
+    "loco:costas": 27,
+    "loco:parado": 17,
+    "chute": 25,
+    "loco:ofegante": 3,
+    "loco:costasD": 2,
+    "loco:frente": 7
+   },
+   "exemplos": [
+    {
+     "partida": 13,
+     "t": 200.03,
+     "id": "away-7",
+     "clipe": "loco:direita",
+     "noClipe": 0.63,
+     "valor": 11.822236535222638
+    },
+    {
+     "partida": 18,
+     "t": 148.27,
+     "id": "home-5",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.46,
+     "valor": 11.813464086961792
+    },
+    {
+     "partida": 2,
+     "t": 284.58,
+     "id": "home-8",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.48,
+     "valor": 11.714603273194443
+    },
+    {
+     "partida": 16,
+     "t": 227.27,
+     "id": "away-7",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.45,
+     "valor": 11.674364992389936
+    },
+    {
+     "partida": 8,
+     "t": 293.87,
+     "id": "away-5",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.45,
+     "valor": 11.671752916362948
+    },
+    {
+     "partida": 6,
+     "t": 58.13,
+     "id": "home-9",
+     "clipe": "lancamento",
+     "noClipe": 0.49,
+     "valor": 11.586597837669522
+    }
+   ]
+  },
+  "correndo no ar": {
+   "familia": "gramado",
+   "unidade": "cm",
+   "quadros": 24121,
+   "episodios": 23125,
+   "pior": 90.20875656506585,
+   "soma": 331075.0848867279,
+   "porClipe": {
+    "loco:corrida": 15212,
+    "loco:esquerda": 2496,
+    "loco:costasE": 109,
+    "loco:sprint": 5760,
+    "loco:direita": 114,
+    "loco:frente": 104,
+    "loco:frenteE": 50,
+    "loco:costas": 134,
+    "loco:parado": 57,
+    "loco:gkLadoE": 4,
+    "loco:frenteD": 40,
+    "loco:conduz": 16,
+    "loco:passoC": 8,
+    "loco:gkLadoD": 9,
+    "loco:trote": 1,
+    "loco:costasD": 4,
+    "loco:passo": 2,
+    "loco:frustra": 1
+   },
+   "exemplos": [
+    {
+     "partida": 1,
+     "t": 122.03,
+     "id": "home-10",
+     "clipe": "loco:parado",
+     "noClipe": 10.45,
+     "valor": 90.20875656506585
+    },
+    {
+     "partida": 4,
+     "t": 3.066666666666668,
+     "id": "away-9",
+     "clipe": "loco:direita",
+     "noClipe": 0.6676670118068521,
+     "valor": 87.52981204930833
+    },
+    {
+     "partida": 14,
+     "t": 177,
+     "id": "home-4",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.46,
+     "valor": 72.9785263917057
+    },
+    {
+     "partida": 15,
+     "t": 241.37,
+     "id": "away-9",
+     "clipe": "loco:passo",
+     "noClipe": 0.35,
+     "valor": 70.20625196127487
+    },
+    {
+     "partida": 2,
+     "t": 38.7,
+     "id": "home-3",
+     "clipe": "loco:corrida",
+     "noClipe": 0.2,
+     "valor": 55.217953458098634
+    },
+    {
+     "partida": 10,
+     "t": 153.77,
+     "id": "home-10",
+     "clipe": "loco:corrida",
+     "noClipe": 0.45,
+     "valor": 54.842032657650094
+    }
+   ]
+  },
+  "canela atravessa a outra coxa": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 2541,
+   "episodios": 2118,
+   "pior": 12.670147089883319,
+   "soma": 18471.218815150758,
+   "porClipe": {
+    "loco:esquerda": 872,
+    "passe": 226,
+    "lancamento": 882,
+    "loco:frenteE": 8,
+    "passe2": 134,
+    "chuteCorrendo": 73,
+    "loco:direita": 273,
+    "cobranca": 14,
+    "loco:parado": 1,
+    "loco:costasE": 6,
+    "loco:corrida": 18,
+    "loco:frenteD": 11,
+    "loco:conduz": 1,
+    "loco:passo": 2,
+    "loco:frente": 2,
+    "chute": 12,
+    "loco:costas": 1,
+    "loco:sprint": 4,
+    "giro90": 1
+   },
+   "exemplos": [
+    {
+     "partida": 6,
+     "t": 52.33,
+     "id": "home-5",
+     "clipe": "passe",
+     "noClipe": 0.12,
+     "valor": 12.670147089883319
+    },
+    {
+     "partida": 2,
+     "t": 117.48,
+     "id": "home-5",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.48,
+     "valor": 12.561584322576419
+    },
+    {
+     "partida": 16,
+     "t": 161.6,
+     "id": "home-5",
+     "clipe": "passe",
+     "noClipe": 0.18,
+     "valor": 12.542719949416444
+    },
+    {
+     "partida": 9,
+     "t": 43.01,
+     "id": "away-0",
+     "clipe": "chute",
+     "noClipe": 0.16,
+     "valor": 12.509772792597907
+    },
+    {
+     "partida": 19,
+     "t": 39.97,
+     "id": "home-5",
+     "clipe": "passe2",
+     "noClipe": 0.46,
+     "valor": 12.446083928285336
+    },
+    {
+     "partida": 10,
+     "t": 144.92,
+     "id": "away-10",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.47,
+     "valor": 12.386917794329536
+    }
+   ]
+  },
+  "corpo gira num quadro só": {
+   "familia": "irregular",
+   "unidade": "°",
+   "quadros": 10129,
+   "episodios": 8945,
+   "pior": 178.46791856187585,
+   "soma": 511901.9696145843,
+   "porClipe": {
+    "loco:frenteE": 1261,
+    "loco:esquerda": 1451,
+    "loco:costasE": 502,
+    "passe2": 407,
+    "loco:costasD": 514,
+    "loco:corrida": 184,
+    "passe": 603,
+    "loco:frenteD": 1343,
+    "loco:direita": 1401,
+    "loco:passo": 114,
+    "loco:frente": 309,
+    "loco:passoC": 88,
+    "loco:parado": 454,
+    "loco:costas": 350,
+    "chute": 21,
+    "loco:conduz": 57,
+    "cabeceioAlto": 176,
+    "rolaGoleiro": 76,
+    "carrinho2": 39,
+    "defesaEsq": 42,
+    "lancamento": 162,
+    "loco:sprint": 80,
+    "dominio": 61,
+    "carrinho": 17,
+    "loco:goleiroParado": 33,
+    "maoGoleiro": 31,
+    "dominio2": 52,
+    "cobranca": 34,
+    "cabeceio": 17,
+    "loco:gkLadoE": 12,
+    "chuteCorrendo": 19,
+    "loco:goleiroOrganiza": 1,
+    "lateral": 9,
+    "defesaDir": 25,
+    "gkScoop": 4,
+    "loco:ofegante": 75,
+    "giro90E": 5,
+    "loco:gkLadoD": 17,
+    "virada180E": 5,
+    "loco:pedeBola": 15,
+    "loco:trote": 9,
+    "peito": 32,
+    "loco:frustra": 5,
+    "levanta": 3,
+    "virada180": 3,
+    "coxa2": 4,
+    "gkBloqueio": 2,
+    "pega2": 2,
+    "giro180E": 1,
+    "loco:aponta": 1,
+    "caiCorrendo": 1
+   },
+   "exemplos": [
+    {
+     "partida": 11,
+     "t": 63.2,
+     "id": "home-6",
+     "clipe": "cabeceioAlto",
+     "noClipe": 1.13,
+     "valor": 178.46791856187585
+    },
+    {
+     "partida": 0,
+     "t": 97.4,
+     "id": "home-7",
+     "clipe": "passe",
+     "noClipe": 0.18,
+     "valor": 175.98116889889792
+    },
+    {
+     "partida": 15,
+     "t": 292.6,
+     "id": "away-7",
+     "clipe": "passe",
+     "noClipe": 0.18,
+     "valor": 175.33927181830035
+    },
+    {
+     "partida": 0,
+     "t": 170.3,
+     "id": "away-3",
+     "clipe": "passe2",
+     "noClipe": 0.5,
+     "valor": 174.88904385566062
+    },
+    {
+     "partida": 6,
+     "t": 90.1,
+     "id": "away-9",
+     "clipe": "passe2",
+     "noClipe": 0.5,
+     "valor": 174.086031626577
+    },
+    {
+     "partida": 2,
+     "t": 163,
+     "id": "home-9",
+     "clipe": "passe",
+     "noClipe": 0.18,
+     "valor": 172.90320190291777
+    }
+   ]
+  },
+  "tranco de junta": {
+   "familia": "irregular",
+   "unidade": "°",
+   "quadros": 5691,
+   "episodios": 5538,
+   "pior": 179.82535563232423,
+   "soma": 562016.4492102041,
+   "porClipe": {
+    "loco:direita": 151,
+    "loco:corrida": 1540,
+    "lancamento": 58,
+    "loco:esquerda": 108,
+    "loco:sprint": 2448,
+    "loco:frenteE": 272,
+    "loco:parado": 115,
+    "loco:passoC": 14,
+    "passe2": 80,
+    "loco:frenteD": 55,
+    "loco:frente": 100,
+    "defesaEsq": 81,
+    "loco:goleiroParado": 10,
+    "pega2": 76,
+    "chuteCorrendo": 18,
+    "lateral": 63,
+    "passe": 184,
+    "loco:gkLadoE": 20,
+    "chute": 20,
+    "loco:passo": 43,
+    "loco:conduz": 58,
+    "loco:costasE": 5,
+    "chutao": 6,
+    "defesaDir": 51,
+    "loco:ofegante": 6,
+    "loco:comemora2": 2,
+    "loco:comemora6": 5,
+    "loco:gkLadoD": 9,
+    "cobranca": 12,
+    "loco:frustra": 4,
+    "loco:costas": 25,
+    "carrinho2": 1,
+    "loco:trote": 8,
+    "levanta": 2,
+    "loco:comemora5": 4,
+    "freia": 7,
+    "loco:costasD": 4,
+    "maoGoleiro": 3,
+    "cabeceio": 2,
+    "loco:pedeBola": 13,
+    "loco:goleiroOrganiza": 1,
+    "rolaGoleiro": 2,
+    "giro90": 1,
+    "gkBloqueio": 1,
+    "pega": 2,
+    "giro90E": 1
+   },
+   "exemplos": [
+    {
+     "partida": 15,
+     "t": 257.26,
+     "id": "home-3",
+     "clipe": "lateral",
+     "noClipe": 1.14,
+     "valor": 179.82535563232423
+    },
+    {
+     "partida": 5,
+     "t": 148.73,
+     "id": "away-3",
+     "clipe": "lateral",
+     "noClipe": 1.12,
+     "valor": 179.8217813350293
+    },
+    {
+     "partida": 18,
+     "t": 144.19,
+     "id": "away-0",
+     "clipe": "pega2",
+     "noClipe": 0.92,
+     "valor": 179.7234876388362
+    },
+    {
+     "partida": 15,
+     "t": 103.23,
+     "id": "home-8",
+     "clipe": "lateral",
+     "noClipe": 1.12,
+     "valor": 179.61035331235485
+    },
+    {
+     "partida": 8,
+     "t": 273.53,
+     "id": "home-8",
+     "clipe": "lateral",
+     "noClipe": 1.12,
+     "valor": 178.93686673326144
+    },
+    {
+     "partida": 7,
+     "t": 200.33,
+     "id": "home-3",
+     "clipe": "lateral",
+     "noClipe": 1.12,
+     "valor": 178.6916104390825
+    }
+   ],
+   "porJunta": {
+    "Arm": 568,
+    "UpLeg": 219,
+    "Leg": 4161,
+    "Foot": 456,
+    "ForeArm": 287
+   }
+  },
+  "coluna dobrada demais": {
+   "familia": "irregular",
+   "unidade": "°",
+   "quadros": 2215,
+   "episodios": 680,
+   "pior": 86.1679953863783,
+   "soma": 171376.13332612423,
+   "porClipe": {
+    "passe2": 1467,
+    "chuteCorrendo": 456,
+    "defesaEsq": 104,
+    "dominio2": 115,
+    "levanta": 72,
+    "loco:direita": 1
+   },
+   "exemplos": [
+    {
+     "partida": 11,
+     "t": 92.9,
+     "id": "home-9",
+     "clipe": "levanta",
+     "noClipe": 1.1,
+     "valor": 86.1679953863783
+    },
+    {
+     "partida": 13,
+     "t": 189.83,
+     "id": "away-6",
+     "clipe": "levanta",
+     "noClipe": 1.1,
+     "valor": 86.16799538637812
+    },
+    {
+     "partida": 5,
+     "t": 48.40300500000042,
+     "id": "home-2",
+     "clipe": "levanta",
+     "noClipe": 1.1,
+     "valor": 86.16799538637791
+    },
+    {
+     "partida": 10,
+     "t": 196.5,
+     "id": "away-5",
+     "clipe": "levanta",
+     "noClipe": 1.1,
+     "valor": 86.1679953863778
+    },
+    {
+     "partida": 13,
+     "t": 185.1,
+     "id": "away-10",
+     "clipe": "levanta",
+     "noClipe": 1.1,
+     "valor": 86.16799538637756
+    },
+    {
+     "partida": 3,
+     "t": 44.23333333333369,
+     "id": "away-0",
+     "clipe": "levanta",
+     "noClipe": 1.1,
+     "valor": 86.16799538637724
+    }
+   ]
+  },
+  "pé atravessa a outra canela": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 3489,
+   "episodios": 3185,
+   "pior": 9.36108411134358,
+   "soma": 21293.470621478595,
+   "porClipe": {
+    "loco:esquerda": 2545,
+    "passe": 106,
+    "loco:frenteE": 242,
+    "passe2": 129,
+    "loco:parado": 12,
+    "loco:direita": 179,
+    "loco:corrida": 40,
+    "loco:passoC": 4,
+    "loco:passo": 64,
+    "loco:sprint": 10,
+    "peito": 1,
+    "loco:costas": 17,
+    "lancamento": 86,
+    "cobranca": 19,
+    "loco:costasE": 7,
+    "loco:frenteD": 6,
+    "chute": 3,
+    "loco:conduz": 6,
+    "loco:ofegante": 1,
+    "chuteCorrendo": 7,
+    "loco:frente": 4,
+    "carrinho2": 1
+   },
+   "exemplos": [
+    {
+     "partida": 14,
+     "t": 225.34,
+     "id": "away-9",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.34,
+     "valor": 9.36108411134358
+    },
+    {
+     "partida": 9,
+     "t": 195.34,
+     "id": "home-9",
+     "clipe": "loco:corrida",
+     "noClipe": 0.27,
+     "valor": 9.337382432973165
+    },
+    {
+     "partida": 0,
+     "t": 198.77,
+     "id": "home-5",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.37,
+     "valor": 9.297473436762429
+    },
+    {
+     "partida": 18,
+     "t": 75.2,
+     "id": "home-5",
+     "clipe": "loco:esquerda",
+     "noClipe": 0.4,
+     "valor": 9.286640552141902
+    },
+    {
+     "partida": 14,
+     "t": 49.6,
+     "id": "home-9",
+     "clipe": "passe",
+     "noClipe": 0.15,
+     "valor": 9.170470674495352
+    },
+    {
+     "partida": 12,
+     "t": 72.33,
+     "id": "home-8",
+     "clipe": "passe",
+     "noClipe": 0.15,
+     "valor": 9.096346594727931
+    }
+   ]
+  },
+  "tornozelo torcido": {
+   "familia": "irregular",
+   "unidade": "°",
+   "quadros": 2170,
+   "episodios": 1028,
+   "pior": 42.82354507489541,
+   "soma": 11100.035665299036,
+   "porClipe": {
+    "loco:corrida": 113,
+    "loco:esquerda": 150,
+    "loco:sprint": 150,
+    "loco:direita": 14,
+    "lancamento": 125,
+    "rolaGoleiro": 785,
+    "loco:frente": 12,
+    "loco:conduz": 57,
+    "passe": 37,
+    "dominio2": 419,
+    "loco:parado": 42,
+    "chuteCorrendo": 17,
+    "loco:gkLadoE": 43,
+    "loco:passoC": 14,
+    "loco:costasD": 3,
+    "loco:frenteE": 3,
+    "loco:goleiroParado": 7,
+    "cobranca": 12,
+    "loco:costas": 30,
+    "loco:passo": 100,
+    "freia": 16,
+    "chute": 7,
+    "loco:gkLadoD": 3,
+    "passe2": 1,
+    "loco:frenteD": 1,
+    "loco:ofegante": 1,
+    "virada180": 1,
+    "giro90": 3,
+    "giro90E": 1,
+    "loco:pedeBola": 3
+   },
+   "exemplos": [
+    {
+     "partida": 19,
+     "t": 243.27,
+     "id": "away-4",
+     "clipe": "lancamento",
+     "noClipe": 0.52,
+     "valor": 42.82354507489541
+    },
+    {
+     "partida": 0,
+     "t": 24.786158333333415,
+     "id": "home-7",
+     "clipe": "lancamento",
+     "noClipe": 0.516,
+     "valor": 35.527958817352214
+    },
+    {
+     "partida": 14,
+     "t": 76.79999999999991,
+     "id": "home-1",
+     "clipe": "loco:passo",
+     "noClipe": 0.4303389742921506,
+     "valor": 34.326112451392476
+    },
+    {
+     "partida": 14,
+     "t": 91.98,
+     "id": "away-7",
+     "clipe": "passe",
+     "noClipe": 0.15,
+     "valor": 34.08640048313737
+    },
+    {
+     "partida": 12,
+     "t": 82.5,
+     "id": "home-2",
+     "clipe": "loco:passo",
+     "noClipe": 0.64,
+     "valor": 33.76396429575149
+    },
+    {
+     "partida": 7,
+     "t": 246.63,
+     "id": "away-7",
+     "clipe": "loco:ofegante",
+     "noClipe": 0.07,
+     "valor": 32.733565525130246
+    }
+   ]
+  },
+  "braço ou perna dentro de outro jogador": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 287,
+   "episodios": 188,
+   "pior": 12.431092657600109,
+   "soma": 1696.5417707719503,
+   "porClipe": {
+    "loco:frente": 21,
+    "loco:sprint": 9,
+    "lancamento": 14,
+    "loco:direita": 30,
+    "loco:corrida": 58,
+    "carrinho2": 2,
+    "levanta": 3,
+    "loco:costasE": 4,
+    "loco:passo": 7,
+    "loco:frenteE": 9,
+    "loco:esquerda": 31,
+    "loco:frenteD": 4,
+    "loco:costas": 9,
+    "passe2": 7,
+    "cobranca": 3,
+    "loco:conduz": 6,
+    "loco:passoC": 7,
+    "defesaEsq": 9,
+    "loco:parado": 19,
+    "passe": 17,
+    "viradaCorrendoE": 1,
+    "freia": 3,
+    "loco:costasD": 3,
+    "loco:trote": 4,
+    "peito": 1,
+    "cabeceioAlto": 1,
+    "chute": 1,
+    "loco:gkLadoD": 1,
+    "defesaDir": 1,
+    "dominio": 1,
+    "chuteCorrendo": 1
+   },
+   "exemplos": [
+    {
+     "partida": 9,
+     "t": 123.17,
+     "id": "home-2",
+     "clipe": "loco:corrida",
+     "noClipe": 0.39,
+     "valor": 12.431092657600109
+    },
+    {
+     "partida": 5,
+     "t": 89.73,
+     "id": "home-6",
+     "clipe": "loco:costas",
+     "noClipe": 0.56,
+     "valor": 12.297601790784341
+    },
+    {
+     "partida": 11,
+     "t": 162.18,
+     "id": "away-4",
+     "clipe": "loco:costas",
+     "noClipe": 0.42,
+     "valor": 12.150770185403514
+    },
+    {
+     "partida": 3,
+     "t": 65.8,
+     "id": "home-5",
+     "clipe": "loco:frente",
+     "noClipe": 0.31,
+     "valor": 12.018115569736338
+    },
+    {
+     "partida": 0,
+     "t": 83.59999999999953,
+     "id": "away-8",
+     "clipe": "lancamento",
+     "noClipe": 0.35333333333332245,
+     "valor": 11.526824449626789
+    },
+    {
+     "partida": 16,
+     "t": 47.4,
+     "id": "away-10",
+     "clipe": "loco:frenteD",
+     "noClipe": 0.4,
+     "valor": 11.521588886243423
+    }
+   ]
+  },
+  "corpo pula de lugar": {
+   "familia": "irregular",
+   "unidade": "m",
+   "quadros": 426,
+   "episodios": 362,
+   "pior": 61.85046571304914,
+   "soma": 4186.293132493871,
+   "porClipe": {
+    "loco:passoC": 12,
+    "defesaDir": 29,
+    "chuteCorrendo": 1,
+    "defesaEsq": 34,
+    "loco:goleiroParado": 66,
+    "loco:parado": 30,
+    "loco:frenteD": 4,
+    "passe": 4,
+    "gkBloqueioE": 6,
+    "rolaGoleiro": 9,
+    "loco:direita": 24,
+    "loco:ofegante": 12,
+    "loco:esquerda": 19,
+    "loco:goleiroOrganiza": 2,
+    "loco:passo": 33,
+    "loco:gkLadoD": 5,
+    "gkScoop": 6,
+    "loco:conduz": 36,
+    "freia": 12,
+    "maoGoleiro": 10,
+    "lateral": 1,
+    "loco:trote": 6,
+    "passe2": 2,
+    "gkBloqueioD": 5,
+    "giro90E": 3,
+    "loco:corrida": 13,
+    "cabeceio": 1,
+    "loco:frente": 7,
+    "loco:gkLadoE": 7,
+    "lancamento": 8,
+    "loco:sprint": 8,
+    "loco:costasE": 1,
+    "loco:frustra": 2,
+    "loco:costasD": 2,
+    "giro90": 1,
+    "gkBloqueio": 3,
+    "carrinho": 1,
+    "loco:pedeBola": 1
+   },
+   "exemplos": [
+    {
+     "partida": 18,
+     "t": 130.41,
+     "id": "home-1",
+     "clipe": "loco:direita",
+     "noClipe": 0.32,
+     "valor": 61.85046571304914
+    },
+    {
+     "partida": 4,
+     "t": 236.01,
+     "id": "away-2",
+     "clipe": "loco:passo",
+     "noClipe": 0.32,
+     "valor": 61.36182130039938
+    },
+    {
+     "partida": 14,
+     "t": 240.93,
+     "id": "away-2",
+     "clipe": "loco:parado",
+     "noClipe": 3.89,
+     "valor": 59.756675177655346
+    },
+    {
+     "partida": 0,
+     "t": 21.92,
+     "id": "home-7",
+     "clipe": "loco:passoC",
+     "noClipe": 0.82,
+     "valor": 58.88678010123175
+    },
+    {
+     "partida": 14,
+     "t": 189.2,
+     "id": "home-10",
+     "clipe": "loco:passo",
+     "noClipe": 0.52,
+     "valor": 54.9665018164936
+    },
+    {
+     "partida": 17,
+     "t": 29.51,
+     "id": "home-3",
+     "clipe": "carrinho",
+     "noClipe": 0.13,
+     "valor": 53.893458374527064
+    }
+   ]
+  },
+  "joelho dobra para trás": {
+   "familia": "irregular",
+   "unidade": "°",
+   "quadros": 768,
+   "episodios": 250,
+   "pior": 165.9866274313845,
+   "soma": 68404.02375624987,
+   "porClipe": {
+    "lancamento": 680,
+    "passe": 7,
+    "chutao": 18,
+    "carrinho": 60,
+    "chute": 1,
+    "chuteCorrendo": 2
+   },
+   "exemplos": [
+    {
+     "partida": 1,
+     "t": 230.58,
+     "id": "home-0",
+     "clipe": "chute",
+     "noClipe": 0.09,
+     "valor": 165.9866274313845
+    },
+    {
+     "partida": 13,
+     "t": 117.23,
+     "id": "home-5",
+     "clipe": "chuteCorrendo",
+     "noClipe": 0.38,
+     "valor": 161.5590997297483
+    },
+    {
+     "partida": 6,
+     "t": 20.57,
+     "id": "home-7",
+     "clipe": "passe",
+     "noClipe": 0.15,
+     "valor": 158.6663190730107
+    },
+    {
+     "partida": 19,
+     "t": 256.03,
+     "id": "home-6",
+     "clipe": "lancamento",
+     "noClipe": 0.48,
+     "valor": 156.76664174401802
+    },
+    {
+     "partida": 0,
+     "t": 133.33,
+     "id": "home-6",
+     "clipe": "passe",
+     "noClipe": 0.13,
+     "valor": 155.1484741761201
+    },
+    {
+     "partida": 4,
+     "t": 227.63,
+     "id": "away-6",
+     "clipe": "lancamento",
+     "noClipe": 0.48,
+     "valor": 154.35576305913617
+    }
+   ]
+  },
+  "joelho abaixo do gramado": {
+   "familia": "gramado",
+   "unidade": "cm",
+   "quadros": 1847,
+   "episodios": 205,
+   "pior": 7.065539652731623,
+   "soma": 7691.816309466753,
+   "porClipe": {
+    "defesaEsq": 1484,
+    "carrinho2": 257,
+    "gkBloqueioE": 22,
+    "caiCorrendo": 7,
+    "levanta": 20,
+    "carrinho": 17,
+    "gkBloqueioD": 26,
+    "tombo": 14
+   },
+   "exemplos": [
+    {
+     "partida": 3,
+     "t": 43.2,
+     "id": "away-0",
+     "clipe": "levanta",
+     "noClipe": 0.07,
+     "valor": 7.065539652731623
+    },
+    {
+     "partida": 15,
+     "t": 295.73,
+     "id": "home-2",
+     "clipe": "carrinho2",
+     "noClipe": 1.67,
+     "valor": 6.907948806739461
+    },
+    {
+     "partida": 13,
+     "t": 184.23333333332715,
+     "id": "home-2",
+     "clipe": "carrinho2",
+     "noClipe": 1.6666666666666685,
+     "valor": 6.907948806739453
+    },
+    {
+     "partida": 14,
+     "t": 177.93,
+     "id": "home-2",
+     "clipe": "carrinho2",
+     "noClipe": 1.67,
+     "valor": 6.907948806739453
+    },
+    {
+     "partida": 0,
+     "t": 206.0333333333259,
+     "id": "away-6",
+     "clipe": "carrinho2",
+     "noClipe": 1.6666666666666685,
+     "valor": 6.856918901689083
+    },
+    {
+     "partida": 14,
+     "t": 137.33,
+     "id": "away-6",
+     "clipe": "carrinho2",
+     "noClipe": 1.67,
+     "valor": 6.856918901689083
+    }
+   ]
+  },
+  "tronco ou cabeça abaixo do gramado": {
+   "familia": "gramado",
+   "unidade": "cm",
+   "quadros": 708,
+   "episodios": 81,
+   "pior": 9.633791630190597,
+   "soma": 3426.71162659376,
+   "porClipe": {
+    "defesaEsq": 618,
+    "gkBloqueioD": 71,
+    "carrinho2": 4,
+    "tombo": 15
+   },
+   "exemplos": [
+    {
+     "partida": 5,
+     "t": 139.23,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.07,
+     "valor": 9.633791630190597
+    },
+    {
+     "partida": 9,
+     "t": 189.91,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.07,
+     "valor": 9.618182226861668
+    },
+    {
+     "partida": 12,
+     "t": 14.04,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.06,
+     "valor": 9.429018770814348
+    },
+    {
+     "partida": 7,
+     "t": 220.08,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.06,
+     "valor": 9.4041400266699
+    },
+    {
+     "partida": 0,
+     "t": 88.17370166666593,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.0582423221349337,
+     "valor": 9.388877741491312
+    },
+    {
+     "partida": 6,
+     "t": 12.88,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "noClipe": 2.06,
+     "valor": 9.372455767407148
+    }
+   ]
+  },
+  "bola dentro do corpo": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 455,
+   "episodios": 92,
+   "pior": 13.422560742461872,
+   "soma": 3763.444068234593,
+   "porClipe": {
+    "pega2": 177,
+    "loco:goleiroParado": 4,
+    "pega": 228,
+    "loco:gkLadoE": 7,
+    "chutao": 2,
+    "defesaDir": 7,
+    "maoGoleiro": 18,
+    "loco:gkLadoD": 1,
+    "cabeceio": 2,
+    "loco:trote": 2,
+    "passe": 1,
+    "defesaEsq": 1,
+    "cabeceioAlto": 2,
+    "loco:costas": 1,
+    "loco:corrida": 1,
+    "lancamento": 1
+   },
+   "exemplos": [
+    {
+     "partida": 9,
+     "t": 198.6,
+     "id": "home-0",
+     "clipe": "pega",
+     "noClipe": 0.39,
+     "valor": 13.422560742461872
+    },
+    {
+     "partida": 9,
+     "t": 100.84,
+     "id": "home-0",
+     "clipe": "pega",
+     "noClipe": 0.43,
+     "valor": 13.105214217754204
+    },
+    {
+     "partida": 9,
+     "t": 280.8,
+     "id": "home-0",
+     "clipe": "pega",
+     "noClipe": 0.35,
+     "valor": 12.96417893226775
+    },
+    {
+     "partida": 4,
+     "t": 122.183916666664,
+     "id": "home-0",
+     "clipe": "pega2",
+     "noClipe": 1.5672500000000014,
+     "valor": 12.787856203218256
+    },
+    {
+     "partida": 15,
+     "t": 254.7249066666565,
+     "id": "home-0",
+     "clipe": "loco:costas",
+     "noClipe": 0.4874668067038716,
+     "valor": 12.718785388935904
+    },
+    {
+     "partida": 18,
+     "t": 112.52,
+     "id": "home-0",
+     "clipe": "pega",
+     "noClipe": 0.77,
+     "valor": 12.574703327035913
+    }
+   ]
+  },
+  "pernas abertas demais": {
+   "familia": "irregular",
+   "unidade": "°",
+   "quadros": 46,
+   "episodios": 31,
+   "pior": 170.4541858604927,
+   "soma": 6497.768001114989,
+   "porClipe": {
+    "loco:corrida": 22,
+    "loco:parado": 5,
+    "chute": 2,
+    "loco:sprint": 6,
+    "chuteCorrendo": 9,
+    "passe": 2
+   },
+   "exemplos": [
+    {
+     "partida": 1,
+     "t": 230.62,
+     "id": "home-0",
+     "clipe": "chute",
+     "noClipe": 0.11,
+     "valor": 170.4541858604927
+    },
+    {
+     "partida": 8,
+     "t": 204.9998866666593,
+     "id": "away-9",
+     "clipe": "chuteCorrendo",
+     "noClipe": 0.6348583333333331,
+     "valor": 159.73115514984406
+    },
+    {
+     "partida": 16,
+     "t": 220.88,
+     "id": "home-4",
+     "clipe": "loco:corrida",
+     "noClipe": 0.35,
+     "valor": 156.6254782850753
+    },
+    {
+     "partida": 0,
+     "t": 115.76666666666436,
+     "id": "home-7",
+     "clipe": "loco:corrida",
+     "noClipe": 0.33078574437476804,
+     "valor": 151.84851681583527
+    },
+    {
+     "partida": 8,
+     "t": 50.17,
+     "id": "away-8",
+     "clipe": "chuteCorrendo",
+     "noClipe": 0.58,
+     "valor": 150.0020915086539
+    },
+    {
+     "partida": 1,
+     "t": 238.8,
+     "id": "away-1",
+     "clipe": "loco:sprint",
+     "noClipe": 0.36,
+     "valor": 148.77581984535513
+    }
+   ]
+  },
+  "mão ou braço abaixo do gramado": {
+   "familia": "gramado",
+   "unidade": "cm",
+   "quadros": 644,
+   "episodios": 144,
+   "pior": 11.651688315766103,
+   "soma": 2460.9020488777064,
+   "porClipe": {
+    "carrinho2": 452,
+    "caiCorrendo": 4,
+    "carrinho": 119,
+    "gkBloqueioD": 54,
+    "tomboRola": 15
+   },
+   "exemplos": [
+    {
+     "partida": 16,
+     "t": 244.09999999999042,
+     "id": "away-5",
+     "clipe": "tomboRola",
+     "noClipe": 1.0333333333333332,
+     "valor": 11.651688315766103
+    },
+    {
+     "partida": 15,
+     "t": 230.4999999999912,
+     "id": "home-6",
+     "clipe": "tomboRola",
+     "noClipe": 1.0333333333333332,
+     "valor": 9.201975026451978
+    },
+    {
+     "partida": 16,
+     "t": 8.33,
+     "id": "home-7",
+     "clipe": "carrinho2",
+     "noClipe": 1.37,
+     "valor": 8.024943981873442
+    },
+    {
+     "partida": 2,
+     "t": 116.74829999999764,
+     "id": "home-7",
+     "clipe": "carrinho2",
+     "noClipe": 1.3666666666666676,
+     "valor": 8.02494398187344
+    },
+    {
+     "partida": 15,
+     "t": 295.43,
+     "id": "home-2",
+     "clipe": "carrinho2",
+     "noClipe": 1.37,
+     "valor": 7.893615376554382
+    },
+    {
+     "partida": 13,
+     "t": 183.93,
+     "id": "home-2",
+     "clipe": "carrinho2",
+     "noClipe": 1.37,
+     "valor": 7.893615376554379
+    }
+   ]
+  },
+  "tronco dentro do tronco de outro": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 156,
+   "episodios": 70,
+   "pior": 25.44573281718639,
+   "soma": 2002.8859360385322,
+   "porClipe": {
+    "carrinho2": 2,
+    "loco:sprint": 6,
+    "loco:frenteD": 5,
+    "loco:frente": 13,
+    "loco:esquerda": 11,
+    "cobranca": 2,
+    "loco:corrida": 24,
+    "passe": 9,
+    "loco:conduz": 1,
+    "rolaGoleiro": 3,
+    "loco:direita": 19,
+    "defesaEsq": 26,
+    "viradaCorrendoE": 1,
+    "loco:parado": 4,
+    "loco:passo": 3,
+    "loco:costas": 3,
+    "passe2": 4,
+    "loco:costasD": 2,
+    "loco:trote": 4,
+    "loco:gkLadoE": 1,
+    "chuteCorrendo": 4,
+    "lancamento": 9
+   },
+   "exemplos": [
+    {
+     "partida": 18,
+     "t": 328.73,
+     "id": "away-5",
+     "clipe": "loco:direita",
+     "noClipe": 0.14,
+     "valor": 25.44573281718639
+    },
+    {
+     "partida": 10,
+     "t": 41.87,
+     "id": "home-6",
+     "clipe": "loco:corrida",
+     "noClipe": 0.34,
+     "valor": 25.12802617663522
+    },
+    {
+     "partida": 8,
+     "t": 183.86,
+     "id": "away-10",
+     "clipe": "loco:frenteD",
+     "noClipe": 0.25,
+     "valor": 25.10956794192458
+    },
+    {
+     "partida": 11,
+     "t": 21.63,
+     "id": "home-6",
+     "clipe": "chuteCorrendo",
+     "noClipe": 0.64,
+     "valor": 24.49329067181632
+    },
+    {
+     "partida": 12,
+     "t": 125.6,
+     "id": "home-6",
+     "clipe": "lancamento",
+     "noClipe": 0.45,
+     "valor": 23.674850414790306
+    },
+    {
+     "partida": 2,
+     "t": 185.57,
+     "id": "home-9",
+     "clipe": "loco:corrida",
+     "noClipe": 0.31,
+     "valor": 23.60925327680587
+    }
+   ]
+  },
+  "joelho dentro do tronco": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 1,
+   "episodios": 1,
+   "pior": 3.070038279117224,
+   "soma": 3.070038279117224,
+   "porClipe": {
+    "chute": 1
+   },
+   "exemplos": [
+    {
+     "partida": 1,
+     "t": 230.65,
+     "id": "home-0",
+     "clipe": "chute",
+     "noClipe": 0.12,
+     "valor": 3.070038279117224
+    }
+   ]
+  },
+  "mão dentro da cabeça": {
+   "familia": "fantasma",
+   "unidade": "cm",
+   "quadros": 1,
+   "episodios": 1,
+   "pior": 3.0401025670627773,
+   "soma": 3.0401025670627773,
+   "porClipe": {
+    "defesaEsq": 1
+   },
+   "exemplos": [
+    {
+     "partida": 6,
+     "t": 125.27,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "noClipe": 1.06,
+     "valor": 3.0401025670627773
+    }
+   ]
+  }
+ }
+}

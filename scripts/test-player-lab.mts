@@ -227,6 +227,39 @@ await t('randomizar mantém a identidade (id, nome, uniforme, vínculo) e troca 
   assert.deepEqual(randomizar(base, 555).face, r.face, 'mesma semente, mesmo rosto');
 });
 
+await t('movimento: o jeito de correr entra no DNA, na faixa, e fixa o do jogador', async () => {
+  const { jeitoDe } = await import('../src/partida3d/jeito');
+  const semCampo = validarDna({ playerId: 'm0' });
+  assert.equal(semCampo.dna.movimento, undefined, 'sem o campo nada aparece (DNA antigo fica igual)');
+  const r = validarDna({ playerId: 'm1', movimento: { ritmo: 3, braco: 1.3, inventado: 9, tronco: 'x' } });
+  assert.deepEqual(r.dna.movimento, { ritmo: 1.08, braco: 1.3 });
+  assert.ok(r.avisos.includes('movimento.ritmo fora da faixa'));
+  const livre = jeitoDe(1234, 'forte', 'zag1'), fixo = jeitoDe(1234, 'forte', 'zag1', r.dna.movimento);
+  assert.equal(fixo.braco, 1.3); assert.equal(fixo.ritmo, 1.08);
+  assert.equal(fixo.tronco, livre.tronco, 'o que o DNA não fixou segue o porte, a posição e a semente');
+  assert.deepEqual(jeitoDe(1234, 'forte', 'zag1'), livre, 'o mesmo jogador corre igual sempre');
+  assert.notDeepEqual(jeitoDe(99, 'magro', 'pe'), livre, 'dois jogadores não correm igual');
+});
+
+await t('pé bom: entra no DNA; o clipe espelhado troca os lados e volta ao original', async () => {
+  const THREE = await import('three');
+  const { espelharClipe } = await import('../src/partida3d/espelhar');
+  assert.equal(validarDna({ playerId: 'p', peBom: 'esquerdo' }).dna.peBom, 'esquerdo');
+  assert.equal(validarDna({ playerId: 'p', peBom: 'meio' }).dna.peBom, undefined);
+  const clip = new THREE.AnimationClip('chute', 1, [
+    new THREE.QuaternionKeyframeTrack('mixamorigLeftUpLeg.quaternion', [0, 1], [0, 0, 0, 1, 0.1, 0.2, 0.3, 0.927]),
+    new THREE.QuaternionKeyframeTrack('mixamorigSpine.quaternion', [0], [0.1, 0.2, 0.3, 0.927]),
+    new THREE.VectorKeyframeTrack('mixamorigHips.position', [0], [0.5, 1, 0.2]),
+  ]);
+  const e = espelharClipe(clip);
+  assert.deepEqual(e.tracks.map((k) => k.name), ['mixamorigRightUpLeg.quaternion', 'mixamorigSpine.quaternion', 'mixamorigHips.position']);
+  assert.deepEqual([...e.tracks[0]!.values].slice(4).map((v) => +v.toFixed(3)), [0.1, -0.2, -0.3, 0.927]);
+  assert.deepEqual([...e.tracks[2]!.values].map((v) => +v.toFixed(3)), [-0.5, 1, 0.2]);
+  assert.equal(espelharClipe(clip), e, 'o espelhado é feito uma vez só');
+  const volta = espelharClipe(e);
+  for (let i = 0; i < 3; i++) { assert.equal(volta.tracks[i]!.name, clip.tracks[i]!.name); assert.deepEqual([...volta.tracks[i]!.values], [...clip.tracks[i]!.values]); }
+});
+
 await t('ZIP: CRC conhecido e estrutura legível', () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
   const z = montarZip([{ nome: 'a.json', dados: new TextEncoder().encode('{"a":1}') }, { nome: 'pasta/b.glb', dados: new Uint8Array([1, 2, 3]) }]);

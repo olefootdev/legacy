@@ -72,7 +72,11 @@ export class Palco3D {
   private festaAntes: 'home' | 'away' | null = null;
 
   constructor(private host: HTMLElement, private cores: { home: CoresDoTime; away: CoresDoTime }, animados = 10) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // Tela OPACA (12/12): o three sempre pede tela com transparência, e a borda do cabelo e da torcida (alpha-to-coverage)
+    // saía com alpha < 1 — o campo 2D, que fica embaixo, vazava em pontinhos verdes e brancos.
+    const tela = document.createElement('canvas');
+    const contexto = tela.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas: tela, ...(contexto ? { context: contexto } : {}), antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -94,6 +98,7 @@ export class Palco3D {
     this.festa = new Festa3D(this.scene, cores);
     this.atletas = new Atletas3D(this.scene, cores);
     this.mixamo = animados > 0 ? new Mixamo3D(this.scene, cores, animados, !(import.meta.env.DEV && window.location.search.includes('xbot=1'))) : null;
+    if (this.mixamo) this.mixamo.olho = { camera: this.camera, alturaPx: () => this.renderer.domElement.height };
     this.mixamo?.carregar()
       .then(async () => {
         // Compila os shaders do uniforme e desenha cada corpo uma vez (camada ainda escondida),
@@ -314,10 +319,12 @@ export class Palco3D {
     if (festa && festa !== this.festaAntes) this.festa.gol(festa);
     this.festaAntes = festa;
     this.festa.atualizar(dt);
+    if (this.mixamo) this.mixamo.chuva = this.clima.atual === 'chuva' ? 1 : 0;
     this.mixamo?.atualizar(q, dtImg, this.diretor.emFoco);
     this.atletas.soSombra = !!this.mixamo?.leve;
     this.atletas.atualizar(q, dtImg, this.mixamo?.animados);
     this.bola.atualizar(q, dtImg);
+    this.bola.segurar(this.mixamo?.bolaPresa ?? null);
     this.bola.mostrar(true);
     this.cartao.atualizar(q);
     this.redes.atualizar(q, dtImg, this.bola.velocidade);
@@ -352,6 +359,7 @@ export class Palco3D {
     this.atletas.soSombra = !!this.mixamo?.leve;
     this.atletas.atualizar(q, dt, this.mixamo?.animados);
     this.bola.atualizar(q, dt);
+    this.bola.segurar(this.mixamo?.bolaPresa ?? null);
     this.bola.mostrar(o.bola);
     this.redes.atualizar(q, dt, 0);
     this.camera.position.copy(pose.pos);

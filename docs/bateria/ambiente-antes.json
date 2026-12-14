@@ -1,0 +1,317 @@
+{
+ "partidas": 20,
+ "quadros": 157969,
+ "corposQuadro": 1359557,
+ "quadrosDeBola": 157969,
+ "contas": {
+  "jogador atravessa a rede (fundo)": {
+   "quadros": 371,
+   "episodios": 57,
+   "pior": 1,
+   "porClipe": {
+    "defesaDir": 218,
+    "defesaEsq": 153
+   },
+   "exemplos": [
+    {
+     "partida": 0,
+     "t": 22.19,
+     "id": "home-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 0,
+     "t": 86.94,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 1,
+     "t": 35.48,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 29.67,
+     "id": "away-0",
+     "clipe": "defesaDir",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 132.89,
+     "id": "home-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 168.48,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 264.14,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    },
+    {
+     "partida": 4,
+     "t": 58.59,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "valor": 1
+    }
+   ]
+  },
+  "jogador atravessa a rede (lateral)": {
+   "quadros": 277,
+   "episodios": 64,
+   "pior": 1,
+   "porClipe": {
+    "corrida": 213,
+    "gkBloqueioE": 21,
+    "gkScoop": 9,
+    "defesaEsq": 5,
+    "gkBloqueioD": 11,
+    "pega2": 4,
+    "gkBloqueio": 7,
+    "defesaDir": 7
+   },
+   "exemplos": [
+    {
+     "partida": 0,
+     "t": 111.45,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 1
+    },
+    {
+     "partida": 0,
+     "t": 185.48,
+     "id": "home-0",
+     "clipe": "gkBloqueioE",
+     "valor": 1
+    },
+    {
+     "partida": 1,
+     "t": 88.36,
+     "id": "home-0",
+     "clipe": "corrida",
+     "valor": 1
+    },
+    {
+     "partida": 1,
+     "t": 214.81,
+     "id": "away-0",
+     "clipe": "gkScoop",
+     "valor": 1
+    },
+    {
+     "partida": 1,
+     "t": 284.19,
+     "id": "home-0",
+     "clipe": "corrida",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 14.04,
+     "id": "home-0",
+     "clipe": "corrida",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 143.84,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 1
+    },
+    {
+     "partida": 2,
+     "t": 233.61,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 1
+    }
+   ]
+  },
+  "bola dentro do poste": {
+   "quadros": 4,
+   "episodios": 4,
+   "pior": 1,
+   "porClipe": {
+    "bola": 4
+   },
+   "exemplos": [
+    {
+     "partida": 0,
+     "t": 126.76,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 5,
+     "t": 52.57,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 13,
+     "t": 98.69,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 15,
+     "t": 107.65,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    }
+   ]
+  },
+  "jogador dentro da trave": {
+   "quadros": 35,
+   "episodios": 18,
+   "pior": 12.446233919723197,
+   "porClipe": {
+    "gkBloqueioE": 2,
+    "gkScoop": 2,
+    "gkBloqueioD": 2,
+    "corrida": 20,
+    "defesaEsq": 1,
+    "rolaGoleiro": 6,
+    "gkBloqueio": 2
+   },
+   "exemplos": [
+    {
+     "partida": 0,
+     "t": 185.51,
+     "id": "home-0",
+     "clipe": "gkBloqueioE",
+     "valor": 7.8
+    },
+    {
+     "partida": 1,
+     "t": 214.78,
+     "id": "away-0",
+     "clipe": "gkScoop",
+     "valor": 3.8
+    },
+    {
+     "partida": 4,
+     "t": 173.83,
+     "id": "away-0",
+     "clipe": "gkBloqueioD",
+     "valor": 0.3
+    },
+    {
+     "partida": 8,
+     "t": 28.37,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 2.3
+    },
+    {
+     "partida": 11,
+     "t": 178.25,
+     "id": "away-0",
+     "clipe": "defesaEsq",
+     "valor": 2.4
+    },
+    {
+     "partida": 13,
+     "t": 15.27,
+     "id": "home-0",
+     "clipe": "gkBloqueioD",
+     "valor": 4.7
+    },
+    {
+     "partida": 13,
+     "t": 51.91,
+     "id": "away-0",
+     "clipe": "corrida",
+     "valor": 2
+    },
+    {
+     "partida": 13,
+     "t": 86.77,
+     "id": "away-0",
+     "clipe": "gkScoop",
+     "valor": 0.6
+    }
+   ]
+  },
+  "bola atravessa a rede (lateral)": {
+   "quadros": 9,
+   "episodios": 7,
+   "pior": 1,
+   "porClipe": {
+    "bola": 9
+   },
+   "exemplos": [
+    {
+     "partida": 11,
+     "t": 178.01,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 12,
+     "t": 26.31,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 12,
+     "t": 109.58,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 14,
+     "t": 206.8,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 15,
+     "t": 216.35,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 17,
+     "t": 87.89,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    },
+    {
+     "partida": 18,
+     "t": 70.93,
+     "id": "bola",
+     "clipe": "bola",
+     "valor": 1
+    }
+   ]
+  }
+ }
+}

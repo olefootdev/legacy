@@ -1,0 +1,91 @@
+[player-lab] biblioteca indisponível — a partida usa o visual sorteado ReferenceError: indexedDB is not defined
+    at <anonymous> (C:\projetors-dev\olefootv-11\src\player-lab\player-library\banco.ts:41:15)
+    at new Promise (<anonymous>)
+    at abrir (C:\projetors-dev\olefootv-11\src\player-lab\player-library\banco.ts:40:10)
+    at RepositorioLocal.banco (C:\projetors-dev\olefootv-11\src\player-lab\player-library\banco.ts:58:63)
+    at RepositorioLocal.listar (C:\projetors-dev\olefootv-11\src\player-lab\player-library\banco.ts:61:27)
+    at <anonymous> (C:\projetors-dev\olefootv-11\src\player-lab\player-dna\vinculos.ts:17:39)
+    at async Promise.all (index 0)
+    at async Mixamo3D.carregar (C:\projetors-dev\olefootv-11\src\partida3d\mixamo3d.ts:484:39)
+    at async <anonymous> (C:\projetors-dev\olefootv-11\scripts\medir-corpo-3d.mts:66:1)
+(node:1420) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:1420) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+
+RÉGUA DO CORPO 3D — 20 partidas, 2147 toques na bola, 2010 com corpo animado
+C8 toque sem corpo animado 137 (6.4%) · corpo chegou < 0,5 s antes do toque 31 (1.5%)
+C1 preparo antes do contato   mediana 0.15 s · com ≥ 0,15 s: 72.2% de 1848 golpes
+    quem toca a > 2 m da bola (chute fantasma do 2D): 13.5%
+    por distância: 2–4 m 56 · 4–8 m 92 · > 8 m 72 · > 4 m por tipo {"ponte":28,"passe":101,"chute":30,"outro":5}
+    NA JOGADA DO GOL: 1516 toques · a > 2 m 11.9% · > 4 m 8.9% · > 8 m 57 · P95 32.37 m · por tipo {"ponte":35,"passe":109,"chute":32,"outro":5}
+C2a pé na bola na SAÍDA         P50 0.06 m · P95 5.81 m
+M2 corpo deitado na curva: P95 13.1° · máx 16.0° · quadros > 5° 24.6%
+M4 golpes batidos de esquerda (canhotos) 1408
+M3 gestos nossos {"chapa":1869,"trivela":231,"proteger":440,"finta":195,"espiada":5460}
+M1 estátua (golpe armado e parado): 62.5 s no total · andando a > 2 m/s 40.9 s · golpes que voltaram pra corrida 1396
+C5g pé de apoio no golpe de pé   P50 0.0 cm · P95 12.0 cm · ≤ 3 cm 92.8% de 235 (meta ≤ 3 cm)
+    LEGACY 5 · F3: preparo em tempo de tela (do golpe começar ao contato, com a espera segurando) ≥ 0,2 s, com o 2D na bola: 84.0% de 1618
+    onde o pé anda (m somados): entrada 3.4 · preparo 0.3 · contato 6.6 · depois 0.1
+    por velocidade do ponto (P50 cm · n): < 1 m/s 0.0 · 80 | 1–3 0.0 · 81 | 3–5 0.0 · 30 | > 5 0.0 · 28
+C2b osso na bola no CONTATO     P50 0.06 m · P95 1.87 m
+    LEGACY 5 · F4: finalização de fora da área com gesto de passe: 0.0% (0/139) (meta 0%) · todas as finalizações: 0/266
+    LEGACY 5 · F4: ≥ 4 gestos de pé por partida: 100% de 20 · nas partidas com ≥ 10 toques de pé vistos (a régua só vê as jogadas dos gols): 100% de 20 (meta ≥ 90%) · mediana 6
+    LEGACY 5 · F6: pé patinando nas reações (por apoio): P50 0.0 cm · P95 299.6 cm de 19 — tomboRola 28.1/28.1 cm (2) · trancoAndando 0.0/0.0 cm (4) · trancoGiro 0.1/299.6 cm (13) (meta P95 ≤ 7 cm, o da locomoção)
+    ANIMAÇÕES · onda 2: gestos que o 2D pediu: {"boteEmPe":180,"dominio":455,"falta":80,"peito":49,"tombo":13,"carrinho":78,"coxa":7,"ombro":3,"tranco":13}
+    F8 · bateria do Mixamo: golpes tropeco 1 · caiCorrendo 7 · dor 0 · laços (s com peso > 0,5): ofegante 603.6 · reclama2 5.9 · comemora5 1.4 · comemora6 1.7 · reclama 3.3 · parado 3533.0
+    LEGACY 5 · F5: clipes novos tocados: noChao 0 · tomboRola 2 · coxa2 4 · trancoParado 0 · trancoAndando 7 · trancoGiro 5 · roleta 0 · tombo 3 · coxa 3
+    LEGACY 5 · F4: gesto × força sem contradição: 5 contradições (meta 0) — cobranca força 0.82 ag - prep 0.50 passe · lancamento força 0.09 ag - prep 0.47 passe · chute força 0.13 ag - prep 0.23 ponte · chute força 0.12 ag - prep 0.23 ponte · chute força 0.08 ag - prep 0.00 ponte
+    força por gesto (P50 · n): passe 0.20·677 | lancamento 0.90·323 | cabeceio 0.72·2 | rolaGoleiro 0.20·57 | passe2 0.06·395 | chuteCorrendo 0.88·60 | chute 0.61·116 | cabeceioAlto 0.48·72 | lateral 1.00·25 | cobranca 0.98·98 | maoGoleiro 0.46·17 | chutao 1.00·6
+    LEGACY 5 · F3: folga pé–bola ≤ 10 cm (osso a ≤ 21 cm do centro; raio 11 cm): 78.7% de 1848 · com o 2D na bola (≤ 1 m): 86.8% de 1618 (meta ≥ 90%) · osso a ≤ 10 cm do centro 74.1%
+    LEGACY 5 · F3: preparo ≥ 0,2 s 44.6% · com o 2D na bola 49.2% (meta ≥ 90%)
+    preparados (≥ 0,1 s)         P50 0.06 m · P75 0.06 m (1442) · sem preparo P50 1.07 m (406)
+C3 corpo a > 90° da bola        3.0% · com quem toca a ≤ 2 m da bola: 0.0% de 1739
+C4 contato do clipe − saída     P5 0 ms · P50 0 ms · P95 33 ms (− = o clipe tocou antes da bola sair)
+   toques sem golpe no 3D       162 (8.1%) · por motivo {"longe":143,"ocupado:lancamento":6,"ocupado:passe2":4,"ocupado:cabeceioAlto":1,"ocupado:passe":3,"ocupado:chute":1,"ocupado:cobranca":3,"livre:passe":1}
+C5 pé patinando por apoio       P50 0.0 cm · P95 0.0 cm (195822 apoios, duração mediana 0.03 s; 688 descartados por salto/troca de dono)
+    por velocidade (P50 cm · n): < 1 m/s 0.0 · 17915 | 1–3 0.0 · 28367 | 3–6 0.0 · 69946 | > 6 0.0 · 79594
+    por giro da raiz (cm): < 90°/s P50 0.0 · P95 0.0 · 145473 | 90–270 P50 0.0 · P95 0.0 · 29397 | > 270 P50 0.0 · P95 0.0 · 20952 (devagar < 3 m/s P50 0.0 · P95 0.1 · 5834 · rápido P50 0.0 · P95 0.0 · 15118)
+C7 troca de velocidade entre quadros  P50 2.7 m/s² · P95 20.0 m/s² · > 30 m/s²: 0.8% dos quadros
+C6 mistura                      peso mínimo 1.00 · quadros < 0,9: 0 de 1359557
+R4 perna curta na trava do pé (o tornozelo não chega): > 1 cm em 3.3% de 844904 travas · P99 3.0 cm · máx 25.3 cm
+R4 DEFESAS (o 2D marcou a defesa): mão na bola no contato P50 11 cm · P90 15 cm · a ≤ 25 cm 87 de 94 (meta ≥ 80%) · chutes pra fora/sem defesa: 123
+R4 mão do goleiro na bola no contato (217): antes P50 246 cm · depois P50 246 cm · a ≤ 25 cm: 18 → 88 · defesaDir 523→523, defesaEsq 70→13, pega2 46→11, defesaEsq 498→498, defesaEsq 72→11, gkBloqueioE 597→597, pega 38→14, defesaEsq 82→0, defesaEsq 423→423, pega2 15→10, pega 24→11, defesaDir 79→4, pega2 24→11, gkScoop 199→199, defesaEsq 394→394, defesaDir 335→335, defesaDir 306→306, defesaEsq 283→283, pega2 48→11, pega 20→11, defesaEsq 310→310, defesaEsq 64→0, defesaEsq 506→506, defesaEsq 87→66, pega 41→12, defesaDir 1841→1841, defesaEsq 280→280, pega 29→11, gkBloqueioE 376→376, pega2 46→11, defesaDir 232→232, defesaDir 585→585, pega 30→11, gkBloqueioD 492→492, defesaDir 498→498, defesaEsq 605→605, pega 34→11, defesaEsq 488→488, defesaEsq 85→0, defesaDir 390→390, pega2 52→11, pega 32→11, pega2 26→11, gkBloqueioD 289→289, pega2 246→246, defesaDir 344→344, defesaEsq 358→358, defesaEsq 34→0, pega 41→11, defesaDir 79→0, defesaEsq 64→0, defesaEsq 104→24, pega 21→11, defesaEsq 1941→1941, defesaDir 295→295, pega 31→11, defesaEsq 427→427, pega 134→134, defesaEsq 30→0, defesaEsq 178→178, defesaEsq 92→0, gkScoop 258→258, defesaDir 351→351, defesaEsq 567→567, defesaEsq 449→449, defesaEsq 1495→1495, defesaEsq 493→493, defesaDir 340→340, defesaDir 403→403, defesaEsq 323→323, defesaDir 56→0, defesaEsq 745→745, defesaEsq 343→343, pega2 305→305, defesaDir 454→454, pega2 17→11, gkBloqueioE 394→394, defesaDir 288→288, gkBloqueioD 546→546, defesaEsq 453→453, defesaEsq 252→252, defesaEsq 311→311, defesaDir 157→157, gkScoop 202→202, gkBloqueioD 180→180, defesaDir 350→350, pega 20→11, pega2 767→767, defesaDir 389→389, defesaEsq 517→517, defesaEsq 235→235, pega 24→11, gkBloqueio 285→285, defesaDir 376→376, pega2 51→11, gkScoop 1243→1243, pega2 33→11, pega 29→11, defesaEsq 447→447, defesaDir 323→323, pega2 15→10, pega 25→11, defesaEsq 477→477, pega 15→11, gkBloqueioD 486→486, defesaEsq 56→7, pega2 29→11, gkScoop 3254→3254, pega2 41→11, defesaEsq 424→424, defesaEsq 308→308, gkBloqueioD 1639→1639, gkScoop 817→817, defesaEsq 289→289, gkBloqueioD 673→673, defesaEsq 56→0, pega2 485→485, defesaEsq 554→554, defesaDir 177→177, defesaEsq 44→0, defesaEsq 334→334, defesaEsq 545→545, gkBloqueio 107→107, pega2 42→11, defesaDir 56→0, defesaEsq 48→0, pega 41→13, defesaEsq 210→210, gkBloqueioD 323→323, pega2 41→11, pega2 27→11, gkScoop 367→367, defesaEsq 39→0, gkBloqueioE 604→604, defesaEsq 103→9, defesaDir 382→382, defesaEsq 383→383, defesaDir 112→26, pega 25→11, defesaDir 312→312, defesaDir 296→296, defesaDir 384→384, gkBloqueioE 321→321, gkBloqueioE 360→360, pega2 30→7, defesaEsq 486→486, pega2 50→11, defesaEsq 458→458, gkPegaAlto 65→65, gkBloqueio 491→491, defesaDir 39→0, defesaEsq 311→311, defesaEsq 41→0, defesaEsq 557→557, defesaDir 27→0, pega2 16→11, defesaDir 210→210, defesaEsq 463→463, gkBloqueioE 858→858, pega 19→11, pega2 35→11, defesaEsq 38→0, defesaEsq 3736→3736, defesaDir 254→254, pega 50→11, defesaEsq 1154→1154, pega 28→11, pega2 38→11, defesaEsq 481→481, defesaDir 274→274, defesaDir 72→0, defesaEsq 452→452, pega2 35→11, pega 27→11, defesaDir 1308→1308, defesaDir 424→424, defesaDir 1432→1432, pega2 29→11, defesaDir 45→11, defesaEsq 259→259, gkScoop 352→352, defesaDir 401→401, defesaDir 56→0, gkScoop 59→59, pega2 25→11, gkScoop 68→68, defesaEsq 417→417, gkBloqueio 611→611, pega2 34→11, defesaEsq 355→355, defesaDir 474→474, gkScoop 1427→1427, defesaEsq 131→131, gkScoop 93→93, defesaDir 426→426, pega 26→11, pega2 32→11, defesaDir 39→0, defesaDir 325→325, defesaEsq 414→414, pega 18→11, pega 27→11, defesaEsq 54→0, defesaDir 448→448, defesaEsq 62→4, defesaEsq 473→473, pega2 10→11, gkBloqueioD 549→549, pega2 7→10, pega 21→11, defesaDir 108→15, pega 27→10, defesaEsq 892→892, defesaEsq 95→18, gkBloqueioD 236→236, defesaDir 402→402, pega2 18→11
+R4 apoios com o corpo devolvendo o atraso: P50 0.0 cm · P95 0.4 cm (6251)
+R4 freio da virada: maior atraso de desenho 1.00 m · cortadas no teto 61 · recusadas (não cabiam) 4616
+R3 viradas tocadas 191 · esqueletos atualizados 1359557 × pulados 0 (0% pulados) · atualizar() por quadro P50 1.69 ms · P95 3.15 ms
+R3 pé DURANTE a virada (apoios no clipe de virada): P50 0.0 cm · P95 0.7 cm (115 apoios)
+    por clipe (P50/P95 cm · n): viradaCorrendoE 0.0/0.0 · 30 | giro90E 0.0/0.0 · 19 | virada180E 0.0/0.7 · 10 | freia 0.0/0.0 · 30 | giro90 0.0/0.0 · 14 | virada180 0.3/57.6 · 11 | giro180E 0.0/0.0 · 1
+R3 gestos de comportamento: {"pedeBola":898,"frustra":194,"aplaude":127,"aponta":119,"reclama":92}
+R3 mergulhos do goleiro: 323 · bola chega em P50 0.75 s (antes o voo começava no quadro do chute, já no contato do clipe) · {"defesaDir":95,"defesaEsq":122,"pega2":34,"gkBloqueioE":10,"pega":28,"gkScoop":18,"gkBloqueioD":11,"gkBloqueio":4,"gkPegaAlto":1}
+
+BATERIA DO CORPO — 20 partidas · 157969 quadros · 1359557 corpos-quadro (755.3 min de corpo em cena)
+B0 corpos-quadro limpos 63.33% · com fantasma 28.72% · com gramado 9.48% · com irregularidade 1.54%
+   pé mais baixo na corrida (cm acima do chão): P5 -3.0 · P50 2.0 · P95 9.3 · joelho dobrando pro lado certo 2659851 × errado 768
+   cortes de cena (fora da conta) 81 · maior giro de junta por quadro: 0–20° 42.17% · 20–40° 40.09% · 40–60° 10.78% · 60–80° 4.95% · 80–100° 1.92% · 100–120° 0.07% · 120–140° 0.01% · 140–160° 0.01% · 160+° 0.01%
+── FANTASMA
+  mão dentro do tronco                      27.22% · 12335.1 s · 156615 vezes (7830.8/partida) · média 4.9cm · pior 12.6cm | ~sprint 25% · ~corrida 14% · ~direita 14% · ~frenteD 11% · ~frente 9%
+  antebraço dentro do tronco                12.68% · 5746.6 s · 84849 vezes (4242.4/partida) · média 3.9cm · pior 12.7cm | ~sprint 25% · ~corrida 23% · ~costas 13% · ~frenteD 8% · ~direita 8%
+  mão dentro da coxa                         1.21% ·  550.0 s ·  8426 vezes (421.3/partida) · média 3.7cm · pior 8.1cm | ~passo 34% · ~ofegante 31% · ~passoC 13% · ~corrida 9% · ~direita 2%
+  cotovelo dentro do tronco                  0.81% ·  367.8 s ·  6112 vezes (305.6/partida) · média 3.3cm · pior 12.8cm | ~sprint 32% · ~passo 27% · ~ofegante 9% · ~corrida 7% · ~goleiroParado 6%
+  canela atravessa canela                    0.63% ·  283.5 s ·  6610 vezes (330.5/partida) · média 6.6cm · pior 11.8cm | ~esquerda 69% · lancamento 8% · passe 6% · ~direita 5% · passe2 4%
+  pé atravessa a outra canela                0.26% ·  116.3 s ·  3185 vezes (159.3/partida) · média 6.1cm · pior 9.4cm | ~esquerda 73% · ~frenteE 7% · ~direita 5% · passe2 4% · passe 3%
+  canela atravessa a outra coxa              0.19% ·   84.7 s ·  2118 vezes (105.9/partida) · média 7.3cm · pior 12.7cm | lancamento 35% · ~esquerda 34% · ~direita 11% · passe 9% · passe2 5%
+  bola dentro do corpo                       0.03% ·   15.2 s ·    92 vezes (4.6/partida) · média 8.3cm · pior 13.4cm | pega 50% · pega2 39% · maoGoleiro 4% · ~gkLadoE 2% · defesaDir 2%
+  braço ou perna dentro de outro jogador     0.02% ·    9.6 s ·   188 vezes (9.4/partida) · média 5.9cm · pior 12.4cm | ~corrida 20% · ~esquerda 11% · ~direita 10% · ~frente 7% · ~parado 7%
+  tronco dentro do tronco de outro           0.01% ·    5.2 s ·    70 vezes (3.5/partida) · média 12.8cm · pior 25.4cm | defesaEsq 17% · ~corrida 15% · ~direita 12% · ~frente 8% · ~esquerda 7%
+  joelho dentro do tronco                    0.00% ·    0.0 s ·     1 vezes (0.1/partida) · média 3.1cm · pior 3.1cm | chute 100%
+  mão dentro da cabeça                       0.00% ·    0.0 s ·     1 vezes (0.1/partida) · média 3.0cm · pior 3.0cm | defesaEsq 100%
+── GRAMADO
+  pé abaixo do gramado                       7.66% · 3470.0 s · 69593 vezes (3479.7/partida) · média 4.1cm · pior 38.9cm | ~corrida 30% · ~esquerda 29% · ~frenteE 7% · ~costas 7% · ~direita 6%
+  correndo no ar                             1.77% ·  804.0 s · 23125 vezes (1156.3/partida) · média 13.7cm · pior 90.2cm | ~corrida 63% · ~sprint 24% · ~esquerda 10% · ~costas 1% · ~direita 0%
+  joelho abaixo do gramado                   0.14% ·   61.6 s ·   205 vezes (10.3/partida) · média 4.2cm · pior 7.1cm | defesaEsq 80% · carrinho2 14% · gkBloqueioD 1% · gkBloqueioE 1% · levanta 1%
+  tronco ou cabeça abaixo do gramado         0.05% ·   23.6 s ·    81 vezes (4.0/partida) · média 4.8cm · pior 9.6cm | defesaEsq 87% · gkBloqueioD 10% · tombo 2% · carrinho2 1%
+  mão ou braço abaixo do gramado             0.05% ·   21.5 s ·   144 vezes (7.2/partida) · média 3.8cm · pior 11.7cm | carrinho2 70% · carrinho 18% · gkBloqueioD 8% · tomboRola 2% · caiCorrendo 1%
+── IRREGULAR
+  corpo gira num quadro só                   0.75% ·  337.6 s ·  8945 vezes (447.3/partida) · média 50.5° · pior 178.5° | ~esquerda 14% · ~direita 14% · ~frenteD 13% · ~frenteE 12% · passe 6%
+  tranco de junta                            0.42% ·  189.7 s ·  5538 vezes (276.9/partida) · média 98.8° · pior 179.8° | ~sprint 43% · ~corrida 27% · ~frenteE 5% · passe 3% · ~direita 3% | juntas: Leg 4161 · Arm 568 · Foot 456 · ForeArm 287 · UpLeg 219
+  coluna dobrada demais                      0.16% ·   73.8 s ·   680 vezes (34.0/partida) · média 77.4° · pior 86.2° | passe2 66% · chuteCorrendo 21% · dominio2 5% · defesaEsq 5% · levanta 3%
+  tornozelo torcido                          0.16% ·   72.3 s ·  1028 vezes (51.4/partida) · média 5.1° · pior 42.8° | rolaGoleiro 36% · dominio2 19% · ~esquerda 7% · ~sprint 7% · lancamento 6%
+  joelho dobra para trás                     0.06% ·   25.6 s ·   250 vezes (12.5/partida) · média 89.1° · pior 166.0° | lancamento 89% · carrinho 8% · chutao 2% · passe 1% · chuteCorrendo 0%
+  corpo pula de lugar                        0.03% ·   14.2 s ·   362 vezes (18.1/partida) · média 9.8m · pior 61.9m | ~goleiroParado 15% · ~conduz 8% · defesaEsq 8% · ~passo 8% · ~parado 7%
+  pernas abertas demais                      0.00% ·    1.5 s ·    31 vezes (1.6/partida) · média 141.3° · pior 170.5° | ~corrida 48% · chuteCorrendo 20% · ~sprint 13% · ~parado 11% · chute 4%

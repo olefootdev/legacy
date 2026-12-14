@@ -9,13 +9,13 @@ import fs from 'node:fs';
 import { MeshoptSimplifier as Simp } from 'meshoptimizer';
 const D = 'public/partida3d/comprado/digital/', FONTE = 'arte-comprada/digital-john/';
 /** u32 tamanho do cabeçalho + cabeçalho + blocos alinhados em 4. Posição ×16000, normal ×127, uv ×3000, tom ×100. */
-function empacotar(c: { tipo: string; cor?: number[]; mecha?: number[]; p: number[]; n: number[]; u: number[]; c: number[]; i: number[]; faixa: { p: number[]; n: number[]; i: number[] } }): Buffer {
+function empacotar(c: { tipo: string; cor?: number[]; mecha?: number[]; atlas?: number; franja?: number; p: number[]; n: number[]; u: number[]; c: number[]; i: number[]; faixa: { p: number[]; n: number[]; i: number[] } }): Buffer {
   const b: Record<string, [number, number]> = {}, partes: Buffer[] = []; let o = 0;
   const por = (k: string, a: ArrayBufferView) => { const x = Buffer.alloc(Math.ceil(a.byteLength / 4) * 4); Buffer.from(a.buffer, a.byteOffset, a.byteLength).copy(x); b[k] = [o, a.byteLength]; o += x.length; partes.push(x); };
   const i16 = (a: number[], s: number) => Int16Array.from(a, (x) => { const v = Math.round(x * s); if (Math.abs(v) > 32767) throw new Error(`fora da faixa: ${x}`); return v; });
   por('p', i16(c.p, 16000)); por('n', Int8Array.from(c.n, (x) => Math.round(x * 127))); por('u', i16(c.u, 3000)); por('c', Uint8Array.from(c.c, (x) => Math.min(255, Math.round(x * 100)))); por('i', Uint16Array.from(c.i));
   por('fp', i16(c.faixa.p, 16000)); por('fn', Int8Array.from(c.faixa.n, (x) => Math.round(x * 127))); por('fi', Uint16Array.from(c.faixa.i));
-  let h = JSON.stringify({ tipo: c.tipo, cor: c.cor, mecha: c.mecha, b }); h += ' '.repeat((4 - (h.length % 4)) % 4);
+  let h = JSON.stringify({ tipo: c.tipo, cor: c.cor, mecha: c.mecha, atlas: c.atlas, franja: c.franja, b }); h += ' '.repeat((4 - (h.length % 4)) % 4);
   const t = Buffer.alloc(4); t.writeUInt32LE(h.length);
   return Buffer.concat([t, Buffer.from(h), ...partes]);
 }
@@ -49,9 +49,10 @@ for (const id of fs.readdirSync(FONTE).map((f) => /^cabelo_(\d+)\.json$/.exec(f)
     const [fim] = Simp.simplify(new Uint32Array(c.i), new Float32Array(c.p), 3, ALVO * 3, 0.2);
     for (const v of fim) out.i.push(por(v, P(v)));
   }
-  return { ...out, cor: c.cor, mecha: c.mecha };
+  return { ...out, cor: c.cor, mecha: c.mecha, atlas: c.atlas };
   };
-  const out = simplificar(2200), meio = simplificar(4200);
+  // cabelo da foto (real/cabelo_foto.py): casca contínua, os níveis já vêm prontos no JSON
+  const out = c.leve ?? simplificar(2200), meio = c.meio ?? simplificar(4200);
   console.log(id, c.tipo, c.i.length / 3, '→ meio', meio.i.length / 3, '→ leve', out.i.length / 3);
   fs.writeFileSync(`${D}cabelo_meio_${id}.bin`, empacotar(meio));
   fs.writeFileSync(`${D}cabelo_${id}.bin`, empacotar(c));

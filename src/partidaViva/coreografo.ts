@@ -16,7 +16,7 @@
 import { FORMATION_BASES } from '@/match-engine/formations/catalog';
 import type { FormationSchemeId } from '@/match-engine/types';
 import type { JogadaDoPlano, MatchPlanEvent } from '@/match/quickPlanTypes';
-import { BOLA_PERTO, C, DT, L, PE_NA_BOLA, esquema, lim, moverCorpo, semente, type Corpo, type Voo } from './fisica';
+import { BOLA_PERTO, C, DT, L, PE_NA_BOLA, TELEPORTE_ANTIGO, esquema, lim, moverCorpo, semente, type Corpo, type Voo } from './fisica';
 import { L as T } from '@/i18n/L';
 import { ajustarPorConsequencia, ajustarPorEstilo, ajustarPorGrito, alvoNaForma, CLASSES_QUE_PRESSIONAM, formaDe, intencaoDoTime, profundidade, type Forma } from './forma';
 import { encenarGol, encenarLance, entrarEmCampo, posicionarParaOLance } from './encenacao';
@@ -32,6 +32,12 @@ import type { Ficha, QuadroAoVivo } from './tipos';
 export { DT } from './fisica';
 
 /** FASE 6: a que distância da bola o 1º pressionador encosta (m; antes 1,6). */
+/**
+ * BATERIA DO CORPO · P12: CORTE_SAIDA=1 liga o corte de reinício na saída de bola depois do gol. DESLIGADO por padrão: tira
+ * o deslize de 18 m de quem dá a saída, mas soma ~2 cortes por partida na régua da continuidade (reinicio_com_corte
+ * 45,9 → 46,2%, meta < 20%). O conserto certo é ele ANDAR até o centro antes do apito.
+ */
+const CORTE_NA_SAIDA = typeof process !== 'undefined' && !!process.env?.CORTE_SAIDA;
 const DISTANCIA_DO_BOTE_M = Number(typeof process !== 'undefined' && process.env?.BOTE_M) || 1.0;
 /** Ciclo 2: o esforço de quem abre a linha de passe (0 = trote, 1 = teto). */
 const RAIOS_DA_ABERTURA = (typeof process !== 'undefined' && process.env?.RAIOS_ABRE ? process.env.RAIOS_ABRE.split(",").map(Number) : [3, 6, 9]);
@@ -428,7 +434,7 @@ export class Coreografo {
       }
       return;
     }
-    if (!q.gol && this.festa) this.recomecar();
+    if (!q.gol && this.festa) this.recomecar(!!q.diretor);
     // A SAÍDA DO 2º TEMPO APARECE (bateria 27/11: o lance do 46' começava em menos de 1 s, já num drible perto da
     // área): o 1º lance/posse do 2º tempo espera a bola sair do centro. O quadro mais novo que chegar na espera é o
     // que vale quando ela acaba.
@@ -1623,7 +1629,7 @@ export class Coreografo {
     this.marcarCorte(true);
   }
 
-  private recomecar(): void {
+  private recomecar(semEspera = false): void {
     const sofreu = this.festa?.f.lado === 'home' ? 'away' : 'home';
     this.festa = null;
     this.limparCena();
@@ -1635,8 +1641,24 @@ export class Coreografo {
     this.bola = { x: C / 2, z: L / 2, h: 0 };
     this.posse = sofreu;
     this.dono = this.achar(sofreu, 'ata') ?? this.achar(sofreu, 'mc1');
-    if (this.dono) { this.dono.x = C / 2 + (sofreu === 'home' ? -1 : 1); this.dono.z = L / 2; }
     this.proxToque = this.t + 1.2;
+    if (this.dono) {
+      // BATERIA DO CORPO · P12 (12/12) → 13/12: quem dá a saída já veio trotando pro centro durante a festa (comemorar,
+      // encenacao.ts). Se ainda não chegou, CORRE até a bola (o dono longe da bola vai buscá-la — alvoDaForma) e a 1ª
+      // posse espera ele chegar (`saidaAte`, como na saída do 2º tempo). Antes ele aparecia no centro de uma vez: 5–15 m
+      // num quadro, sem corte. CORTE_SAIDA=1: o jeito antigo com um corte de reinício.
+      const x = C / 2 + (sofreu === 'home' ? -1 : 1), d = Math.hypot(this.dono.x - x, this.dono.z - L / 2);
+      if (TELEPORTE_ANTIGO && !CORTE_NA_SAIDA) { this.dono.x = x; this.dono.z = L / 2; }
+      else if (d > 2.2 && CORTE_NA_SAIDA) {
+        this.dono.x = this.dono.px = x; this.dono.z = this.dono.pz = L / 2; this.dono.vx = this.dono.vz = 0; this.marcarCorte(true);
+      } else if (d > BOLA_PERTO) {
+        this.dono.vmax = Math.max(this.dono.vmax, Math.min(this.sprint(), vmaxDe(this.dono.f) * 1.25));
+        const chega = this.tempoAte(this.dono, this.bola) + 0.4;
+        this.proxToque = this.t + Math.max(1.2, chega);
+        // (com o diretor, a ponte cobre a corrida e a entrada corta pra posse: o quadro não espera)
+        if (!semEspera) this.saidaAte = Math.max(this.saidaAte, this.t + Math.min(3, chega));
+      }
+    }
     this.sons.push('apito');
   }
 
@@ -1801,7 +1823,13 @@ export class Coreografo {
       : { x: lim(bola.x - (lado === 'home' ? 0.9 : -0.9), 0.3, C - 0.3), z: bola.z };
     // Com a bola parada no lugar e ninguém nela, a bola fica sozinha na tela: o corte já traz o cobrador junto dela.
     const d = Math.hypot(c.x - atras.x, c.z - atras.z);
-    if (lateral ? d > 1.2 : d > 2.2) this.cortar(c, atras, lateral ? 0 : 1);
+    // TELEPORTE NO CORTE (13/12, bateria do corpo): quem chega correndo no prazo (o goleiro a 6–9 m da marca do tiro de
+    // meta) NÃO entra pelo corte — ia aparecer na bola no clarão, sozinho (o 3D o via pular de lugar). Corre à vista.
+    // (quem está ATRÁS da linha de fundo — o goleiro que foi atrás da bola que saiu — entra pelo corte: andando de lá ele
+    // contorna a rede, e o 3D, que não deixa o corpo cruzar o pano, o empurrava 2,5 m de lado num quadro)
+    const atrasDoFundo = c.x < 0.3 || c.x > C - 0.3;
+    const ate = this.alcance(c, atras, prazo), chega = !TELEPORTE_ANTIGO && !atrasDoFundo && Math.hypot(ate.x - atras.x, ate.z - atras.z) <= (lateral ? 0.6 : 1.2);
+    if ((lateral ? d > 1.2 : d > 2.2) && !chega) this.cortar(c, atras, lateral ? 0 : 1);
     this.correr(c, atras, prazo);
     // (o alvo é dele até a cobrança: a forma e a jogada não o puxam de volta pro campo no meio do caminho)
     if (lateral) { c.alvo = { ...atras }; this.indoProLateral = { c, p: atras, ate: this.t + prazo + 0.8 }; }

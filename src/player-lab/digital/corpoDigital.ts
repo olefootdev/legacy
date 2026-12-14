@@ -4,6 +4,7 @@
  * de osso (a escala por osso de body-engine abria degrau no ombro e no joelho). Mãos, cabeça e chuteira não mudam.
  */
 import * as THREE from 'three';
+import { corpoLigado, variacaoDoCorpo } from '@/partida3d/corpoAtleta';
 import { mesmaMalha } from './rostoDigital';
 
 /** −1…1 em cada medida; 0 = o John. */
@@ -15,6 +16,43 @@ export const PORTES: Record<'magro' | 'atletico' | 'forte' | 'robusto' | 'goleir
   robusto: { braco: 0.35, tronco: 0.5, barriga: 0.9, coxa: 0.7, panturrilha: 0.4, ombro: 0 },
   goleiro: { braco: -0.3, tronco: 0.05, barriga: 0, coxa: 0.1, panturrilha: 0, ombro: 0 },
 };
+/**
+ * Calibrado pelas medidas de profissionais (plano do corpo, §2): braço 32 ± 2 cm, coxa 54–57, panturrilha 38 (aqui com
+ * meião e caneleira). Antes o magro saía com braço de 26 cm e o forte com panturrilha de 46.
+ */
+const MEDIDO: Record<keyof typeof PORTES, Partial<PorteDigital>> = {
+  magro: { braco: -0.5, coxa: -0.4, panturrilha: -0.5, tronco: -0.55 },
+  atletico: { braco: 0, coxa: 0.05, panturrilha: -0.15 },
+  forte: { braco: 0.42, coxa: 0.4, panturrilha: 0.05 },
+  robusto: { braco: 0.3, coxa: 0.45, panturrilha: 0.05, barriga: 0.6 },
+  goleiro: { braco: -0.05, panturrilha: -0.15 },
+};
+/**
+ * O porte de UM jogador: o do tipo dele mais uma diferença pequena e fixa (±0,14 em cada medida, ~±1 cm de contorno),
+ * para dois atletas do mesmo tipo não terem o mesmo corpo. Jogador real (id 900+) fica no porte medido.
+ */
+export function porteDoJogador(id: string, porte: keyof typeof PORTES): PorteDigital {
+  if (!corpoLigado()) return PORTES[porte];
+  const p = { ...PORTES[porte], ...MEDIDO[porte] };
+  if (Number(id) >= 900) return p;
+  const v = variacaoDoCorpo(id), q = (k: number, f = 0.14) => v[k]! * f;
+  return { braco: p.braco + q(0), tronco: p.tronco + q(1), barriga: p.barriga + q(2, 0.08), coxa: p.coxa + q(3), panturrilha: p.panturrilha + q(4), ombro: p.ombro + q(5) };
+}
+const sino = (x: number, c: number, s: number) => Math.exp(-0.5 * ((x - c) / s) ** 2);
+/**
+ * SILHUETA DE ATLETA (12/12): o molde do arquivo tem tronco de manequim. Costas em V (dorsal largo, cintura fina), peitoral,
+ * trapézio e glúteo — milímetros, na mesma conta para pele, camisa, calção e corpo de longe. `f` = quanto deste porte.
+ */
+function atletico(v: THREE.Vector3, f: number, z0: number, ombroX: number): void {
+  const ax = Math.abs(v.x), frente = v.z > z0, noTronco = 1 - sm(ombroX - 0.04, ombroX + 0.03, ax);
+  if (noTronco <= 0 || v.y < 0.75 || v.y > 1.6) return;
+  const k = f * noTronco, cint = sino(v.y, 1.095, 0.085);
+  v.x *= 1 + k * (0.030 * sino(v.y, 1.355, 0.075) - 0.032 * cint);
+  v.z += (z0 - v.z) * k * 0.030 * cint;
+  if (frente) v.z += k * 0.0075 * sino(ax, 0.080, 0.045) * sino(v.y, 1.385, 0.048);
+  else v.z -= k * (0.0065 * sino(ax, 0.110, 0.040) * sino(v.y, 1.33, 0.070) + 0.0105 * sino(ax, 0.085, 0.045) * sino(v.y, 0.915, 0.055));
+  v.y += k * 0.0075 * sino(ax, 0.085, 0.032) * sino(v.y, 1.505, 0.035);
+}
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Posição de repouso de cada osso (inversa da inversa). */
@@ -26,7 +64,9 @@ export function repouso(sk: THREE.Skeleton): (fim: string) => THREE.Vector3 {
 /** O campo do porte: move UM ponto de repouso (o mesmo pra roupa, pele e corpo leve). `os` = repouso de cada osso. */
 export function campoDoPorte(os: (fim: string) => THREE.Vector3, p: PorteDigital): (v: THREE.Vector3) => void {
   const br = os('LeftArm'), mao = os('LeftHand'), cx = os('LeftUpLeg'), jo = os('LeftLeg'), pe = os('LeftFoot'), pesc = os('Neck'), quad = os('Hips'), ante = os('LeftForeArm');
+  const f = corpoLigado() ? Math.max(0.35, 1 + 0.5 * p.tronco - 0.8 * Math.max(0, p.barriga)) : 0;
   return (v) => {
+    if (f) atletico(v, f, quad.z, br.x);
     const l = v.x < 0 ? -1 : 1, ax = Math.abs(v.x);
     // braço: em volta do eixo ombro→mão
     const kb = sm(br.x - 0.01, br.x + 0.1, ax) * (1 - sm(mao.x - 0.07, mao.x - 0.005, ax));
