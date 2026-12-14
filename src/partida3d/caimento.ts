@@ -94,6 +94,15 @@ function ajustar(cena: THREE.Object3D, mc: Marcos): void {
   const coxas = { 1: pele.length ? coxa(pele, 1) : null, [-1]: pele.length ? coxa(pele, -1) : null } as Record<number, ReturnType<typeof coxa> | null>;
   const pernaCal = { 1: perfil(calcao, (p) => p[0] > 0), [-1]: perfil(calcao, (p) => p[0] < 0) } as Record<number, ReturnType<typeof perfil>>;
   const peleLado = { 1: pele.filter((p) => p[0] > 0), [-1]: pele.filter((p) => p[0] < 0) } as Record<number, V3[]>;
+  // PERFORMANCE (14/12): a pele de cada lado por fatia de 2 cm. `folgaEm` olhava a perna INTEIRA pra cada ponto, em cada
+  // passo da busca (segundos por corpo); o palmo de 4 cm cabe em 3 fatias vizinhas — mesmo resultado, uma fração da conta.
+  const peleFatias = { 1: new Map<number, V3[]>(), [-1]: new Map<number, V3[]>() } as Record<number, Map<number, V3[]>>;
+  for (const lado of [1, -1]) for (const q of peleLado[lado]!) { const k = fatia(q[1]), l = peleFatias[lado]!.get(k); if (l) l.push(q); else peleFatias[lado]!.set(k, [q]); }
+  const peleEm = (lado: number, y: number): V3[] => {
+    const k = fatia(y), f = peleFatias[lado]!, out: V3[] = [];
+    for (let d = -1; d <= 1; d++) { const l = f.get(k + d); if (l) for (const q of l) if (Math.abs(q[1] - y) < 0.02) out.push(q); }
+    return out;
+  };
   const topoY = { 1: Math.max(...peleLado[1]!.map((p) => p[1])), [-1]: Math.max(...peleLado[-1]!.map((p) => p[1])) } as Record<number, number>;
   // O aperto é UM por fatia de 2 cm e por perna (centro + escala), misturado entre fatias vizinhas pela altura:
   // ponto a ponto o pano rasgava (vizinhos andando diferente). Em cada fatia a força é a maior que não deixa
@@ -105,7 +114,7 @@ function ajustar(cena: THREE.Object3D, mc: Marcos): void {
   };
   /** folga até a pele na direção do ponto (centro = média da pele num palmo de 4 cm), ou null se não há pele ali */
   const folgaEm = (lado: number, x: number, y2: number, z: number): number | null => {
-    const viz = peleLado[lado]!.filter((q) => Math.abs(q[1] - Math.min(y2, topoY[lado]! - 0.005)) < 0.02);
+    const viz = peleEm(lado, Math.min(y2, topoY[lado]! - 0.005));
     if (viz.length < 4) return null;
     let mx = 0, mz = 0;
     for (const q of viz) { mx += q[0]; mz += q[2]; }
