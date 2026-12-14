@@ -197,6 +197,14 @@ export function PartidaVivaPalco(p: Props) {
     return () => window.clearTimeout(t);
   }, [avisoDaCabine]);
   useEffect(() => { m3dRef.current?.definirCabine(visao === 'cabine'); }, [visao]);
+  // CABINE CARREGANDO (14/12, fundador em produção: "não tem o botão de ver a partida só com o 3D"): o 3D leva de
+  // segundos a ~1 min pra abrir e, até lá, o campo 2D aparecia sem aviso nenhum — parecia que a cabine não existia.
+  const [cabinePronta, setCabinePronta] = useState(false);
+  useEffect(() => {
+    if (visao !== 'cabine' || cabinePronta || !p.momentos3d) return undefined;
+    const t = window.setInterval(() => { if (m3dRef.current?.pronto) setCabinePronta(true); }, 400);
+    return () => window.clearInterval(t);
+  }, [visao, cabinePronta, p.momentos3d]);
   const trocarVisao = () => { const v: Visao = visao === 'cabine' ? 'campo' : 'cabine'; lembrarVisao(v); setVisao(v); if (v === 'cabine' && m3dRef.current && !m3dRef.current.pronto) setAvisoDaCabine(L('A cabine está carregando…', 'The booth is loading…')); };
   /** DUELO DA PARTIDA: oferecido nos primeiros minutos; contado nas ações do plano, um minuto depois de jogadas no campo. */
   const [duelo, setDuelo] = useState<Duelo | null>(null);
@@ -898,6 +906,9 @@ export function PartidaVivaPalco(p: Props) {
           {seloNo3d && !noFilme && (
             <div role="status" className="pointer-events-none absolute left-1/2 top-[18%] z-[5] -translate-x-1/2 -rotate-2 bg-rua px-3 py-1 font-impact text-[clamp(16px,2.6vh,24px)] leading-tight text-asfalto-27 shadow-[4px_4px_0_var(--color-asfalto-27)]">{seloNo3d}</div>
           )}
+          {!avisoDaCabine && visao === 'cabine' && !cabinePronta && p.momentos3d && (
+            <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-[5] -translate-x-1/2 bg-rua px-2 py-1 font-prova text-[11px] text-asfalto-27">{L('Cabine 3D carregando… o jogo segue no campo até ela abrir', '3D booth loading… the match goes on in 2D until it opens')}</div>
+          )}
           {avisoDaCabine && (
             <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-[5] -translate-x-1/2 bg-asfalto-27 px-2 py-1 font-prova text-[11px] text-papel">{avisoDaCabine}</div>
           )}
@@ -971,7 +982,10 @@ export function PartidaVivaPalco(p: Props) {
             <Botao ativo={painel === 'tatica'} onClick={() => { setPainel(painel === 'tatica' ? null : 'tatica'); setSelecionada(null); }}>{L('Tática', 'Tactics')}</Botao>
           )}
           {p.momentos3d && (
-            <Botao ativo={visao === 'cabine'} onClick={trocarVisao} rotulo={L('Cabine 3D', '3D booth')}>{visao === 'cabine' ? L('Campo', 'Pitch') : L('Cabine', 'Booth')}</Botao>
+            <Botao ativo={visao === 'cabine'} onClick={trocarVisao} rotulo={visao === 'cabine' ? L('Cabine 3D ligada: tocar volta pro campo 2D', '3D booth on: tap for the 2D pitch') : L('Ver a partida na cabine 3D', 'Watch in the 3D booth')}>
+              {/* o botão fala sempre do 3D (antes dizia "Campo" com a cabine ligada e ninguém achava a cabine) */}
+              {visao === 'cabine' ? L('3D ✓', '3D ✓') : L('Ver 3D', 'See 3D')}
+            </Botao>
           )}
           {quadro?.banco && !noFilme && (
             <Botao ativo={painel === 'banco'} onClick={() => { setPainel(painel === 'banco' ? null : 'banco'); setSelecionada(null); setSaiEscolhido(null); setEntraEscolhido(null); }}>
