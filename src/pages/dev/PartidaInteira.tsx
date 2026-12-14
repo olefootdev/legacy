@@ -9,7 +9,8 @@
  *   ?escalar=900:home-2 — põe um atleta na vaga · ?seguir=home-2 — a câmera acompanha ele (setas giram/aproximam, C solta)
  *   ?seed=abc  — a mesma partida de novo · ?forca=78&rival=74 — força dos times · ?3d=0 — só o 2D
  */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyRetry } from '@/lib/lazyRetry';
 import { QuickPlanPlayer, type ContextoDoReplan, type QuickPlanHalftimeContext, type QuickPlanPlayResult } from '@/match/QuickPlanPlayer';
 import { fetchQuickPlan, type FetchQuickPlanInput, type QuickPlanPlayerPayload } from '@/match/quickPlanClient';
 import type { ModoDeAssistir } from '@/partidaViva/diretor';
@@ -23,7 +24,7 @@ import { seguirAtleta } from './seguirAtleta';
 import golReal from '@/partida3d/golReal.json';
 import type { CamisaDoClube } from '@/club/camisa';
 
-const PartidaVivaPalco = lazy(() => import('@/partidaViva/PartidaVivaPalco').then((m) => ({ default: m.PartidaVivaPalco })));
+const PartidaVivaPalco = lazyRetry(() => import('@/partidaViva/PartidaVivaPalco').then((m) => ({ default: m.PartidaVivaPalco })));
 
 interface JogadorDoFixture { id: string; nome: string; pos: string }
 const fixture = golReal as unknown as { casa: JogadorDoFixture[]; fora: JogadorDoFixture[] };

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { L } from '@/i18n/L';
 import { ErrorBoundary } from 'react-error-boundary';
-import { lazyRetry } from '@/lib/lazyRetry';
+import { lazyRetry, isChunkLoadError, recarregarPorVersaoNova } from '@/lib/lazyRetry';
 import { loadAdminPanelSession, isGameSessionAdmin } from '@/supabase/adminPanelAuth';
 const lazy = lazyRetry; // Bug fix: tela preta na 1ª carga (chunk failure após deploy)
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
@@ -348,6 +348,24 @@ function RouteFallback() {
 
 function MatchQuickErrorFallback({ error, resetErrorBoundary }: { error: Error; resetErrorBoundary: () => void }) {
   console.error('MatchQuick Error:', error);
+  // VERSÃO NOVA NO AR (14/12): a aba aberta antes do deploy pede um arquivo que não existe mais. Não é erro da partida:
+  // recarrega sozinho (uma vez por minuto) e, se não der, pede pra recarregar — sem a pilha técnica na cara do manager.
+  const versaoNova = isChunkLoadError(error);
+  useEffect(() => { if (versaoNova) recarregarPorVersaoNova(error); }, [versaoNova, error]);
+  if (versaoNova) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-4 py-16 text-center">
+        <p className="font-display text-sm font-bold uppercase tracking-wider text-neon-yellow">{L('Saiu uma versão nova do jogo', 'A new version of the game is out')}</p>
+        <p className="max-w-md text-sm text-white/70">{L('Recarregue a página pra entrar na partida.', 'Reload the page to join the match.')}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-2 rounded bg-neon-yellow px-6 py-2 font-display text-xs font-bold uppercase tracking-wider text-black hover:bg-white transition-colors"
+        >
+          {L('Recarregar', 'Reload')}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-4 py-16 text-center">
       <p className="font-display text-sm font-bold uppercase tracking-wider text-red-500">{L('Erro na Partida Rápida', 'Quick Match error')}</p>

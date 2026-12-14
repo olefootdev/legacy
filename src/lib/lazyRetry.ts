@@ -40,10 +40,16 @@ function isChunkLoadError(err: unknown): boolean {
   );
 }
 
+// 14/12 (fundador em produção: "Quick Match error — Failed to fetch dynamically imported module"): a marca era "1" pra
+// sessão inteira — depois do PRIMEIRO recarregar, nenhum deploy seguinte na mesma aba recarregava mais. Agora vale a
+// hora: recarrega de novo se o último foi há mais de 1 min (e não entra em laço se o arquivo sumiu de verdade).
+const JANELA_DO_RELOAD_MS = 60_000;
+
 function shouldHardReload(): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    return window.sessionStorage.getItem(RELOAD_FLAG) !== '1';
+    const ultimo = Number(window.sessionStorage.getItem(RELOAD_FLAG));
+    return !Number.isFinite(ultimo) || Date.now() - ultimo > JANELA_DO_RELOAD_MS;
   } catch {
     return true;
   }
@@ -52,11 +58,24 @@ function shouldHardReload(): boolean {
 function markReloaded(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(RELOAD_FLAG, '1');
+    window.sessionStorage.setItem(RELOAD_FLAG, String(Date.now()));
   } catch {
     /* ignore */
   }
 }
+
+/**
+ * Deploy novo com a aba aberta: o arquivo antigo some do servidor e o `import()` falha. Recarrega UMA vez (pega o
+ * index.html novo); se já recarregou há menos de 1 min, devolve false e o erro segue pro boundary.
+ */
+export function recarregarPorVersaoNova(err: unknown): boolean {
+  if (!isChunkLoadError(err) || !shouldHardReload()) return false;
+  markReloaded();
+  if (typeof window !== 'undefined') window.location.reload();
+  return true;
+}
+
+export { isChunkLoadError };
 
 async function importWithRetry<T>(
   factory: () => Promise<T>,
@@ -93,6 +112,8 @@ async function importWithRetry<T>(
  * Drop-in replacement para `React.lazy` com retry + auto-reload em
  * ChunkLoadError na primeira tentativa por sessão.
  */
+export { importWithRetry };
+
 export function lazyRetry<T extends ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
 ): ReturnType<typeof lazy<T>> {
