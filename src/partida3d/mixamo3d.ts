@@ -617,6 +617,23 @@ export class Mixamo3D {
     };
   }
 
+  /**
+   * PERFORMANCE (14/12): as medidas de cada clipe (a passada da marcha, o andar e o giro das viradas) saíam na 1ª vez que
+   * um corpo usava o clipe — NO MEIO da partida (11 marchas num quadro = 184 ms de trava; cada virada nova, ~25 ms).
+   * Agora o aquecimento mede tudo antes da cabine abrir, um pedaço por vez. A medida é a mesma (mesma função, mesmo cache).
+   */
+  medidasPendentes(): (() => void)[] {
+    const tarefas: (() => void)[] = [];
+    const vistos = new Set<TipoCorpo>();
+    for (const c of this.corpos) {
+      if (vistos.has(c.tipo)) continue;
+      vistos.add(c.tipo);
+      for (const k of LOCOS) if (CLIPES[k].v && c.loco[k] && !this.marchas.has(`${c.tipo}|${k}`)) tarefas.push(() => { this.marcha(c, k); });
+      for (const g of VIRADAS) if (c.clipes[g] && !this.andares.has(`${c.tipo}|${g}`)) tarefas.push(() => { this.andarDoClipe(c, g); this.yawDoClipe(g); });
+    }
+    return tarefas;
+  }
+
   /** O uniforme do time + o visual do jogador (sorteado pelo id: sempre o mesmo). */
   /** Um número por camisa em cada time (os dois MC eram 8): quem chega depois pega o próximo livre. */
   private numeros = new Map<string, number>();

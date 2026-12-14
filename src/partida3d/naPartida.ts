@@ -262,9 +262,9 @@ export class Momentos3DNaPartida {
       const x = fs[i], p = x ? this.palco.naTela(x.fim.x, 1.9 + x.alto, x.fim.z, true) : null;
       if (!x || !p) { e.style.display = 'none'; return; }
       // (na defesa os três caminhos terminam no mesmo rival: as etiquetas empilham em vez de se cobrir)
-      p.x = Math.max(60, Math.min(this.camada.clientWidth - 60, p.x));
+      p.x = Math.max(60, Math.min(this.palco.tela.w - 60, p.x));
       for (let k = 0; k < 3; k++) for (const o of postas) if (Math.abs(o.x - p.x) < 118 && Math.abs(o.y - p.y) < 44) p.y = o.y - 46;
-      p.y = Math.max(this.camada.clientHeight * 0.11 + 50, p.y);   // (abaixo da faixa de cinema, que cobriria o toque)
+      p.y = Math.max(this.palco.tela.h * 0.11 + 50, p.y);   // (abaixo da faixa de cinema, que cobriria o toque)
       postas.push({ x: p.x, y: p.y });
       const texto = `${i + 1} ${opcoes.find((o) => o.id === x.id)?.rotulo ?? x.id}`;
       if (e.textContent !== texto) e.textContent = texto;
