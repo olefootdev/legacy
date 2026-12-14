@@ -35,7 +35,7 @@ type ModeEntry = {
   glyph: string;
 };
 
-// MENU DE PARTIDAS (fundador, 10/12): Legacy TV · Legacy Classic · Legacy League.
+// MENU DE PARTIDAS (fundador, 10/12): Legacy TV · Legacy Classic · Legacy League · Criar Partida (14/12).
 // A Rápida saiu (é o Legacy Classic: /match/quick abre o Classic). Pênalti bloqueado
 // ("em breve": vai mudar).
 const MODES: ReadonlyArray<ModeEntry> = [
@@ -66,6 +66,15 @@ const MODES: ReadonlyArray<ModeEntry> = [
     status: 'available',
     to: '/legacy-league',
     glyph: '♛',
+  },
+  // CRIAR PARTIDA (14/12, docs/CRIAR-PARTIDA.md): o duelo ao vivo contra um amigo — cada um no seu aparelho.
+  {
+    id: 'criar_partida',
+    label: L('Criar Partida', 'Create Match'),
+    description: L('Desafie um amigo ao vivo · manda o link · quem ataca decide', 'Challenge a friend live · send the link · whoever attacks decides'),
+    status: 'available',
+    to: '/match/criar',
+    glyph: '⚔',
   },
   {
     id: 'penalty',
