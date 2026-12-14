@@ -44,7 +44,7 @@ from comandos_ao_vivo import (BLOCO_DO_ESTILO, OCUPA_DA_ORDEM_ATQ, OCUPA_DA_ORDE
                               estilo_no_minuto, limpar_comandos, marcacoes, ordens_no_minuto)
 from fase_do_time import em_transicao, fase_com_bola, fase_sem_bola
 from prova_de_causa import comparar, sem_a_causa
-from decisivo import momento_decisivo, penalti_da_casa, penalti_de_fora
+from decisivo import momento_decisivo, penalti_da_casa, penalti_de_fora, penalti_de_fora_no_duelo
 from plano_salvo import PlanoDoAusente, limpar_plano
 from tecnico import Tecnico
 import psicologia
@@ -714,6 +714,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     _duelo = _duelo_com(CAL)  # noqa: F811 — o duelo lê a mesma calibração
     # Fase 4 — LENDA COMO AGENTE: id → contagem das escolhas do atleta (decisivo.py).
     agentes = input_data.get("agentes") if isinstance(input_data.get("agentes"), dict) else None
+    # CRIAR PARTIDA (14/12): duelo entre dois managers — quem ataca decide (decisivo.py), os dois escolhem batedor.
+    pvp = input_data.get("pvp") is True
     # Fase 4 — o adversário AUSENTE joga pelo plano salvo (plano_salvo.py): regras por situação.
     plano_fora = PlanoDoAusente(limpar_plano(input_data.get("plano_fora")))
     # Etapa 7 — sem plano salvo, o adversário tem um TÉCNICO que lê o placar (tecnico.py: postura contínua, histerese).
@@ -1271,7 +1273,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 # Assistência: o último passe pro autor.
                 assist = next((a for a in reversed(acoes[:-1]) if a["t"] in ("passe", "lancamento", "cruzamento", "escanteio") and a["para"] is not None and a["para"]["id"] == quem["id"]), None)
                 if is_goal:
-                    ev["decisivo"] = momento_decisivo(seed, minute, kind, quem, home_lineup, away_lineup, agentes)
+                    ev["decisivo"] = momento_decisivo(seed, minute, kind, quem, home_lineup, away_lineup, agentes, pvp)
                     if assist and assist["de"]["id"] != quem["id"]:
                         ev["assist_id"] = assist["de"]["id"]
                         ast = scorer_counts.setdefault(assist["de"]["id"], {"goals": 0, "assists": 0, "name": assist["de"]["name"]})
@@ -1379,6 +1381,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     if casa:
                         penalti = penalti_da_casa(seed, minute, batedor, home_lineup + home_banco)
                         gol = penalti["por_batedor"][batedor["id"]]
+                    elif pvp:
+                        penalti = penalti_de_fora_no_duelo(seed, minute, batedor, away_lineup)
+                        gol = penalti["gol"]
                     else:
                         penalti = penalti_de_fora(seed, minute, batedor)
                         gol = penalti["gol"]

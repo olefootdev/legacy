@@ -40,6 +40,20 @@ import { LIGA_OLE_ROUNDS } from '@/match/ligaOle/ligaOleModel';
 import type { ShootoutSetup } from '@/components/matchquick/PenaltyShootout';
 import type { ShootoutKicker, ShootoutKeeper } from '@/match/quickEngaged/penaltyShootout';
 import type { MatchPlan } from '@/match/quickPlanTypes';
+import type { DueloNoAparelho } from '@/match/QuickPlanPlayer';
+
+/**
+ * CRIAR PARTIDA (14/12, docs/CRIAR-PARTIDA.md): a partida vem da SALA do duelo — o plano já gerado pelo servidor
+ * (no ponto de vista deste manager), o elenco do rival e a ponte das escolhas. Nada de busca de adversário, de
+ * replan, de crédito de progressão ou de liga: é amistoso, e o placar oficial é o da sala.
+ */
+export interface SalaNoJogo {
+  codigo: string;
+  plano: MatchPlan;
+  rival: { nome: string; short: string; strength: number; lineup: QuickPlanPlayerPayload[] };
+  duelo: DueloNoAparelho;
+  aoTerminar: (placar: { home: number; away: number }) => void;
+}
 import {
   QuickPlanPlayer,
   type QuickPlanHalftimeContext,
@@ -98,7 +112,7 @@ const PartidaVivaPalco = lazy(() =>
 
 type Phase = 'loading' | 'kickoff' | 'playing' | 'finished' | 'error';
 
-export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, classico = false }: { aoVivoInicial?: boolean; ligaPartida?: string; /** LEGACY CLASSIC (09/12): só o painel, nunca vai a campo. */ classico?: boolean } = {}) {
+export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, classico = false, sala }: { aoVivoInicial?: boolean; ligaPartida?: string; /** LEGACY CLASSIC (09/12): só o painel, nunca vai a campo. */ classico?: boolean; /** CRIAR PARTIDA: o duelo ao vivo. */ sala?: SalaNoJogo } = {}) {
   const navigate = useNavigate();
   const dispatch = useGameDispatch();
   const players = useGameStore((s) => s.players);
@@ -183,7 +197,11 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   const htResolverRef = useRef<((p: MatchPlan | null) => void) | null>(null);
   const startedRef = useRef(false);
 
-  const opponent = nextFixture?.opponent;
+  // CRIAR PARTIDA: o adversário é o time do amigo, que veio da sala (o próximo jogo do calendário não muda).
+  const opponentDaSala = useMemo(() => (sala ? {
+    id: `sala-${sala.codigo}`, name: sala.rival.nome, shortName: sala.rival.short, strength: sala.rival.strength,
+  } as NonNullable<typeof nextFixture>['opponent'] : null), [sala]);
+  const opponent = opponentDaSala ?? nextFixture?.opponent;
   const hasOpponent = !!opponent && opponent.id !== 'placeholder-opponent' && opponent.id !== 'no-opponent-available';
 
   /**
@@ -298,6 +316,22 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
     startedRef.current = true;
     (async () => {
       try {
+        if (sala) {
+          // CRIAR PARTIDA: o plano já veio da sala; aqui só se monta o meu time (os mesmos ids que foram pra sala).
+          const { homePlayers } = buildQuickPlanInputs({
+            players, playerHealth, moralById: playerMoral, lineup: lineup as Record<string, string>,
+            homeShort: club.shortName, awayShort: sala.rival.short, awayStrength: sala.rival.strength,
+            intensity: intensityRef.current, seed: sala.plano.seed, awayPlayers: undefined,
+          });
+          homePlayersRef.current = homePlayers;
+          awayLineupRef.current = sala.rival.lineup;
+          baseStrengthRef.current = { home: Math.round(homePlayers.reduce((s, h) => s + h.ovr, 0) / Math.max(1, homePlayers.length)), away: sala.rival.strength };
+          seedRef.current = sala.plano.seed;
+          planIdsRef.current = [];
+          setPlan(sala.plano);
+          setPhase('kickoff');
+          return;
+        }
         // LEGACY LEAGUE: a seed carrega o id da partida da liga (o servidor confere no fechamento).
         const seed = `${club.shortName}-${opponent!.shortName}-${opponent!.id}-${Date.now()}${ligaPartida ? `-LL${ligaPartida}` : ''}`;
         seedRef.current = seed;
@@ -793,6 +827,11 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   const onComplete = useCallback((_p: MatchPlan, r: QuickPlanPlayResult) => {
     setResult(r);
     setPhase('finished');
+    // CRIAR PARTIDA: amistoso — sem crédito, sem filme, sem liga; a sala fecha com o placar oficial.
+    if (sala) {
+      if (!creditedRef.current) { creditedRef.current = true; sala.aoTerminar({ home: r.homeScore, away: r.awayScore }); }
+      return;
+    }
     // FASE 6 — guarda o filme no aparelho (só se a partida foi vista em campo).
     const trechos = trechosRef.current.filter((t) => t.roteiro.length > 3);
     if (trechos.length && plan && opponent) {
@@ -869,7 +908,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
         if (f.premios?.length) void applyPendingCredits();
       });
     }
-  }, [dispatch, plan, opponent, fichasAoVivo, fichasDoBanco, club.name, club.shortName, ligaPartida]);
+  }, [dispatch, plan, opponent, fichasAoVivo, fichasDoBanco, club.name, club.shortName, ligaPartida, sala]);
 
   // ── Render ────────────────────────────────────────────────────────────
   if (!hasOpponent) {
@@ -980,12 +1019,13 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
           <QuickPlanPlayer
             key={plan.seed}
             plan={plan}
-            estiloInicial={estiloDoPlano(estiloDaHome)}
+            estiloInicial={sala ? undefined : estiloDoPlano(estiloDaHome)}
+            duelo={sala?.duelo}
             resultadoExp={lastBonuses && lastBonuses.length > 0 ? calculateTotalBonusRewards(lastBonuses).exp : null}
             narration={narration ?? undefined}
             buildShootout={buildShootout}
             speedMultiplier={speedMultiplier}
-            onSecondHalf={onSecondHalf3d}
+            onSecondHalf={sala ? undefined : onSecondHalf3d}
             onComplete={onComplete}
             portraitOf={portraitOf}
             homeCrestUrl={homeCrestUrl}
@@ -998,7 +1038,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
             onAoVivo={canalRef.current.publicar}
             registrarResposta={canalRef.current.registrarResponder}
             golEsperaCampo={aoVivo}
-            pedirReplan={pedirReplan3d}
+            pedirReplan={sala ? undefined : pedirReplan3d}
             modoCampo={aoVivo}
             segurarLance={aoVivo ? (ev) => msParaMostrar(ev.cadeia) : undefined}
             relogio={relogioRef.current}

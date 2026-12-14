@@ -108,6 +108,7 @@
     "test:estresse-partida-viva": "python3 scripts/gerar-planos-estresse.py /tmp/olefoot-estresse.json && tsx scripts/estresse-partida-viva.ts /tmp/olefoot-estresse.json && HOLD=0.6 tsx scripts/estresse-partida-viva.ts /tmp/olefoot-estresse.json",
     "test:cadeia-lances": "python3 server/smartfield/test_cadeia_lances.py --n 300",
     "test:uma-verdade": "tsx scripts/test-uma-verdade.ts",
+    "test:criar-partida": "tsx scripts/test-criar-partida.ts",
     "test:motor-posses": "python3 server/smartfield/test_motor_posses.py --n 1000",
     "test:prova-de-causa": "python3 server/smartfield/test_prova_de_causa.py --n 300",
     "estudo:gol-com-comando": "python3 server/smartfield/estudo_gol_com_comando.py --n 1000",

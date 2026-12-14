@@ -48,7 +48,7 @@ import { useGlobalConsequencesSync } from './hooks/useGlobalConsequencesSync';
 import { EmergencyTransferWindow } from './components/EmergencyTransferWindow';
 import { useRecoverOrphanManager } from './onboarding/recoverOrphanManager';
 import { getSupabase, isSupabaseConfigured } from './supabase/client';
-import { destinoAposEntrar } from '@/supabase/expansaoConvite';
+import { destinoAposEntrar, guardarSalaPendente } from '@/supabase/expansaoConvite';
 import { despertarServidor } from '@/match/quickPlanClient';
 
 /**
@@ -118,6 +118,7 @@ function SessionGuard() {
             .filter(k => k.startsWith('olefoot'))
             .forEach(k => localStorage.removeItem(k));
         } catch { /* noop */ }
+        guardarSalaPendente(window.location.pathname);
         window.location.href = '/login';
       }
     });
@@ -179,6 +180,7 @@ const LiveMatch = lazy(() => import('./pages/LiveMatch').then((m) => ({ default:
 const MatchQuick = lazy(() => import('./pages/MatchQuick').then((m) => ({ default: m.MatchQuick })));
 const FilmeDaPartida = lazy(() => import('./pages/FilmeDaPartida'));
 const ArenaDoLance = lazy(() => import('./pages/ArenaDoLance'));
+const CriarPartida = lazy(() => import('./pages/CriarPartida'));
 const LegacyLeague = lazy(() => import('./pages/LegacyLeague'));
 const FilmeDaLenda = lazy(() => import('./pages/FilmeDaPartida').then((m) => ({ default: m.FilmeDaLenda })));
 const MatchAoVivo = lazy(() => import('./pages/MatchQuick').then((m) => ({ default: m.MatchAoVivo })));
@@ -285,7 +287,10 @@ function RequireRegistration() {
   }, [managerEmail, dispatch]);
 
   const registered = isDevRegistrationBypassed() || hasProfile;
-  if (!registered) return <Navigate to="/login" replace />;
+  if (!registered) {
+    guardarSalaPendente(window.location.pathname);
+    return <Navigate to="/login" replace />;
+  }
   return <Outlet />;
 }
 
@@ -812,6 +817,9 @@ as a nice MVP. Let's Play Together! ⚽
             {/* Motor de Posses, Fase 4 — o filme como arena: assumir o lance */}
             <Route path="/match/arena" element={<ArenaDoLance />} />
             <Route path="/match/arena/:idNuvem" element={<ArenaDoLance />} />
+            {/* CRIAR PARTIDA (14/12): o duelo ao vivo entre dois managers (docs/CRIAR-PARTIDA.md) */}
+            <Route path="/match/criar" element={<CriarPartida />} />
+            <Route path="/match/sala/:codigo" element={<CriarPartida />} />
             <Route path="/match/quick-plan-preview" element={<QuickPlanPreview />} />
             <Route path="/liga-ole" element={<LigaOle />} />
             {/* PÊNALTI bloqueado — "em breve" (fundador, 10/12: vai mudar). Volta trocando por <MatchPenaltyV2 />. */}

@@ -143,7 +143,9 @@ export function golDoLance(l: LanceDaVerdade, escolhas: Escolhas): boolean {
     return d.opcoes[key] === true;
   }
   if (l.k === 'penalty') {
-    if (l.lado === 'away') return l.penalti?.gol === true;
+    // CRIAR PARTIDA (14/12): no duelo o pênalti de fora também traz a tabela por batedor (o manager de fora
+    // escolhe). Sem tabela — toda partida que não é duelo — vale o que o motor decidiu, como sempre.
+    if (l.lado === 'away' && !l.penalti?.por_batedor) return l.penalti?.gol === true;
     const tabela = l.penalti?.por_batedor;
     if (!tabela) return true;
     const b = batedorDoPenalti(l, escolhas);

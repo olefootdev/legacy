@@ -24,6 +24,7 @@ npm run test:quick-clutch
 npm run test:plano          # SMART-PROFILE: plano custodiado no servidor
 npm run test:smart-profile
 npm run test:uma-verdade    # Fase 0: 0 gols no aparelho + 200 partidas placar == custódia
+npm run test:criar-partida  # Criar Partida (docs/CRIAR-PARTIDA.md): duelo ao vivo — motor pvp (gol de fora decidido por quem ataca), espelho do convidado, sala (escolhas, fim, W.O. só no apito)
 npm run test:motor-posses   # Fase 1: bateria de 1.000 partidas com os intervalos travados (motor de posses)
 npm run test:prova-de-causa # Fase 3: causa nula é nula, marcar tira o alvo do jogo, determinística
 npm run test:arena          # Fase 4: assumir o lance (Python + conta + filme da arena no campo)

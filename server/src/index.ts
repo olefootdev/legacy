@@ -24,6 +24,7 @@ import { filmesRoutes } from './routes/filmes.js';
 import { legacyLeagueRoutes } from './routes/legacyLeague.js';
 import { ligaGlobalPresencaRoutes } from './routes/ligaGlobalPresenca.js';
 import { arenaRoutes } from './routes/arena.js';
+import { salaRoutes } from './routes/sala.js';
 import { playerProfilesRoutes } from './routes/playerProfiles.js';
 import { academyRoutes } from './routes/academy.js';
 import { academyAdminRoutes } from './routes/academyAdmin.js';
@@ -156,6 +157,7 @@ app.route('/', quoteRoutes);
 app.route('/', paymentsRoutes);
 app.route('/', presaleRoutes);   // leitura da pré-venda (compra é pelo Pix acima)
 app.route('/', matchPlanRoutes);
+app.route('/', salaRoutes);   // CRIAR PARTIDA: o duelo ao vivo entre dois managers
 app.route('/', quickNarrateRoutes);
 app.route('/', opponentRosterRoutes);
 app.route('/', onboardingRoutes);  // sorteio da Fundação do Clube

@@ -228,6 +228,20 @@ interface Props {
   /** PLANO DE JOGO (F1 dos 3 menus): o estilo escolhido na home antes do jogo. Vira o
    *  comando de estilo no minuto 1 — o mesmo do dock, replan no servidor e custódia. */
   estiloInicial?: TacticalIntensityLevel;
+  /**
+   * CRIAR PARTIDA (14/12, docs/CRIAR-PARTIDA.md): duelo ao vivo contra outro manager. Quem decide o lance é quem
+   * ataca: no do seu time você escolhe (e a escolha vai pra sala); no do rival o jogo para no lance e espera a
+   * escolha DELE chegar. Sem isto, o jogo solo de sempre.
+   */
+  duelo?: DueloNoAparelho;
+}
+
+export interface DueloNoAparelho {
+  /** A sua escolha num lance do seu time — vai pra sala. */
+  enviar: (tipo: 'decisivo' | 'penalti', minuto: number, valor: string) => void;
+  /** A escolha do rival num lance do time dele (null = ele não respondeu: vale a escolha automática). */
+  esperar: (tipo: 'decisivo' | 'penalti', minuto: number) => Promise<string | null>;
+  nomeDoRival: string;
 }
 
 /** Contexto de um replan: o do intervalo + o minuto do comando, o minuto em que o plano novo começa e quando cada reserva entrou. */
@@ -474,7 +488,7 @@ const CLOCK_MS = 240;
 export { acrescimoDaEtapa, HOLD_MS, LEADIN_MS, LEADIN_REACT_MS, MINUTO_COM_LANCE_MS, PRAZO_DECISIVO_MS } from './temposDoLance';
 
 
-export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, relogio, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, modoDeAssistir, onFormationChange, estiloInicial }: Props) {
+export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplier = 1.0, onSecondHalf, portraitOf, homeCrestUrl, awayCrestUrl, homeName, awayName, legacyBoosters, legacyLookup, initialFormation, fieldCards, awayCards, benchCards, onSubstitution, secondHalfLineup, narration, buildShootout, agentTraits, onAoVivo, segurarLance, relogioMs, relogio, registrarResposta, golEsperaCampo, pedirReplan, modoCampo = false, modoDeAssistir, onFormationChange, estiloInicial, duelo }: Props) {
   void speedMultiplier;
   const [phase, setPhase] = useState<PlayerPhase>('playing');
   const [minute, setMinute] = useState(0);
@@ -516,6 +530,10 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   const formationRef = useRef<string>(initialFormation ?? '4-3-3'); // lido no tick
   const [celebration, setCelebration] = useState<GoalCelebration | null>(null);
   const [penalty, setPenalty] = useState<{ idx: number; minute: number } | null>(null);
+  /** CRIAR PARTIDA: o lance é do rival — o jogo segura aqui até a escolha dele chegar. */
+  const [esperaRival, setEsperaRival] = useState<{ tipo: 'decisivo' | 'penalti'; idx: number; minute: number; texto: string } | null>(null);
+  const esperaRivalRef = useRef(esperaRival);
+  esperaRivalRef.current = esperaRival;
   const [forced, setForced] = useState<ForcedMoment | null>(null);
   const [clutch, setClutch] = useState<{ moment: ClutchMoment; idx: number; duelo: Duelo | null } | null>(null);
   const [shootoutSetup, setShootoutSetup] = useState<ShootoutSetup | null>(null);
@@ -1115,6 +1133,25 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
       setPhase('penalty');
       return;
     }
+    if (next.kind === 'penalty_away' && duelo && next.penalti?.por_batedor && !(String(next.minute) in escolhasRef.current.penaltis)) {
+      // CRIAR PARTIDA: o batedor deles é escolha do rival — o jogo espera (a mesma conta do servidor depois).
+      const texto = L(`Pênalti pra eles! ${duelo.nomeDoRival} escolhe o batedor…`, `Penalty to them! ${duelo.nomeDoRival} picks the taker…`);
+      pushFeed({ id: `pen-${idx}`, minute: next.minute, kind: 'penalty', text: texto, side: 'away' });
+      if (modoCampo) setHighlight(next);
+      setEsperaRival({ tipo: 'penalti', idx, minute: next.minute, texto });
+      setPhase('clutch');
+      void duelo.esperar('penalti', next.minute).then((v) => {
+        const tabela = next.penalti?.por_batedor ?? {};
+        const batedor = v && v in tabela ? v : (next.penalti?.batedor ?? next.actor_id ?? '');
+        escolhasRef.current.penaltis[String(next.minute)] = batedor;
+        const ev = { ...next, actor_id: batedor };
+        eventsRef.current = eventsRef.current.map((e, i) => (i === idx ? ev : e));
+        setEsperaRival(null);
+        setPhase('playing');
+        processSignalRef.current(ev, idx);
+      });
+      return;
+    }
     if (next.kind === 'penalty_away') {
       // UMA VERDADE SÓ: a cobrança deles já veio decidida do motor (`penalti.gol`).
       const lance = lanceDe(next);
@@ -1150,6 +1187,21 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     }
     // MOMENTO DECISIVO: gol natural vira escolha de última fração (faz/salva).
     // UMA VERDADE SÓ: os desfechos por opção já vêm do motor (`decisivo`).
+    if (next.kind === 'goal_away' && duelo && next.decisivo) {
+      // CRIAR PARTIDA: o lance é do rival (ele ataca, ele decide) — o campo segura o lance e espera a escolha dele.
+      const moment = montarDecisivo(next, plan.away_short);
+      if (moment) {
+        const texto = L(`${duelo.nomeDoRival} está decidindo o lance…`, `${duelo.nomeDoRival} is making the call…`);
+        setClutch({ idx, moment, duelo: dueloDoDecisivo(next, moment) });
+        setEsperaRival({ tipo: 'decisivo', idx, minute: next.minute, texto });
+        setPhase('clutch');
+        void duelo.esperar('decisivo', next.minute).then((v) => {
+          const d = next.decisivo!;
+          resolverRivalRef.current(idx, next, v && v in d.opcoes ? v : escolhaAutomatica(d));
+        });
+        return;
+      }
+    }
     if (next.kind === 'goal_home' || next.kind === 'goal_away') {
       const intent = next.kind === 'goal_home' ? 'attack' : 'defend';
       const moment = montarDecisivo(next, intent === 'attack' ? plan.home_short : plan.away_short);
@@ -1285,6 +1337,9 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     scheduleNext(lanceJa ? MINUTO_COM_LANCE_MS : modoCampo ? msDoMinuto(jogadasRef.current.get(nm), baseMs) : baseMs);
   };
   tickRef.current = tick;
+  /** CRIAR PARTIDA: o lance do rival volta pro fluxo de sempre quando a escolha dele chega. */
+  const processSignalRef = useRef(processSignalEvent);
+  processSignalRef.current = processSignalEvent;
 
   /** Resolve o momento decisivo: registra a escolha e lê o desfecho que o motor
    *  já decidiu pra ela (UMA VERDADE SÓ) — e escreve o feedback da leitura. */
@@ -1295,6 +1350,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     const ev = eventsRef.current[c.idx];
     const lance = ev ? lanceDe(ev) : null;
     escolhasRef.current.decisivos[String(c.moment.minute)] = key;
+    duelo?.enviar('decisivo', c.moment.minute, key);
     const gol = !!lance && golDoLance(lance, escolhasRef.current);
     const res = textoDoDesfecho(c.moment, key, gol);
     // O gol planejado foi "consumido" pelo momento decisivo: neutraliza o evento
@@ -1333,6 +1389,35 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     }
   };
 
+  /** CRIAR PARTIDA: a escolha do rival chegou (ou o prazo dele venceu) — o lance dele se resolve igual à conta do servidor. */
+  const resolverRival = (idx: number, ev: MatchPlanEvent, key: string) => {
+    setClutch(null);
+    setEsperaRival(null);
+    const minuto = ev.minute;
+    escolhasRef.current.decisivos[String(minuto)] = key;
+    const lance = lanceDe(ev);
+    const gol = !!lance && golDoLance(lance, escolhasRef.current);
+    const rotulo = montarDecisivo(ev, plan.away_short)?.options.find((o) => o.key === key)?.label ?? key;
+    const rival = duelo?.nomeDoRival ?? plan.away_short;
+    const texto = gol
+      ? L(`${rival} mandou ${rotulo.toLowerCase()} — GOL deles.`, `${rival} called ${rotulo.toLowerCase()} — THEIR goal.`)
+      : L(`${rival} mandou ${rotulo.toLowerCase()} — e a gente segurou!`, `${rival} called ${rotulo.toLowerCase()} — and we held!`);
+    eventsRef.current = eventsRef.current.map((e, i) => (i === idx ? { ...e, kind: 'narrative', weight_tier: 'minor', text: texto } : e));
+    if (gol) {
+      marcarGol('away', ev.actor_id, minuto, null, texto);
+      momentumRef.current = nudgeMomentumCurve(momentumRef.current, minuto, -14);
+      setCelebration({ key: `clutch-${idx}`, name: plan.away_short, portrait: null, narrative: goalLine(minuto, texto), side: 'away' });
+      setPhase('celebration');
+    } else {
+      pushFeed({ id: `clutch-${idx}`, minute: minuto, kind: 'save', text: texto, side: 'home', actorId: ev.actor_id });
+      setHighlight(null);
+      setPhase('playing');
+      scheduleNext(1100);
+    }
+  };
+  const resolverRivalRef = useRef(resolverRival);
+  resolverRivalRef.current = resolverRival;
+
   // LEGACY: prazo do momento decisivo. Sem resposta, o jogador escolhe sozinho —
   // pela maior vantagem no duelo (a leitura dele, não a do técnico). A regra é
   // a mesma da custódia (`escolhaAutomatica`), então o servidor confere igual.
@@ -1340,7 +1425,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
   resolverClutchRef.current = resolveClutchChoice;
   const clutchChave = phase === 'clutch' && clutch ? clutch.idx : null;
   useEffect(() => {
-    if (clutchChave === null || !modoCampo) return undefined;
+    if (clutchChave === null || !modoCampo || esperaRivalRef.current) return undefined;
     const t = window.setTimeout(() => {
       const c = clutch;
       if (!c) return;
@@ -1498,6 +1583,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     } : null;
     if (cobrancaDoBatedor) eventsRef.current = eventsRef.current.map((e, i) => (i === pen.idx ? cobrancaDoBatedor : e));
     escolhasRef.current.penaltis[String(pen.minute)] = taker.id;
+    duelo?.enviar('penalti', pen.minute, taker.id);
     const lance = evPen ? lanceDe(evPen) : null;
     const scored = !!lance && golDoLance(lance, escolhasRef.current);
     if (scored) {
@@ -1829,6 +1915,12 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
         tipo: 'reacao', chave: `leadin-${minute}-${leadIn.kind}`, titulo: L('Reação', 'React'), texto: leadIn.text,
         opcoes: leadIn.reactions.map((r, i) => ({ id: String(i), rotulo: r.label })), prazoMs: LEADIN_REACT_MS,
       };
+    } else if (phase === 'clutch' && esperaRival) {
+      decisao = {
+        tipo: 'decisivo', chave: `rival-${esperaRival.idx}`, titulo: L('O rival decide', 'Their call'),
+        texto: esperaRival.texto, protagonista: clutch?.moment.actorName, opcoes: [],
+        duelo: clutch?.duelo ? { nosso: { id: clutch.duelo.nosso.id, nome: clutch.duelo.nosso.nome }, deles: { id: clutch.duelo.deles.id, nome: clutch.duelo.deles.nome } } : undefined,
+      };
     } else if (phase === 'clutch' && clutch) {
       decisao = {
         tipo: 'decisivo', chave: `clutch-${clutch.idx}`,
@@ -1960,6 +2052,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     }
     if (activeBeat && (phase === 'beat' || (modoCampo && phase === 'playing'))) { const c = activeBeat.choices.find((x) => x.id === id); if (c) handleBeatChoice(c); return; }
     if (phase === 'leadin' && leadIn && leadInReactable) { const r = leadIn.reactions[Number(id)]; if (r) reactToLeadIn(r); return; }
+    if (phase === 'clutch' && esperaRival) return;
     if (phase === 'clutch' && clutch) { const o = clutch.moment.options.find((x) => x.key === id); if (o) resolveClutchChoice(o.key); return; }
     if (phase === 'penalty' && penalty) { const t = batedores.find((x) => x.id === id); if (t) takePenalty(t); return; }
     if (phase === 'forced' && forced) {
@@ -1998,6 +2091,7 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
     if (!modoCampo) return undefined;
     const iv = window.setInterval(() => {
       const f = faseDesdeRef.current;
+      if (esperaRivalRef.current) { ultimoTickRef.current = Date.now(); return; } // CRIAR PARTIDA: esperar o rival não é estar preso
       if (['forced', 'penalty', 'clutch', 'leadin'].includes(f.phase) && !pausadoRef.current && !ocultoRef.current && Date.now() - f.desde > 45000) {
         console.warn('[relógio] decisão presa há', Math.round((Date.now() - f.desde) / 1000), 's — resolvendo', { fase: f.phase, minuto: minuteRef.current, forced: forcedRef.current?.kind });
         faseDesdeRef.current = { phase: f.phase, desde: Date.now() };
@@ -2460,7 +2554,20 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
             </motion.div>
           )}
 
-          {phase === 'clutch' && clutch && (
+          {phase === 'clutch' && esperaRival && (
+            <motion.div
+              key={`rival-${esperaRival.idx}`}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              className="w-full border-l-[4px] border-baixa bg-concreto px-4 py-4"
+            >
+              <p className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">{L('Lance do rival', 'Their play')} · {esperaRival.minute}&apos;</p>
+              <p className="mt-1 font-display text-lg font-black text-white">{esperaRival.texto}</p>
+              <p className="mt-1 text-xs text-mudo">{L('Quem ataca decide. Segura a respiração.', 'Whoever attacks decides. Hold your breath.')}</p>
+            </motion.div>
+          )}
+          {phase === 'clutch' && clutch && !esperaRival && (
             <motion.div
               key={`clutch-${clutch.idx}`}
               initial={{ opacity: 0, scale: 0.9 }}
