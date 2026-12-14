@@ -130,6 +130,15 @@ export class Palco3D {
             await new Promise((r) => setTimeout(r, 250));
           }
         } finally { esconder(); }
+        // As medidas dos clipes (passada, viradas) também saem agora, em fatias de ~6 ms: no meio da partida travavam.
+        const medidas = this.mixamo!.medidasPendentes();
+        const tm = performance.now();
+        while (medidas.length) {
+          const ini = performance.now();
+          while (medidas.length && performance.now() - ini < 6) medidas.shift()!();
+          await new Promise((r) => setTimeout(r, 0));
+        }
+        dev(`clipes medidos (${Math.round(performance.now() - tm)} ms)`);
         this.prontoPraCena = true;
         if (import.meta.env.DEV) console.info('[palco3d] corpos prontos e aquecidos em', Math.round(performance.now()), 'ms', this.mixamo!.portes.join(','));
       })
@@ -437,8 +446,11 @@ export class Palco3D {
     // (preso: o ponto fora do quadro encosta na borda — a opção da decisão não pode sumir)
     if (prender && this.vTela.z <= 1) { this.vTela.x = THREE.MathUtils.clamp(this.vTela.x, -1, 1); this.vTela.y = THREE.MathUtils.clamp(this.vTela.y, -0.9, 1); }
     if (this.vTela.z > 1 || Math.abs(this.vTela.x) > 1.02 || Math.abs(this.vTela.y) > 1.02) return null;
-    return { x: ((this.vTela.x + 1) / 2) * this.host.clientWidth, y: ((1 - this.vTela.y) / 2) * this.host.clientHeight };
+    return { x: ((this.vTela.x + 1) / 2) * this.tela.w, y: ((1 - this.vTela.y) / 2) * this.tela.h };
   }
+  /** Tamanho da tela guardado no `redimensionar` (o ResizeObserver chama). PERFORMANCE (14/12): ler `clientWidth` a cada
+   *  etiqueta, logo depois de mexer no estilo da anterior, forçava o navegador a refazer o layout da página inteira (até 77 ms). */
+  tela = { w: 1, h: 1 };
 
   definirPixelRatio(pr: number): void {
     this.renderer.setPixelRatio(pr);
@@ -454,6 +466,7 @@ export class Palco3D {
 
   redimensionar(): void {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
+    this.tela = { w, h };
     this.acabamento.setSize(w, h);
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';

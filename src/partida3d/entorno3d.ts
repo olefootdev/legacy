@@ -229,7 +229,9 @@ void main() {
       luzAgora += (entorno.tunelLuz - luzAgora) * Math.min(1, dt * 2);
       brilhoMat.opacity = luzAgora * (0.92 + 0.08 * Math.sin(tempo * 7.3));
       luzTunel.intensity = luzAgora * 60;
-      brilhoBoca.visible = luzTunel.visible = luzAgora > 0.01;
+      // PERFORMANCE (14/12): a luz fica SEMPRE na cena (apagada = intensidade 0). Ligar e desligar o `visible` mudava a
+      // contagem de luzes e o three.js recompilava o shader de TODO material iluminado (corpos, cabelo, estádio) — trava.
+      brilhoBoca.visible = luzAgora > 0.01;
       uF.uTempo.value = tempo;
       pulso += ((festa ? 1 : 0) - pulso) * Math.min(1, dt * 2.5);
       uF.uPulso.value = pulso;
