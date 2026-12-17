@@ -47,6 +47,11 @@ const CHANCES: Record<Exclude<ModoDeAssistir, 'completa'>, [number, number]> = {
 const PRE_ROLL_S: Record<Exclude<ModoDeAssistir, 'completa'>, number> = { relampago: 5, estendido: Number(typeof process !== 'undefined' && process.env?.PRE_ROLL_EST) || 12 }; // FASE 4 (09/12): 8 → 12 s — a construção antes da chance aparece (tela do Estendido 5min08s, 100% das partidas no ±15%)
 /** Quantas posses o pré-roll volta no máximo. */
 const PRE_ROLL_POSSES = 4;
+/**
+ * ESTUDO DA CRONOLOGIA · C2 (15/12): a chance que nasce de uma construção (5+ passes até o chute) vale mais na escolha —
+ * a régua via 1 de 7 lances com a construção na tela. `DIRETOR_SEM_CONSTRUCAO=1` = antes.
+ */
+const NOTA_DA_CONSTRUCAO = typeof process !== 'undefined' && process.env?.DIRETOR_SEM_CONSTRUCAO ? 1 : 2.5;
 /** Quota por time (open-football). */
 const QUOTA_POR_TIME = 5;
 /** Espaçamento entre lances escolhidos: 1/45 da partida (open-football). */
@@ -278,7 +283,7 @@ export function roteiroDaPartida(events: readonly MatchPlanEvent[], jogadas: rea
     if (melhor) { escolhidos.push(melhor); doComando.add(melhor); }
   }
   const cands = futuro.filter((e) => candidato(e) && !escolhidos.includes(e))
-    .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) * (em3d.has(chaveDoMomento(e)) ? 3 : 1) }))
+    .map((e) => ({ e, nota: notaDoLance(e, placar.get(e) ?? [0, 0], opts.ctx) * (em3d.has(chaveDoMomento(e)) ? 3 : 1) * (temConstrucaoNoLance(e) ? NOTA_DA_CONSTRUCAO : 1) }))
     .sort((a, b) => b.nota - a.nota || a.e.minute - b.e.minute);
   const [minC, maxC] = CHANCES[modo];
   for (const c of cands) {

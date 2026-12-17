@@ -17,7 +17,7 @@ const C = 105;
 const L = 68;
 const OURO = new THREE.Color('#d8b25a');
 
-export interface MedidasDoAnel { fundo: number; topo: number; alturaTeto: number; frenteTeto: number; recuo: number; cores: { home: { camisa: string; calcao: string }; away: { camisa: string; calcao: string } } }
+export interface MedidasDoAnel { fundo: number; topo: number; alturaTeto: number; frenteTeto: number; recuo: number; /** Os cantos são arquibancada curva (estadio3d.ts): sem o bloco de concreto. */ cantosCurvos?: boolean; cores: { home: { camisa: string; calcao: string }; away: { camisa: string; calcao: string } } }
 
 export interface Entorno {
   /** Onde fica a boca do túnel (mundo): os times saem dali. */
@@ -54,7 +54,8 @@ export function montarEntorno(scene: THREE.Scene, m: MedidasDoAnel): Entorno {
     blocos.push(new THREE.BoxGeometry(F, m.topo, F).translate(sx * (X0 + F / 2), m.topo / 2, sz * (Z0 + F / 2)));
     lajes.push(new THREE.BoxGeometry(F - m.frenteTeto + 1, 0.6, F - m.frenteTeto + 1).translate(sx * (X0 + (F + m.frenteTeto) / 2), m.alturaTeto, sz * (Z0 + (F + m.frenteTeto) / 2)));
   }
-  scene.add(new THREE.Mesh(mergeGeometries(blocos), new THREE.MeshLambertMaterial({ color: 0x2b313d })));
+  // (com os cantos curvos — estadio3d.ts — o bloco sai: as faces dele de frente pro campo tapavam a curva)
+  if (!m.cantosCurvos) scene.add(new THREE.Mesh(mergeGeometries(blocos), new THREE.MeshLambertMaterial({ color: 0x2b313d })));
   scene.add(new THREE.Mesh(mergeGeometries(lajes), new THREE.MeshLambertMaterial({ color: 0x6b7484, emissive: 0x161b24 })));
 
   // ── Fachada: octógono (retângulo com os cantos chanfrados) 1,5 m pra fora do fundo ──

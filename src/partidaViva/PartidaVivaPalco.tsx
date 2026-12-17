@@ -54,7 +54,7 @@ import { entregarQuadro, type Entrega } from './gravacao';
 import { acelerarAte, FATOR_PULANDO, velocidadeDaHora, type RelogioDaPartida, type Velocidade } from './relogio';
 import type { CanalAoVivo } from './canal';
 import { FASES_FORA_DO_CAMPO, type Ficha, type QuadroAoVivo, SELO_DO_COMANDO } from './tipos';
-import { lembrarVisao, visaoLembrada, type Visao } from '@/partida3d/momentos3d';
+import { cameraLembrada, lembrarCamera, lembrarVisao, visaoLembrada, type CameraDoTresD, type Visao } from '@/partida3d/momentos3d';
 import { MapaDeTensao, movimentoReduzido } from './tensao';
 import { desligarSom, ligarSom, pararSom, SOM_LIBERADO, somLigado, tiqueDoSom, tocar } from './som';
 import { ESPERA_ANTES_MS, ESPERA_CARD_3D_MS, ESPERA_CARD_MS, GIZ_MS, pontosDoGiz, quadroDoReplay, REPLAY_MS, type PontoDoGiz } from './filme';
@@ -197,6 +197,12 @@ export function PartidaVivaPalco(p: Props) {
     return () => window.clearTimeout(t);
   }, [avisoDaCabine]);
   useEffect(() => { m3dRef.current?.definirCabine(visao === 'cabine'); }, [visao]);
+  // 16/12: a câmera do 3D no jogo corrido — Cabine (a de sempre) ou TV (de longe)
+  const [camera3d, setCamera3d] = useState<CameraDoTresD>(cameraLembrada);
+  const camera3dRef = useRef(camera3d);
+  camera3dRef.current = camera3d;
+  useEffect(() => { m3dRef.current?.definirCamera(camera3d); }, [camera3d]);
+  const trocarCamera = () => { const v: CameraDoTresD = camera3d === 'tv' ? 'cabine' : 'tv'; lembrarCamera(v); setCamera3d(v); };
   // CABINE CARREGANDO (14/12, fundador em produção: "não tem o botão de ver a partida só com o 3D"): o 3D leva de
   // segundos a ~1 min pra abrir e, até lá, o campo 2D aparecia sem aviso nenhum — parecia que a cabine não existia.
   const [cabinePronta, setCabinePronta] = useState(false);
@@ -331,6 +337,7 @@ export function PartidaVivaPalco(p: Props) {
         m3d = new Momentos3DNaPartida(onde.parentElement, coresDoConfronto(p.camisaCasa), extras);
         m3dRef.current = m3d;
         m3d.definirCabine(visaoRef.current === 'cabine');
+        m3d.definirCamera(camera3dRef.current);
         // (não grava a escolha: no próximo jogo o aparelho tem outra chance)
         // (só responde a decisão que está aberta agora)
         m3d.aoEscolher = (id) => { const d = canal.ultimo()?.decisao; if (d?.tipo === 'decisivo' && d.opcoes.some((o) => o.id === id)) canal.responder(id); };
@@ -430,6 +437,8 @@ export function PartidaVivaPalco(p: Props) {
         p.relogio?.bater(agora);
         // Etapa 5: no pré-roll o minuto espera a posse que leva ao lance chegar ao fim (a bola não corta no meio do voo).
         if (p.relogio && !p.relogio.segurar) p.relogio.segurar = () => { const d = canal.ultimo()?.diretor?.tipo; return (d === 'preRoll' || d === 'lance') && co.posseNoAr; };
+        // C3 (estudo da cronologia): o minuto não vira no meio de um lance em cena (`?relogio=antigo` = antes)
+        if (p.relogio && !p.relogio.segurarCena && !/[?&]relogio=antigo\b/.test(globalThis.location?.search ?? '')) p.relogio.segurarCena = () => !!canal.ultimo()?.diretor && co.lanceEmCena;
         const hora = velocidadeDaHora({
           escolhida: velRef.current, quadro: canal.ultimo(), momentos: p.momentos3d?.extras ?? null,
           momentoNaTela: !!m3d?.emMomento || (!!filme && filme.fase !== 'paralelo'), noFilme: noFilmeRef.current,
@@ -986,6 +995,11 @@ export function PartidaVivaPalco(p: Props) {
             <Botao ativo={visao === 'cabine'} onClick={trocarVisao} rotulo={visao === 'cabine' ? L('Cabine 3D ligada: tocar volta pro campo 2D', '3D booth on: tap for the 2D pitch') : L('Ver a partida na cabine 3D', 'Watch in the 3D booth')}>
               {/* o botão fala sempre do 3D (antes dizia "Campo" com a cabine ligada e ninguém achava a cabine) */}
               {visao === 'cabine' ? L('3D ✓', '3D ✓') : L('Ver 3D', 'See 3D')}
+            </Botao>
+          )}
+          {p.momentos3d && visao === 'cabine' && (
+            <Botao ativo={camera3d === 'tv'} onClick={trocarCamera} rotulo={camera3d === 'tv' ? L('Câmera TV (de longe): tocar volta pra cabine', 'TV camera (wide): tap for the booth') : L('Câmera da cabine: tocar pra TV, de longe', 'Booth camera: tap for the wide TV view')}>
+              {camera3d === 'tv' ? L('TV', 'TV') : L('Cabine', 'Booth')}
             </Botao>
           )}
           {quadro?.banco && !noFilme && (

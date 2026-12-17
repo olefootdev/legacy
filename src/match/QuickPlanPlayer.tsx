@@ -2761,7 +2761,11 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
                 const detail = shootoutResult
                   ? L(`nos pênaltis ${shootoutResult.homeTally}–${shootoutResult.awayTally}`, `on penalties ${shootoutResult.homeTally}–${shootoutResult.awayTally}`)
                   : getArcDescription(plan.narrative_arc); // #14: arco em PT legível
-                const proj = plan.mvp_projection;
+                // (16/12: a projeção do servidor conta os gols do plano ANTES das escolhas — num 1×0 o post-it dizia
+                // "3 gols". Ela só vale se bater com o que aconteceu; senão o craque sai da contagem real da partida.)
+                const proj0 = plan.mvp_projection;
+                const golsReais = proj0 ? statsRef.current[proj0.player_id]?.goals ?? 0 : 0;
+                const proj = proj0 && golsReais === proj0.goals ? proj0 : null;
                 const fallback = (() => {
                   if (proj) return null;
                   const best = Object.entries(statsRef.current)
@@ -2769,9 +2773,9 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
                     .map(([id, s]) => ({ id, s, score: s.saves * 2 + s.shots + s.goals * 3 }))
                     .filter((x) => x.score > 0)
                     .sort((a, b) => b.score - a.score)[0];
-                  if (!best) return null;
+                  if (!best) return proj0 ? { ...proj0, goals: golsReais } : null;
                   const card = field.find((c) => c.id === best.id);
-                  if (!card) return null;
+                  if (!card) return proj0 ? { ...proj0, goals: golsReais } : null;
                   return { name: card.name, goals: best.s.goals, assists: 0, rating: matchRating(card.ovr, best.s) };
                 })();
                 const mvp = proj ?? fallback;
