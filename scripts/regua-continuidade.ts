@@ -27,7 +27,7 @@ import { entregarQuadro } from '../src/partidaViva/gravacao';
 import { fatorDoMinuto } from '../src/partidaViva/ritmo';
 import { comprimirEventos, origemDoLance } from '../src/partidaViva/compressao';
 import type { QuadroAoVivo } from '../src/partidaViva/tipos';
-import { ESPERA_MAX_MS } from '../src/partidaViva/relogio';
+import { ESPERA_CENA_MAX_MS, ESPERA_MAX_MS } from '../src/partidaViva/relogio';
 import { msDoTrecho, roteiroDaPartida, VINHETA_MS, type ModoDeAssistir } from '../src/partidaViva/diretor';
 import { chaveDoMomento } from '../src/partida3d/momentos3d';
 import type { MatchPlan, MatchPlanEvent, JogadaDoPlano } from '../src/match/quickPlanTypes';
@@ -47,6 +47,8 @@ interface Medida {
   fioLanceRolando: number[];
   /** Etapa 5: quanto o relógio esperou a posse do pré-roll acabar (s de jogo). */
   esperaPreRoll: number;
+  /** C3 (estudo da cronologia): o relógio espera o lance em cena (RelogioDaPartida.segurarCena). */
+  esperaCena: number;
   vel: number[]; velLance: number[]; velChute: number[];
   reinicios: number; reiniciosComCorte: number;
   pisca: number; trocasDePapel: number;
@@ -64,7 +66,7 @@ function tocar(e: Entrada): Medida {
     ...montarFichas('away', e.away.map((p, i) => ({ id: p.id, nome: `Fora${i}`, pos: p.pos, fadiga: 20 }))),
   ];
   const co = new Coreografo(fichas, '4-3-3', '4-3-3', e.plan.seed, true);
-  const m: Medida = { fioPosse: [], fioLance: [], fioLanceMostra: [], fioLanceRolando: [], esperaPreRoll: 0, fioCorte: 0, vel: [], velLance: [], velChute: [], reinicios: 0, reiniciosComCorte: 0, pisca: 0, trocasDePapel: 0, cortesEmJogo: 0, cortesParada: 0, tempo: 0, rajadas: 0, piscaReal: 0, piscaBruto: 0 };
+  const m: Medida = { fioPosse: [], fioLance: [], fioLanceMostra: [], fioLanceRolando: [], esperaPreRoll: 0, esperaCena: 0, fioCorte: 0, vel: [], velLance: [], velChute: [], reinicios: 0, reiniciosComCorte: 0, pisca: 0, trocasDePapel: 0, cortesEmJogo: 0, cortesParada: 0, tempo: 0, rajadas: 0, piscaReal: 0, piscaBruto: 0 };
   const trocasRecentes = new Map<string, number[]>();
   // Etapa 3 (minuto inteiro): o minuto pode ter várias posses; `jogada` é a 1ª, `jogadasDoMinuto` todas, em ordem.
   const doMinuto = new Map<number, NonNullable<typeof e.plan.jogadas>>();
@@ -172,6 +174,9 @@ function tocar(e: Entrada): Medida {
       const ms = msDoTrecho(r, minuto, jogadas.get(minuto), 1100) + (tr.entrada ? VINHETA_MS : 0);
       esperar(Math.max(1, Math.round(ms / 1000 / DT)));
       // (o relógio espera a posse do pré-roll terminar — RelogioDaPartida.segurar, até ESPERA_MAX_MS)
+      // (C3: antes, o minuto espera o lance que ainda está em cena — RelogioDaPartida.segurarCena; RELOGIO_ANTIGO=1 = antes)
+      const esperaCena = () => { for (let i = 0; !process.env.RELOGIO_ANTIGO && i < ESPERA_CENA_MAX_MS / 1000 / DT && co.lanceEmCena; i++) { passo(); m.esperaCena += DT; } };
+      esperaCena();
       for (let i = 0; i < ESPERA_MAX_MS / 1000 / DT && (tr.tipo === 'preRoll' || tr.tipo === 'lance') && co.posseNoAr; i++) { passo(); m.esperaPreRoll += DT; }
       for (const ev of emCena.filter((x) => x.minute === minuto)) {
         const base = ev.kind.replace(/_(home|away)$/, '');
@@ -195,6 +200,7 @@ function tocar(e: Entrada): Medida {
           const c0 = co.corteEm;
           entregarQuadro(co, quadro({ ...extra, lance: ev as MatchPlanEvent }), []);
           esperar(Math.max(10, Math.round(msParaMostrar(ev.cadeia) / 1000 / DT)));
+          esperaCena();
           if (co.corteEm !== c0) m.fioCorte++;
         }
       }
@@ -232,11 +238,14 @@ function tocar(e: Entrada): Medida {
     esperar(Math.round(PASSOS_POR_MINUTO * fatorDoMinuto(j)));
   }
   m.tempo = co.t;
+  for (const [k, v] of co.subtiposVistos) vistosNoCampo.set(k, (vistosNoCampo.get(k) ?? 0) + v);
   return m;
 }
 
 /** papel→papel do 2D, somado em todas as partidas (vai pro grafo). */
 const transicoes = new Map<string, number>();
+/** INTELIGÊNCIA NO CAMPO (16/12): o que o campo encenou do motor — corridas, segunda bola, goleiro, rasteiro, corta-luz. */
+const vistosNoCampo = new Map<string, number>();
 const pc = (v: number[], q: number) => { if (!v.length) return NaN; const o = [...v].sort((a, b) => a - b); return o[Math.min(o.length - 1, Math.floor(q * o.length))]!; };
 const t0 = Date.now();
 const res = partidas.map(tocar);
@@ -249,7 +258,7 @@ const linhas = {
   fio_posse_mediana: pc(fioP, 0.5), fio_posse_acima25: acima(fioP, 25),
   fio_lance_mediana: pc(fioL, 0.5), fio_lance_acima25: acima(fioL, 25),
   fio_lance_mostra_mediana: pc(fioM, 0.5), fio_lance_mostra_acima25: acima(fioM, 25),
-  ...(MODO ? { espera_preroll_s_por_partida: soma('esperaPreRoll') / N, fio_rolando_mediana: pc(fioR, 0.5), fio_rolando_acima25: acima(fioR, 25), fio_rolando_pct: (100 * fioR.length) / Math.max(1, fioM.length) } : {}),
+  ...(MODO ? { espera_preroll_s_por_partida: soma('esperaPreRoll') / N, espera_cena_s_por_partida: soma('esperaCena') / N, fio_rolando_mediana: pc(fioR, 0.5), fio_rolando_acima25: acima(fioR, 25), fio_rolando_pct: (100 * fioR.length) / Math.max(1, fioM.length) } : {}),
   vel_p50: pc(vel, 0.5), vel_p95: pc(vel, 0.95), vel_p99: pc(vel, 0.99), vel_lance_p95: pc(velL, 0.95), vel_chute_p95: pc(velC, 0.95),
   reinicio_com_corte: (100 * soma('reiniciosComCorte')) / Math.max(1, soma('reinicios')),
   papel_pisca_bruto: (100 * soma('piscaBruto')) / Math.max(1, soma('trocasDePapel')),
@@ -275,6 +284,7 @@ for (const [k, v] of Object.entries(linhas)) {
   console.log(`${passa === undefined ? ' ' : passa ? '✓' : '✗'} ${k.padEnd(22)} ${Number.isFinite(v) ? v.toFixed(1).padStart(7) : '    —'}  ${mt ? `(meta ${mt[0]})` : ''}`);
 }
 console.log(`\ncontinuidade: ${ok}/${tot} metas`);
+console.log(`encenado no campo (por partida): ${[...vistosNoCampo].sort().map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join(' · ') || '—'}`);
 {
   const total = [...transicoes.values()].reduce((a, b) => a + b, 0) || 1;
   const maior = Math.max(1, ...transicoes.values());

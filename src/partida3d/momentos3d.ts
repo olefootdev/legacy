@@ -85,6 +85,17 @@ export function visaoLembrada(padrao?: Visao): Visao {
 }
 export function lembrarVisao(v: Visao): void { try { localStorage.setItem('olefoot:visao', v); } catch { /* sem storage */ } }
 
+/** 16/12: a câmera do 3D — 'cabine' (a de sempre) ou 'tv' (a transmissão de longe). Lembrada no aparelho; `?camera=tv` força. */
+export type CameraDoTresD = 'cabine' | 'tv';
+export function cameraLembrada(): CameraDoTresD {
+  try {
+    const u = new URLSearchParams(window.location.search).get('camera');
+    if (u === 'cabine' || u === 'tv') return u;
+    return localStorage.getItem('olefoot:camera3d') === 'tv' ? 'tv' : 'cabine';
+  } catch { return 'cabine'; }
+}
+export function lembrarCamera(v: CameraDoTresD): void { try { localStorage.setItem('olefoot:camera3d', v); } catch { /* sem storage */ } }
+
 /**
  * O APARELHO AGUENTA? Vigia o tempo de quadro com a cabine aberta: 5 s seguidos com a mediana acima de 45 ms (menos de 22
  * quadros por segundo) e a qualidade já no mínimo = volta pro campo 2D. Conta pura (testável).

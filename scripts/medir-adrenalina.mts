@@ -59,7 +59,8 @@ for (const [n, e] of partidas.entries()) {
       const alvo = d.plano === 'golSequencia' && gol ? q.jogadores.find((j) => j.f.id === gol.actor_id) : null;
       v.set((alvo?.x ?? q.bola.x) - 52.5, alvo ? 1 : q.bola.h, (alvo?.z ?? q.bola.z) - 34).project(cam);
       total++;
-      if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1) { fora++; foraDe[d.plano] = (foraDe[d.plano] ?? 0) + 1; }
+      // (o corte pra torcida é de bola MORTA, depois do chute — a TV faz; não conta)
+      if (d.plano !== 'torcida' && (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1)) { fora++; foraDe[d.plano] = (foraDe[d.plano] ?? 0) + 1; }
       const c = maiorCabeca(p, q) * 720; cabMax = Math.max(cabMax, c); cabs.push(c); if (c > 12.05) acima++; cabDe[d.plano] = Math.max(cabDe[d.plano] ?? 0, c);
       seg[d.plano] = (seg[d.plano] ?? 0) + 1 / FPS; if (d.plano === 'aranha' && planoAntes !== 'aranha') aranhas++;
       roloMax = Math.max(roloMax, Math.abs(p.rolo ?? 0));

@@ -30,7 +30,7 @@ const mz = (z: number) => z - L / 2;
 
 /** Botões do /dev/3d: 'auto' = o diretor manda. */
 export type ModoCamera = 'auto' | 'tv' | 'gol' | 'segue' | 'close' | 'orbita';
-export type Plano = 'mergulho' | 'transmissao' | 'atrasDoGol' | 'acompanha' | 'close' | 'orbita' | 'replayLateral' | 'replayGol' | 'decisao' | 'golCongelado' | 'faltaDireta' | 'aranha' | 'golSequencia';
+export type Plano = 'mergulho' | 'transmissao' | 'atrasDoGol' | 'acompanha' | 'close' | 'orbita' | 'replayLateral' | 'replayGol' | 'decisao' | 'golCongelado' | 'faltaDireta' | 'aranha' | 'golSequencia' | 'torcida';
 
 /** Rodada 4: o menor tempo num plano antes de outro corte automático (s). */
 const PLANO_MIN = 1.5;
@@ -74,6 +74,19 @@ export function maiorCabeca(pose: Pick<Pose, 'pos' | 'olhar' | 'fov'>, q: Quadro
   return m;
 }
 
+/**
+ * CORTE DE TV (16/12): a câmera da torcida — de dentro do campo, 10 m antes da linha de fundo e perto da lateral,
+ * virada pra arquibancada atrás do gol (a placa no canto, a cobertura em cima). De perto (atrás da linha) a torcida
+ * — feita pra ser vista de longe — ficava simples demais; daqui ela é gente. Fecha devagar enquanto dura.
+ */
+function poseDaTorcida(lado: 'home' | 'away', s: number, noPlano: number, out: Pick<Pose, 'pos' | 'olhar' | 'fov'>): Pick<Pose, 'pos' | 'olhar' | 'fov'> {
+  const sg = lado === 'home' ? 1 : -1;
+  out.pos.set(sg * (C / 2 - 10), 10, s * 26);
+  out.olhar.set(sg * (C / 2 + 30), 11, s * 6);
+  out.fov = 48 - 3 * Math.min(1, noPlano / 1.5);
+  return out;
+}
+
 interface Gravado { t: number; q: QuadroDoPalco }
 interface Replay { de: number; ate: number; t: number; ladoDoGol: 'home' | 'away'; autor: string | null }
 
@@ -88,6 +101,12 @@ export class Diretor3D {
   modo: ModoCamera = 'auto';
   /** DE LONGE (30/11): todos os planos altos e afastados, com a trava da cabeça. false = os planos de antes (laboratório/régua). */
   deLonge = true;
+  /**
+   * 16/12 (fundador: "no modo 3D quero visualização CABINE e TV (mais longe)"): 'cabine' = o plano de sempre, que fecha
+   * com a tensão; 'tv' = a transmissão de longe — mais alta e mais afastada, o quadro aberto (vê as corridas e a linha),
+   * sem a aranha. Gol, replay e decisão são os mesmos nas duas.
+   */
+  visao: 'cabine' | 'tv' = 'cabine';
   /** Tensão do lance (0–100). Quem tem o mapa (a partida) escreve aqui; sem ninguém escrevendo, o diretor usa o dele. */
   tensaoDeFora: number | null = null;
   readonly mapa = new MapaDeTensao();
@@ -138,6 +157,20 @@ export class Diretor3D {
   /** Chute no ar: a câmera fica atrás do gol até aqui (tempo de jogo). */
   private chuteAte = -1;
   /**
+   * CORTE DE TV (16/12): o chute que não entra e deixa a bola MORTA (fora do campo, ou presa na mão do goleiro) ganha
+   * ~1,5 s de torcida atrás daquele gol, como a transmissão de verdade (as partidas épicas cortam a cada ~4 s; a nossa
+   * cabine filmava 40 s sem um corte). Só de longe (Cabine/TV); um a cada 16 s; a câmera fica atrás da linha de fundo,
+   * virada pra arquibancada — nenhum jogador no quadro. Qualquer toque novo na bola volta na hora. `?reacao=0` /
+   * `SEM_REACAO=1` = antes.
+   */
+  semReacao = typeof location !== 'undefined' ? /[?&]reacao=0/.test(location.search) : !!globalThis.process?.env?.SEM_REACAO;
+  private chuteEm = -99;
+  private chuteLado: 'home' | 'away' = 'home';
+  private reacao: { ate: number; lado: 'home' | 'away'; s: number; seq: number } | null = null;
+  private reacaoEm = -99;
+  /** Régua: quantos cortes pra torcida até agora. */
+  reacoes = 0;
+  /**
    * O gol que a câmera de trás do gol está filmando ('home' = o gol que o time da casa ataca). Separado de
    * `ladoDoAtaque`: esse muda a cada toque de um rival, e a câmera atravessava o campo voando (110 m) no meio
    * da jogada.
@@ -176,7 +209,7 @@ export class Diretor3D {
     this.chutePendente = null; this.toqueT = -9; this.mapa.reiniciar(); this.bolaDoImpacto = null; this.impacto = 0; this.rolo = 0; this.reduzido = movimentoReduzido();
     this.gravacao = []; this.replay = null; this.roteiroGol = null; this.decisao = null; this.lentoAte = 0; this.replayExterno = null;
     this.mergulhoS = curto ? 0.9 : 2.2;
-    this.bolaAntes = null; this.chuteAte = -1; this.bolaDoQuadro = null;
+    this.bolaAntes = null; this.chuteAte = -1; this.bolaDoQuadro = null; this.reacao = null; this.chuteEm = -99; this.reacaoEm = -99;
     this.plano = 'transmissao'; // força o corte mesmo se já estava no mergulho
     this.trocar('mergulho');
   }
@@ -186,6 +219,29 @@ export class Diretor3D {
    * Devolve o time que ataca esse gol. É o chute de qualquer distância — o de fora da área saía filmado
    * da transmissão, a 50 m da bola.
    */
+  /** CORTE DE TV: entra/segura o plano da torcida (ver `semReacao`). */
+  private querReacao(q: QuadroDoPalco, t: number): boolean {
+    if (this.semReacao || !this.deLonge) return false;
+    const seq = q.toque?.seq ?? -1;
+    const r = this.reacao;
+    if (r) {
+      // (acaba no tempo, ou antes: um toque novo na bola, a festa, a falta armada)
+      if (t < r.ate && seq === r.seq && !q.festa && !q.cobranca && maiorCabeca(poseDaTorcida(r.lado, r.s, this.noPlano, this.tmp2), q) * 720 <= 12) return true;
+      this.reacao = null; this.pular = true;
+      return false;
+    }
+    if (t - this.chuteEm < 0.45 || t - this.chuteEm > 3 || t - this.reacaoEm < 16 || q.festa || q.chuteEntra || q.cobranca) return false;
+    const fora = q.bola.x < -0.3 || q.bola.x > C + 0.3 || q.bola.z < -0.3 || q.bola.z > L + 0.3;
+    const dono = q.dono;
+    const naMao = !!dono && dono.slot === 'gol' && (q.jeitos ?? []).some((j) => j.id === dono.id && j.g === 'mao');
+    if (!fora && !naMao) return false;
+    // (a regra da câmera de longe vale aqui também: jogador grande no quadro = não corta)
+    const s = q.bola.z > L / 2 ? 1 : -1;
+    if (maiorCabeca(poseDaTorcida(this.chuteLado, s, 0, this.tmp2), q) * 720 > 12) return false;
+    this.reacao = { ate: t + 1.5, lado: this.chuteLado, s, seq };
+    this.reacaoEm = t; this.pular = true; this.reacoes++;
+    return true;
+  }
   private chuteNoAr(q: QuadroDoPalco, tJogo: number): 'home' | 'away' | null {
     const a = this.bolaAntes;
     // O relógio do jogo anda em passos (10 por segundo) e a tela desenha vários quadros por passo: só mede
@@ -354,7 +410,7 @@ export class Diretor3D {
     // A cena foi remontada (jogada nova começa em outro ponto: a bola "salta" mais de 12 m num quadro):
     // corte seco. Deslizando, a câmera varria o campo inteiro em meio segundo.
     const bq = this.bolaDoQuadro;
-    if (bq && Math.hypot(q.bola.x - bq.x, q.bola.z - bq.z) > 12) { this.pular = true; this.chuteAte = -1; this.bolaAntes = null; }
+    if (bq && Math.hypot(q.bola.x - bq.x, q.bola.z - bq.z) > 12) { this.pular = true; this.chuteAte = -1; this.bolaAntes = null; this.reacao = null; this.chuteEm = -99; }
     this.bolaDoQuadro = { x: q.bola.x, z: q.bola.z };
     const golAntes = this.ladoDoGol;
     // S5 (Match Director 2.0) — NÃO CORTA NO CONTATO: perto de um toque na bola (até 0,22 s depois dele, ou o próximo
@@ -381,7 +437,9 @@ export class Diretor3D {
       // Distância da bola até o gol que o time com a bola ataca.
       const ate = this.ladoDoAtaque === 'home' ? C - q.bola.x : q.bola.x;
       // O chute manda em tudo: corta pra trás do gol na hora, até do meio do mergulho.
-      if (chute) { this.ladoDoAtaque = chute; this.ladoDoGol = chute; this.chuteAte = tJogo + 1.2; this.trocar('atrasDoGol'); if (chute !== golAntes) this.pular = true; }
+      if (chute) { this.ladoDoAtaque = chute; this.ladoDoGol = chute; this.chuteAte = tJogo + 1.2; this.chuteEm = tJogo; this.chuteLado = chute; this.reacao = null; this.trocar('atrasDoGol'); if (chute !== golAntes) this.pular = true; }
+      // CORTE DE TV: a bola morreu depois do chute → a torcida atrás do gol (ver `semReacao`)
+      else if (this.querReacao(q, tJogo)) this.trocar('torcida');
       // A bola ainda está chegando no gol: fica atrás dele (se ela foi pro outro lado do campo, não fica).
       else if (tJogo < this.chuteAte && (this.ladoDoGol === 'home' ? C - q.bola.x : q.bola.x) < 46) { /* fica */ }
       // FALTA DIRETA armada: atrás da bola, a barreira e o gol ao fundo (como a TV) — até a bola sair.
@@ -403,12 +461,12 @@ export class Diretor3D {
         if (q.cinema && (ate < C * 0.3 || jaLa)) {
           if (this.plano !== 'atrasDoGol') this.ladoDoGol = this.ladoDoAtaque;
           this.trocar('atrasDoGol');
-        } else if (this.deLonge && this.querAranha(q, ate, tJogo, dtJogo)) this.trocar('aranha');
+        } else if (this.deLonge && this.visao !== 'tv' && this.querAranha(q, ate, tJogo, dtJogo)) this.trocar('aranha');
         else this.trocar('transmissao');
         // (perto do contato: o corte espera — o plano volta ao que era)
         // (ANIMAÇÕES · onda 1, 10/12: a bola que foi pro escanteio do OUTRO lado — a 50 m+ do gol filmado — não segura o
         //  atrás do gol: a cobrança ia sair e a câmera ficava 0,4 s filmando o gol vazio)
-        if (segura && this.plano !== trocarAntes && trocarAntes !== 'mergulho' && this.plano !== 'faltaDireta' && !(trocarAntes === 'atrasDoGol' && (golAntes === 'home' ? C - q.bola.x : q.bola.x) > 50)) { this.plano = trocarAntes; this.corte = false; this.ladoDoGol = golAntes; this.noPlano = noPlanoAntes; }
+        if (segura && this.plano !== trocarAntes && trocarAntes !== 'mergulho' && trocarAntes !== 'torcida' && this.plano !== 'faltaDireta' && !(trocarAntes === 'atrasDoGol' && (golAntes === 'home' ? C - q.bola.x : q.bola.x) > 50)) { this.plano = trocarAntes; this.corte = false; this.ladoDoGol = golAntes; this.noPlano = noPlanoAntes; }
         // RODADA 4 — TEMPO MÍNIMO DE PLANO (§9 do PDF): entre a transmissão e o atrás do gol, ninguém corta antes de
         // PLANO_MIN s no plano (a bola cruzando a linha dos 35 m ia e voltava e a TV cortava duas vezes em meio segundo).
         // O chute, a falta direta, a cena nova e a decisão não esperam.
@@ -615,8 +673,23 @@ export class Diretor3D {
     const s = (plano === 'atrasDoGol' || plano === 'golCongelado' ? this.ladoDoGol : this.ladoDoAtaque) === 'home' ? 1 : -1;
     const j = (id: string | null | undefined) => { const p = this.jogador(q, id); return p ? { x: mx(p.x), z: mz(p.z) } : { x: bx, z: bz }; };
     switch (plano) {
+      case 'torcida': {
+        const r = this.reacao;
+        poseDaTorcida(r?.lado ?? this.ladoDoGol, r?.s ?? 1, this.noPlano, out);
+        return true;
+      }
       case 'transmissao': {
         const fu = this.suavizarFuturo(this.bolaFutura(q, 18), bx, bz, dt);
+        if (this.visao === 'tv') {
+          // TV: a câmera principal da transmissão, no alto da arquibancada — anda com a bola no comprimento, mal respira
+          const ox = bx * 0.75 + fu.x * 0.25, oz = bz * 0.75 + fu.z * 0.25;
+          // (no fundo do anel de cima, sob a cobertura: a arquibancada tem 28 m de fundo e o teto está a 27,8 m —
+          // mais atrás a câmera entrava na parede)
+          out.pos.set(ox * 0.72, 26.8, -L / 2 - 33);
+          out.olhar.set(ox * 0.86, 0, oz * 0.2 + 4);
+          out.fov = this.respira(44, 37);
+          return true;
+        }
         // quente: o olhar vai mais pra bola (o quadro está fechado); frio: abre pra onde ela vai
         const t = Math.max(0, Math.min(1, (this.tensao - 20) / 65)), w = 0.3 - 0.12 * t;
         const ox = bx * (1 - w) + fu.x * w, oz = bz * (1 - w) + fu.z * w;

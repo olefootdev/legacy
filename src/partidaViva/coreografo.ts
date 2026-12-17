@@ -94,6 +94,8 @@ export interface QuadroDoPalco {
   passe: { x0: number; z0: number; x1: number; z1: number } | null;
   /** Arcos de giz (lançamento do regista/maestro), com idade em segundos. */
   arcos: { x0: number; z0: number; x1: number; z1: number; idade: number }[];
+  /** INTELIGÊNCIA (16/12, corridas.ts): o giz das corridas sem bola — de quem corre até onde ele ataca; `isca` = arrasta. */
+  corridas?: { x0: number; z0: number; x1: number; z1: number; idade: number; isca: boolean }[];
   /** Rastro pontilhado do matador atacando a área. */
   trilhaDoMatador: Ponto[];
   /** Fitas coladas no campo (DRIBLE, ROUBOU!, nomes na entrada…). */
@@ -234,6 +236,12 @@ export class Coreografo {
   /** `g`: que toque é (o 3D prepara o gesto certo — Match Director 2.0); sem `g`, passe. */
   mirasAgendadas: { em: number; de: Corpo | null; para: Corpo | null; x: number; z: number; g?: 'passe' | 'chute' | 'cabeceio' }[] = [];
   arcos: { x0: number; z0: number; x1: number; z1: number; em: number }[] = [];
+  /** INTELIGÊNCIA (16/12, corridas.ts): as corridas sem bola em curso (o giz) e quem o motor mandou correr nesta jogada. */
+  corridasVistas: { de: Corpo; x1: number; z1: number; em: number; isca: boolean }[] = [];
+  readonly corredores = new Map<string, string>();
+  /** INTELIGÊNCIA fase 1 (16/12): a sobra do chute do lance em cena (encenacao.chutar) e quando a bola espirrou nele. */
+  sobraDoLance: { tipo: 'rebote' | 'trave' | 'bloqueio'; ataque: 0 | 1; com?: string } | null = null;
+  sobraNoLanceEm = -99;
   /** Sons/vibrações pendentes — o palco consome a cada quadro. */
   sons: EventoDeSom[] = [];
   fitas: { x: number; z: number; texto: string; ate: number; forte: boolean; de?: Corpo }[] = [];
@@ -296,6 +304,9 @@ export class Coreografo {
   /** A última ação da posse em curso já saiu do pé? (o relógio do pré-roll espera ela e o voo dela — `posseNoAr`) */
   ultimaAcaoFeita = true;
   /** A posse do pré-roll ainda não chegou ao fim na tela: a última ação não saiu, ou a bola ainda voa / espera o pé. */
+  /** Estudo da cronologia · C3 (15/12): um lance ainda está em cena (a jogada encenada, o chute, o rebote) — o relógio
+   *  não vira o minuto no meio dele. */
+  get lanceEmCena(): boolean { return !this.festa && Number.isFinite(this.encenandoAte) && this.t < this.encenandoAte - 0.8; }
   get posseNoAr(): boolean { return !this.festa && (!this.ultimaAcaoFeita || !!this.voo || !!this.vooEspera || this.jogadaAte > this.t + 0.05); }
   /** Pré-apito: todos já na posição de saída; o apito sai no fim da contagem (3, 2, 1). */
   preApito: { limite: number } | null = null;
@@ -731,6 +742,7 @@ export class Coreografo {
       cinema: this.t < this.cinemaAte,
       passe: prox ? { x0: this.bola.x, z0: this.bola.z, x1: prox.x, z1: prox.z } : null,
       arcos: this.arcos.map((r) => ({ ...r, idade: this.t - r.em })),
+      corridas: this.corridasVistas.map((r) => ({ x0: r.de.x, z0: r.de.z, x1: r.x1, z1: r.z1, idade: this.t - r.em, isca: r.isca })),
       trilhaDoMatador: this.trilha,
       fitas: this.fitas.filter((f) => f.ate > this.t).map((f) => ({ x: f.de ? f.de.x : f.x, z: f.de ? f.de.z : f.z, texto: f.texto, forte: f.forte })),
       festa: this.festa ? { id: this.festa.f.id, lado: this.festa.f.lado } : null,
@@ -1841,7 +1853,8 @@ export class Coreografo {
     if (this.peNaBola(this.dono)) {
       this.vooEspera = null;
       // (não é um passe: é a bola saindo de campo depois do último toque)
-      this.voo = { x0: this.bola.x, z0: this.bola.z, x1: p.x, z1: p.z, t: 0, dur, altura, para: null, fixo: true, rola: true };
+      // (estudo da cronologia 15/12: com quem bateu — antes a bola saía sem dono e o 3D não mostrava o toque)
+      this.voo = { x0: this.bola.x, z0: this.bola.z, x1: p.x, z1: p.z, t: 0, dur, altura, para: null, de: this.dono ?? undefined, fixo: true, rola: true };
       this.dono = null;
       return dur;
     }
@@ -2226,6 +2239,8 @@ export class Coreografo {
   /** Rastro do matador atacando a área; arcos de giz envelhecem. */
   private registrarAssinaturas(): void {
     this.arcos = this.arcos.filter((r) => this.t - r.em < 3.5);
+    // (a corrida some quando ele chega, ou em 2,6 s)
+    this.corridasVistas = this.corridasVistas.filter((r) => this.t - r.em < 2.6 && Math.hypot(r.de.x - r.x1, r.de.z - r.z1) > 1.5);
     this.fitas = this.fitas.filter((f) => f.ate > this.t);
     const matador = this.envolvidos ? [...this.envolvidos].find((c) => c.f.classe === 'matador' && Math.hypot(c.vx, c.vz) > 2.5) : undefined;
     if (matador && Math.round(this.t * 10) % 2 === 0) { this.trilha.push({ x: matador.x, z: matador.z }); if (this.trilha.length > 24) this.trilha.shift(); }

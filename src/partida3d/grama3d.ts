@@ -17,6 +17,8 @@ import * as THREE from 'three';
 
 const C = 105;
 const L = 68;
+/** `?faixas=0`: as faixas de antes (fracas do lado das câmeras). */
+const SEM_FAIXA_NOVA = typeof location !== 'undefined' && /[?&]faixas=0/.test(location.search);
 /** Largura de cada faixa de corte (m): 14 faixas no comprimento. */
 const FAIXA = C / 14;
 
@@ -110,7 +112,9 @@ float gGasto(vec2 p) {
   vec2 vh = normalize(V.xz + vec2(1e-4));
   float rasante = 1.0 - clamp(V.y / length(V), 0.0, 1.0);      // quanto mais deitado o olhar, mais a faixa aparece
   float aFavor = sentido * vh.y;                                    // olhando a favor (+) ou contra (−) o deitado
-  float faixaLuz = 0.055 * sentido + 0.11 * aFavor * (0.35 + 0.65 * rasante);
+  // (16/12, a comparação com as partidas épicas: a TV mostra as faixas fortes. A parte "tinta" tinha o sinal contra o
+  // lado das câmeras — z negativo: de lá ela anulava o deitado e sobravam ±3%; agora as duas somam, ±12% na transmissão)
+  float faixaLuz = ${SEM_FAIXA_NOVA ? '0.055' : '-0.04'} * sentido + ${SEM_FAIXA_NOVA ? '0.11' : '0.10'} * aFavor * (0.35 + 0.65 * rasante);
   // corte cruzado (xadrez fraco)
   float cruz = mod(floor((p.y + ${(L / 2).toFixed(1)}) / ${(L / 10).toFixed(3)}), 2.0) < 0.5 ? 1.0 : -1.0;
   faixaLuz += 0.022 * cruz * sentido;
@@ -133,6 +137,6 @@ float gGasto(vec2 p) {
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.32, uChuva) - 0.05 * (1.0 - uChuva) * clamp(gRuido(vGramaPos.xz / 2.0), 0.0, 1.0);`);
   };
-  material.customProgramCacheKey = () => 'grama-olefoot-1';
+  material.customProgramCacheKey = () => (SEM_FAIXA_NOVA ? 'grama-olefoot-1' : 'grama-olefoot-2');
   return { material, chuva };
 }

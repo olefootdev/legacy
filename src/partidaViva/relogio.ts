@@ -23,6 +23,13 @@ export class RelogioDaPartida {
    */
   segurar: (() => boolean) | null = null;
   private segurou = 0;
+  /**
+   * ESTUDO DA CRONOLOGIA · C3 (15/12): o minuto não vira no MEIO DE UM LANCE — enquanto o campo diz que o lance ainda
+   * está em cena, a ponte (e o minuto seguinte) espera, até `ESPERA_CENA_MAX_MS`. Antes o relógio corria 5–10 minutos
+   * durante um chute.
+   */
+  segurarCena: (() => boolean) | null = null;
+  private segurouCena = 0;
 
   /** Daqui a `ms` de jogo, `fn`. Só uma espera por vez: a nova substitui a anterior. */
   agendar(ms: number, fn: () => void): void {
@@ -40,8 +47,10 @@ export class RelogioDaPartida {
     if (!this.fn || !(ms > 0) || !Number.isFinite(ms)) return;
     this.falta -= ms;
     if (this.falta > 0) return;
+    if (this.segurarCena && this.segurouCena < ESPERA_CENA_MAX_MS && this.segurarCena()) { this.segurouCena += ms; this.falta = 0; return; }
     if (this.segurar && this.segurou < ESPERA_MAX_MS && this.segurar()) { this.segurou += ms; this.falta = 0; return; }
     this.segurou = 0;
+    this.segurouCena = 0;
     const fn = this.fn;
     this.sobra = Math.min(60, -this.falta);
     this.fn = null;
@@ -56,6 +65,8 @@ export class RelogioDaPartida {
 
 /** O teto da espera pela posse do pré-roll (ms de jogo). */
 export const ESPERA_MAX_MS = 6000;
+/** O teto da espera pelo lance em cena (ms de jogo): nunca trava o relógio. */
+export const ESPERA_CENA_MAX_MS = 15000;
 
 export type Velocidade = 1 | 2 | 4;
 

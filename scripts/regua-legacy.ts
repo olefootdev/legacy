@@ -186,6 +186,9 @@ function tocar(e: Entrada, n: number): M {
     const perto = Math.min(...vivos.map((c) => Math.hypot(c.x - co.bola.x, c.z - co.bola.z)));
     if (!co.voo && co.bola.h < 0.3 && perto > 2.5 && !vivos.some((c) => { const dx = co.bola.x - c.x, dz = co.bola.z - c.z, d = Math.hypot(dx, dz); return d < 25 && d > 0.01 && (c.vx * dx + c.vz * dz) / d > 2; })) { m.parada++; if (process.env.DEBUG_PARADA && m.parada % (Number(process.env.DEBUG_PARADA) || 20) === 0) console.log('PARADA', (globalThis as unknown as { __n?: number }).__n ?? '', co.t.toFixed(1), 'dono', co.dono?.f.slot ?? '-', co.dono?.f.lado ?? '', 'posse', co.posse, 'perto', perto.toFixed(1), 'cobr', co.cobranca?.tipo ?? '-', 'reinicio', (co.reinicioAte - co.t).toFixed(1), 'pos', co.posicionados.size, 'bola', co.bola.x.toFixed(0), co.bola.z.toFixed(0), 'vel', Math.hypot(co.bola.vx ?? 0, co.bola.vz ?? 0).toFixed(1), 'donoD', co.dono ? Math.hypot(co.dono.x - co.bola.x, co.dono.z - co.bola.z).toFixed(1) : '-', 'donoV', co.dono ? Math.hypot(co.dono.vx, co.dono.vz).toFixed(1) : '-', 'chutes', co.chutes.length, 'fora', co.bola.x < 0 || co.bola.x > 105 || co.bola.z < 0 || co.bola.z > 68 ? 'S' : 'N'); }
 
+    // (16/12: o goleiro que SAI e encaixa o cruzamento no alto também é a disputa aérea — a bola não some; antes só a
+    //  cabeça contava, e o goleiro mais ativo das partidas épicas — inteligencia.py gk_cruz — derrubava o item. GOL_NAO_CONTA=1 = antes)
+    if (cruz && co.t <= cruz.ate && co.dono?.f.slot === 'gol' && co.bola.h > 0.8 && !process.env.GOL_NAO_CONTA) { m.cruzComCabeca++; cruz = null; }
     // Voo novo: passe (reação de quem recebe, construção) ou bola de cabeça.
     if (co.voo && co.voo !== vooAntes) {
       const v = co.voo;

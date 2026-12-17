@@ -144,7 +144,9 @@ export interface AcaoDeLance {
    * BRAIN-GAME B6 (08/12): como a bola trocou de dono — no `desarme` que abre a posse e na ação perdida:
    * desarme em pé, carrinho, interceptação (linha de passe) ou sobra (bola espirrada/rebatida).
    */
-  c?: 'desarme' | 'carrinho' | 'intercepta' | 'recupera';
+  c?: 'desarme' | 'carrinho' | 'intercepta' | 'recupera'
+    // INTELIGÊNCIA fase 5 (16/12): o goleiro — saiu nos pés e ficou com a bola; no cruzamento, encaixou ou socou
+    | 'goleiro_sai' | 'encaixa' | 'soca';
   /** B6: na ação perdida, quem tirou a bola (o campo não inventa o "mais perto"). */
   r?: string;
   /**
@@ -157,7 +159,10 @@ export interface AcaoDeLance {
    * (passa e acompanha), a enfiada (a corrida nas costas antes do passe), a inversão (o lado de lá abre), o recuo
    * (os zagueiros abrem pro goleiro), o apoio (o toque de lado) e o passe pra trás da área (`atras`).
    */
-  st?: 'enfiada' | 'tabela' | 'inversao' | 'recuo' | 'apoio' | 'atras';
+  st?: 'enfiada' | 'tabela' | 'inversao' | 'recuo' | 'apoio' | 'atras'
+    // INTELIGÊNCIA (16/12): corta-luz e cruzamento rasteiro (fase 9), o goleiro driblado (fase 5), o chute de primeira e
+    // no gol vazio
+    | 'corta_luz' | 'rasteiro' | 'goleiro' | 'primeira' | 'vazio';
   /** B6: de onde o chute saiu (m, mesmo referencial de x/z) — o ponto da ação é onde a bola termina. */
   ox?: number;
   oz?: number;
@@ -167,6 +172,8 @@ export interface CadeiaDeLance {
   inicio: { x: number; z: number };
   acoes: AcaoDeLance[];
   finalizacao: 'chute' | 'cabeceio' | 'cobranca' | null;
+  /** INTELIGÊNCIA fase 4 (16/12): as corridas sem bola da posse do lance (quem ataca o espaço, e qual). */
+  corridas?: CorridaSemBola[];
   /** Lance de BAIXA TENSÃO comprimido no aparelho (src/partidaViva/compressao.ts): bola parada rápida, sem respiro. Só visual. */
   compacta?: boolean;
   /**
@@ -232,6 +239,9 @@ export interface MatchPlanEvent {
   assist_id?: string;
   /** Partida Viva (Fase 2): a jogada, toque a toque. */
   cadeia?: CadeiaDeLance;
+  /** INTELIGÊNCIA fase 1 (16/12): o chute espirrou — rebote do goleiro, trave ou bloqueio — e quem chegou na bola
+   * (`ataque` 1 = quem chutou ficou com ela; 0 = a zaga afastou). O campo mostra a bola espirrando no próprio lance. */
+  sobra?: { tipo: 'rebote' | 'trave' | 'bloqueio'; ataque: 0 | 1; com?: string };
   /** Fase 4: narração do adversário ausente — a regra do plano salvo dele que disparou neste minuto. */
   plano_salvo?: { depois: number; quando: string; estilo?: string; grito?: string };
   /** Etapa 7: o técnico deles mexendo no time; `aprendeu` (F7 inovar 4) = o estilo do manager que ele leu. */
@@ -245,7 +255,7 @@ export interface MatchPlanEvent {
  * `ok: 0` = a ação falhou ali (passe interceptado, drible perdido…).
  */
 export interface AcaoDaJogada extends AcaoDeLance { ok?: 0 }
-export type ReinicioDaJogada = 'saida' | 'normal' | 'roubada' | 'tiro_meta' | 'lateral' | 'impedimento' | 'falta' | 'escanteio';
+export type ReinicioDaJogada = 'saida' | 'normal' | 'roubada' | 'tiro_meta' | 'lateral' | 'impedimento' | 'falta' | 'escanteio' | 'sobra';
 export interface JogadaDoPlano {
   m: number;
   lado: 'h' | 'a';
@@ -265,7 +275,18 @@ export interface JogadaDoPlano {
   t0?: number;
   t1?: number;
   k?: number;
+  /** OLEFOOT-EPIC-LAYER: a jogada da biblioteca que a posse jogou (epic_layer.py); `epok` = foi até o último passo. */
+  ep?: string;
+  epok?: 1;
+  /** INTELIGÊNCIA fase 1 (inteligencia.py): a posse nasceu de uma segunda bola — rebote, bloqueio, trave, corte, soco. */
+  sb?: 'rebote' | 'bloqueio' | 'trave' | 'corte' | 'soco';
+  /** INTELIGÊNCIA fase 4: as corridas sem bola da posse (quem e pra quê) — o campo encena (corridas.ts). */
+  corridas?: CorridaSemBola[];
 }
+
+/** INTELIGÊNCIA fase 4 (inteligencia.py): uma corrida sem bola — atacar o 1º/2º pau, infiltrar nas costas, passar por
+ * fora (lateral) ou a isca que arrasta o zagueiro. */
+export interface CorridaSemBola { id: string; t: '1o_pau' | '2o_pau' | 'infiltra' | 'sobrepor' | 'isca' }
 
 export type FaseComBola = 'saida' | 'progressao' | 'ataque' | 'transicao_ofensiva';
 export type FaseSemBola = 'transicao_defensiva' | 'pressao_alta' | 'bloco_medio' | 'bloco_baixo';

@@ -251,6 +251,8 @@ const ESPERA_ARMADO = 0.13;
 const SEGUE_CORRENDO = 0.2;
 /** LEGACY 5 · F4: a partir desta força a finalização é o chute forte (`cobranca`). ~20 m do gol. */
 const CHUTE_FORTE = Number(globalThis.process?.env?.CHUTE_FORTE ?? CHUTE_FORTE_2D);
+/** Estudo da cronologia (15/12): `GOLEIRO_PELA_GEOMETRIA=1` = o goleiro voa por qualquer toque rumo ao gol (antes). */
+const GOLEIRO_PELA_GEOMETRIA = !!globalThis.process?.env?.GOLEIRO_PELA_GEOMETRIA;
 /** O passo do 2D (coreografo DT): o quadro interpolado mostra o relógio um passo atrás do toque. */
 const PASSO_2D = 0.1;
 /** Gestos do pé que valem um pelo outro na saída (o preparado segue; o golpe não recomeça). */
@@ -2081,15 +2083,18 @@ export class Mixamo3D {
         const gx = s.lado === 'home' ? C : 0;
         const rumo = (gx - s.x) * dx > 0;
         const zNoGol = Math.abs(dx) > 0.01 ? s.z + (dz * (gx - s.x)) / dx : s.z;
-        const chute = rumo && Math.abs(gx - s.x) < 34 && Math.abs(zNoGol - L / 2) < 6;
+        // (LEGACY 5 · F7: a soltura vista pela troca de dono não trazia a força — o toque do mesmo jogador no quadro traz)
+        if (s.forca === undefined && q.toque?.id === s.id) { s.forca = q.toque.forca; s.chute = s.chute || q.toque.chute; }
+        // ESTUDO DA CRONOLOGIA (15/12): quem diz se é chute é o 2D (`toque.chute`). Só pela direção, o goleiro voava em
+        // passe, cruzamento e ponte rumo ao gol (3 por partida, sem chute nenhum). A geometria vale sozinha só quando o 2D
+        // não disse nada. `GOLEIRO_PELA_GEOMETRIA=1` = antes.
+        const chute = rumo && Math.abs(gx - s.x) < 34 && Math.abs(zNoGol - L / 2) < 6 && (s.chute !== false || GOLEIRO_PELA_GEOMETRIA);
         // O jeito do toque (Fase A): lateral com a mão, cobrança de pênalti/falta, goleiro com a bola na mão ou no
         // chão, chute em velocidade. Sem jeito marcado: cabeceio (bola alta), chute (rumo ao gol) ou passe.
         const quem = q.jogadores.find((p) => p.f.id === s.id);
         const longe = Math.hypot(dx, dz) > 0.05 ? Math.hypot((q.recebe?.x ?? bola.x) - s.x, (q.recebe?.z ?? bola.z) - s.z) : 0;
         const jeito = this.jeitoDe(q, s.id);
         const corre = quem ? Math.hypot(quem.vx, quem.vz) : 0;
-        // (LEGACY 5 · F7: a soltura vista pela troca de dono não trazia a força — o toque do mesmo jogador no quadro traz)
-        if (s.forca === undefined && q.toque?.id === s.id) { s.forca = q.toque.forca; s.chute = s.chute || q.toque.chute; }
         const g: Golpe = jeito === 'lateral' ? 'lateral'
           : jeito === 'cobranca' ? (cobrancaDeVerdade(chute || !!s.chute, s.forca) ? 'cobranca' : this.golpeDaMatriz(chute || !!s.chute, s.forca, corre, longe, this.estados.get(s.id), quem))
           : jeito === 'mao' ? (longe > 32 ? 'chutao' : 'maoGoleiro')

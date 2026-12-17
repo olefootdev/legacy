@@ -49,6 +49,7 @@ npm run regua:deformacao        # Player Factory: 11 poses extremas no corpo-pad
 npm run bateria:corpo           # 20 partidas no corpo JOHN (fora do git): corpo fantasma, gramado, irregularidades, rede e trave; scripts/bateria-comparar.mts antes × depois (docs/BATERIA-CORPO.md)
 npm run test:uniforme           # uniforme: shader antigo idêntico (hash), tecido/estampa montam, DNA, cores da estampa, caimento atlético sem a coxa furar
 python3 server/smartfield/estudo_espaco.py --n 400   # decisão com espaço: o passe procura a célula mais livre (sem ver × vendo)
+python3 server/smartfield/estudo_dez.py <pasta>   # as partidas gravadas (planos .json) × as épicas anotadas: nota 0–10 do jogo (docs/match-engine/DEZ-PARTIDAS-3D.md)
 npm run estudo:tecnico      # Etapa 7 — técnico do adversário (tecnico.py): reage, histerese 0, faz sentido, pesa, não vira atalho
 npm run estudo:aprende      # F7 inovar 4 — o técnico deles lê o hábito do manager (tecnico.habito): posse → pressão, ataque → contra-ataque; pesa pro lado prometido, vitória ±6 pp, sem hábito nada
 npm run estudo:psicologia   # Etapa 7 — nervos no começo, confiança de quem marcou, equilíbrio ±2 pp (2.000; com 600 é ruído)
