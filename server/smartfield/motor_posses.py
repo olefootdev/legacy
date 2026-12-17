@@ -42,6 +42,8 @@ from analyst_beats import BEAT_MINUTES_FULL, BEAT_MINUTES_SECOND_HALF, build_bea
 from cadeia_lances import nomear_skills
 from comandos_ao_vivo import (BLOCO_DO_ESTILO, OCUPA_DA_ORDEM_ATQ, OCUPA_DA_ORDEM_DEF, aplicar_ordens, dna_no_minuto,
                               estilo_no_minuto, limpar_comandos, marcacoes, ordens_no_minuto)
+import epic_layer
+import inteligencia
 from fase_do_time import em_transicao, fase_com_bola, fase_sem_bola
 from prova_de_causa import comparar, sem_a_causa
 from decisivo import momento_decisivo, penalti_da_casa, penalti_de_fora, penalti_de_fora_no_duelo
@@ -154,6 +156,14 @@ CAL_MINUTO: Dict[str, float] = {
 
 
 # ── BRAIN-GAME (08/12) — a calibração do cérebro novo (docs/match-engine/BRAIN-GAME-PLANO.md; régua: regua_cerebro.py) ──
+
+# Estudo da cronologia · C1 (15/12): a construção sobe por linhas (construcao_ligada).
+BG_CONSTRUCAO: Dict[str, float] = {
+    "frente_t0": 0.0,    # o passe do zagueiro/goleiro no terço de trás procura mais a frente
+    "apoio_t0": 0.40,    # menos toque de lado entre zagueiros no terço de trás
+    "mando_k": 0.80,     # mais passes na construção = mais duelos com o mando: o mando por duelo desce pra vitória da casa ficar igual
+    "penalti_k": 1.35,   # menos pingue-pongue = menos posses que chegam na falta da área: o pênalti volta ao intervalo travado
+}
 
 BG: Dict[str, float] = {
     # B2 — xG do lugar: fator sobre o modelo de distância + ângulo (os multiplicadores de finalização, pressão e goleiro
@@ -683,6 +693,12 @@ def psicologia_ligada(input_data: Dict[str, Any]) -> bool:
     return os.environ.get("OLEFOOT_PSICOLOGIA", "1") != "0"
 
 
+def construcao_ligada() -> bool:
+    """Estudo da cronologia · C1 (15/12): a construção sobe por linhas — quem acabou de passar não recebe de volta (sem
+    pingue-pongue zag↔zag) e o zagueiro com a bola no terço de trás procura mais a frente. OLEFOOT_CONSTRUCAO=0 = antes."""
+    return os.environ.get("OLEFOOT_CONSTRUCAO", "1") != "0"
+
+
 def posicao_ligada(input_data: Dict[str, Any]) -> bool:
     """Etapa 7: cobrar o fora de posição (posicao.py) é o padrão; `fora_de_posicao: false` ou OLEFOOT_POSICAO=0 desliga
     (ele continua no lugar da escalação, só não rende menos)."""
@@ -737,6 +753,15 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
     lineups = {"home": home_lineup, "away": away_lineup}
     classes = input_data.get("classes") if isinstance(input_data.get("classes"), dict) else {}
     cobra_posicao = posicao_ligada(input_data)
+    CONSTRUCAO = construcao_ligada()
+    EPIC = epic_layer.ligada(input_data)  # OLEFOOT-EPIC-LAYER (16/12): a biblioteca de jogadas (epic_layer.py)
+    ep_cal = epic_layer.CAL_EPIC
+    # OLEFOOT-EPIC-LAYER · INTELIGÊNCIA (16/12): as 9 fases (inteligencia.py) — quais estão ligadas, a memória da partida
+    # e o resumo que a régua lê (estudo_inteligencia.py). O sorteio é próprio (`seed|intel|…`): não gasta o do motor.
+    IF = inteligencia.fases(input_data)
+    ic = inteligencia.CAL_INT
+    memoria = inteligencia.Memoria()
+    intel = inteligencia.novo_resumo()
     for p in home_lineup + away_lineup + home_banco:
         c = classes.get(p["id"])
         p["classe"] = c if c in CLASSES_CONHECIDAS else None
@@ -1011,6 +1036,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 """Pra onde vai o passe: a mesma vontade de antes (frente, mais com DNA vertical; senão o lado),
                 mas pesada pelo ESPAÇO de cada célula — e só entra célula com alguém pra receber."""
                 pf = 0.55 + 0.3 * dz(dna_a, "vertical") if t < 2 else 0.0
+                if CONSTRUCAO and t == 0 and de.get("role") in ("def", "gk"):
+                    pf = min(0.9, pf + BG_CONSTRUCAO["frente_t0"])  # C1: de trás, a bola sobe (o lado fica pra quando a frente fecha)
                 cands: List[Tuple[Celula, float]] = []
                 if t < 2:
                     diag = [(t + 1, c2) for c2 in (c - 1, c + 1) if 0 <= c2 <= 2]
@@ -1042,7 +1069,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
             gk_deles = goleiro(outro)
             gk_attr = _goleiro_attr(gk_deles)
             # (Etapa 7: o momento pós-gol entra no duelo como o mando — psicologia.bonus_do_choque, a favor da casa)
-            mando_casa = CAL["mando_duelo"] + (psicologia.bonus_do_choque(momentum_shock) if psico else 0.0)
+            mando_casa = CAL["mando_duelo"] * (BG_CONSTRUCAO["mando_k"] if CONSTRUCAO else 1.0) + (psicologia.bonus_do_choque(momentum_shock) if psico else 0.0)
             mando = mando_casa if casa else -mando_casa
             # Etapa 7 — a skill no duelo (skills.py): +3 a quem a tem, se dispara (dado próprio, não o do minuto).
             def sk(p: Optional[Jogador], tipo: str, terco: int) -> float:
@@ -1052,6 +1079,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
             circula_forca = CAL["forca_circula"] * (strength_eff(lado) - strength_eff(outro)) if CAL["forca_circula"] else 0.0
 
             # estado da posse
+            proximo_antes = proximo  # (a posse como começou: o reinício `sobra` leva o tipo da segunda bola)
             cell: Celula = tuple(proximo["cell"])  # type: ignore[assignment]
             # B1 — onde a bola está (prof, zr no referencial de quem ataca). Sem lugar herdado, o centro da célula.
             bp: Tuple[float, float] = tuple(proximo.get("bp") or (PROF[cell[0]], ZREL[cell[1]]))  # type: ignore[assignment]
@@ -1078,7 +1106,10 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 # DNA de quem defende (e o grito "cobrar", que baixa a disciplina): indisciplina derruba mais, pressão alta também.
                 dna_mult = max(0.3, 1 - dz(dna_d, "disciplina") * 1.2 + dz(dna_d, "pressao") * 0.15)
                 quente = psicologia.esquentado(marc, minute, sofreu_em[outro]) if perso else 1.0
-                return (CAL["falta_base"] + CAL["falta_fair"] * (100 - marc["fair_play"]) / 100.0) * dna_mult * derby_mult * BG["falta_k"] * quente
+                if est_jogo == "perdendo" and roubou and passo <= 3:
+                    # Fase 3 — quem está ganhando no fim para o contra-ataque com falta (a falta tática)
+                    quente *= ic["tatica_k"]
+                return (CAL["falta_base"] + CAL["falta_fair"] * (100 - marc["fair_play"]) / 100.0) * dna_mult * derby_mult * BG["falta_k"] * quente * (ep_cal["falta_k"] if EPIC else 1.0) * (ic["falta_k"] if IF else 1.0)
 
             def cansa(p: Optional[Jogador], quanto: float) -> None:
                 if p is not None:
@@ -1110,7 +1141,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 if rec["id"] not in fora[lado] and vit["id"] not in fora[outro] and rec.get("role") != "gk":
                     registrar("desarme", rec, vit, cell, bp_=bp, c=proximo.get("como") or "desarme")
                     portador = rec
-            segue = proximo.get("com") if tipo_inicio == "normal" else None
+            segue = proximo.get("com") if tipo_inicio in ("normal", "sobra") else None
             if portador is None and segue is not None and segue["id"] not in fora[lado]:
                 portador = segue
             if portador is None:
@@ -1129,13 +1160,115 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     urg = -0.18 * ((minute - 65) / 25.0)
                 urg *= CAL["urg_escala"]  # Etapa 3: a urgência vale por POSSE — com 2–3 por minuto ela empatava jogo demais
 
+            # INTELIGÊNCIA (inteligencia.py): o dado próprio da posse, o estado da partida pra quem ataca (fase 3)
+            rng_i = _rng(f"{seed}|intel|{minute}|{k_posse}") if IF else None
+            gd_lado = (home_score - away_score) if casa else (away_score - home_score)
+            est_real = inteligencia.estado(gd_lado, minute)
+            est_jogo = est_real if 3 in IF else "jogo"
+            if IF and est_real != "jogo":
+                intel["posses_" + est_real] = intel.get("posses_" + est_real, 0) + 1
+            corr: List[Dict[str, Any]] = []  # fase 4: as corridas sem bola desta posse
+            corr_ids: Dict[str, str] = {}
+            gk_vazio = [False]  # fase 5: o goleiro foi driblado (o próximo chute é com o gol quase vazio)
+            racha = 0  # fase 6: viradas da bola contra o bloco baixo nesta posse
+            exposto = 8 in IF and bool(proximo.get("exposto"))  # fase 8: roubou contra a defesa que estava lá na frente
+            if exposto:
+                intel["contras_expostos"] += 1
+
+            def corrida_de(p: Optional[Jogador]) -> str:
+                return corr_ids.get(p["id"], "") if p is not None else ""
+
+            corr_armadas = [False]
+
+            def armar_corridas(c_: int) -> None:
+                """Fase 4 — a posse chegou no terço final (ou vai pra área na bola parada): quem corre sem a bola, e pra quê."""
+                if 4 not in IF or corr_armadas[0]:
+                    return
+                corr_armadas[0] = True
+                vivos = [p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"]
+                corr.extend(inteligencia.corridas(rng_i, vivos, portador, c_, epic_layer.lateral_do_lado(of_tab, c_, portador["id"]) if c_ != 1 else None))
+                for x in corr:
+                    corr_ids[x["p"]["id"]] = x["t"]
+                intel["corridas"] += len(corr)
+
+            def simulacao(quem: Jogador) -> None:
+                """Fase 7 — caiu na área depois de perder o drible: pede pênalti; o árbitro manda seguir ou dá amarelo por simulação."""
+                intel["pedidos_penalti"] += 1
+                acoes[-1]["c"] = "pede_penalti"
+                if rng_i.random() >= ic["simula_amarelo"]:
+                    return
+                intel["simulacoes"] += 1
+                intel["amarelos_simulacao"] += 1
+                acoes[-1]["c"] = "simulacao"
+                segundo = amarelos.get(quem["id"], 0) >= 1
+                amarelos[quem["id"]] = amarelos.get(quem["id"], 0) + 1
+                cards[lado] += 1
+                for k in (["yellow"] if not segundo else ["yellow", "red"]):
+                    kind = f"{k}_{lado}"
+                    tier_s = classify_event_weight(kind, minute, home_score, away_score, 0.0)
+                    cartoes_do_minuto.append({
+                        "minute": minute, "kind": kind, "actor_id": quem["id"], "actor_name": quem["name"], "actor_side": lado,
+                        "xg": 0, "weight_tier": tier_s, "zone": "att",
+                        "text": event_text(kind, quem["name"], "att", minute, 0, tier_s), "simulacao": True,
+                    })
+                if segundo:
+                    fora[lado].add(quem["id"])
+                    sent_off[lado] += 1
+
+            def mem_duelo(atk: Optional[Jogador], dfn: Optional[Jogador]) -> Tuple[float, float]:
+                """Fase 2 — o que o duelo lembra: quem já ganhou entra confiante; perdeu demais, a defesa dobra (o volante
+                cobre); o marcador amarelado chega mais leve."""
+                if 2 not in IF or dfn is None:
+                    return 0.0, 0.0
+                d_m = memoria.dobra(outro, atk, dfn, minute)
+                if amarelos.get(dfn["id"], 0) >= 1:
+                    d_m -= ic["amarelo_alivia"]
+                return memoria.bonus_atk(atk, dfn), d_m
+
+            def memo(atk: Optional[Jogador], dfn: Optional[Jogador], c_: int, ok: bool) -> None:
+                if 2 in IF:
+                    memoria.registrar(lado, atk, dfn, c_, ok, minute)
+
+            def disputa_sobra(onde_bp: Tuple[float, float], tipo: str, saida: str) -> Optional[Jogador]:
+                """Fase 1 — a bola espirrou em `onde_bp`: quem chega primeiro (leitura + perna, e quem já vinha correndo).
+                Ganhou o ataque: a posse segue dali (`fim = "sobra"`, reinício `sobra`). Ganhou a defesa: devolve quem afastou."""
+                nonlocal fim
+                cel_s = _cel(onde_bp)
+                ataque = [(p, w * (0.5 + (0.5 * _efetivo(p, "tatico") + 0.5 * _efetivo(p, "velocidade")) / 100.0) * (1.6 if corrida_de(p) else 1.0))
+                          for p, w in of_tab[cel_s] + of_tab[(2, 1)] if p.get("role") != "gk"]
+                quem = _pick(rng_i, ataque, 1.2)
+                marc = _pick(rng_i, def_atk[cel_s] + def_atk[(2, 1)], 1.2)
+                intel["sobras"] += 1
+                if quem is None:
+                    return marc
+                a_s = 0.5 * _efetivo(quem, "tatico") + 0.5 * _efetivo(quem, "velocidade") + (3.0 if corrida_de(quem) else 0.0)
+                d_s = (0.5 * _efetivo(marc, "tatico") + 0.5 * _efetivo(marc, "velocidade")) if marc else 45.0
+                if _duelo(rng_i, ic["sobra_base"] + (0.04 if est_jogo == "perdendo" else 0.0), a_s, d_s, mando):
+                    intel["sobras_ataque"] += 1
+                    fim = "sobra"
+                    fim_info.clear()
+                    fim_info.update({"sobra_com": quem, "bp": onde_bp, "sobra_tipo": tipo, "fim_saida": saida})
+                    return None
+                return marc
+
             # ── bola parada herdada: escanteio / falta perto da área ────────────
-            def cabecear(cobrador: Jogador, origem_t: str, de_onde: Celula, canal: Optional[str]) -> None:
+            def cabecear(cobrador: Jogador, origem_t: str, de_onde: Celula, canal: Optional[str], st_: Optional[str] = None) -> None:
                 """Cruzamento/escanteio/falta alçada: a bola no ar, o melhor cabeceador × o zagueiro."""
                 nonlocal fim, livre, bp
                 area = (2, 1)
                 cands = [(p, w * (0.5 + _efetivo(p, "cabeceio", 55) / 100.0)) for p, w in of_tab[area] if p["id"] != cobrador["id"]]
+                if est_jogo == "perdendo" and canal == "bola_parada":
+                    # Fase 3 — perdendo no fim, o zagueiro sobe pra bola parada
+                    cands += [(p, ic["zag_sobe"] * 0.5 * (0.5 + _efetivo(p, "cabeceio", 55) / 100.0)) for p in meu
+                              if p.get("role") == "def" and p["id"] not in fora[lado] and p["id"] != cobrador["id"] and all(p is not q for q, _ in cands)]
+                armar_corridas(de_onde[1])
+                if corr:
+                    # Fase 4 — quem atacou o 1º ou o 2º pau chega na bola (o Klose no 1º pau, o Lautaro no 2º)
+                    pau = [x["p"] for x in corr if x["t"] in ("1o_pau", "2o_pau") and x["p"]["id"] != cobrador["id"]]
+                    cands = [(p, w * (2.5 if p in pau else 1.0)) for p, w in cands] + [(p, 0.8) for p in pau if all(p is not q for q, _ in cands)]
                 cabeca = _pick(rng, cands) or receptor_em(area, cobrador["id"]) or portador
+                if est_jogo == "perdendo" and canal == "bola_parada" and cabeca.get("role") == "def":
+                    intel["zagueiro_na_area"] += 1
                 zag = marcador_em(area)
                 d_fis = _efetivo(zag, "fisico") if zag else 40.0
                 d_mar = _efetivo(zag, "marcacao") if zag else 40.0
@@ -1149,9 +1282,34 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 cai = ((0.88 + rng.random() * 0.06) if origem_t == "cruzamento" else 0.90 + rng.random() * 0.04,
                        (0.5 + (zr_corredor - 0.5) * (0.15 + rng.random() * 0.35)) if origem_t == "cruzamento" else 0.42 + rng.random() * 0.16)
                 linha_de_fundo = 3 if origem_t == "cruzamento" and bp[0] >= 0.88 else 0  # B4: cruzar da linha de fundo é melhor
-                registrar(origem_t, cobrador, cabeca, (2, de_onde[1]) if origem_t == "cruzamento" else area, True, bp_=cai)
+                registrar(origem_t, cobrador, cabeca, (2, de_onde[1]) if origem_t == "cruzamento" else area, True, bp_=cai, st=st_)
                 fim_info["zr_canto"] = 0.0 if zr_corredor < 0.5 else 1.0
-                chegou = _duelo(rng, CAL["base_cruzamento"], _efetivo(cobrador, "passe") + sk(cobrador, "cruzamento", 2) + pe_bom + linha_de_fundo + (4 if origem_t == "escanteio" else 0), d_fis, mando)
+                if 5 in IF and gk_deles is not None and rng_i.random() < ic["gk_cruz"] * (gk_attr / 70.0) * (1.4 if origem_t == "escanteio" else 1.0):
+                    # Fase 5 — o goleiro sai no cruzamento: encaixa (acabou) ou soca (a bola volta pra meia-lua: segunda bola)
+                    bp = cai
+                    cruz_g = acoes[-1]
+                    cruz_g["ar"], cruz_g["r"] = "z", gk_deles
+                    if rng_i.random() < ic["gk_soca"]:
+                        cruz_g["c"] = "soca"
+                        intel["gk_soca"] += 1
+                        if 1 in IF:
+                            cai2 = (0.72 + rng_i.random() * 0.08, 0.5 + (rng_i.random() - 0.5) * 0.4)
+                            quem_af = disputa_sobra(cai2, "soco", "continua")
+                            if fim == "sobra":
+                                return
+                            fim = "perda"
+                            fim_info.update({"recuperador": quem_af or zag, "cell": _cel(cai2), "bp": cai2, "como": "recupera"})
+                            return
+                        fim = "perda"
+                        fim_info.update({"recuperador": zag, "cell": area, "bp": cai, "como": "recupera"})
+                        return
+                    cruz_g["c"] = "encaixa"
+                    intel["gk_encaixa"] += 1
+                    fim = "defesa"
+                    return
+                sobrepos = 4 in IF and corrida_de(cobrador) == "sobrepor"
+                chegou = _duelo(rng, CAL["base_cruzamento"], _efetivo(cobrador, "passe") + sk(cobrador, "cruzamento", 2) + pe_bom + linha_de_fundo + (4 if origem_t == "escanteio" else 0)
+                                + (ic["sobrepor_cruz"] if sobrepos else 0.0), d_fis, mando)
                 bp = cai
                 # LEGACY BETA · FASE 3 (09/12): o RESULTADO no ar, só pro campo desenhar (`ar` na saída) — antes o cruzamento
                 # saía "certo" e, quando a zaga ganhava, a bola sumia. Nada aqui sorteia nem muda a lista de ações: o motor lê
@@ -1166,15 +1324,24 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         fim = "escanteio"
                     else:
                         fim = "perda"
+                        # (fase 1: o alívio que não vai longe — a bola cortada cai na meia-lua e os dois times disputam a sobra)
+                        if 1 in IF and rng_i.random() < ic["sobra_corte"]:
+                            cai2 = (0.70 + rng_i.random() * 0.08, 0.5 + (rng_i.random() - 0.5) * 0.4)
+                            if disputa_sobra(cai2, "corte", "continua") is None and fim == "sobra":
+                                return
                     fim_info.update({"recuperador": zag, "cell": area, "bp": cai, "como": "recupera"})
                     return
-                if _duelo(rng, CAL["base_cabeceio"], _efetivo(cabeca, "cabeceio", 55) + sk(cabeca, "cabeceio", 2), d_mar, mando):
+                if _duelo(rng, CAL["base_cabeceio"], _efetivo(cabeca, "cabeceio", 55) + sk(cabeca, "cabeceio", 2) + (ic["pau_bonus"] if corrida_de(cabeca) in ("1o_pau", "2o_pau") else 0.0), d_mar, mando):
                     chutar(cabeca, "cabeceio", canal)
                 else:
                     cruz["ar"] = "d"  # chegou, o atacante subiu e perdeu a disputa aérea
                     if zag is not None:
                         cruz["r"] = zag
                     fim = "escanteio" if rng.random() < 0.35 else "perda"
+                    if fim == "perda" and 1 in IF and rng_i.random() < ic["sobra_corte"]:
+                        cai2 = (0.70 + rng_i.random() * 0.08, 0.5 + (rng_i.random() - 0.5) * 0.4)
+                        if disputa_sobra(cai2, "corte", "continua") is None and fim == "sobra":
+                            return
                     fim_info.update({"recuperador": zag, "cell": area, "bp": cai, "como": "recupera"})
 
             def chutar(quem: Jogador, como: str, canal_forcado: Optional[str] = None) -> None:
@@ -1210,6 +1377,14 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     xg *= CAL["xg_livre"]
                 if como == "chute":
                     xg *= 1.0 + CAL["espaco_xg"] * sobra(onde, onde[0])
+                    if any(x["t"] == "isca" and x["p"] is not quem for x in corr):
+                        xg *= 1.0 + ic["isca_xg"]  # Fase 4 — o pivô arrastou o zagueiro: quem chega de trás bate com espaço
+                if gk_vazio[0]:
+                    xg = max(xg, ic["gk_vazio_xg"])
+                primeira = 9 in IF and tipo_inicio == "sobra" and len(acoes) == herdadas and como == "chute"
+                if primeira:
+                    xg *= ic["primeira_xg"]
+                    intel["primeira"] += 1  # Fase 5 — driblou o goleiro: o gol está quase vazio
                 xg *= 1.0 + max(0.0, urg) * 0.5
                 xg *= 1.0 + (derby_mult - 1.0) * 0.5
                 if casa:
@@ -1229,6 +1404,11 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     xg *= home_mult.get(canal, 1.0) * home_global
                 else:
                     xg *= away_mult.get(canal, 1.0) * away_global * away_suppress
+                if IF:
+                    # INTELIGÊNCIA — o xG foi calibrado com UM chute por posse; com rebote, sobra e chute de primeira o time
+                    # finaliza mais vezes no mesmo lance. O total de gols tem de continuar o do futebol real: cada chute vale um
+                    # pouco menos (a sobra troca gols, não soma).
+                    xg *= ic["xg_k"]
                 xg = max(0.02, min(0.65, xg))
                 outcome_weights = _desfechos_minuto_inteiro(xg) if minuto_inteiro else shot_outcome_weights(xg)
                 roll = rng.random()
@@ -1256,7 +1436,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     base = "shot"
                 if not is_goal and xg > 0.25 and rng.random() < 0.10:
                     base = "woodwork"
-                registrar("chute" if como != "cabeceio" else "cabeceio", quem, None, onde, is_goal, 1.0, 0.5)
+                registrar("chute" if como != "cabeceio" else "cabeceio", quem, None, onde, is_goal, 1.0, 0.5, st="primeira" if primeira else ("vazio" if gk_vazio[0] else None))
                 acoes[-1]["oprof"], acoes[-1]["ozr"] = bp  # B6: de onde saiu
                 if como == "cobranca_falta":
                     acoes[-1]["t"] = "cobranca_falta"
@@ -1309,6 +1489,32 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         fim_info.update({"recuperador": marcador_em(onde), "cell": onde})
                     else:
                         fim = "fora"
+                    # Fase 1 — o rebote: a defesa que espirra (o goleiro fraco solta mais), a trave, o bloqueio na entrada da área
+                    if 1 in IF:
+                        p_s = 0.0
+                        if base == "woodwork":
+                            p_s = ic["sobra_trave"]
+                        elif base == "save":
+                            p_s = ic["sobra_defesa"] * (1.3 - 0.6 * gk_attr / 100.0)
+                        elif outcome == "block" and fim == "perda":
+                            p_s = ic["sobra_bloqueio"]
+                        if p_s and rng_i.random() < p_s:
+                            perto = base == "save"
+                            drop = ((0.92 + rng_i.random() * 0.04, 0.5 + (rng_i.random() - 0.5) * 0.3) if perto
+                                    else (0.72 + rng_i.random() * 0.10, 0.5 + (rng_i.random() - 0.5) * 0.45))
+                            tipo_s = "rebote" if perto else ("trave" if base == "woodwork" else "bloqueio")
+                            quem_afasta = disputa_sobra(drop, tipo_s, "defesa")
+                            # (o lance do chute leva a sobra: o campo mostra a bola espirrando ali mesmo — rebote, trave,
+                            # bloqueio — e quem chega nela; `ataque` = quem chutou ficou com ela, senão a zaga afastou)
+                            quem_s = fim_info.get("sobra_com") if fim == "sobra" else quem_afasta
+                            ev["sobra"] = {"tipo": tipo_s, "ataque": 1 if fim == "sobra" else 0, **({"com": quem_s["id"]} if quem_s else {})}
+                            if fim != "sobra" and perto:
+                                fim = "perda"  # o zagueiro chegou antes no rebote e afastou
+                                fim_info.update({"recuperador": quem_afasta, "cell": _cel(drop), "bp": drop, "como": "recupera"})
+                if is_goal and tipo_inicio == "sobra":
+                    intel["gols_de_sobra"] += 1
+                if is_goal and (corrida_de(quem) or (assist is not None and corrida_de(assist["de"]))):
+                    intel["gols_com_corrida"] += 1
                 ev["_acoes"] = list(acoes)
                 events.append(ev)
 
@@ -1316,6 +1522,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 """O defensor derrubou: cartão pessoal, pênalti na área, ou bola parada."""
                 nonlocal fim, home_score, away_score, momentum_home, momentum_shock
                 id_stats[outro]["fouls"] += 1
+                if est_jogo == "perdendo" and roubou and passo <= 3 and onde[0] <= 1:
+                    intel["faltas_taticas"] += 1
                 terco_dele = onde[0] == 2  # terço de defesa DELE (nosso ataque)
                 p_amarelo = CAL["amarelo_base"] + CAL["amarelo_fair"] * (100 - zag["fair_play"]) / 100.0 \
                     + (CAL["amarelo_terco"] if terco_dele else 0.0) + (CAL["amarelo_drible"] if drible_vencido else 0.0)
@@ -1376,7 +1584,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         momentum_shock += 12 if outro == "away" else -12
                 # Pênalti ou bola parada.
                 # B1: pênalti é falta DENTRO DA ÁREA (o lugar da bola), não "no terço central"
-                if _na_area(bp) and rng.random() < BG["penalti_na_area"] * derby_mult:
+                if _na_area(bp) and rng.random() < BG["penalti_na_area"] * derby_mult * (BG_CONSTRUCAO["penalti_k"] if CONSTRUCAO else 1.0):
                     batedor = max((p for p in meu if p["id"] not in fora[lado]), key=lambda p: p["finalizacao"])
                     if casa:
                         penalti = penalti_da_casa(seed, minute, batedor, home_lineup + home_banco)
@@ -1423,7 +1631,12 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 fim_info.update({"cell": onde, "bp": bp})
 
             # ── a bola parada que começa esta posse ──────────────────────────────
+            rng_ep = _rng(f"{seed}|epic|{minute}|{k_posse}") if EPIC else None  # sorteio próprio da camada: não mexe no do motor
             herdadas = 0  # ações da posse anterior repetidas como contexto do lance (não entram na jogada)
+            if tipo_inicio == "sobra":
+                # Fase 1 — a segunda bola herda o lance que a soltou (o cruzamento, o chute defendido): o gol de rebote tem história
+                acoes.extend(proximo.get("origem") or [])
+                herdadas = len(acoes)
             if tipo_inicio == "escanteio":
                 cobrador = max((p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"), key=lambda p: p.get("bola_parada", 55)) if meu else portador
                 # a jogada que deu o escanteio (da posse anterior) entra na cadeia
@@ -1431,7 +1644,16 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 herdadas = len(acoes)
                 canto = tuple(proximo["cell"])
                 cell = (2, 1)
-                cabecear(cobrador, "escanteio", canto, "bola_parada")  # type: ignore[arg-type]
+                zr_bandeira = acoes[-1]["zr"] if acoes and acoes[-1]["t"] == "desvio" and acoes[-1]["zr"] is not None else (0.0 if canto[1] == 0 else 1.0)
+                perto = receptor_em((2, 0 if zr_bandeira < 0.5 else 2), cobrador["id"]) if rng_ep is not None and rng_ep.random() < ep_cal["escanteio_curto"] else None
+                if perto is not None:
+                    # OLEFOOT-EPIC-LAYER: o escanteio curto — toca no companheiro perto da bandeira e a jogada segue corrida
+                    cell, bp = (2, 0 if zr_bandeira < 0.5 else 2), (0.89, 0.13 if zr_bandeira < 0.5 else 0.87)
+                    registrar("passe", cobrador, perto, cell, bp_=bp, st="curto")
+                    portador = perto
+                    passes += 1
+                else:
+                    cabecear(cobrador, "escanteio", canto, "bola_parada")  # type: ignore[arg-type]
                 if acoes and acoes[-1]["t"] == "desvio":
                     pass
                 segundos = CAL["cobranca_s"] if minuto_inteiro else 25.0
@@ -1450,11 +1672,33 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 terco_max = 2
                 posses["acoes"] += 2
 
+            elif 3 in IF and tipo_inicio == "lateral" and bp[0] >= 0.70 and rng_i.random() < ic["lateral_longo"] * (1.0 if est_jogo == "perdendo" else 0.15):
+                # Fase 3 — o lateral longo na área (Konsa nos acréscimos, Abramovich em 1992): quem tem braço joga na área
+                cobrador = max((p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"), key=lambda p: p.get("fisico", 60)) if meu else portador
+                intel["laterais_longos"] += 1
+                cabecear(cobrador, "cruzamento", cell, "bola_parada", "lateral_longo")
+                segundos = CAL["cobranca_s"] if minuto_inteiro else 15.0
+                terco_max = 2
+                posses["acoes"] += 1
+
+            elif rng_ep is not None and tipo_inicio == "falta" and cell[0] == 1 and bp[0] >= 0.52 and rng_ep.random() < ep_cal["falta_longa"]:
+                # OLEFOOT-EPIC-LAYER: a falta do meio-campo ofensivo levantada na área (a jogada mais repetida de Barcelona × PSG)
+                cobrador = max((p for p in meu if p["id"] not in fora[lado] and p.get("role") != "gk"), key=lambda p: p.get("bola_parada", 55)) if meu else portador
+                cabecear(cobrador, "cruzamento", cell, "bola_parada")
+                segundos = CAL["cobranca_s"] if minuto_inteiro else 25.0
+                terco_max = 2
+                posses["acoes"] += 1
+
             # ── jogo corrido ──────────────────────────────────────────────────────
             # BRAIN-GAME (08/12, docs/match-engine/BRAIN-GAME-PLANO.md): a bola tem lugar (B1) e cada opção vale pelo
             # lugar onde deixa a bola (B2: xG do ponto); o portador escolhe com a cabeça dele (B3: temperatura pela
             # decisão, visão pelo tático, ousadia pela mentalidade, a classe com contexto); o time sem a bola dá o bote
             # com gatilhos (B5); o goleiro tem uma saída de bola própria (B4); o estilo vira sequência (B4).
+            jog: Any = None  # OLEFOOT-EPIC-LAYER: a jogada em curso, o passo dela e onde a bola estava na última escolha
+            jog_i = 0
+            jog_ok = False
+            jog_id: Optional[str] = None
+            jog_visto: Optional[Celula] = None
             passo = 0
             escapou = 0.0  # passou do bote: a próxima ação ganha no duelo
             ultimo_recuo = False  # a última bola voltou (passe pra trás): gatilho de pressão
@@ -1536,7 +1780,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                      + (0.4 if gk.get("classe") == "goleiro_libero" else 0.0) + (0.3 if est == "possession" else 0.0),
                      "volante": BG["gk_volante"] + 0.8 * dz(dna_a, "posse") - 0.5 * max(0.0, press_alto),
                      "longa": BG["gk_longa"] + 2.2 * dz(dna_a, "vertical") - 1.0 * dz(dna_a, "posse") + 0.8 * max(0.0, press_alto)
-                     + (0.5 if est == "counter" else 0.0) - (0.3 if est == "possession" else 0.0)}
+                     + (0.5 if est == "counter" else 0.0) - (0.3 if est == "possession" else 0.0)
+                     + (ic["longa_ganhando"] if est_jogo == "ganhando" else 0.0)}
                 ks = list(w)
                 ex = [math.exp(w[k] / BG["gk_temp"]) for k in ks]
                 r = rng.random() * sum(ex)
@@ -1675,6 +1920,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 cell = _cel(bp)
                 t, c = cell
                 P = pressao_em(cell)
+                if t == 2 and IF:
+                    armar_corridas(c)
+                bloco_d = 6 in IF and t >= 1 and (estilo_de[outro] == "defend" or est_jogo == "perdendo" or dz(dna_d, "solidez") > ic["bloco_solidez"])
                 fad = float(portador.get("fatigue", 0.0))
                 terco_max = max(terco_max, t)
 
@@ -1701,6 +1949,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     # CONTRAPRESSÃO: perdeu a bola agora; o time de pressão ataca a bola nos 5 s seguintes
                     gat *= BG["contrapressao"] if (estilo_de[outro] == "press" or dz(dna_d, "pressao") > 0.12) else BG["contrapressao_base"]
                 p_bote = press_zona(t) * gat * (0.6 + 0.4 * min(1.8, P) / 1.8)
+                if exposto and passo <= 3:
+                    p_bote *= ic["exposto_bote"]  # Fase 8 — quem ia marcar ainda está voltando
                 if rng.random() < p_bote:
                     quem = pressionador(cell)
                     if quem is not None:
@@ -1712,7 +1962,11 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         a_atq = 0.45 * _efetivo(portador, "drible") + 0.30 * _efetivo(portador, "confianca") + 0.25 * _efetivo(portador, "passe")
                         a_def = a_atq + BG["bote_attr"] * (a_def - a_atq)  # o bote é mais posição e momento que atributo
                         # o bote no gatilho (bola que voltou, recepção de costas, lateral, contrapressão) chega mais inteiro
-                        if _duelo(rng, BG["base_bote"] + (BG["bote_gatilho"] if gat >= 1.4 else 0.0), a_def, a_atq, -mando):
+                        m_a, m_d = mem_duelo(portador, quem)
+                        ganhou_b = _duelo(rng, BG["base_bote"] + (BG["bote_gatilho"] if gat >= 1.4 else 0.0), a_def + m_d, a_atq + m_a, -mando)
+                        if t >= 1:
+                            memo(portador, quem, c, not ganhou_b)
+                        if ganhou_b:
                             registrar("conducao", portador, None, cell, False, bp_=bp)
                             fim = "perda"
                             atrasado = _efetivo(quem, "velocidade") < _efetivo(portador, "velocidade") - 6
@@ -1775,12 +2029,20 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         pesos["recuo"] += 0.15
                 if t == 0 and not gk_tocou and goleiro(lado) is not None:
                     pesos["recuo_gk"] = CAL["w_recuo_gk"] + 0.60 * P + 0.25 * dz(dna_a, "posse") - 0.25 * dz(dna_a, "vertical") - max(0.0, urg)
-                tem_apoio = any(p["id"] != portador["id"] and p.get("role") != "gk" for p, _ in of_tab[cell])
+                # (C1: o único do lado é quem acabou de passar — o toque de lado viraria pingue-pongue; ele joga pra frente.
+                #  Rodar pra faixa vizinha foi testado e saiu: o lance começava longe da bola no campo, 16% → 23% acima de 25 m)
+                tem_apoio = any(p["id"] != portador["id"] and p.get("role") != "gk" and not (CONSTRUCAO and p["id"] == veio_de) for p, _ in of_tab[cell])
                 if tem_apoio and apoios < int(CAL["max_apoios"]):
                     pesos["apoio"] = (CAL["w_apoio"] + _efetivo(portador, "passe") / 200.0 + 0.50 * dz(dna_a, "posse") + 0.25 * P
                                       - 0.30 * dz(dna_a, "vertical") - max(0.0, urg) - (0.6 if na_area else 0.0) + (BG["apoio_t2"] if t == 2 else BG["apoio_t1"] if t == 1 else 0.0))
                     if P > 0.15:
                         pesos["tabela"] = CAL["w_tabela"] + _efetivo(portador, "passe") / 160.0 + 0.30 * dz(dna_a, "posse") + 0.10 * dz(dna_a, "vertical")
+                if CONSTRUCAO and t == 0 and portador.get("role") == "def" and "apoio" in pesos:
+                    pesos["apoio"] -= BG_CONSTRUCAO["apoio_t0"]  # C1: zagueiro↔zagueiro rodando sem sair do lugar
+                if bloco_d and racha >= 3 and "chute" in pesos and 18.0 <= _dist_ang(bp)[0] <= 28.0:
+                    pesos["chute"] += ic["fora_cerco"]  # Fase 6 — a válvula: o meia chega e bate de fora
+                if 9 in IF and tipo_inicio == "sobra" and passo == 1 and "chute" in pesos:
+                    pesos["chute"] += ic["primeira_chute"]  # Fase 9 — a sobra na meia-lua: bate de primeira
                 if t == 2 and "chute" in pesos:
                     folga = max((sobra((2, c2), 2) for c2 in (0, 1, 2) if abs(c2 - c) == 1 and tem_quem_receba((2, c2), portador["id"])), default=-9.0) - sobra(cell, 2)
                     if folga > 1.0 and sobra(cell, 2) < 0 and not livre:
@@ -1795,7 +2057,17 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     for k, extra in (("drible", -2.0), ("lancamento", -1.6), ("enfiada", -1.2), ("apoio", 1.6), ("recuo", 1.2), ("cruzamento", -1.0)):
                         if k in pesos:
                             pesos[k] += extra * -urg
+                if 3 in IF and gd_lado >= 2 and minute >= ic["tira_pe_de"]:
+                    # Fase 3 — quem já vence por 2 ou mais tira o pé: roda a bola, arrisca menos (o Barça no 4×0, o Racing no 1×0)
+                    tp = ic["tira_pe"] * min(2, gd_lado - 1)
+                    for k, v in (("apoio", 1.0), ("recuo", 0.8), ("chute", -0.8), ("enfiada", -0.8), ("drible", -0.6), ("lancamento", -0.5)):
+                        if k in pesos:
+                            pesos[k] += v * tp
                 abriu = (CAL["bonus_troca"] if trocas >= 2 else 0.0) + escapou
+                if bloco_d and racha:
+                    abriu += min(ic["racha_max"], ic["racha_k"] * racha)  # Fase 6 — cada virada desloca o bloco: a brecha aparece
+                if exposto and passo <= 3:
+                    abriu += ic["exposto_bonus"]
                 escapou = 0.0
                 # B4 — o ESTILO vira sequência (o mesmo gerador de opções, com pesos e gatilhos diferentes)
                 est = estilo_de[lado]
@@ -1823,6 +2095,36 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         if k in pesos:
                             pesos[k] += v * ek
                 bonus_da_classe(portador.get("classe") or "", pesos, t, c, sobra_frente, q_aqui)
+                if 2 in IF and t >= 1:
+                    # Fase 2 — o time descobre onde ganha: encara mais no corredor do saldo bom, vira o jogo pro outro se aqui perde
+                    lm = ic["lado_max"]
+                    aqui_s = max(-lm, min(lm, ic["lado_peso"] * memoria.saldo_lado(lado, c)))
+                    for k in ("drible", "conducao"):
+                        if k in pesos and c != 1:
+                            pesos[k] += aqui_s
+                    if "inversao" in pesos:
+                        pesos["inversao"] += max(-lm, min(lm, ic["lado_peso"] * (memoria.saldo_lado(lado, 2 - c) - memoria.saldo_lado(lado, c))))
+                # OLEFOOT-EPIC-LAYER: a jogada da biblioteca puxa a próxima ação e dá a direção dela (o duelo é o de sempre)
+                dire = ""
+                if rng_ep is not None:
+                    for k in ("enfiada", "lancamento"):
+                        if k in pesos:
+                            pesos[k] -= ep_cal["freia_costas"]
+                    if jog is None and jog_id is None and cell != jog_visto:
+                        jog_visto = cell
+                        jog = epic_layer.escolher(rng_ep, portador, t, c, bp, transicao, {k: dz(dna_a, k) for k in ("posse", "vertical")}, urg,
+                                                  c != 1 and epic_layer.lateral_do_lado(of_tab, c, portador["id"]) is not None, sobra_frente)
+                        jog_i = 0
+                    if jog is not None:
+                        acao_ep, dire = jog.passos[jog_i]
+                        if acao_ep in pesos:
+                            pesos[acao_ep] = max(pesos[acao_ep], max(pesos.values()) - 0.6) + ep_cal["forca"]
+                        elif acao_ep == "atras" and "cruzamento" in pesos:
+                            acao_ep = "cruzamento"  # não chegou ao fundo: cruza de onde está
+                            pesos["cruzamento"] = max(pesos["cruzamento"], max(pesos.values()) - 0.6) + ep_cal["forca"]
+                        elif acao_ep == "drible" and "conducao" in pesos:
+                            acao_ep = "conducao"  # sem marcador em cima não há drible: segue com a bola na mesma direção
+                            pesos["conducao"] += ep_cal["forca"]
                 # softmax com a temperatura DELE (B3): decisão = tático + mentalidade. Peso negativo é chance quase nula
                 # (antes, `max(0, w)` dava a uma opção "proibida" a mesma chance de uma neutra).
                 decisao = 0.5 * _efetivo(portador, "tatico") + 0.5 * _efetivo(portador, "mentalidade")
@@ -1837,7 +2139,21 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     if acc >= r:
                         acao = k
                         break
+                if jog is not None:
+                    if acao == acao_ep:
+                        jog_id = jog.id
+                        jog_i += 1
+                        if jog_i >= len(jog.passos):
+                            jog, jog_ok = None, True
+                    else:
+                        jog, dire = None, ""  # preferiu outra coisa: a jogada morreu
 
+                if bloco_d and acao in ("apoio", "inversao", "recuo"):
+                    racha += 1
+                    if racha == 3:
+                        intel["cerco_rachas"] += 1
+                if bloco_d and racha >= 3 and acao == "chute" and _dist_ang(bp)[0] >= 18.0:
+                    intel["chutes_de_fora_cerco"] += 1
                 cansa(portador, CAL["fad_agir"] * FAT_IM.get(int_a, 1.0))
                 posses["acoes"] += 1
                 ultimo_recuo = False
@@ -1849,16 +2165,42 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     if receptor is None:
                         alvo = (t, c)
                         receptor = receptor_em(alvo, portador["id"])
+                    if CONSTRUCAO and receptor is not None and veio_de is not None and receptor["id"] == veio_de:
+                        # C1: não devolve pra quem acabou de passar (o pingue-pongue zag↔zag): outro da mesma célula, se houver
+                        outro_r = _pick(rng, [(p, w) for p, w in of_tab[alvo] if p["id"] not in (portador["id"], veio_de) and p.get("role") != "gk"], 1.5)
+                        receptor = outro_r or receptor
                     if receptor is None:
                         registrar("conducao", portador, None, cell, bp_=bp)
                         continue
                     ponto = _ponto_em(rng, alvo, bp, (0.08, 0.18) if alvo[0] > t else (0.03, 0.11) if t == 2 else (-0.05, 0.05), 0.20)  # no terço final o passe procura a área
+                    if dire == "por_fora":
+                        por_fora = epic_layer.lateral_do_lado(of_tab, c, portador["id"])
+                        if por_fora is not None:
+                            receptor, ponto = por_fora, (min(0.88, bp[0] + 0.09 + 0.04 * rng.random()), 0.09 if c == 0 else 0.91)
+                            alvo = _cel(ponto)
+                    st_passe = None
+                    abriu_cl = 0.0
+                    if 9 in IF and alvo == (2, 1) and t >= 1 and receptor is not None and rng_i.random() < ic["corta_luz_p"]:
+                        segundo = receptor_em(alvo, receptor["id"])
+                        if segundo is not None and segundo is not portador and segundo.get("role") != "gk":
+                            # Fase 9 — o corta-luz: o primeiro deixa passar, o zagueiro vai nele, a bola chega no de trás
+                            receptor, st_passe, abriu_cl = segundo, "corta_luz", 5.0
+                            intel["corta_luz"] += 1
+                    sob = next((x["p"] for x in corr if x["t"] == "sobrepor" and x["p"] is not portador), None) if dire != "por_fora" else None
+                    if sob is not None and c != 1 and t >= 1 and rng_i.random() < 0.35:
+                        # Fase 4 — o lateral que passou por fora recebe na frente (Alaba, Marcelo, Daniel Alves)
+                        receptor, ponto = sob, (min(0.88, bp[0] + 0.09 + 0.04 * rng_i.random()), 0.09 if c == 0 else 0.91)
+                        alvo = _cel(ponto)
                     if alvo[0] < t:
                         ultimo_recuo = True
                     marc = marcador_em(alvo)
                     circula = CAL["posse_circula"] * dz(dna_a, "posse") + circula_forca if alvo[0] <= t else 0.0
-                    if _duelo(rng, base_do_passe(CAL["base_passe"], bp, ponto, portador), _efetivo(portador, "passe") + sk(portador, "passe", alvo[0]) + (abriu if alvo[0] > t else 0.0) + CAL["espaco_duelo"] * sobra(alvo, t) + circula, linha_de_passe(alvo) + sk(marc, "desarme", 2 - alvo[0]), mando, BG["teto_atras"] if t == 0 else 0.97):
-                        registrar("passe", portador, receptor, alvo, e=brecha(alvo, t), bp_=ponto)
+                    if _duelo(rng, base_do_passe(CAL["base_passe"], bp, ponto, portador), _efetivo(portador, "passe") + sk(portador, "passe", alvo[0]) + (abriu if alvo[0] > t else 0.0) + abriu_cl + CAL["espaco_duelo"] * sobra(alvo, t) + circula, linha_de_passe(alvo) + sk(marc, "desarme", 2 - alvo[0]), mando, BG["teto_atras"] if t == 0 else 0.97):
+                        registrar("passe", portador, receptor, alvo, e=brecha(alvo, t), bp_=ponto, st=st_passe)
+                        if st_passe == "corta_luz" and rng_i.random() < 0.5:
+                            livre = True
+                        if CONSTRUCAO:
+                            veio_de = portador["id"]
                         portador, bp = receptor, ponto
                         livre = False
                     elif marc and pressao_em(alvo) > 0.6 and rng.random() < CAL["falta_no_passe"]:
@@ -1874,6 +2216,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     segundos += 5
                     ponto = (min(0.93, bp[0] + 0.06 + rng.random() * 0.06),
                              bp[1] + ((0.5 - bp[1]) * 0.25 if t == 2 and c == 1 else (rng.random() - 0.5) * 0.06))
+                    if dire and rng_ep is not None:
+                        ponto = epic_layer.direcao(dire, bp, ponto[0] - bp[0], rng_ep.random()) or ponto
                     alvo = _cel(ponto)
                     marc = marcador_em(alvo)
                     cansa(portador, CAL["fad_conduzir"] - CAL["fad_agir"])
@@ -1881,7 +2225,11 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     # B5: o marcador também marca (antes, condução era só velocidade × velocidade)
                     d = (0.7 * _efetivo(marc, "velocidade") + 0.3 * _efetivo(marc, "marcacao")) if marc else 40.0
                     p_falta = p_falta_de(marc) * (BG["falta_na_area"] if _na_area(ponto) else 1.0)  # na área o zagueiro segura o bote (o pênalti custa caro)
-                    if _duelo(rng, CAL["base_conducao"] + BG["conducao_livre"] * (1.0 - min(1.8, pressao_em(alvo)) / 1.8), _efetivo(portador, "velocidade") + abriu + sk(portador, "conducao", t), d + sk(marc, "desarme", 2 - t), mando):
+                    m_a, m_d = mem_duelo(portador, marc)
+                    ganhou_c = _duelo(rng, CAL["base_conducao"] + BG["conducao_livre"] * (1.0 - min(1.8, pressao_em(alvo)) / 1.8), _efetivo(portador, "velocidade") + abriu + sk(portador, "conducao", t) + m_a, d + sk(marc, "desarme", 2 - t) + m_d, mando)
+                    if t >= 1:
+                        memo(portador, marc, alvo[1], ganhou_c)
+                    if ganhou_c:
                         registrar("conducao", portador, None, alvo, bp_=ponto)
                         bp = ponto
                         if marc and rng.random() < p_falta:
@@ -1893,6 +2241,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     else:
                         registrar("conducao", portador, None, alvo, False, bp_=ponto)
                         perdeu(marc, portador, alvo, ponto, "conducao")
+                        if 7 in IF and _na_area(ponto) and rng_i.random() < ic["simula_p"] * (1.6 if portador.get("classe") == "ponta_driblador" else 1.0) * (1.4 - portador.get("fair_play", 70) / 100.0):
+                            simulacao(portador)
                 elif acao == "drible":
                     segundos += 4
                     marc = marcador_em(cell)
@@ -1901,7 +2251,12 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     d = (_efetivo(marc, "marcacao") + _efetivo(marc, "fisico") / 4.0) if marc else 45.0
                     p_falta = p_falta_de(marc) * (BG["falta_na_area"] if na_area else 1.0)
                     ponto = (min(0.94, bp[0] + 0.03 + rng.random() * 0.05), bp[1] + ((0.5 - bp[1]) * 0.2 if t == 2 else (rng.random() - 0.5) * 0.08))
-                    if _duelo(rng, CAL["base_drible"], _efetivo(portador, "drible") + _efetivo(portador, "velocidade") / 4.0 + sk(portador, "drible", t), d + sk(marc, "desarme", 2 - t), mando):
+                    if dire and rng_ep is not None:
+                        ponto = epic_layer.direcao(dire, bp, ponto[0] - bp[0], rng_ep.random()) or ponto
+                    m_a, m_d = mem_duelo(portador, marc)
+                    ganhou_d = _duelo(rng, CAL["base_drible"], _efetivo(portador, "drible") + _efetivo(portador, "velocidade") / 4.0 + sk(portador, "drible", t) + m_a, d + sk(marc, "desarme", 2 - t) + m_d, mando)
+                    memo(portador, marc, c, ganhou_d)
+                    if ganhou_d:
                         alvo = _cel(ponto)
                         registrar("drible", portador, marc, alvo, bp_=ponto)
                         bp = ponto
@@ -1916,6 +2271,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     else:
                         registrar("drible", portador, marc, cell, False, bp_=bp)
                         perdeu(marc, portador, cell, bp, "drible")
+                        if 7 in IF and na_area and rng_i.random() < ic["simula_p"] * (1.6 if portador.get("classe") == "ponta_driblador" else 1.0) * (1.4 - portador.get("fair_play", 70) / 100.0):
+                            simulacao(portador)
                 elif acao in ("lancamento", "inversao"):
                     segundos += 6
                     if acao == "inversao":
@@ -1948,7 +2305,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     # A bola nas costas da linha: o atacante que ataca o espaço (velocidade) contra a linha (tático).
                     segundos += 4
                     passes += 1
-                    cands = [(p, w * (0.4 + _efetivo(p, "velocidade") / 100.0) * (1.8 if p.get("classe") == "velocista" else 1.0))
+                    cands = [(p, w * (0.4 + _efetivo(p, "velocidade") / 100.0) * (1.8 if p.get("classe") == "velocista" else 1.0) * (2.5 if corrida_de(p) == "infiltra" else 1.0))
                              for cc in (0, 1, 2) for p, w in of_tab[(2, cc)] if p.get("role") in ("attack", "mid") and p["id"] != portador["id"]]
                     receptor = _pick(rng, cands, 1.5)
                     if receptor is None:
@@ -1958,11 +2315,31 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     alvo = _cel(ponto)
                     marc = marcador_em(alvo)
                     a_enf = 0.6 * _efetivo(portador, "passe") + 0.25 * _efetivo(portador, "tatico") + 0.15 * _efetivo(receptor, "velocidade") + sk(portador, "lancamento", t) + abriu
+                    if corrida_de(receptor) == "infiltra":
+                        a_enf += ic["infiltra_bonus"]  # Fase 4 — ele já vinha correndo nas costas
                     d_enf = 0.6 * linha_de_passe((2, 1)) + 0.4 * ((0.5 * _efetivo(marc, "tatico") + 0.5 * _efetivo(marc, "velocidade")) if marc else 45.0)
                     if _duelo(rng, BG["base_enfiada"] + 0.04 * max(0.0, sobra((2, 1), t)), a_enf, d_enf, mando):
                         registrar("passe", portador, receptor, alvo, e=1, bp_=ponto, st="enfiada")
                         portador, bp = receptor, ponto
                         livre = True  # rompeu a linha: cara a cara
+                        if 5 in IF and gk_deles is not None and rng_i.random() < ic["gk_sai"] * (0.6 + gk_attr / 150.0):
+                            # Fase 5 — o goleiro sai nos pés (ter Stegen, Martínez): ou fica com a bola, ou é driblado
+                            intel["gk_sai"] += 1
+                            segundos += 2.0
+                            if _duelo(rng_i, 0.52, gk_attr, 0.5 * _efetivo(portador, "drible") + 0.5 * _efetivo(portador, "velocidade"), -mando):
+                                intel["gk_sai_ganha"] += 1
+                                registrar("conducao", portador, None, alvo, False, bp_=ponto)
+                                acoes[-1]["r"], acoes[-1]["c"] = gk_deles, "goleiro_sai"
+                                fim = "defesa"
+                                continue
+                            intel["gk_driblado"] += 1
+                            dr = (min(0.96, ponto[0] + 0.04), ponto[1] + (0.08 if ponto[1] < 0.5 else -0.08))
+                            registrar("drible", portador, gk_deles, _cel(dr), bp_=dr, st="goleiro")
+                            bp = dr
+                            gk_vazio[0] = True
+                            segundos += 2.0
+                            chutar(portador, "chute")
+                            continue
                     else:
                         registrar("passe", portador, receptor, alvo, False, e=1, bp_=ponto, st="enfiada")
                         cansa(marc, CAL["fad_marcar"])
@@ -1989,7 +2366,33 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                         perdeu(marc, portador, (2, 1), ponto, "passe")
                 elif acao == "cruzamento":
                     segundos += 5
-                    cabecear(portador, "cruzamento", cell, None)
+                    rec_r = None
+                    if 9 in IF and bp[0] >= ic["rasteiro_prof"]:
+                        # Fase 9 — da linha de fundo, o cruzamento RASTEIRO pra quem chega (o gol do Racing, o 2º do Barça no PSG)
+                        armar_corridas(c)
+                        cands_r = [(p, w * (0.5 + _efetivo(p, "finalizacao") / 100.0) * (2.0 if corrida_de(p) else 1.0)) for p, w in of_tab[(2, 1)] if p is not portador and p.get("role") != "gk"]
+                        rec_r = _pick(rng_i, cands_r, 1.3) if rng_i.random() < ic["rasteiro_p"] else None
+                    if rec_r is not None:
+                        intel["rasteiros"] += 1
+                        # (na marca do pênalti, com a zaga em volta — não na pequena área: o chute de 6 m dava goleada)
+                        ponto = (0.83 + rng_i.random() * 0.05, 0.40 + rng_i.random() * 0.20)
+                        marc = marcador_em((2, 1))
+                        if _duelo(rng, ic["base_rasteiro"], _efetivo(portador, "passe") + (ic["sobrepor_cruz"] if corrida_de(portador) == "sobrepor" else 0.0), linha_de_passe((2, 1)), mando):
+                            intel["rasteiros_ok"] += 1
+                            registrar("cruzamento", portador, rec_r, (2, c), e=1, bp_=ponto, st="rasteiro")
+                            portador, bp = rec_r, ponto
+                            segundos += 1.0
+                            chutar(rec_r, "chute")
+                        else:
+                            registrar("cruzamento", portador, rec_r, (2, c), False, bp_=ponto, st="rasteiro")
+                            if 1 in IF and rng_i.random() < ic["sobra_corte"]:
+                                q_af = disputa_sobra((0.72 + rng_i.random() * 0.08, 0.5 + (rng_i.random() - 0.5) * 0.4), "corte", "continua")
+                                if fim != "sobra":
+                                    perdeu(q_af or marc, portador, (2, 1), ponto, "passe")
+                            else:
+                                perdeu(marc, portador, (2, 1), ponto, "passe")
+                    else:
+                        cabecear(portador, "cruzamento", cell, None)
                     if fim is None:
                         fim = "perda"
                 elif acao == "chute":
@@ -2070,12 +2473,17 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     segundos += 4
                     alvo = (t - 1, c if rng.random() < 0.5 else 1)
                     receptor = receptor_em(alvo, portador["id"])
+                    if CONSTRUCAO and receptor is not None and veio_de is not None and receptor["id"] == veio_de:
+                        outro_r = _pick(rng, [(p, w) for p, w in of_tab[alvo] if p["id"] not in (portador["id"], veio_de) and p.get("role") != "gk"], 1.5)
+                        receptor = outro_r or receptor
                     if receptor is None:
                         registrar("conducao", portador, None, cell, bp_=bp)
                         continue
                     p_hi = _faixa_prof(alvo[0])[1]
                     ponto = _ponto_em(rng, alvo, (min(bp[0], p_hi), bp[1]), (-0.12, -0.02), 0.15)
                     registrar("passe", portador, receptor, alvo, bp_=ponto, st="recuo")
+                    if CONSTRUCAO:
+                        veio_de = portador["id"]
                     portador, bp = receptor, ponto
                     livre = False
                     passes += 1
@@ -2162,6 +2570,10 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 origem = [a for a in acoes if a["t"] in ("conducao", "drible", "falta") and em_campo(a, lado)][-2:]
                 fbp = fim_info.get("bp") or bp
                 proximo = {"lado": lado, "cell": _cel(fbp), "tipo": "falta", "roubou": False, "origem": origem, "recuperador": None, "bp": fbp}
+            elif fim == "sobra":  # INTELIGÊNCIA fase 1: o ataque ficou com a segunda bola — a posse segue dali, sem parar o jogo
+                sbp = fim_info["bp"]
+                proximo = {"lado": lado, "cell": _cel(sbp), "tipo": "sobra", "roubou": False, "origem": [a for a in acoes if em_campo(a, lado)][-3:], "recuperador": None,
+                           "com": fim_info["sobra_com"], "bp": sbp, "sb": fim_info.get("sobra_tipo")}
             elif fim == "perda":
                 onde = tuple(fim_info.get("cell", cell))
                 pbp = fim_info.get("bp") or bp
@@ -2182,7 +2594,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                     fim = "lateral"
                 else:
                     proximo = {"lado": outro, "cell": _cel(ebp), "tipo": "roubada", "roubou": True, "origem": [], "recuperador": rec, "vitima": fim_info.get("vitima"),
-                               "bp": ebp, "como": fim_info.get("como") or "desarme"}
+                               "bp": ebp, "como": fim_info.get("como") or "desarme",
+                               # Fase 8 — a defesa de quem perdeu estava lá na frente (zagueiros na bola parada, o abafa do fim)
+                               "exposto": 8 in IF and ebp[0] <= 0.45 and tipo_inicio in ("escanteio", "falta") and rng_i.random() < ic["exposto_bola_parada"]}
                     id_stats[outro]["recoveries"] += 1
                     if ebp[0] >= 0.62:  # roubada no terço de ataque (os 40 m finais)
                         id_stats[outro]["high_recoveries"] += 1
@@ -2191,8 +2605,10 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
 
             # FASE 2 — a posse inteira, pro campo encenar o que aconteceu de verdade. Etapa 3: com o minuto inteiro,
             # `k` (a posse no minuto) e `t0`/`t1` (segundos de jogo, absolutos) — o campo toca as posses na hora delas.
-            bruta: Dict[str, Any] = {"m": minute, "k": k_posse, "lado": lado, "acoes": acoes[herdadas:], "origem": acoes[:herdadas], "fim": fim,
+            bruta: Dict[str, Any] = {"m": minute, "k": k_posse, "lado": lado, "acoes": acoes[herdadas:], "origem": acoes[:herdadas], "fim": fim_info.get("fim_saida", "continua") if fim == "sobra" else fim,
                                      "inicio": tipo_inicio, "portador": portador, "cell": cell, "reinicio": proximo["tipo"],
+                                     "ep": jog_id, "epok": jog_ok, "sb": proximo_antes.get("sb") if tipo_inicio == "sobra" else None,
+                                     "corr": [{"id": x["p"]["id"], "t": x["t"]} for x in corr] or None,
                                      # Etapa 2: a fase de cada time no começo da posse (quem ataca, quem defende) — o campo lê
                                      "fase": [fase_com_bola(cell_inicio[0], roubou, 1), fase_sem_bola(roubou, 1, estilo_de[outro], dna_d, int_d)]}
             if minuto_inteiro:
@@ -2201,6 +2617,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
                 posse_s[lado] += segundos
                 for e in events[ev_da_posse:]:
                     e["_k"] = k_posse
+            if corr:  # INTELIGÊNCIA fase 4: o lance da posse leva as corridas sem bola (o campo encena quem ataca o espaço)
+                for e in events[ev_da_posse:]:
+                    e["_corr"] = bruta["corr"]
             jogadas_brutas.append(bruta)
             do_minuto.append({"lado": lado, "outro": outro, "dna_a": dna_a, "dna_d": dna_d, "int_a": int_a, "casa": casa,
                               "terco_max": terco_max, "roubou": roubou, "segundos": segundos,
@@ -2211,7 +2630,14 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
             # e saída); a bola parada que passa do minuto empurra o começo do seguinte (`atraso`).
             if fim == "gol":
                 break
-            relogio += segundos + BOLA_PARADA_S.get(proximo["tipo"], 0.0)
+            cera = 0.0
+            if 3 in IF and proximo["tipo"] in ("tiro_meta", "lateral", "falta", "escanteio", "impedimento"):
+                # Fase 3 — a cera: quem ganha no fim demora em cada reinício (o Racing de 1992, a Argentina nos acréscimos)
+                gd_p = (home_score - away_score) * (1 if proximo["lado"] == "home" else -1)
+                if inteligencia.estado(gd_p, minute) == "ganhando":
+                    cera = ic["cera_s"]
+                    intel["cera_s"] += cera
+            relogio += segundos + BOLA_PARADA_S.get(proximo["tipo"], 0.0) + cera
             if relogio >= 60.0:
                 atraso = relogio - 60.0
                 break
@@ -2349,6 +2775,7 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
         corner_sem = ev.pop("_corner_sem_cobranca", False)
         ev.pop("_roubada_anexada", None)
         k_ev = ev.pop("_k", 0)
+        corr_ev = ev.pop("_corr", None)
         if minuto_inteiro:
             ev["k"] = k_ev  # Etapa 3: a posse do minuto em que o lance aconteceu (jogadas[].k)
         if sem_cadeia or acs is None:
@@ -2391,6 +2818,8 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
             inicio = (p0["x"] - (4.0 if geo.casa else -4.0), p0["z"])
         fim_t = saida[-1]["t"] if finaliza and saida[-1]["t"] in ("chute", "cabeceio", "cobranca", "cobranca_falta") else None
         ev["cadeia"] = {"inicio": {"x": round(max(0.5, min(C - 0.5, inicio[0])), 1), "z": round(inicio[1], 1)}, "acoes": saida, "finalizacao": fim_t}
+        if corr_ev:
+            ev["cadeia"]["corridas"] = corr_ev
         # A PONTE (26/11): os toques da posse antes da cadeia — o campo leva a bola por eles até o início do lance,
         # em vez de cortar (a bola "aparecia" no começo da jogada).
         if k > 1:
@@ -2408,6 +2837,14 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
             acs = j["acoes"] if minuto_inteiro else j["acoes"][-8:]
             item: Dict[str, Any] = {"m": j["m"], "lado": "h" if j["lado"] == "home" else "a", "inicio": j["inicio"],
                                     "acoes": _saida(acs, pontos), "fim": j["fim"], "reinicio": j["reinicio"], "fase": j["fase"]}
+            if j.get("sb"):  # INTELIGÊNCIA fase 1: a posse que nasceu de uma segunda bola (rebote, bloqueio, corte)
+                item["sb"] = j["sb"]
+            if j.get("corr"):  # fase 4: as corridas sem bola (quem e pra quê) — o campo encena (jogadaReal/encenacao)
+                item["corridas"] = j["corr"]
+            if j["ep"]:  # OLEFOOT-EPIC-LAYER: a jogada da biblioteca que a posse jogou (epok = até o último passo)
+                item["ep"] = j["ep"]
+                if j["epok"]:
+                    item["epok"] = 1
             if minuto_inteiro:
                 item.update({"k": j["k"], "t0": j["t0"], "t1": j["t1"]})
             if not acs:
@@ -2463,6 +2900,9 @@ def _simular(input_data: Dict[str, Any]) -> Dict[str, Any]:
             for side in ("home", "away")
         },
         "posses": dict(posses),
+        # INTELIGÊNCIA (inteligencia.py): o que a partida lembrou (o lado achado, a dobra) e o resumo das 9 fases (régua)
+        **({"inteligencia": {"leitura": memoria.leitura[:12], "resumo": {**intel, "dobras": len(memoria.dobras), "achou_lado": len(memoria.achou),
+                                                                          "max_duelo": max((v + p_ for v, p_ in memoria.duelos.values()), default=0)}}} if IF else {}),
         "dna_applied": {"home": home_dna_base, "away": away_dna},
         "comandos_aplicados": len(comandos),
         "skills_disparadas": dict(skills_da_partida.disparos) if skills_da_partida else None,

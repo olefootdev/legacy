@@ -27,7 +27,7 @@ const PLACAS = 4.2;
 
 /** Perfil da arquibancada (u = pra fora do campo, v = altura) e as fileiras onde senta gente. */
 interface Fileira { u: number; v: number }
-function perfil(): { shape: THREE.Shape; fileiras: Fileira[]; camarote: { u: number; v0: number; v1: number }; fundo: number; topo: number } {
+function perfil(): { shape: THREE.Shape; pts: THREE.Vector2[]; fileiras: Fileira[]; camarote: { u: number; v0: number; v1: number }; fundo: number; topo: number } {
   const pts: [number, number][] = [[0, 0], [0, 1.3]];
   const fileiras: Fileira[] = [];
   // Anel inferior: 18 fileiras.
@@ -40,8 +40,9 @@ function perfil(): { shape: THREE.Shape; fileiras: Fileira[]; camarote: { u: num
   u -= 0.4; v += 4.4;
   for (let i = 0; i < 16; i++) { u += 0.82; pts.push([u, v]); fileiras.push({ u: u - 0.41, v }); v += 0.58; pts.push([u, v]); }
   pts.push([u + 0.5, v], [u + 0.5, 0]);
-  const shape = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b)));
-  return { shape, fileiras, camarote, fundo: u + 0.5, topo: v };
+  const vs = pts.map(([a, b]) => new THREE.Vector2(a, b));
+  const shape = new THREE.Shape(vs);
+  return { shape, pts: vs, fileiras, camarote, fundo: u + 0.5, topo: v };
 }
 
 /** Os 4 lados: rotação + recuo; `comp` é o comprimento extrudado. */
@@ -58,6 +59,17 @@ function noMundo(l: Lado, u: number, v: number, w: number, out = new THREE.Vecto
   const c = Math.cos(l.rot), s = Math.sin(l.rot);
   return out.set(x * c + z * s, v, -x * s + z * c);
 }
+/**
+ * Os 4 CANTOS (16/12): a arquibancada faz a curva — o mesmo perfil girado um quarto de volta em volta do canto do
+ * campo (onde as frentes de dois lados se encontram). Antes era um bloco de concreto escuro: na transmissão de noite
+ * os 4 cantos viravam buracos pretos (a comparação com as partidas épicas: a TV de verdade nunca mostra um vão).
+ * `phi` segue a convenção do LatheGeometry (x = r·sen φ, z = r·cos φ). `?cantos=0` = o bloco antigo.
+ */
+const X0 = C / 2 + RECUO, Z0 = L / 2 + RECUO;
+const CANTOS = ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([sx, sz]) => ({
+  x: sx * X0, z: sz * Z0, phi: sx > 0 ? (sz > 0 ? 0 : Math.PI / 2) : (sz < 0 ? Math.PI : Math.PI * 1.5),
+}));
+const SEM_CANTOS = typeof location !== 'undefined' && /[?&]cantos=0/.test(location.search);
 function matrizDoLado(l: Lado): THREE.Matrix4 {
   return new THREE.Matrix4().makeRotationY(l.rot).multiply(new THREE.Matrix4().makeTranslation(l.d, 0, 0));
 }
@@ -105,6 +117,10 @@ export class Estadio3D {
     const extr = (comp: number) => new THREE.ExtrudeGeometry(p.shape, { depth: comp, bevelEnabled: false }).translate(0, 0, -comp / 2);
     const concreto = mergeGeometries(LADOS.map((l) => extr(l.comp).applyMatrix4(matrizDoLado(l))));
     scene.add(new THREE.Mesh(concreto, new THREE.MeshLambertMaterial({ color: 0x343b4a })));
+    if (!SEM_CANTOS) {
+      const curvas = mergeGeometries(CANTOS.map((k) => new THREE.LatheGeometry(p.pts, 12, k.phi, Math.PI / 2).translate(k.x, 0, k.z)));
+      scene.add(new THREE.Mesh(curvas, new THREE.MeshLambertMaterial({ color: 0x343b4a, side: THREE.DoubleSide })));
+    }
 
     // Camarotes: faixa de vidro aceso entre os anéis.
     const vidros = mergeGeometries(LADOS.map((l) =>
@@ -120,6 +136,13 @@ export class Estadio3D {
     texVidro.wrapS = THREE.RepeatWrapping;
     texVidro.repeat.set(14, 1);
     scene.add(new THREE.Mesh(vidros, new THREE.MeshBasicMaterial({ map: texVidro, side: THREE.DoubleSide, color: 0xbbbbbb })));
+    if (!SEM_CANTOS) {
+      // (os camarotes acesos seguem a curva: a faixa de luz contorna o estádio inteiro)
+      const r = p.camarote.u - 0.01, alt = p.camarote.v1 - p.camarote.v0 - 0.6;
+      const texCanto = texVidro.clone(); texCanto.repeat.set(Math.max(1, Math.round((14 * (Math.PI / 2) * r) / (C + 2 * RECUO))), 1); texCanto.needsUpdate = true;
+      const curvos = mergeGeometries(CANTOS.map((k) => new THREE.CylinderGeometry(r, r, alt, 12, 1, true, k.phi, Math.PI / 2).translate(k.x, (p.camarote.v0 + p.camarote.v1) / 2, k.z)));
+      scene.add(new THREE.Mesh(curvos, new THREE.MeshBasicMaterial({ map: texCanto, side: THREE.DoubleSide, color: 0xbbbbbb })));
+    }
 
     // ── Cobertura: laje fina sobre cada lado + faixa de refletores na borda ─
     const alturaTeto = p.topo + 4.5;
@@ -239,7 +262,7 @@ export class Estadio3D {
     scene.add(new THREE.Mesh(fitas, this.matFita));
 
     // ── Fachada, cantos, cobertura dos cantos, cidade e túnel ─────────────
-    this.entorno = montarEntorno(scene, { fundo: p.fundo, topo: p.topo, alturaTeto, frenteTeto, recuo: RECUO, cores: o.cores });
+    this.entorno = montarEntorno(scene, { fundo: p.fundo, topo: p.topo, alturaTeto, frenteTeto, recuo: RECUO, cores: o.cores, cantosCurvos: !SEM_CANTOS });
 
     // ── Torcida ───────────────────────────────────────────────────────────
     this.torcedores = this.montarTorcida(p.fileiras, o.lotacao ?? 0.72);
@@ -275,6 +298,17 @@ export class Estadio3D {
         lugares.push({ x: v.x, y: v.y, z: v.z, torce: visitante ? -1 : 1, cor, pele, fase: rnd(), escala: 0.88 + rnd() * 0.2, tifo });
       } });
     }
+    // Os cantos curvos também enchem (da casa): cada fileira vira um arco em volta do canto, um lugar a cada 0,9 m.
+    if (!SEM_CANTOS) for (const k of CANTOS) fileiras.forEach((f) => {
+      const n = Math.floor(((Math.PI / 2) * f.u) / 0.9);
+      for (let i = 0; i < n; i++) {
+        if (rnd() > lotacao) continue;
+        const phi = k.phi + ((i + 0.5 + (rnd() - 0.5) * 0.2) / n) * (Math.PI / 2), u = f.u + (rnd() - 0.5) * 0.15;
+        const cor = new THREE.Color(casa[Math.floor(rnd() * casa.length)]!).multiplyScalar(0.75 + rnd() * 0.3);
+        const pele = new THREE.Color(PELES[Math.floor(rnd() * PELES.length)]!);
+        lugares.push({ x: k.x + u * Math.sin(phi), y: f.v, z: k.z + u * Math.cos(phi), torce: 1, cor, pele, fase: rnd(), escala: 0.88 + rnd() * 0.2 });
+      }
+    });
     // Bandeiras na frente do anel de baixo: 7 da casa espalhadas, 2 no gomo visitante.
     // O BANCO (reservas e comissão): reage com a torcida do time dele — levanta no perigo, pula no gol.
     for (const sx of [-1, 1] as const) for (let k = 0; k < 8; k++) {

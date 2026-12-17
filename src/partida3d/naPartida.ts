@@ -289,6 +289,8 @@ export class Momentos3DNaPartida {
 
   /** Desliga a cabine: o 3D sai na hora se nada do momento o pede. */
   definirCabine(sim: boolean): void { this.sairJa = this.cabine && !sim; this.cabine = sim; this.vigia.zerar(); }
+  /** 16/12: a câmera do 3D no jogo corrido — 'cabine' (a de sempre) ou 'tv' (de longe). */
+  definirCamera(v: 'cabine' | 'tv'): void { this.palco.diretor.visao = v; }
 
   private sair(u: QuadroAoVivo | null): void {
     if (u?.gol) this.encerrados.add(u.gol.chave);
@@ -338,6 +340,8 @@ export class Momentos3DNaPartida {
       espaco: jogando ? lerEspaco(f.q) : [],
       futuros,
       duelo: jogando && f.duelo ? f.q.jogadores.filter((j) => j.f.id === f.duelo!.nosso || j.f.id === f.duelo!.deles).map((j) => ({ x: j.x, z: j.z, nosso: j.f.id === f.duelo!.nosso })) : [],
+      // INTELIGÊNCIA (16/12): as corridas sem bola, as mesmas do 2D (o 3D anda com os corpos do mesmo coreógrafo)
+      corridas: this.cabine && !f.filme && !f.q.festa ? f.q.corridas ?? [] : [],
     };
     this.palco.desenhar(f.q, f.real, f.tJogo, f.dtJogo);
     this.ultimoQuadro = f.q;

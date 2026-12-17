@@ -208,6 +208,16 @@ export class PalcoPixi {
       const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.18, my = (a.y + b.y) / 2 - (b.x - a.x) * 0.18;
       d.moveTo(a.x, a.y).quadraticCurveTo(mx, my, b.x, b.y).stroke({ width: 2, color: COR.cal, alpha: Math.max(0, 0.75 * (1 - arco.idade / 3.5)) });
     }
+    // INTELIGÊNCIA (16/12): o giz da corrida sem bola — tracejado até onde ele ataca, com a ponta da seta
+    for (const cr of q.corridas ?? []) {
+      const a = tela(cr.x0, cr.z0), b = tela(cr.x1, cr.z1);
+      const al = Math.max(0, 0.85 * (1 - cr.idade / 2.6));
+      const cor = cr.isca ? COR.cal : COR.rua;
+      tracejar(a, b, cor, al, 6, 4);
+      const L2 = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L2, uy = (b.y - a.y) / L2, s = 7 * escala;
+      d.moveTo(b.x, b.y).lineTo(b.x - ux * s - uy * s * 0.6, b.y - uy * s + ux * s * 0.6)
+        .moveTo(b.x, b.y).lineTo(b.x - ux * s + uy * s * 0.6, b.y - uy * s - ux * s * 0.6).stroke({ width: 2, color: cor, alpha: al });
+    }
     q.trilhaDoMatador.forEach((p, i) => {
       if (i % 2) return;
       const t = tela(p.x, p.z);

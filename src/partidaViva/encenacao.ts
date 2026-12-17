@@ -20,6 +20,7 @@ import type { Coreografo } from './coreografo';
 import { PREPARO_DO_PE_S } from './coreografo';
 import { forcaDoToque, CHUTE_FORTE_2D } from './forca';
 import { L as T } from '@/i18n/L';
+import { CORRIDA_ANTES_S, SEM_INTEL_CAMPO, armarCorridas, noTercoFinal } from './corridas';
 /** FASE 3 (09/12): a altura da cabeça no salto (m) — onde a bola alçada chega quando o próximo toque é o cabeceio. */
 const ALTURA_DA_CABECA_M = 1.95;
 
@@ -66,6 +67,7 @@ export function encenarLance(co: Coreografo, ev: MatchPlanEvent): void {
     // vem depois, no lance do resultado (gol/defesa), com o batedor escolhido.
     const cobranca = base === 'penalty' ? ev.cadeia.acoes.findIndex((a) => a.t === 'cobranca') : -1;
     co.defesaDeVoo = deVoo(ev);
+    co.sobraDoLance = SEM_INTEL_CAMPO ? null : ev.sobra ?? null;
     const total = encenarCadeia(co, ev.cadeia, ev.actor_side, desfechoDe(ev), ev.xg ?? 0.1, Infinity, cobranca >= 0 ? cobranca : undefined, ev.actor_id);
     if (grande(ev) || ev.cadeia.finalizacao || base === 'penalty') co.cinemaAte = co.t + total + 1.2;
     // CARTÃO: a falta acontece no campo e o cartão aparece em quem derrubou.
@@ -429,6 +431,18 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
         // Cada toque sai do pé de alguém: quem vai tocar tem até 0,5 s (o 1º) / 0,3 s (os outros) pra chegar na bola.
         // Na jogada do gol só o 1º espera (o gol tem hora: a câmera e o replay contam com ela).
         const pe = k === 0 || !co.gravando ? PE_NA_BOLA : Infinity;
+        // B1 (estudo da cronologia 15/12): a ponte nunca começa com o RIVAL passando a bola pro time do lance ("o zagueiro
+        // rival passa 23 m para o zagueiro do OLE"). Com a bola no pé do rival, corte de câmera: o lance abre com ela já
+        // no pé de quem o começa. `POSSE_SEM_DISPUTA=1` = antes.
+        const chuta0 = quemChuta ?? co.dono;
+        if (k === 0 && quem && chuta0 && chuta0.f.lado !== quem.f.lado && !co.voo && !globalThis.process?.env?.POSSE_SEM_DISPUTA) {
+          co.vooEspera = null;
+          co.voo = null;
+          co.bola = { x: quem.x, z: quem.z, h: 0 }; co.pbola = { ...co.bola };
+          co.dono = quem; co.posse = quem.f.lado;
+          co.marcarCorte(true);
+          return;
+        }
         co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: mira.x, z1: mira.z, t: 0, dur, altura: d > 18 ? 1.6 : 0.25, para: quem, fixo: true, ponte: true }, quemChuta ?? co.dono ?? co.maisPerto(lado, co.bola.x, co.bola.z, false), pe, k === 0 ? (co.gravando ? 0.5 : 1.0) : 0.3);
         if (!ultimo) co.sons.push('passe');
       });
@@ -457,6 +471,21 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
     // O chute do lance também entra na mira antes (P1 27/11, corpo pronto pro chute): quem vai bater já vira pro gol.
     if (de && ['chute', 'cabeceio', 'cobranca', 'cobranca_falta'].includes(ac.t)) co.mirasAgendadas.push({ em: co.t + ini, de, para: null, x: de.f.lado === 'home' ? C : 0, z: L / 2, g: ac.t === 'cabeceio' ? 'cabeceio' : 'chute' });
   });
+
+  // INTELIGÊNCIA fase 4 (16/12): as corridas sem bola da posse do lance — quem ataca o espaço arranca antes da bola chegar
+  // no terço final (o giz mostra a corrida). Quem age no lance não é desviado: ele já vai pro ponto dele.
+  const i3 = acoes.findIndex((a) => noTercoFinal(lado, a.x));
+  if (cad.corridas?.length && i3 >= 0) {
+    const resto = acoes.slice(i3);
+    armarCorridas(co, cad.corridas, lado, tempos[i3]!.ini - CORRIDA_ANTES_S, () => co.envolvidos === envolvidos,
+      (c, p) => { c.alvo = p; envolvidos.add(c); },
+      (id) => {
+        const rec = resto.find((a) => a.para === id && ['passe', 'lancamento', 'cruzamento', 'escanteio'].includes(a.t));
+        if (rec) return { x: rec.x, z: rec.z };
+        const c = resto.some((a) => a.de === id) ? por(id) : null;
+        return c ? { x: c.x, z: c.z } : null;
+      });
+  } else co.corredores.clear();
 
   // BOLA PARADA: na janela de preparação, o jogo para e os times se posicionam.
   const nomeDaBolaParada = { escanteio: T('ESCANTEIO', 'CORNER'), falta: T('FALTA', 'FREE KICK'), penalti: T('PÊNALTI', 'PENALTY') } as const;
@@ -496,10 +525,16 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
       if (ac.skill && de) co.registrarSkill(ac.skill, ac.skill_nota ?? 0, de);
       switch (ac.t) {
         case 'passe': case 'lancamento': case 'cruzamento': case 'escanteio': {
-          const alto = ac.t === 'lancamento' || ac.t === 'cruzamento' || ac.t === 'escanteio';
+          // (INTELIGÊNCIA fase 9: o cruzamento RASTEIRO vem pelo chão)
+          const rasteiro = ac.st === 'rasteiro' && !SEM_INTEL_CAMPO;
+          const alto = (ac.t === 'lancamento' || ac.t === 'cruzamento' || ac.t === 'escanteio') && !rasteiro;
+          // (INTELIGÊNCIA fase 5: o goleiro sai e ENCAIXA ou SOCA o cruzamento — a bola vai nele, não em quem ia cabecear)
+          const goleiro = (ac.c === 'encaixa' || ac.c === 'soca') && !SEM_INTEL_CAMPO ? por(ac.r ?? null) : null;
           // Escanteio: o cobrador já correu até a bandeirinha na preparação
           // (só se ele não chegou — preparação curta demais — vai direto pra lá).
-          if (para) co.correr(para, { x: ac.x, z: ac.z }, passo);
+          if (para) co.correr(para, goleiro ? { x: ac.x - (lado === 'home' ? 1.5 : -1.5), z: ac.z } : { x: ac.x, z: ac.z }, passo);
+          if (goleiro) { co.correr(goleiro, { x: ac.x, z: ac.z }, passo * 0.9); envolvidos.add(goleiro); }
+          if (rasteiro) co.fita(T('CRUZOU RASTEIRO', 'LOW CROSS'), 0, 0, 1.0, false, de ?? undefined);
           // Assinatura do regista/maestro: o lançamento deixa um arco de giz.
           if (de && ac.t === 'lancamento' && (de.f.classe === 'regista' || de.f.classe === 'maestro')) {
             co.arcos.push({ x0: co.bola.x, z0: co.bola.z, x1: ac.x, z1: ac.z, em: co.t });
@@ -513,7 +548,14 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
             // LEGACY BETA · FASE 3 (09/12): a bola alçada que vai pra CABEÇA chega na altura dela — antes pousava no chão e
             // o cabeceio saía da grama (a régua via 0% de cabeceio depois do cruzamento no Estendido).
             const naCabeca = alto && (acoes[i + 1]?.t === 'cabeceio' || acoes[i + 1]?.t === 'desvio') ? ALTURA_DA_CABECA_M : undefined; // (o desvio da zaga também é de cabeça)
-            co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ac.x, z1: ac.z, t: 0, dur: passo * 0.9, altura: alto ? 2.6 : 0.3, para, fixo: true, h1: naCabeca }, de, parada ? PE_NA_BOLA : co.gravando ? Infinity : PE_NA_BOLA, parada ? 0.7 : 0.8);
+            co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: ac.x, z1: ac.z, t: 0, dur: passo * 0.9, altura: alto || goleiro ? 2.6 : 0.3, para: goleiro ?? para, fixo: true, h1: goleiro ? 2.3 : naCabeca }, de, parada ? PE_NA_BOLA : co.gravando ? Infinity : PE_NA_BOLA, parada ? 0.7 : 0.8);
+            if (goleiro) co.depois(passo * 0.9, () => {
+              if (ac.c === 'encaixa') { co.dono = goleiro; co.posse = goleiro.f.lado; co.gesto(goleiro, 'dominio'); co.fita(T('O GOLEIRO ENCAIXA', 'KEEPER CLAIMS IT'), 0, 0, 1.2, false, goleiro); return; }
+              const gx = lado === 'home' ? C : 0, dir = lado === 'home' ? 1 : -1;
+              const sai = { x: lim(gx - dir * 21, 2, C - 2), z: lim(L / 2 + (ac.z - L / 2) * 0.5, 2, L - 2) };
+              co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: sai.x, z1: sai.z, t: 0, dur: 0.8, altura: 2.0, para: null, fixo: true }, goleiro, Infinity);
+              co.fita(T('SOCOU!', 'PUNCHED!'), 0, 0, 1.1, false, goleiro);
+            });
           };
           // Falta cruzada: o cruzamento só sai com todos no lugar (no máximo 0,8 s a mais).
           if (parada === 'falta') quandoPronta(co, solta); else solta();
@@ -553,7 +595,7 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
             de.vmax = Math.max(de.vmax, Math.min(co.sprint(), (VEL_CONDUCAO * 1.15) / escala));
           }
           if (ac.t !== 'drible') break;
-          if (de) co.fita(T('DRIBLE', 'DRIBBLE'), 0, 0, 1.3, false, de);
+          if (de) co.fita(ac.st === 'goleiro' && !SEM_INTEL_CAMPO ? T('DRIBLOU O GOLEIRO!', 'ROUNDS THE KEEPER!') : T('DRIBLE', 'DRIBBLE'), 0, 0, 1.3, ac.st === 'goleiro', de);
           if (para) { para.alvo = { x: co.bola.x, z: co.bola.z }; co.depois(passo * 0.6, () => { para.alvo = { x: para.x + (lado === 'home' ? -2.5 : 2.5), z: para.z + 1.5 }; }); }
           break;
         case 'desarme':
@@ -596,6 +638,8 @@ function encenarCadeia(co: Coreografo, cad: CadeiaDeLance, lado: 'home' | 'away'
           break;
         case 'chute': case 'cabeceio': case 'cobranca':
           if (de && ac.t === 'cobranca') co.jeito(de, 'cobranca', 4);
+          // (INTELIGÊNCIA: o chute de PRIMEIRA, da sobra, e o do gol sem goleiro — o motor decidiu, o campo diz)
+          if (de && !SEM_INTEL_CAMPO && (ac.st === 'primeira' || ac.st === 'vazio')) co.fita(ac.st === 'vazio' ? T('SEM GOLEIRO!', 'EMPTY NET!') : T('DE PRIMEIRA!', 'FIRST TIME!'), 0, 0, 1.0, false, de);
           if (de) noPe(co, de, () => chutar(co, de, desfecho, xg));
           break;
         case 'cobranca_falta':
@@ -824,6 +868,12 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
     }
     zAlvo = melhor.z;
   }
+  // INTELIGÊNCIA fase 1 (16/12): o chute ESPIRRA — o goleiro rebate, a bola volta da trave, o zagueiro bloqueia — e
+  // quem o motor diz chega nela (o atacante: segunda bola; o zagueiro: afasta).
+  const sobra = como !== 'gol' ? co.sobraDoLance : null;
+  co.sobraDoLance = null;
+  const bloqueio = sobra?.tipo === 'bloqueio';
+  const bloqueador = bloqueio ? co.maisPerto(autor.f.lado === 'home' ? 'away' : 'home', co.bola.x + (gx - co.bola.x) * 0.3, co.bola.z + (L / 2 - co.bola.z) * 0.3, true) : null;
   let x1 = como === 'defesa' && goleiro ? goleiro.x : gx;
   // LEGACY 5 · F2 — A DEFESA NA LINHA DA BOLA. Pega: a bola vem no corpo dele (até 0,6 m pro lado) e ele fica nela. Voo:
   // a bola vai a 2,7–3,3 m dele, pro lado do gol mais aberto, e ele só dá o primeiro passo — o mergulho (3D) faz o resto
@@ -847,6 +897,13 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
   }
   const z1 = lim(como === 'defesa' && goleiro ? zDef : zAlvo, 0, L);
   if (como === 'trave') x1 = autor.f.lado === 'home' ? C : 0;
+  // (bloqueado: a bola morre no corpo do zagueiro que se jogou na frente, a 2–6 m de quem chutou)
+  let bx1 = x1, bz1 = z1;
+  if (bloqueio) {
+    const d = Math.hypot(gx - co.bola.x, L / 2 - co.bola.z) || 1, k = Math.min(0.35, 5 / d);
+    bx1 = co.bola.x + (gx - co.bola.x) * k; bz1 = co.bola.z + (L / 2 - co.bola.z) * k;
+    if (bloqueador) { bloqueador.alvo = { x: bx1, z: bz1 }; bloqueador.vmax = Math.max(bloqueador.vmax, 7); }
+  }
   if (goleiro && como !== 'fora') goleiro.alvo = defesa
     ? { x: goleiro.x, z: voo ? goleiro.z : zDef }
     : { x: goleiro.x, z: batido ? goleiro.z + (zAlvo - goleiro.z) * 0.35 : lim(zAlvo, L / 2 - 4, L / 2 + 4) };
@@ -867,8 +924,10 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
     }
   }
   // A bola sai de onde está (no pé de quem chuta, ou chegando nele), no tempo que a distância pede.
-  const voa = Math.max(0.45, tempoDeVoo('chute', Math.hypot(x1 - co.bola.x, z1 - co.bola.z)));
-  co.voo = { x0: co.bola.x, z0: co.bola.z, x1, z1, t: 0, dur: voa, altura: 0.9, para: como === 'defesa' ? (goleiro ?? null) : null, de: autor, chute: true };
+  const voa = bloqueio ? 0.3 : Math.max(0.45, tempoDeVoo('chute', Math.hypot(x1 - co.bola.x, z1 - co.bola.z)));
+  co.voo = bloqueio
+    ? { x0: co.bola.x, z0: co.bola.z, x1: bx1, z1: bz1, t: 0, dur: voa, altura: 0.5, para: null, de: autor, chute: true, fixo: true }
+    : { x0: co.bola.x, z0: co.bola.z, x1, z1, t: 0, dur: voa, altura: 0.9, para: como === 'defesa' ? (goleiro ?? null) : null, de: autor, chute: true };
   // (LEGACY 5 · F2: a defesa chega na altura das mãos — a pega no peito, o voo a meia altura; antes pousava no chão e
   // a bola "na mão" subia do pé dele depois)
   if (defesa) co.voo.h1 = voo ? 0.85 + co.rnd() * 0.45 : 0.9 + co.rnd() * 0.35;
@@ -884,7 +943,32 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
   // Etapa 6: a jogada encadeada pode chegar ao chute depois da janela contada — a câmera de cinema fica até a bola chegar.
   if (co.cinemaAte > co.t - 2) co.cinemaAte = Math.max(co.cinemaAte, co.t + voa + 1.2);
   // Defesa encaixada: o goleiro fica com a bola NA MÃO — a reposição dele sai lançada ou no chutão (3D).
-  if (como === 'defesa' && goleiro) co.jeito(goleiro, 'mao', voa + 8);
+  if (como === 'defesa' && goleiro && !sobra) co.jeito(goleiro, 'mao', voa + 8);
+  if (sobra) {
+    const rec = sobra.com ? co.corpos.find((c) => c.f.id === sobra.com && !co.expulsos.has(c)) ?? null : null;
+    // onde ela cai: do impacto rumo a quem chega nela — o rebote fica na pequena área/marca do pênalti, a trave e o
+    // bloqueio voltam pra entrada da área
+    const ix = bloqueio ? bx1 : x1, iz = bloqueio ? bz1 : z1, dirG = autor.f.lado === 'home' ? 1 : -1;
+    const longe = sobra.tipo === 'rebote' ? 8 : 12;
+    const p = rec ? { x: ix + (rec.x - ix) * Math.min(0.8, longe / (Math.hypot(rec.x - ix, rec.z - iz) || 1)), z: iz + (rec.z - iz) * Math.min(0.8, longe / (Math.hypot(rec.x - ix, rec.z - iz) || 1)) }
+      : { x: ix - dirG * longe, z: iz + (L / 2 - iz) * 0.4 };
+    p.x = lim(p.x, 2, C - 2); p.z = lim(p.z, 2, L - 2);
+    if (rec) { rec.alvo = { x: p.x, z: p.z }; rec.vmax = Math.max(rec.vmax, 7); co.envolvidos?.add(rec); }
+    co.depois(voa + (sobra.tipo === 'rebote' ? 0.15 : 0.02), () => {
+      const de = sobra.tipo === 'rebote' ? goleiro : sobra.tipo === 'bloqueio' ? bloqueador : null;
+      co.voo = null; co.dono = null;
+      const m = Math.hypot(p.x - co.bola.x, p.z - co.bola.z);
+      co.lancar({ x0: co.bola.x, z0: co.bola.z, x1: p.x, z1: p.z, t: 0, dur: lim(m / 12, 0.4, 1.1), altura: sobra.tipo === 'bloqueio' ? 0.4 : 1.2, para: rec, fixo: true }, de, Infinity);
+      co.posse = rec?.f.lado ?? co.posse;
+      co.sobraNoLanceEm = co.t;
+      co.subtiposVistos.set('sobra_lance', (co.subtiposVistos.get('sobra_lance') ?? 0) + 1);
+      const txt = sobra.tipo === 'rebote' ? (sobra.ataque ? T('REBOTE!', 'REBOUND!') : T('REBOTE… A ZAGA AFASTA', 'REBOUND… CLEARED'))
+        : sobra.tipo === 'trave' ? T('NA TRAVE… E A SOBRA!', 'OFF THE POST… LOOSE BALL!')
+          : sobra.ataque ? T('BLOQUEADO! A SOBRA', 'BLOCKED! LOOSE BALL') : T('BLOQUEADO!', 'BLOCKED!');
+      co.fita(txt, 0, 0, 1.4, true, rec ?? de ?? undefined);
+      if (bloqueio) co.sons.push('roubada');
+    });
+  }
   // (LEGACY 5 · F4: o chute forte tem o estalo — a mesma força que escolhe o gesto no 3D)
   co.sons.push(forcaDoToque(co.bola.x, co.bola.z, x1, z1, true) >= CHUTE_FORTE_2D ? 'chuteForte' : 'chute');
   co.depois(voa, () => {
@@ -894,7 +978,7 @@ export function chutar(co: Coreografo, autor: Corpo, como: Desfecho, xg: number)
   });
   co.depois(voa + 0.75, () => {
     if (goleiro) goleiro.alvo = null;
-    if (como === 'trave' || como === 'fora') {
+    if ((como === 'trave' || como === 'fora') && !sobra) {
       // Pra fora: tiro de meta — corte (a bola está fora de jogo) com a bola na marca; o goleiro vai até ela correndo
       // (13/12: com prazo 0,4 s ele entrava pelo corte e o 3D o via pular 6–9 m; a 1,6 s quem está perto chega à vista). Na trave: o
       // rebote fica com o goleiro, que vai buscá-la (a bola está em jogo).

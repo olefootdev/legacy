@@ -44,7 +44,11 @@ class Fita {
   }
 }
 
-export interface LeituraNoQuadro { linha: LinhaViva | null; espaco: EspacoLivre[]; futuros: Futuro[]; duelo: { x: number; z: number; nosso: boolean }[] }
+export interface LeituraNoQuadro {
+  linha: LinhaViva | null; espaco: EspacoLivre[]; futuros: Futuro[]; duelo: { x: number; z: number; nosso: boolean }[];
+  /** INTELIGÊNCIA (16/12, corridas.ts): o giz das corridas sem bola — o mesmo do campo 2D, no gramado da cabine. */
+  corridas?: { x0: number; z0: number; x1: number; z1: number; isca: boolean }[];
+}
 
 export class Leitura3D {
   private t = 0;
@@ -53,6 +57,7 @@ export class Leitura3D {
   private forcaTrecho: number[] = [0, 0, 0, 0];
   private fut: Fita[] = [];
   private aneis: { m: THREE.Mesh; u: ReturnType<typeof unif> }[] = [];
+  private corr: Fita[] = [];
 
   constructor(cena: THREE.Scene) {
     const disco = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -72,6 +77,8 @@ export class Leitura3D {
       this.aneis.push({ m, u });
     }
     for (let i = 0; i < 4; i++) this.trechos.push(new Fita(cena, 1, 'float l = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.7, vUv.y); float traco = mix(step(0.42, fract(vUv.x * 11.0)), 1.0, smoothstep(0.55, 0.85, uForca)); float pulsa = 1.0 + 0.35 * sin(uT * 13.0) * smoothstep(0.85, 0.95, uForca); gl_FragColor = vec4(uCor * (1.0 + 0.8 * smoothstep(0.85, 0.95, uForca)), min(1.0, uForca * l * traco * pulsa));', '#58c8ff'));
+    // a corrida sem bola: tracejado que anda rumo a onde ele ataca, com a ponta mais forte (a seta)
+    for (let i = 0; i < 3; i++) this.corr.push(new Fita(cena, 8, 'float l = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.7, vUv.y); float traco = step(0.45, fract(vUv.x * 7.0 - uT * 2.2)); float ponta = 0.55 + 0.45 * smoothstep(0.6, 1.0, vUv.x); gl_FragColor = vec4(uCor, uForca * l * traco * ponta * 0.95);', '#f2e61e'));
     for (let i = 0; i < 3; i++) this.fut.push(new Fita(cena, 32, 'float l = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.75, vUv.y); float passo = 0.45 + 0.55 * step(0.38, fract(vUv.x * 9.0 - uT * 1.6)); float entra = smoothstep(uForca * 1.15, uForca * 1.15 - 0.15, vUv.x); gl_FragColor = vec4(uCor, l * passo * entra * 0.95);', COR_DO_FUTURO[i]!));
   }
 
@@ -101,6 +108,13 @@ export class Leitura3D {
       f.u.uT.value = this.t;
       if (x) f.por(x.pontos, 0.75, x.alto);
       f.malha.visible = vai(f.u.uForca, x ? 1 : 0, x ? 3.2 : 12);
+    });
+    const cr = l?.corridas ?? [];
+    this.corr.forEach((f, i) => {
+      const x = cr[i];
+      f.u.uT.value = this.t;
+      if (x) { f.por([{ x: x.x0, z: x.z0 }, { x: x.x1, z: x.z1 }], 0.7); f.u.uCor.value.set(x.isca ? '#f4f1ea' : '#f2e61e'); }
+      f.malha.visible = vai(f.u.uForca, x ? 1 : 0, x ? 8 : 6);
     });
     this.aneis.forEach((a, i) => {
       const d = l?.duelo.find((x) => x.nosso === (i === 0));
