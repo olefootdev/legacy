@@ -6,6 +6,7 @@ TV que serve para capturar movimento. A câmera aberta de transmissão (jogador 
 chutada. Cada trecho recebe uma nota e, se cair perto de um lance anotado, a etiqueta do lance (ex.: passe_curto).
 
 Uso: python -m olefoot_motion.v1_olheiro <jogo> [--fps 1] [--de 00:00:00] [--ate 01:40:00]
+     jogo inteiro, ralo: --fps 0.5 --min-amostras 1 --saida candidatos_inteiro.json (depois: olefoot_motion.passes)
 Saída: TRABALHO/<jogo>/candidatos.json
 """
 from __future__ import annotations
@@ -66,7 +67,8 @@ def janelas_de_gol(jogo: str, antes: float = 5, depois: float = 110) -> list[tup
     return out
 
 
-def varrer(jogo: str, fps_amostra: float = 1.0, de: str | None = None, ate: str | None = None, so_gols: bool = False) -> dict:
+def varrer(jogo: str, fps_amostra: float = 1.0, de: str | None = None, ate: str | None = None, so_gols: bool = False,
+           min_amostras: int = 2, saida_nome: str = "candidatos.json") -> dict:
     v = Video(JOGOS / jogo / "video.mp4")
     det = Detector()
     passo = max(1, round(v.fps / fps_amostra))
@@ -94,10 +96,10 @@ def varrer(jogo: str, fps_amostra: float = 1.0, de: str | None = None, ate: str 
         if boas(a) and (not atual or (a["cena"] == atual[-1]["cena"] and a["q"] - atual[-1]["q"] <= passo)):
             atual.append(a)
             continue
-        if len(atual) >= 2:
+        if len(atual) >= min_amostras:
             trechos.append(atual)
         atual = [a] if boas(a) else []
-    if len(atual) >= 2:
+    if len(atual) >= min_amostras:
         trechos.append(atual)
     lances = _lances(jogo)
     saida = []
@@ -115,7 +117,7 @@ def varrer(jogo: str, fps_amostra: float = 1.0, de: str | None = None, ate: str 
     saida.sort(key=lambda x: -x["nota"])
     res = {"jogo": jogo, "fps_video": v.fps, "res": [v.w, v.h], "amostras": len(amostras),
            "seg_por_amostra": round((time.time() - t0) / max(1, len(amostras)), 3), "trechos": saida}
-    gravar_json(TRABALHO / jogo / "candidatos.json", res)
+    gravar_json(TRABALHO / jogo / saida_nome, res)
     return res
 
 
@@ -143,8 +145,10 @@ if __name__ == "__main__":
     ap.add_argument("--de")
     ap.add_argument("--ate")
     ap.add_argument("--so-gols", action="store_true", help="só os replays depois de cada gol anotado")
+    ap.add_argument("--min-amostras", type=int, default=2, help="1 = aceita plano fechado visto numa amostra só (varredura rala)")
+    ap.add_argument("--saida", default="candidatos.json")
     a = ap.parse_args()
-    r = varrer(a.jogo, a.fps, a.de, a.ate, a.so_gols)
+    r = varrer(a.jogo, a.fps, a.de, a.ate, a.so_gols, a.min_amostras, a.saida)
     print(f"{len(r['trechos'])} trechos de plano fechado; {r['seg_por_amostra']} s/amostra")
     for t in r["trechos"][:15]:
         print(f"  {t['tempo']}  {t['dur']:>4}s  alt {t['alt_media']}  bola {t['bola']}  nota {t['nota']}  {[l['acoes'][:3] for l in t['lances']][:2]}")

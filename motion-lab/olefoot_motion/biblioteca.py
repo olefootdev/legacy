@@ -61,6 +61,17 @@ def carregar_indice() -> dict:
     return ler_json(INDICE) if INDICE.exists() else {"versao_esquema": 1, "movimentos": {}}
 
 
+def _mesma_origem(meta: dict, idx: dict) -> str | None:
+    o = meta.get("origem", {})
+    for mid, linha in idx["movimentos"].items():
+        arq = BIBLIOTECA / "movimentos" / mid / linha["versao_viva"] / "meta.json"
+        if arq.exists():
+            ov = ler_json(arq).get("origem", {})
+            if ov.get("jogo") == o.get("jogo") and ov.get("quadros_video") == o.get("quadros_video") and o.get("jogo"):
+                return mid
+    return None
+
+
 def registrar(meta: dict, arquivos: dict[str, Path], assin: np.ndarray, pose: dict[str, np.ndarray]) -> dict:
     """Entra na biblioteca respeitando a deduplicação. Devolve a decisão."""
     idx = carregar_indice()
@@ -74,7 +85,13 @@ def registrar(meta: dict, arquivos: dict[str, Path], assin: np.ndarray, pose: di
             vizinhos.append((distancia(assin, np.load(pasta / "pose.npz")["assinatura"]), mid, linha))
     vizinhos.sort(key=lambda x: x[0])
     decisao = {"vizinho_mais_perto": None if not vizinhos else {"id": vizinhos[0][1], "distancia_m": round(vizinhos[0][0], 4)}}
-    if vizinhos and vizinhos[0][0] < DUPLICADO:
+    mesma = _mesma_origem(meta, idx)
+    if mesma:
+        # a MESMA captura refeita com o pipeline melhorado: versão nova do mesmo movimento (a anterior fica guardada)
+        meta["id"] = mesma
+        meta["reprocessado"] = {"de": idx["movimentos"][mesma]["versao_viva"], "motivo": meta.get("motivo_versao", "pipeline melhorado")}
+        decisao["acao"] = "reprocessado"
+    elif vizinhos and vizinhos[0][0] < DUPLICADO:
         d, mid, linha = vizinhos[0]
         if meta["qualidade"]["nota"] <= linha["qualidade"]:
             decisao.update(acao="descartado_duplicado", id=mid)
@@ -99,10 +116,15 @@ def registrar(meta: dict, arquivos: dict[str, Path], assin: np.ndarray, pose: di
             shutil.copy2(origem, pasta / nome)
     np.savez_compressed(pasta / "pose.npz", assinatura=assin, **pose)
     gravar_json(pasta / "meta.json", meta)
+    anterior = idx["movimentos"].get(mid) or {}
     idx["movimentos"][mid] = {"versao_viva": v, "categoria": cat, "subtipo": meta.get("subtipo"), "pe": meta["pe_dominante"],
                               "duracao_s": meta["duracao_s"], "qualidade": meta["qualidade"]["nota"],
                               "producao": meta["licenciamento"]["producao"], "origem": meta["origem"]["tipo"],
                               "dificuldade": meta["dificuldade_tecnica"], "velocidade_m_s": meta["velocidade"]["aproximacao_m_s"]}
+    # a aprovação do fundador vale para a versão que ele viu: versão nova nasce sem aprovação e guarda a anterior
+    ap = anterior.get("aprovacao") or anterior.get("aprovacao_anterior")
+    if ap:
+        idx["movimentos"][mid]["aprovacao_anterior"] = ap
     gravar_json(INDICE, idx)
     decisao.update(id=mid, versao=v, pasta=str(pasta))
     return decisao

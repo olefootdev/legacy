@@ -34,6 +34,9 @@ Código: `motion-lab/` (Python + Blender + Unreal). Dados (vídeos, capturas, FB
 | 6. Retarget | **Analítico em Python no Blender**: direção + eixo de dobra por osso, pernas por IK na proporção do JOHN | código nosso | constraints + bake (mais lento e sem controle da torção) · IK Retargeter da Unreal (fica para clipes da Epic) |
 | 7. Limpeza | numpy: suavização com impacto preservado, ossos constantes e simétricos, chão, trava do pé + IK, limites, centro de gravidade (Winter) | código nosso | — |
 | 8. Biblioteca | pasta versionada + `indice.json` + `meta.json` por versão + FBX + `.blend` | — | banco de dados: cedo demais para ~1 movimento |
+| 7c. Pé no contato | `pe_contato.py`: no peito do pé, o pé aponta na linha do balanço com a ponta para baixo (até −55°) de −0,3 a +0,5 s do contato; o tornozelo sobe o que falta para a ponta não entrar no chão (joelho refeito por IK de dois ossos, ossos do mesmo tamanho); só a perna que bate | código nosso | aceitar o pé chato da TV (borrão no contato) |
+| 7b. Postura atlética | `bracos.py`: braço de equilíbrio (oposto ao pé que bate) abre até ~78° no contato, braço do chute faz contrapeso (à frente no balanço, para trás depois), tronco limitado a 8° para trás; alvos em graus no referencial do tronco, só da cintura para cima | código nosso | copiar o braço da TV como veio: passivo, colado no corpo |
+| 7d. Bola e cabeça | `bola.py`: cada gesto tem a sua bola (altura, força, parte do pé) e ela sai no balanço da perna — na condução, para onde o corpo segue se isso pedir menos giro do pé; `cabeca.py`: o rosto olha para o ponto do toque e depois para a bola, metade no pescoço e metade na cabeça, com limites (70° de giro, 60° para baixo); no chute, cruzamento e lançamento os braços abrem mais (`bracos.ALVOS["forte"]`) | código nosso | cabeça da TV como veio (olha para a câmera, para o marcador) · física da bola na animação (quem decide o lance é o servidor) |
 | 9. Variações | transformações nos pontos 3D antes do retarget (herdam a trava dos pés) | código nosso | — |
 | 10. Unreal | import no esqueleto do JOHN, Root Motion, **Sync Marker "ContatoBola"** | — | Pixel Streaming e trocar o jogo para Unreal (ver `PLANO-OLEFOOT-UNREAL.md`) |
 | 11. Aprendizado | assinatura do gesto (32 amostras, canhoto espelhado) → duplicado / variação / inédito | código nosso | aprender sozinho sem validação: nada vai à produção sem `promover` |
@@ -52,6 +55,9 @@ olefoot-epic/jogos/<jogo>/video.mp4 + lances.jsonl
   5 v5_lance        pé que bate, quadro do contato pela bola, chapa × peito do pé × condução
                     (na dúvida diz toque_indefinido; uma pessoa valida com --tipo-validado, e o meta guarda os dois)
   7 v7_limpeza      tremor, ossos, chão, trava, limites, CG — medidas antes × depois
+ 7b bracos         postura atlética: braços que equilibram e fazem contrapeso, tronco sobre a bola (--bracos 0..1)
+ 7c pe_contato     que parte do pé bate: peito do pé = ponta para baixo na linha do balanço (--contato-pe peito)
+ 7d bola, cabeca → 7e profundidade, plausivel (+ auditoria_rig no Blender)   para onde a bola vai (meta.bola, só referência) e o olhar na bola (--cabeca 0..1)
     producao        60 fps (grade da Unreal) → Blender (Master Rig, retarget, FBX root motion + in place, .blend, render)
   8 biblioteca      deduplica, versiona, meta.json com os 14 campos pedidos
   9 variacoes       canhoto, cansado, craque, forte/pesado → mesmo retarget
@@ -67,8 +73,9 @@ python -m olefoot_motion.captura <jogo> --melhores 10
 python -m olefoot_motion.producao <pasta da captura> --id ole_passe_chapa_d_001 --variacoes --unreal
        [--tipo-validado passe_chapa --contato-validado 65 --validado-por <quem>]   # validação humana
        [--diagnostico]                                  # render e medidas, fora da biblioteca
+blender <v002>.blend --python motion-lab/blender/ver_movimento.py -- --comparar <v001>.blend --rotulo v002 --rotulo-comparar v001   # ver na tela, lado a lado, com a bola
 python -m olefoot_motion.biblioteca buscar --categoria passe --pe D --qualidade 0.6
-python -m testes.teste_motion_lab                       # autoteste sem vídeo (13 conferências)
+python -m testes.teste_motion_lab                       # autoteste sem vídeo (41 conferências)
 UnrealEditor-Cmd.exe OlefootUnreal.uproject -run=pythonscript -script=motion-lab/unreal/importar_validar.py -nullrhi   (MOTION_LAB_UE_JOB=job.json)
 ```
 
@@ -104,6 +111,88 @@ Rodada de 17/12/2026, tudo no processador deste PC (i7-1255U, sem placa de víde
 Arquivos (fora do git, `C:/projetors-dev/motion-lab-dados/`): `biblioteca/movimentos/ole_passe_chapa_d_001/v001/`
 (FBX root motion e in place, `.blend`, `meta.json` com os 14 campos, `pose.npz`, `previa.mp4`, `unreal.json`) e
 `mestre/OLEFOOT_MASTER_RIG_v1_JOHN.fbx`.
+
+**v002 — postura atlética (17/12, pedido do fundador: braços mais atléticos no passe).** *(Feita ainda com o pé trocado — ver a correção logo abaixo.)* Mesma captura refeita com
+`bracos.py`; a biblioteca registra como `reprocessado` (mesma origem → versão nova, v001 guardada). Braço de
+equilíbrio (E) no contato: **15° → 79°** de abertura; braço do chute em contrapeso (−15° no contato, −30° depois);
+tronco já estava sobre a bola (+20° à frente), a correção não precisou agir. Pés intocados: patinação no rig igual à
+v001 (1,6 / 1,4 cm); ossos do braço com comprimento constante; folga braço–tronco ≥ 5 cm. Unreal: os dois clipes
+reimportados, root motion a 0,7 cm, `ContatoBola` no lugar. Autoteste 20/20.
+
+**Correção do pé (17/12, o fundador viu no Blender: "arruma o corpo para um lado e toca com a outra perna").**
+O goleiro está **de costas**: quem bate é o pé **esquerdo**; o direito é plantado colado na bola. Dois erros juntos:
+(1) o classificador escolhia o pé pelo maior pico de velocidade do clipe — era um passo da aproximação; (2) na
+finalização, quando a perna cruza o corpo, o rótulo E/D do detector piscava quadro a quadro (saltos de 60–96 px).
+Com o pé trocado, a limpeza travou no chão o pé que chuta e a postura atlética abriu o braço do lado errado.
+A minha conferência visual também errou (li a imagem como se ele estivesse de frente). Consertos:
+- `v4_reconstrucao.continuidade_das_pernas`: Viterbi por trecho — destroca as pernas onde o salto total (relativo ao
+  quadril) cai, com um custo pequeno por troca para o detector valer onde está certo (3 quadros neste lance).
+- `v5_lance._votar_pe`: o pé é votado **no toque** — o outro está parado na imagem (2,5), sobe na finalização (1,5),
+  mais rápido no toque (1), perto da bola (0,5: no passe de chapa o apoio fica colado na bola). Aqui: E com certeza 0,91.
+- `producao.coerencia_pe`: recusa produzir se o pé que bate está plantado no toque ou se quem sobe na finalização é o
+  outro; `--pe-validado` deixa a pessoa corrigir (atenção: jogador de costas inverte a tela).
+- `ole_passe_chapa_d_001` (v001 e v002) foi para `biblioteca/_descartados/` com o motivo; o certo é `ole_passe_chapa_e_001`.
+
+**Peito do pé, não chapa (17/12, o fundador viu no Blender: "pela posição do corpo ele deveria chutar com o peito
+do pé").** No contato o pé da TV vinha chato (−2°) e, na finalização, com a ponta subindo (+24°), um jeito de chapa
+que o corpo não pedia. `pe_contato.peito_do_pe` aponta o pé na linha do balanço, com a ponta para baixo (−55° no
+contato e −48° na finalização), e sobe o tornozelo até 11 cm. Produção: `--tipo-validado passe_peito_pe`. A bola
+do `ver_movimento.py` sai para onde a parte do pé manda: peito do pé, na linha do pé; chapa, para o lado de
+dentro, perpendicular ao pé. Antes ela saía para a frente com o pé virado de lado, o que não existe. Cada boneco
+tem a sua bola, lida do seu `meta.json`. Na biblioteca virou **`ole_passe_peito_e_001` v001**; a chapa foi para
+`_descartados/ole_passe_chapa_e_001_v001`.
+
+**Lote de 10 (17/12, pedido do fundador: "mais qualidade... braços, pernas, cabeça e pra onde a bola vai").**
+Cada gesto agora sai com quatro camadas: braços (equilíbrio e contrapeso, mais abertos no chute, cruzamento e
+lançamento), perna e pé (peito do pé ou chapa, conforme o gesto), cabeça (olha a bola: de ~95° fora para ~20°)
+e bola (`meta.bola`: direção, altura e força; o servidor continua decidindo o lance). A conferência é a
+`blender/folha_gesto.py`: vistas de cima e de lado, com a bola, de −12 a +18 quadros do contato. O que ela pegou
+neste lote: (a) um lançamento marcado no recuo da perna, com o clipe acabando antes do chute — descartado e
+recapturado mais longo; (b) dribles em que a bola "atrás do corpo" pedia o pé girado 135–170° — a condução passou
+a escolher entre o rumo do corpo e o balanço da perna, o que pedir menos giro do pé; (c) a regra "quem sobe na
+finalização" não vale para condução (o passo seguinte levanta o outro pé); (d) "pé plantado no toque" agora
+exige também a ponta parada (< 1,5 m/s) — no passe curto o pé passa rente ao chão andando, e o detector de
+apoio marcava como chão; (e) um drible em que o rastreio se perde logo depois do toque foi descartado. O jogo de 1992 (Racing × Flamengo,
+640×480 e borrado) foi recusado inteiro pelo portão de confiança (notas 0,22–0,35).
+
+**Corpo plausível (18/12, o fundador: "não podemos fazer movimentos estilo zumbi... nem distorcidos ou ilógicos").**
+Olhando quadro a quadro, o rig tinha: cabeça tombada 35–49°, joelhos dobrando de lado 50–80°, punhos até 178°,
+pé de apoio 16–20 cm afundado no gramado, coxa na horizontal na condução ("chute de karatê"), braços travados
+(os dois antebraços à frente do peito) e mãos abertas em estrela. Agora há uma **auditoria do rig final**
+(`blender/auditoria_rig.py`, quadro a quadro no JOHN: joelho, giro do quadril, cotovelo, punho, pescoço, tronco,
+coxa alta, pé afundado/flutuando, tranco, braço parado; nota 0–1) e as causas foram corrigidas na origem:
+
+| camada | o quê |
+|---|---|
+| `profundidade.py` (antes da limpeza) | perna à frente ou atrás: a câmera única não sabe; o MediaPipe chuta o sinal. As 4 combinações de cada perna, com o mesmo 2D e os mesmos ossos, pesadas por plausibilidade (joelho não dobra para trás, coxa ≤ 80° fora do chute), fidelidade e continuidade — Viterbi no clipe inteiro |
+| `plausivel.py` (depois do olhar na bola) | a bacia nunca fica a mais de 40° do peito (a TV troca o quadril E pelo D quando o jogador vira de costas: 170° de torção); a perna que ainda fizer o impossível (coxa > 80°, tornozelo > 14 m/s ou > 400 m/s²) é refeita pela vizinhança, no referencial da bacia |
+| `bracos.py` | base de corrida no clipe inteiro: cada braço vai à frente com a perna do outro lado, cotovelo de 25° (parado) a 80° (correndo); o gesto do toque entra por cima |
+| `retarget_mestre.py` | pé de apoio chato e travado, sola nunca abaixo do gramado (bacia desce se a perna não alcança); joelho só gira até 35° em volta da coxa (rotação do quadril humano), o resto do giro do pé é do tornozelo; tornozelo −25/+50° do repouso; cabeça e pescoço na faixa do peito; punho neutro; dedos relaxados (sinal conferido de perto); nenhum osso gira no mundo mais rápido que o corpo consegue (perna 1 500°/s, o resto 1 100; a perna que bate, no toque, 2 300), alisado na pose do mundo antes de virar rotação local (alisar no espaço do pai entortava a perna quando a bacia girava de verdade); joelho nunca dobra para trás |
+
+Na condução que serviu de cobaia (`ole_conducao_e_002`) a nota da auditoria foi de 0,00 para 1,00. Refeitas as 10: chute 0,99,
+passes de peito 1,00 e 0,93, passes de chapa 1,00 e 1,00, conduções 0,99, 1,00 e 1,00, drible 0,87. O cruzamento
+passou na auditoria (0,90) mas foi **descartado** na conferência a olho: depois do toque o corpo gira 180° e a perna
+termina chutando para trás — cada articulação na faixa, o gesto inteiro impossível. A auditoria não substitui olhar
+a tira (`ver_movimento.py` + vista de lado) antes de aprovar.
+
+**A verdade vem do vídeo, não do boneco (18/12, depois do veredito "só o chute 001 está aprovado").** Olhando cada
+lance quadro a quadro no vídeo original (folha com as pernas coloridas e a bola), 6 de 9 tinham o toque marcado
+3–7 quadros fora, um "passe" era o jogador andando, um passe de chapa D era do pé E, e o esqueleto pulava para a
+perna do marcador. O chute aprovado era justamente o que tinha sido produzido no quadro certo. Agora
+`olefoot_motion/bola_medida.py` mede na imagem:
+
+| peça | o quê | conferido |
+|---|---|---|
+| `redetectar` | bola em TODO quadro, num recorte em volta dos pés ampliado (antes: imagem inteira, um quadro sim outro não — a bola sumia no toque); guarda as caixas de gente | cobertura 0,49→0,82 (chute) |
+| `toques_2d` | toque = bola colada no pé (≤ 20 cm) e mudança de velocidade > 1,5 m/s; o pé é o que se mexe em relação à bacia | 7/7 lances com toque caem no quadro visto a olho |
+| `perna_de_outro` | ponto da perna fora da caixa do jogador / na caixa do outro, ou cor da canela diferente com outro jogador encostado | pega Messi×City e Ronaldinho×Real; o chute fica limpo |
+| `triar` | serve se: há toque medido, ≥ 0,5 s antes e ≥ 0,3 s depois, sem perna de outro perto do toque; devolve toque e pé medidos | 9/9 iguais à conferência a olho (4 servem) |
+
+Testado e largado, porque piorou ou não mede: custo de "coxas cruzadas" na continuidade das pernas (o chute e a
+corrida de costas cruzam de verdade); comprimento 2D dos ossos como sinal de contaminação (a perna para a câmera
+encurta); **inclinação da câmera** pelo plano dos pés de apoio — a rolagem, que tem de dar ~0°, deu de −13° a +43°:
+o pé do MediaPipe erra 5–12 cm, não dá para medir poucos graus. Nivelar de verdade pede um modelo que estime a
+câmera junto com o corpo (WHAM/GVHMR/TRAM — dependem do SMPL, licença não comercial: conferir antes).
 
 **O que falta para ir ao site:** (1) vídeo autorizado — gravar um atleta do projeto com celular a 60 fps, de lado,
 corpo inteiro, e rodar o mesmo pipeline; (2) refazer a trava dos pés depois das variações; (3) classificador do

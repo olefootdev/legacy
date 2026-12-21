@@ -173,9 +173,61 @@ def corrigir_esquerda_direita(poses: list[dict | None]) -> int:
     return n
 
 
+PERNA_BAIXA = [(25, 26), (27, 28), (29, 30), (31, 32)]  # joelho, tornozelo, calcanhar, ponta
+
+
+def continuidade_das_pernas(poses: list[dict | None], custo_troca: float = 0.06) -> int:
+    """De costas, quando a perna cruza o corpo o rótulo esquerda/direita pisca (o detector chama de "esquerda" o que
+    está à esquerda da tela). O pé de verdade não salta. Para cada trecho contínuo escolhe, de uma vez (Viterbi),
+    em quais quadros destrocar as pernas para que o salto total das pernas (relativo ao quadril, sem a câmera) seja o
+    menor; cada destroca custa `custo_troca` troncos, então onde o detector está certo ele continua valendo.
+    Devolve quantos quadros foram destrocados. (18/12: testado somar um custo de "coxas cruzadas" no 3D — conferido
+    no vídeo, piorou: o chute cruza a perna na frente do corpo de verdade e a corrida de costas também. Ficou só o salto.)"""
+    idx_t = np.arange(33)
+    for a_, b_ in PERNA_BAIXA:
+        idx_t[a_], idx_t[b_] = b_, a_
+    pts = [j for par in PERNA_BAIXA for j in par]
+    total = 0
+    trechos, atual = [], []
+    for p in poses + [None]:
+        if p is None:
+            if atual:
+                trechos.append(atual)
+            atual = []
+        else:
+            atual.append(p)
+    for tr in trechos:
+        if len(tr) < 3:
+            continue
+        X = []
+        for p in tr:
+            tronco = np.linalg.norm(p["p2"][[11, 12]].mean(0) - p["p2"][[23, 24]].mean(0)) + 1e-6
+            r = (p["p2"] - p["p2"][[23, 24]].mean(0)) / tronco
+            X.append((r[pts], r[idx_t][pts]))  # (como veio, destrocado)
+        n = len(X)
+        custo = np.array([0.0, custo_troca])
+        volta = np.zeros((n, 2), int)
+        for t in range(1, n):
+            novo = np.zeros(2)
+            for s in (0, 1):
+                c = [custo[s0] + np.linalg.norm(X[t][s] - X[t - 1][s0], axis=1).sum() for s0 in (0, 1)]
+                volta[t, s] = int(np.argmin(c))
+                novo[s] = min(c) + (custo_troca if s else 0.0)
+            custo = novo
+        s = int(np.argmin(custo))
+        for t in range(n - 1, -1, -1):
+            if s:
+                for chave in ("p2", "p3", "vis"):
+                    tr[t][chave] = tr[t][chave][idx_t]
+                total += 1
+            s = volta[t, s] if t else s
+    return total
+
+
 def reconstruir(poses: list[dict | None], rastreio: dict) -> dict:
     fps = rastreio["fps"]
     trocas_lr = corrigir_esquerda_direita(poses)
+    trocas_cont = continuidade_das_pernas(poses)
     ids, seq = preencher(poses, max_buraco=max(2, int(fps * 0.08)))
     if len(seq) < fps * 0.6:
         return {"ok": False, "motivo": f"trecho contínuo curto ({len(seq)} quadros)"}
@@ -232,6 +284,7 @@ def reconstruir(poses: list[dict | None], rastreio: dict) -> dict:
     mundo = P + raiz[:, None, :]  # P é relativo ao quadril; raiz y = −chão leva o chão para y = 0
     conf = confianca(seq, P_mp, V, fps, taylor, P)
     conf["medidas"]["quadros_esq_dir_corrigidos"] = trocas_lr
+    conf["medidas"]["quadros_perna_destrocada_continuidade"] = trocas_cont
     return {"ok": True, "fps": fps, "q": [s["q"] for s in seq], "mundo": mundo, "rel": P, "vis": V, "p2": np.stack([s["p2"] for s in seq]),
             "p2_estavel": P2, "escala": esc, "contato": {k: v.tolist() for k, v in contato.items()}, "raiz": raiz, "confianca": conf}
 

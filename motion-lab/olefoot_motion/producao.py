@@ -17,6 +17,10 @@ from . import biblioteca
 from .comum import BIBLIOTECA, BLENDER, DADOS, REPO, UNREAL_CMD, UNREAL_PROJETO, gravar_json, ler_json
 from .v7_limpeza import centro_de_gravidade, limpar, medir
 from .variacoes import variar
+from .bracos import postura_atletica
+from .bola import GESTOS, direcao_da_bola, gesto_de, modelo as modelo_bola
+from .cabeca import olho_na_bola
+from .pe_contato import pe_no_contato
 
 FPS = 60.0  # padrão da biblioteca (a Unreal recusa 59,94 fora da grade de quadros)
 JOHN = REPO / "public/partida3d/comprado/jogador01.glb"
@@ -96,7 +100,8 @@ def metadados(mid: str, cap: dict, lim: dict, lance: dict, ret: dict, n: int, co
         + (0.7 if lance["angulo_pe_balanco_graus"] > 70 else 0)
     jogo, tempo = cap["jogo"], cap["tempo"]
     return {
-        "id": mid, "categoria": "passe", "subtipo": "chapa" if lance["tipo"].endswith("chapa") else lance["tipo"],
+        "id": mid, "categoria": {"chute": "chute", "conducao": "conducao"}.get(gesto_de(lance["tipo"]), "passe"),
+        "subtipo": "chapa" if lance["tipo"].endswith("chapa") else lance["tipo"],
         "esqueleto": "OLEFOOT_MASTER_RIG_v1", "fps": FPS, "quadros": n, "duracao_s": round((n - 1) / FPS, 3),
         "velocidade": {"aproximacao_m_s": round(aprox, 2), "pico_pe_m_s": lance["pico_vel_pe_m_s"], "bola_m_s": lance["vel_bola_m_s"]},
         "direcao": {"passe_rel_corpo_graus": None, "yaw_padronizado_graus": ret["yaw_padronizacao_graus"],
@@ -123,7 +128,8 @@ def metadados(mid: str, cap: dict, lim: dict, lance: dict, ret: dict, n: int, co
         "compatibilidade_transicao": {
             "entra_de": [estado(ini_v)] + (["parado"] if ini_v < 1.0 and estado(ini_v) != "parado" else []),
             "sai_para": [estado(fim_v), "parado"] if estado(fim_v) != "parado" else ["parado", "andando"],
-            "fallback_mixamo": "passe2" if lance["tipo"].endswith("chapa") else "passe",
+            "fallback_mixamo": {"chute": "chute", "cruzamento": "chuteCorrendo", "lancamento": "chutao", "conducao": "conduz",
+                                "passe_chapa": "passe2"}.get(gesto_de(lance["tipo"]), "passe"),
             "espelhavel": True},
         "arquivos": {"fbx_root_motion": f"{mid}_rootmotion.fbx", "fbx_in_place": f"{mid}_inplace.fbx", "blend": f"{mid}.blend",
                      "previa": "previa.mp4"},
@@ -131,30 +137,88 @@ def metadados(mid: str, cap: dict, lim: dict, lance: dict, ret: dict, n: int, co
     }
 
 
+PLANTADO_VEL = 1.5  # m/s: acima disso o pé que bate está andando, não plantado (17/12)
+
+
+def coerencia_pe(rec: dict, lance: dict) -> dict:
+    """O pé que bate não pode estar plantado no toque, e na finalização sobe mais que o de apoio."""
+    fps, c = rec["fps"], lance["quadro_contato"]
+    bate, apoio = lance["pe_que_bate"], lance["pe_apoio"]
+    from .v4_reconstrucao import PES
+
+    M = rec["mundo"]
+    fim = min(len(M), c + int(fps * 0.4))
+    sobe = {k: float(M[c:fim, PES[k][2], 1].max() - M[:, PES[k][2], 1].min()) for k in (bate, apoio)}
+    # plantado = marcado no chão E parado: no toque baixo (passe curto, condução) o pé passa rente ao chão andando
+    ponta = M[max(0, c - 3): c + 1, PES[bate][1]]
+    vel_ponta = float(np.linalg.norm(np.diff(ponta, axis=0), axis=1).mean() * fps) if len(ponta) > 1 else 0.0
+    preso = bool(all(rec["contato"][bate][max(0, c - 2): c + 1])) and vel_ponta < PLANTADO_VEL
+    motivos = []
+    if preso:
+        motivos.append(f"o pé que bate ({bate}) está plantado no toque")
+    # na condução o próximo passo levanta o outro pé: a regra da finalização vale só para chute, passe e cruzamento
+    if sobe[bate] + 0.05 < sobe[apoio] and not lance.get("tipo", "").startswith("conducao"):
+        motivos.append(f"na finalização quem sobe é o pé {apoio} ({sobe[apoio]:.2f} m × {sobe[bate]:.2f} m)")
+    return {"ok": not motivos, "motivos": motivos, "vel_pe_no_toque_m_s": round(vel_ponta, 2), "sobe_na_finalizacao_m": {k: round(x, 2) for k, x in sobe.items()},
+            "certeza_do_voto": lance.get("pe_evidencias", {}).get("certeza")}
+
+
 def produzir(pasta: Path, mid: str, com_variacoes: bool = False, forcar: bool = False, render: bool = True,
-             registrar: bool = True, unreal: bool = False, validacao: dict | None = None) -> dict:
+             registrar: bool = True, unreal: bool = False, validacao: dict | None = None, bracos: float = 1.0,
+             contato_pe: str | None = None, cabeca: float = 1.0) -> dict:
     cap = ler_json(pasta / "captura.json")
     if not cap.get("ok"):
         raise SystemExit(f"captura sem dados: {cap.get('motivo')}")
     if not cap["confianca"]["aceita"] and not forcar:
         raise SystemExit(f"REJEITADA pelo portão de confiança: {cap['confianca']['motivos_rejeicao']} (nota {cap['confianca']['nota']})")
     d = pickle.load(open(pasta / "captura.pkl", "rb"))
-    rec, lance, corte = d["rec"], d["lance"], d["corte"]
-    lance["tipo_automatico"] = lance["tipo"]
-    if validacao:
-        # validação humana: o tipo e (se dado) o quadro do contato conferidos olhando o vídeo quadro a quadro
-        lance["tipo"] = validacao["tipo"]
-        if validacao.get("quadro_contato") is not None:
-            lance["quadro_contato"] = int(validacao["quadro_contato"])
-            from .v5_lance import recortar
+    rec = d["rec"]
+    from .v5_lance import analisar, recortar
 
-            corte = recortar(rec, lance)
+    # classificação refeita com o classificador atual (a captura guarda a da época); a validação humana manda
+    v = validacao or {}
+    lance = analisar(rec, d["rastreio"], v.get("pe"), v.get("quadro_contato"))
+    lance["tipo_automatico"] = analisar(rec, d["rastreio"])["tipo"]
+    if validacao:
+        lance["tipo"] = validacao["tipo"]
         lance["nota_classificacao"] = max(lance["nota_classificacao"], 0.75)
+    corte = recortar(rec, lance)
+    coer = coerencia_pe(rec, lance)  # depois da validação: o tipo validado decide que regras valem
+    if not coer["ok"] and not forcar:
+        raise SystemExit(f"PÉ INCOERENTE: {coer['motivos']} — conferir o vídeo e validar com --pe-validado")
     t0 = time.time()
+    # perna à frente ou atrás: o sinal da profundidade escolhido pelo corpo (Viterbi), antes de limpar
+    from .profundidade import escolher as escolher_profundidade
+
+    gesto = gesto_de(lance["tipo"])
+    prof = escolher_profundidade(rec["mundo"], rec["fps"], lance["quadro_contato"], lance["pe_que_bate"], gesto)
+    rec = dict(rec, mundo=prof["mundo"])
     lim = limpar(rec, lance, corte)
     M60, c60, ap60, _ = para_60(lim["mundo"], rec["fps"], lim["contato"], lim["apoios"])
     T60, _, _, _ = para_60(lim["trajetoria"][:, None, :], rec["fps"], lim["contato"], lim["apoios"])
     lim["trajetoria_60"] = T60[:, 0]
+    # postura atlética: tronco sobre a bola e braços que trabalham (só da cintura para cima; pés intactos)
+    G = GESTOS[gesto]
+    pa = postura_atletica(M60, c60, lance["pe_que_bate"], FPS, bracos, G["bracos"])
+    M60 = pa["mundo"]
+    # que parte do pé bate (o gesto diz; --contato-pe manda): o pé fica coerente com o balanço, que é para onde a bola vai
+    contato_pe = contato_pe or G["parte"]
+    rumo_bola, _ = direcao_da_bola(M60, c60, lance["pe_que_bate"], FPS, gesto)
+    pc = pe_no_contato(M60, c60, lance["pe_que_bate"], FPS, contato_pe, direcao=rumo_bola) if contato_pe in ("peito", "chapa") else None
+    if pc:
+        M60 = pc["mundo"]
+    # para onde a bola vai, e a cabeça olhando para ela (no toque e depois, acompanhando)
+    bm = modelo_bola(M60, c60, lance["pe_que_bate"], FPS, gesto)
+    if contato_pe not in ("peito", "chapa"):
+        bm["parte_do_pe"] = contato_pe
+    ch = olho_na_bola(M60, c60, FPS, bm["posicoes"]) if cabeca > 0 else None
+    if ch:
+        M60 = ch["mundo"]
+    # corpo plausível: a perna que ainda fizer o impossível é refeita pela vizinhança
+    from .plausivel import consertar as corpo_plausivel
+
+    cp_ = corpo_plausivel(M60, FPS, c60, lance["pe_que_bate"], gesto)
+    M60 = cp_["mundo"]
     custo = {"captura": cap["custo_s"], "limpeza": round(time.time() - t0, 2)}
     cap["corte_q"] = [rec["q"][corte[0]], rec["q"][corte[1] - 1]]
     saida = pasta / "producao" / mid
@@ -168,6 +232,22 @@ def produzir(pasta: Path, mid: str, com_variacoes: bool = False, forcar: bool = 
 
         compor(pasta, saida, rec, d["rastreio"], corte, lance, rec["fps"])
     meta = metadados(mid, cap, lim, lance, ret, len(M60), c60, ap60, custo)
+    meta["postura_atletica"] = pa["medidas"]
+    meta["coerencia_pe"] = coer
+    meta["contato_pe"] = {"parte": contato_pe, "medidas": pc["medidas"] if pc else None}
+    meta["bola"] = {k: v for k, v in bm.items() if k != "posicoes"}
+    meta["bola"]["referencia"] = "mundo do clipe (Y para cima), direção = balanço da perna no contato; o servidor decide o lance"
+    meta["cabeca"] = ch["medidas"] if ch else None
+    if bracos > 0:
+        meta["motivo_versao"] = "postura atlética: braço de equilíbrio aberto, braço do chute em contrapeso, tronco sobre a bola"
+    if pc:
+        meta["motivo_versao"] = meta.get("motivo_versao", "") + f"; contato com {'o peito do pé' if contato_pe == 'peito' else 'a chapa'} coerente com o balanço"
+    if ch:
+        meta["motivo_versao"] = meta.get("motivo_versao", "") + "; cabeça olhando a bola"
+    meta["corpo_plausivel"] = {"profundidade": prof["medidas"], "pernas_refeitas": cp_["medidas"]["quadros_refeitos"],
+                               "regras": "perna à frente/atrás pelo corpo (Viterbi); joelho só dobra para trás; coxa ≤ 80° fora do chute; "
+                                         "no rig: pé de apoio chato e travado, sola nunca no chão, tornozelo e cabeça na faixa do corpo, punho neutro"}
+    meta["motivo_versao"] = meta.get("motivo_versao", "") + "; corpo plausível (18/12): sem perna invertida, pé no chão, cabeça e punho na faixa do corpo"
     meta["captura_forcada"] = forcar and not cap["confianca"]["aceita"]
     meta["classificacao"] = {"automatica": lance["tipo_automatico"], "final": lance["tipo"],
                              "validado_por": (validacao or {}).get("por"), "nota_validacao": (validacao or {}).get("nota"),
@@ -185,7 +265,8 @@ def produzir(pasta: Path, mid: str, com_variacoes: bool = False, forcar: bool = 
     dec = biblioteca.registrar(meta, arq, assin, {"mundo_60": M60, "cg": centro_de_gravidade(M60)}) if registrar \
         else {"acao": "diagnostico (fora da biblioteca)"}
     gravar_json(saida / "meta.json", meta)
-    out = {"id": mid, "decisao": dec, "qualidade": meta["qualidade"]["nota"], "retarget": ret, "limpeza": lim["medidas"]}
+    out = {"id": mid, "decisao": dec, "qualidade": meta["qualidade"]["nota"], "retarget": ret, "limpeza": lim["medidas"], "postura_atletica": pa["medidas"],
+           "contato_pe": meta["contato_pe"], "bola": meta["bola"], "cabeca": meta["cabeca"]}
     if com_variacoes:
         out["variacoes"] = gerar_variacoes(mid, M60, c60, lance, ap60, saida, cap, lim)
     gravar_json(saida / "producao.json", out)
@@ -232,10 +313,14 @@ if __name__ == "__main__":
     ap.add_argument("--tipo-validado", help="tipo conferido por uma pessoa (ex.: passe_chapa)")
     ap.add_argument("--contato-validado", type=int, help="quadro do contato conferido (índice da captura)")
     ap.add_argument("--validado-por")
+    ap.add_argument("--pe-validado", choices=["E", "D"], help="pé que bate conferido no vídeo (atenção: jogador de costas inverte a tela)")
+    ap.add_argument("--bracos", type=float, default=1.0, help="postura atlética: 0 = braços como captados, 1 = alvo inteiro")
     ap.add_argument("--nota-validacao")
+    ap.add_argument("--cabeca", type=float, default=1.0, help="olho na bola: 0 = cabeça como captada, 1 = inteira")
+    ap.add_argument("--contato-pe", choices=["peito", "chapa", "como_captado"], help="parte do pé no contato (padrão: peito se o tipo for de peito do pé)")
     a = ap.parse_args()
     import json
 
     print(json.dumps(produzir(Path(a.pasta), a.id, a.variacoes, a.forcar or a.diagnostico, not a.sem_render, not a.diagnostico, a.unreal,
-                                {"tipo": a.tipo_validado, "quadro_contato": a.contato_validado, "por": a.validado_por, "nota": a.nota_validacao}
-                                if a.tipo_validado else None), ensure_ascii=False, indent=1, default=str))
+                                {"tipo": a.tipo_validado, "quadro_contato": a.contato_validado, "pe": a.pe_validado, "por": a.validado_por, "nota": a.nota_validacao}
+                                if a.tipo_validado else None, a.bracos, a.contato_pe, a.cabeca), ensure_ascii=False, indent=1, default=str))

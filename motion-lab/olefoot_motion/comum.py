@@ -20,7 +20,7 @@ BIBLIOTECA = DADOS / "biblioteca"
 JOGOS = Path(os.environ.get("OLEFOOT_EPIC", "C:/projetors-dev/olefoot-epic")) / "jogos"
 REPO = Path(__file__).resolve().parents[2]
 BLENDER = Path(os.environ.get("BLENDER", "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"))
-UNREAL_CMD = Path(os.environ.get("UNREAL_CMD", "C:/Users/imjon/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"))
+UNREAL_CMD = Path(os.environ.get("UNREAL_CMD", str(Path.home() / "Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe")))
 UNREAL_PROJETO = Path(os.environ.get("UNREAL_PROJETO", "C:/projetors-dev/OlefootUnreal/OlefootUnreal.uproject"))
 
 
@@ -110,6 +110,7 @@ class Detector:
         self.entrada = self.ses.get_inputs()[0].name
         self.tam = self.ses.get_inputs()[0].shape[2]
         self.limiar = limiar
+        self.limiar_bola = 0.15
         self._grade = None
 
     def __call__(self, img: np.ndarray) -> list[Deteccao]:
@@ -135,7 +136,7 @@ class Detector:
         res: list[Deteccao] = []
         for cls in (self.PESSOA, self.BOLA):
             nota = out[:, 4] * out[:, 5 + cls]
-            lim = self.limiar if cls == self.PESSOA else 0.15
+            lim = self.limiar if cls == self.PESSOA else self.limiar_bola
             idx = np.where(nota > lim)[0]
             if not len(idx):
                 continue
