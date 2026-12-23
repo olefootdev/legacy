@@ -15,7 +15,7 @@ no próprio celular da pessoa**:
   da pele (~120 KB), cabelo (≈4.200 e 2.200 triângulos);
 - custo por jogador: zero. Tempo: ~9 s num computador; num celular médio, estimativa 20–40 s.
 
-**Fluxo** (`/criar-jogador`, botão "Crie seu jogador" no Elenco, tela deitada):
+**Fluxo** (`/criar-jogador`, botão "Crie seu jogador" no Elenco). **Em pé** (fundador, 23/12: deitado ficou horrível pra foto do rosto) — diferente do resto do jogo; com o celular deitado, a tela pede pra virar. A câmera abre uma vez e as 5 etapas andam em sequência sem sair dela:
 1. 18+ e consentimento destacado (dado biométrico, LGPD art. 11) — só então o gerador começa a carregar.
 2. 4 fotos guiadas (frente, ¾ pra cada lado, queixo erguido), pela câmera (tira sozinha quando o ângulo fica certo)
    ou pela galeria; cada foto é conferida: um rosto só, tamanho, luz, olhos abertos, ângulo; os dois ¾ têm que ser

@@ -27,7 +27,7 @@ const carregar = (u: string) => { let g = cache.get(u); if (!g) { g = ld.loadAsy
 
 export default function Previa3D(p: PreviaProps) {
   const host = useRef<HTMLDivElement>(null);
-  const cenaRef = useRef<{ montar: (q: PreviaProps) => Promise<void>; perto: (v: boolean) => void } | null>(null);
+  const cenaRef = useRef<{ montar: (q: PreviaProps) => Promise<void>; perto: (v: boolean, alt: number) => void } | null>(null);
   useEffect(() => {
     const el = host.current!;
     const r = new THREE.WebGLRenderer({ antialias: true });
@@ -43,8 +43,8 @@ export default function Previa3D(p: PreviaProps) {
     const chao = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), materialDeGrama(20)); chao.receiveShadow = true; cena.add(chao);
     const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 100);
     const ctl = new OrbitControls(cam, r.domElement); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 0.5; ctl.maxDistance = 7; ctl.maxPolarAngle = Math.PI * 0.49;
-    const mirar = (perto: boolean) => { if (perto) { ctl.target.set(0, 1.62, 0); cam.position.set(0.25, 1.68, 0.95); } else { ctl.target.set(0, 1.0, 0); cam.position.set(0.9, 1.35, 4.4); } ctl.update(); };
-    mirar(!!p.perto);
+    const mirar = (perto: boolean, alt = 1.8) => { const k = alt / 1.8; if (perto) { ctl.target.set(0, 1.6 * k, 0); cam.position.set(0.12, 1.66 * k, 0.9); } else { ctl.target.set(0, 0.98 * k, 0); cam.position.set(0.7, 1.3 * k, 4.6); } ctl.update(); };
+    mirar(!!p.perto, p.altura);
     let atleta: { raiz: THREE.Object3D; mixer: THREE.AnimationMixer } | null = null, versao = 0, vivo = true;
     const montar = async (q: PreviaProps) => {
       const v = ++versao;
@@ -81,6 +81,6 @@ export default function Previa3D(p: PreviaProps) {
     return () => { vivo = false; cancelAnimationFrame(raf); ctl.dispose(); pm.dispose(); r.dispose(); r.forceContextLoss(); el.removeChild(r.domElement); cenaRef.current = null; };
   }, []);
   useEffect(() => { void cenaRef.current?.montar(p).catch((e) => console.warn('[criar jogador] prévia', e)); }, [p.rosto, p.porte, p.altura, p.nome, p.numero, p.camisa]);
-  useEffect(() => { cenaRef.current?.perto(!!p.perto); }, [p.perto]);
+  useEffect(() => { cenaRef.current?.perto(!!p.perto, p.altura); }, [p.perto, p.altura]);
   return <div ref={host} className="h-full w-full" data-previa-3d />;
 }
