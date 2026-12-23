@@ -1,5 +1,6 @@
-/** DEV — a disputa de pênaltis na TELA DEITADA (o que a partida mostra no empate). /dev/disputa */
+/** DEV — ?folha=1 mostra a janela Jogar. A disputa de pênaltis na TELA DEITADA (o que a partida mostra no empate). /dev/disputa */
 import { PenaltyShootout } from '@/components/matchquick/PenaltyShootout';
+import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
 import { TelaDeitada } from '@/partidaViva/TelaDeitada';
 import type { ShootoutKicker } from '@/match/quickEngaged/penaltyShootout';
 
@@ -10,7 +11,10 @@ const batedores = (lado: string): ShootoutKicker[] => nomes.map((n, i) => ({
 }));
 
 export default function DisputaPreview() {
-  const semente = new URLSearchParams(window.location.search).get('s') ?? 'disputa';
+  const q = new URLSearchParams(window.location.search);
+  const semente = q.get('s') ?? 'disputa';
+  // ?folha=1 — a janela "Jogar" (MatchModeBottomSheet) pra conferir deitada.
+  if (q.get('folha')) return <MatchModeBottomSheet open onClose={() => undefined} />;
   return (
     <TelaDeitada>
       <div className="mx-auto flex min-h-full w-full max-w-[1100px] items-center">

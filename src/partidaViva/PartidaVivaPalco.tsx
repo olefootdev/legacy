@@ -30,6 +30,7 @@ import { camisaDoGoleiro, type CamisaDoClube } from '@/club/camisa';
 import { chaveDoLance, Coreografo, DT } from './coreografo';
 import { PalcoPixi } from './palco';
 import { useViewport } from './TelaDeitada';
+import { VOZ_LIBERADA } from './voz/BotaoDeVoz';
 import { deitarTela, ehIOS, ladoDoEntalhe, levantarTela, podeTelaCheia, pontoLocal, semBarras } from './orientacao';
 import { duelosPossiveis, pontosDoDuelo, sussurroDaDecisao, type Duelo, type FatoDaDecisao } from './leitura';
 
@@ -131,7 +132,7 @@ function Botao({ ativo, onClick, children, rotulo, travado }: { ativo?: boolean;
       disabled={travado}
       aria-pressed={ativo}
       aria-label={rotulo}
-      className={`flex min-h-[34px] min-w-0 flex-col items-center justify-center overflow-hidden border px-0.5 py-1 font-prova text-[clamp(9px,2.6vh,11px)] leading-tight whitespace-nowrap ${travado ? 'cursor-not-allowed border-linha bg-concreto text-papel opacity-45' : ativo ? 'border-papel bg-rua text-asfalto-27' : 'border-linha bg-concreto text-papel'}`}
+      className={`flex min-h-[44px] min-w-0 shrink-0 flex-col items-center justify-center overflow-hidden border px-0.5 py-1 font-prova text-[11px] leading-tight whitespace-nowrap ${travado ? 'cursor-not-allowed border-linha bg-concreto text-papel opacity-45' : ativo ? 'border-papel bg-rua text-asfalto-27' : 'border-linha bg-concreto text-papel'}`}
     >
       {children}
     </button>
@@ -170,6 +171,16 @@ export function PartidaVivaPalco(p: Props) {
   const visaoRef = useRef(visao);
   visaoRef.current = visao;
   const [avisoDaCabine, setAvisoDaCabine] = useState<string | null>(null);
+  /** O 3D não abriu ou caiu (sem WebGL, erro na carga, contexto gráfico perdido — comum no iPhone ao voltar de
+   *  outro app): o jogo segue no campo 2D, com aviso, e os botões do 3D somem. (23/12, revisão) */
+  const [sem3d, setSem3d] = useState(false);
+  const cairPro2dRef = useRef<(motivo: string) => void>(() => {});
+  cairPro2dRef.current = (motivo: string) => {
+    setSem3d(true);
+    setVisao('campo');
+    setAvisoDaCabine(L('O 3D não abriu neste aparelho: o jogo segue no campo.', "3D couldn't start on this device: the match goes on in 2D."));
+    track('cabine_caiu', { minuto: canal.ultimo()?.minuto ?? 0, motivo });
+  };
   useEffect(() => {
     if (!avisoDaCabine) return undefined;
     const t = window.setTimeout(() => setAvisoDaCabine(null), 5000);
@@ -186,11 +197,20 @@ export function PartidaVivaPalco(p: Props) {
   // segundos a ~1 min pra abrir e, até lá, o campo 2D aparecia sem aviso nenhum — parecia que a cabine não existia.
   const [cabinePronta, setCabinePronta] = useState(false);
   useEffect(() => {
-    if (visao !== 'cabine' || cabinePronta || !p.momentos3d) return undefined;
+    if (visao !== 'cabine' || cabinePronta || !p.momentos3d || sem3d) return undefined;
     const t = window.setInterval(() => { if (m3dRef.current?.pronto) setCabinePronta(true); }, 400);
     return () => window.clearInterval(t);
-  }, [visao, cabinePronta, p.momentos3d]);
+  }, [visao, cabinePronta, p.momentos3d, sem3d]);
   const trocarVisao = () => { const v: Visao = visao === 'cabine' ? 'campo' : 'cabine'; lembrarVisao(v); setVisao(v); if (v === 'cabine' && m3dRef.current && !m3dRef.current.pronto) setAvisoDaCabine(L('A cabine está carregando…', 'The booth is loading…')); };
+  /** UM botão de câmera (revisão 23/12): 2D → 3D (cabine) → 3D TV (de longe) → 2D. */
+  const com3d = !!p.momentos3d && !sem3d;
+  const nomeDaCamera = visao !== 'cabine' ? '2D' : camera3d === 'tv' ? 'TV' : '3D';
+  const proximaCamera = () => {
+    if (visao !== 'cabine') { if (camera3d !== 'cabine') { lembrarCamera('cabine'); setCamera3d('cabine'); } trocarVisao(); }
+    else if (camera3d !== 'tv') trocarCamera();
+    else { lembrarCamera('cabine'); setCamera3d('cabine'); trocarVisao(); }
+  };
+  const [maisAberto, setMaisAberto] = useState(false);
   /** DUELO DA PARTIDA: oferecido nos primeiros minutos; contado nas ações do plano, um minuto depois de jogadas no campo. */
   const [duelo, setDuelo] = useState<Duelo | null>(null);
   const [placarDuelo, setPlacarDuelo] = useState<[number, number]>([0, 0]);
@@ -309,6 +329,7 @@ export function PartidaVivaPalco(p: Props) {
     palcoRef.current = palco;
     // MOMENTOS 3D: o three.js só carrega com o 3D ligado (chunk à parte).
     let m3d: import('@/partida3d/naPartida').Momentos3DNaPartida | null = null;
+    let tirarEscuta3d = () => {};
     if (p.momentos3d && onde.parentElement) {
       const extras = p.momentos3d.extras;
       void import('@/partida3d/naPartida').then(({ Momentos3DNaPartida, coresDoConfronto }) => {
@@ -321,7 +342,17 @@ export function PartidaVivaPalco(p: Props) {
         // (só responde a decisão que está aberta agora)
         m3d.aoEscolher = (id) => { const d = canal.ultimo()?.decisao; if (d?.tipo === 'decisivo' && d.opcoes.some((o) => o.id === id)) canal.responder(id); };
         m3d.aoNaoAguentar = () => { setVisao('campo'); setAvisoDaCabine(L('Seu aparelho ficou pesado: voltamos pro campo.', 'Your device slowed down: back to the pitch.')); track('cabine_caiu', { minuto: canal.ultimo()?.minuto ?? 0 }); };
-      }).catch((e) => console.warn('[partida viva] 3D não carregou — segue no 2D', e));
+      }).catch((e) => { console.warn('[partida viva] 3D não carregou — segue no 2D', e); if (!parado) cairPro2dRef.current('carga'); });
+      // Contexto gráfico perdido (o evento não sobe: escuta na captura). Só o do 3D — o 2D é outro canvas, dentro de `onde`.
+      const raiz3d = onde.parentElement;
+      const perdeu = (ev: Event) => {
+        if (onde.contains(ev.target as Node)) return;
+        ev.preventDefault();
+        m3d?.destruir(); m3d = null; m3dRef.current = null;
+        cairPro2dRef.current('contexto');
+      };
+      raiz3d.addEventListener('webglcontextlost', perdeu, true);
+      tirarEscuta3d = () => raiz3d.removeEventListener('webglcontextlost', perdeu, true);
     }
     // Prancheta: lida UMA vez quando o jogo para — o desenho e o painel mostram a mesma leitura.
     let lida: ReturnType<typeof lerPrancheta> | null = null;
@@ -613,7 +644,7 @@ export function PartidaVivaPalco(p: Props) {
       raf = requestAnimationFrame(laco);
     });
     // Saiu do campo (fim de jogo, "Sair", troca de página): o som PARA junto.
-    return () => { parado = true; cancelAnimationFrame(raf); palco.destruir(); m3d?.destruir(); m3dRef.current = null; pararSom(); };
+    return () => { parado = true; tirarEscuta3d(); cancelAnimationFrame(raf); palco.destruir(); m3d?.destruir(); m3dRef.current = null; pararSom(); };
     // fichas/seed fixos durante a partida (o palco remonta numa partida nova)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -895,7 +926,7 @@ export function PartidaVivaPalco(p: Props) {
           {seloNo3d && !noFilme && (
             <div role="status" className="pointer-events-none absolute left-1/2 top-[18%] z-[5] -translate-x-1/2 -rotate-2 bg-rua px-3 py-1 font-impact text-[clamp(16px,2.6vh,24px)] leading-tight text-asfalto-27 shadow-[4px_4px_0_var(--color-asfalto-27)]">{seloNo3d}</div>
           )}
-          {!avisoDaCabine && visao === 'cabine' && !cabinePronta && p.momentos3d && (
+          {!avisoDaCabine && visao === 'cabine' && !cabinePronta && p.momentos3d && !sem3d && (
             <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-[5] -translate-x-1/2 bg-rua px-2 py-1 font-prova text-[11px] text-asfalto-27">{L('Cabine 3D carregando… o jogo segue no campo até ela abrir', '3D booth loading… the match goes on in 2D until it opens')}</div>
           )}
           {avisoDaCabine && (
@@ -950,73 +981,97 @@ export function PartidaVivaPalco(p: Props) {
           </div>
         </div>
 
-        {/* TRILHO DIREITO — comandos de assistir */}
+        {/* TRILHO DIREITO — comandos de assistir.
+            REVISÃO 23/12 (fundador: revisão dos botões): eram até 12 botões de 34 px numa tela de 390 — Pular e Sair só
+            rolando. Agora 7 fixos de 44 px (tamanho de dedo) e o resto no "Mais". Câmera virou UM botão (2D → 3D → TV);
+            "Sair" (que levava ao Classic com o jogo correndo) foi pro Mais, longe do Pular, com o nome do que faz.
+            Voz e Som travados ("em breve") não ocupam lugar. */}
         <aside className="flex min-h-0 flex-col items-stretch gap-1 overflow-y-auto border-l border-linha p-1 [justify-content:safe_center]" style={{ paddingRight: `max(0.25rem, ${margemDir})` }}>
-          {!noFilme && (
-            <Botao onClick={() => p.onModo(modo === 'relampago' ? 'estendido' : modo === 'estendido' ? 'completa' : 'relampago')} rotulo={L('Modo de assistir', 'Viewing mode')}>
-              {modo === 'relampago' ? L('Relâmpago', 'Flash') : modo === 'estendido' ? L('Estendido', 'Extended') : L('Completa', 'Full')}
-            </Botao>
-          )}
-          <Botao
-            onClick={() => p.onVelocidade(velocidade === 1 ? 2 : velocidade === 2 ? 4 : 1)}
-            rotulo={L(`Velocidade ${velocidade}×`, `Speed ${velocidade}×`)}
-          >
-            <span className="font-impact text-[15px] leading-none">{velocidade}×</span>
-            {velNaHora < velocidade && <span className="leading-none text-rua">{L('lance 1×', 'play 1×')}</span>}
-            {velNaHora > velocidade && <span className="leading-none text-rua">{L(`acelerado ${velNaHora}×`, `fast ${velNaHora}×`)}</span>}
-          </Botao>
-          {noFilme ? (
-            <Botao ativo={painel === 'camera' || !!seguindo} onClick={() => { setPainel(painel === 'camera' ? null : 'camera'); setSelecionada(null); }}>{L('Câmera', 'Camera')}</Botao>
+          {!maisAberto ? (
+            <>
+              {noFilme ? (
+                <Botao ativo={painel === 'camera' || !!seguindo} onClick={() => { setPainel(painel === 'camera' ? null : 'camera'); setSelecionada(null); }}>{L('Câmera', 'Camera')}</Botao>
+              ) : com3d ? (
+                <Botao ativo={visao === 'cabine'} onClick={proximaCamera} rotulo={L(`Câmera: ${nomeDaCamera}. Tocar troca`, `Camera: ${nomeDaCamera}. Tap to switch`)}>
+                  <span className="text-[8px] uppercase leading-none tracking-[0.1em] opacity-70">{L('Câmera', 'Camera')}</span>
+                  <span className="font-impact text-[14px] leading-none">{nomeDaCamera}</span>
+                </Botao>
+              ) : null}
+              {!noFilme && (
+                <Botao ativo={painel === 'tatica'} onClick={() => { setPainel(painel === 'tatica' ? null : 'tatica'); setSelecionada(null); }}>{L('Tática', 'Tactics')}</Botao>
+              )}
+              {quadro?.banco && !noFilme && (
+                <Botao ativo={painel === 'banco'} onClick={() => { setPainel(painel === 'banco' ? null : 'banco'); setSelecionada(null); setSaiEscolhido(null); setEntraEscolhido(null); }}>
+                  {L('Trocas', 'Subs')} {quadro.subsRestantes ?? 0}
+                </Botao>
+              )}
+              {quadro?.pausado !== undefined && !noFilme && (
+                <Botao ativo={pausado} onClick={() => canal.responder(pausado ? 'retomar' : 'pausar')} rotulo={pausado ? L('Voltar ao jogo', 'Back to the match') : L('Pausar na prancheta', 'Pause on the tactics board')}>
+                  {pausado ? L('▶ Jogo', '▶ Play') : L('⏸ Prancheta', '⏸ Board')}
+                </Botao>
+              )}
+              <Botao
+                onClick={() => p.onVelocidade(velocidade === 1 ? 2 : velocidade === 2 ? 4 : 1)}
+                rotulo={L(`Velocidade ${velocidade}×`, `Speed ${velocidade}×`)}
+              >
+                <span className="font-impact text-[15px] leading-none">{velocidade}×</span>
+                {velNaHora < velocidade && <span className="leading-none text-rua">{L('lance 1×', 'play 1×')}</span>}
+                {velNaHora > velocidade && <span className="leading-none text-rua">{L(`acelerado ${velNaHora}×`, `fast ${velNaHora}×`)}</span>}
+              </Botao>
+              <Botao ativo={pulando} onClick={() => { pularFilmeRef.current = true; p.onPular(); }}>{pulando ? L('Pulando…', 'Skipping…') : L('Pular ▸', 'Skip ▸')}</Botao>
+              {noFilme && (
+                <Botao onClick={sair}>
+                  <span aria-hidden className="text-[13px] leading-none">✕</span>
+                  {L('Sair', 'Leave')}
+                </Botao>
+              )}
+              <Botao onClick={() => setMaisAberto(true)} rotulo={L('Mais opções', 'More options')}>
+                <span aria-hidden className="text-[15px] leading-none">⋯</span>
+                {L('Mais', 'More')}
+              </Botao>
+            </>
           ) : (
-            <Botao ativo={painel === 'tatica'} onClick={() => { setPainel(painel === 'tatica' ? null : 'tatica'); setSelecionada(null); }}>{L('Tática', 'Tactics')}</Botao>
+            <>
+              <Botao onClick={() => setMaisAberto(false)} rotulo={L('Voltar aos comandos', 'Back to the controls')}>
+                <span aria-hidden className="text-[13px] leading-none">←</span>
+                {L('Voltar', 'Back')}
+              </Botao>
+              {!noFilme && (
+                <Botao onClick={() => p.onModo(modo === 'relampago' ? 'estendido' : modo === 'estendido' ? 'completa' : 'relampago')} rotulo={L('Modo de assistir', 'Viewing mode')}>
+                  <span className="text-[8px] uppercase leading-none tracking-[0.1em] opacity-70">{L('Ritmo', 'Pace')}</span>
+                  {modo === 'relampago' ? L('Relâmpago', 'Flash') : modo === 'estendido' ? L('Estendido', 'Extended') : L('Completa', 'Full')}
+                </Botao>
+              )}
+              {/* SAIR DA TELA CHEIA (10/12, pedido do fundador): na tela cheia o botão "Tela" sumia e não havia como voltar. */}
+              {telaCheia && podeTelaCheia() && (
+                <Botao onClick={() => { void levantarTela(); setMaisAberto(false); }} rotulo={L('Sair da tela cheia', 'Exit full screen')}>
+                  <span aria-hidden className="text-[14px] leading-none">⤡</span>
+                  {L('Janela', 'Window')}
+                </Botao>
+              )}
+              {ofereceTelaCheia && (
+                <Botao ativo={painel === 'telaCheia'} onClick={() => { pedirTelaCheia(); setMaisAberto(false); }} rotulo={L('Tela cheia', 'Full screen')}>
+                  <span aria-hidden className="text-[14px] leading-none">⛶</span>
+                  {L('Tela', 'Full')}
+                </Botao>
+              )}
+              {/* COMANDO DE VOZ (protótipo 14/10) e SOM: só aparecem quando liberados (VOZ_LIBERADA / SOM_LIBERADO). */}
+              {VOZ_LIBERADA && !noFilme && quadro?.subsRestantes !== undefined && (
+                <BotaoDeVoz canal={canalDosComandos} quadro={quadro} corpos={() => coreoRef.current?.corpos.map((c) => c.f) ?? fichas} som={som} />
+              )}
+              {SOM_LIBERADO && (
+                <Botao ativo={som} onClick={() => { if (som) { desligarSom(); setSom(false); } else setSom(ligarSom()); }} rotulo={L('Som', 'Sound')}>
+                  {som ? L('Som ●', 'Sound ●') : L('Som ○', 'Sound ○')}
+                </Botao>
+              )}
+              {!noFilme && (
+                <Botao onClick={sair} rotulo={L('Ver a partida no painel Classic (o jogo continua)', 'Watch in the Classic panel (the match goes on)')}>
+                  <span aria-hidden className="text-[13px] leading-none">▤</span>
+                  {L('Classic', 'Classic')}
+                </Botao>
+              )}
+            </>
           )}
-          {p.momentos3d && (
-            <Botao ativo={visao === 'cabine'} onClick={trocarVisao} rotulo={visao === 'cabine' ? L('Cabine 3D ligada: tocar volta pro campo 2D', '3D booth on: tap for the 2D pitch') : L('Ver a partida na cabine 3D', 'Watch in the 3D booth')}>
-              {/* o botão fala sempre do 3D (antes dizia "Campo" com a cabine ligada e ninguém achava a cabine) */}
-              {visao === 'cabine' ? L('3D ✓', '3D ✓') : L('Ver 3D', 'See 3D')}
-            </Botao>
-          )}
-          {p.momentos3d && visao === 'cabine' && (
-            <Botao ativo={camera3d === 'tv'} onClick={trocarCamera} rotulo={camera3d === 'tv' ? L('Câmera TV (de longe): tocar volta pra cabine', 'TV camera (wide): tap for the booth') : L('Câmera da cabine: tocar pra TV, de longe', 'Booth camera: tap for the wide TV view')}>
-              {camera3d === 'tv' ? L('TV', 'TV') : L('Cabine', 'Booth')}
-            </Botao>
-          )}
-          {quadro?.banco && !noFilme && (
-            <Botao ativo={painel === 'banco'} onClick={() => { setPainel(painel === 'banco' ? null : 'banco'); setSelecionada(null); setSaiEscolhido(null); setEntraEscolhido(null); }}>
-              {L('Trocas', 'Subs')} {quadro.subsRestantes ?? 0}
-            </Botao>
-          )}
-          {quadro?.pausado !== undefined && !noFilme && (
-            <Botao ativo={pausado} onClick={() => canal.responder(pausado ? 'retomar' : 'pausar')} rotulo={L('Prancheta', 'Tactics board')}>
-              {pausado ? L('▶ Jogo', '▶ Play') : L('Prancheta', 'Board')}
-            </Botao>
-          )}
-          {/* COMANDO DE VOZ (protótipo 14/10): só na partida ao vivo do LEGACY (não no filme). */}
-          {!noFilme && quadro?.subsRestantes !== undefined && (
-            <BotaoDeVoz canal={canalDosComandos} quadro={quadro} corpos={() => coreoRef.current?.corpos.map((c) => c.f) ?? fichas} som={som} />
-          )}
-          {/* SAIR DA TELA CHEIA (10/12, pedido do fundador): na tela cheia o botão "Tela" sumia e não havia como voltar. */}
-          {telaCheia && podeTelaCheia() && (
-            <Botao onClick={() => { void levantarTela(); }} rotulo={L('Sair da tela cheia', 'Exit full screen')}>
-              <span aria-hidden className="text-[14px] leading-none">⤡</span>
-              {L('Janela', 'Window')}
-            </Botao>
-          )}
-          {ofereceTelaCheia && (
-            <Botao ativo={painel === 'telaCheia'} onClick={pedirTelaCheia} rotulo={L('Tela cheia', 'Full screen')}>
-              <span aria-hidden className="text-[14px] leading-none">⛶</span>
-              {L('Tela', 'Full')}
-            </Botao>
-          )}
-          {/* ÁUDIO BLOQUEADO (10/12): o botão fica, travado, com o aviso — libera com SOM_LIBERADO (som.ts). */}
-          <Botao ativo={som} travado={!SOM_LIBERADO} onClick={() => { if (!SOM_LIBERADO) return; if (som) { desligarSom(); setSom(false); } else setSom(ligarSom()); }} rotulo={SOM_LIBERADO ? L('Som', 'Sound') : L('Som — em breve', 'Sound — coming soon')}>
-            {!SOM_LIBERADO ? <>{L('Som', 'Sound')}<span className="text-[8px] leading-none">{L('em breve', 'soon')}</span></> : som ? L('Som ●', 'Sound ●') : L('Som ○', 'Sound ○')}
-          </Botao>
-          <Botao ativo={pulando} onClick={() => { pularFilmeRef.current = true; p.onPular(); }}>{pulando ? L('Pulando…', 'Skipping…') : L('Pular ▸', 'Skip ▸')}</Botao>
-          <Botao onClick={sair}>
-            <span aria-hidden className="text-[13px] leading-none">✕</span>
-            {L('Sair', 'Leave')}
-          </Botao>
         </aside>
       </div>
 
