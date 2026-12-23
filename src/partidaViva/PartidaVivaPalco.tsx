@@ -29,6 +29,7 @@ import { BotaoDeVoz } from './voz/BotaoDeVoz';
 import { camisaDoGoleiro, type CamisaDoClube } from '@/club/camisa';
 import { chaveDoLance, Coreografo, DT } from './coreografo';
 import { PalcoPixi } from './palco';
+import { useViewport } from './TelaDeitada';
 import { deitarTela, ehIOS, ladoDoEntalhe, levantarTela, podeTelaCheia, pontoLocal, semBarras } from './orientacao';
 import { duelosPossiveis, pontosDoDuelo, sussurroDaDecisao, type Duelo, type FatoDaDecisao } from './leitura';
 
@@ -118,28 +119,6 @@ const CARD_DO_GOL = typeof window === 'undefined' || new URLSearchParams(window.
 /** MINUTO DO CAOS: fim de jogo com o placar em aberto. */
 const emCaos = (q: QuadroAoVivo | null | undefined) => !!q && q.minuto >= 85 && Math.abs(q.placarCasa - q.placarFora) <= 1 && !FASES_FORA_DO_CAMPO.has(q.fase);
 
-function useViewport() {
-  // A área VISÍVEL (visualViewport): com as barras do navegador aparecendo e
-  // sumindo, innerHeight mente e o palco ficava cortado embaixo.
-  const medir = () => ({ w: Math.round(window.visualViewport?.width ?? window.innerWidth), h: Math.round(window.visualViewport?.height ?? window.innerHeight) });
-  const [v, setV] = useState(medir);
-  useEffect(() => {
-    const on = () => setV(medir());
-    const tarde = () => { on(); window.setTimeout(on, 350); }; // a rotação termina depois do evento
-    window.addEventListener('resize', on);
-    window.addEventListener('orientationchange', tarde);
-    document.addEventListener('fullscreenchange', tarde);
-    window.visualViewport?.addEventListener('resize', on);
-    return () => {
-      window.removeEventListener('resize', on);
-      window.removeEventListener('orientationchange', tarde);
-      document.removeEventListener('fullscreenchange', tarde);
-      window.visualViewport?.removeEventListener('resize', on);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return v;
-}
 
 const chance = (xg: number) =>
   xg >= 0.35 ? L('chance clara', 'big chance') : xg >= 0.15 ? L('meia chance', 'half chance') : L('chute difícil', 'tough shot');

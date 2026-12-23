@@ -140,6 +140,7 @@ const DesignSystemShowcase = lazy(() =>
   import('./pages/DesignSystemShowcase').then((m) => ({ default: m.DesignSystemShowcase })),
 );
 const MatchdayPreview = lazy(() => import('./pages/MatchdayPreview').then((m) => ({ default: m.MatchdayPreview })));
+const DisputaPreview = lazy(() => import('./pages/dev/DisputaPreview'));
 const PenaltyPreview = lazy(() => import('./pages/PenaltyPreview').then((m) => ({ default: m.PenaltyPreview })));
 const SetPiecePreview = lazy(() => import('./pages/SetPiecePreview').then((m) => ({ default: m.SetPiecePreview })));
 const LegacyCardPreview = lazy(() => import('./pages/LegacyCardPreview').then((m) => ({ default: m.LegacyCardPreview })));
@@ -785,6 +786,7 @@ as a nice MVP. Let's Play Together! ⚽
             {import.meta.env.DEV && (
               <>
                 <Route path="/dev/penalty-preview" element={<PenaltyPreview />} />
+                <Route path="/dev/disputa" element={<DisputaPreview />} />
                 <Route path="/dev/setpiece-preview" element={<SetPiecePreview />} />
                 <Route path="/dev/legacy-card" element={<LegacyCardPreview />} />
                 <Route path="/dev/ceremony-preview" element={<CeremonyPreview />} />

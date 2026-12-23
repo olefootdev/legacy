@@ -62,6 +62,7 @@ import { AnalystBeatCard } from '@/components/matchquick/AnalystBeatCard';
 import { MomentumBar } from '@/components/match/MomentumBar';
 import { QuickGoalCelebration } from '@/components/matchquick/QuickGoalCelebration';
 import { PenaltyShootout, type ShootoutSetup } from '@/components/matchquick/PenaltyShootout';
+import { TelaDeitada } from '@/partidaViva/TelaDeitada';
 import type { ShootoutResult } from '@/match/quickEngaged/penaltyShootout';
 import { renderQuickFeedRichText } from '@/match/quickMatchFeed';
 import { styleMomentumBias, nudgeMomentumCurve, STYLE_LABEL } from '@/match/quickTacticalLive';
@@ -2498,7 +2499,16 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
             <AnalystBeatCard key={activeBeat.id} beat={activeBeat} onChoose={handleBeatChoice} />
           )}
 
-          {phase === 'halftime' && (
+          {phase === 'halftime' && modoCampo && (
+            <TelaDeitada key="halftime-deitado" rotulo={L('Intervalo', 'Half-time')}>
+              <div className="flex min-h-full flex-col items-center justify-center text-center">
+                <p className="mb-2 font-prova text-[11px] font-bold uppercase tracking-[0.24em] text-rua">— {L('Intervalo', 'Half-time')}</p>
+                <p className="font-spray text-[clamp(40px,14vh,72px)] font-black leading-none tabular-nums text-rua">{homeScore}<span className="mx-2 text-[0.6em]">×</span>{awayScore}</p>
+                <p className="mt-3 font-voz text-[24px] leading-[1.05] text-papel">{L('Recalculando o jogo com as suas decisões…', 'Recalculating the match with your decisions…')}</p>
+              </div>
+            </TelaDeitada>
+          )}
+          {phase === 'halftime' && !modoCampo && (
             <motion.div
               key="halftime"
               initial={{ opacity: 0 }}
@@ -2656,7 +2666,9 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
             </motion.div>
           )}
 
-          {phase === 'sub' && (
+          {phase === 'sub' && (modoCampo ? (
+            <TelaDeitada key="sub-deitado" rotulo={L('Substituição', 'Substitution')}>
+              <div className="mx-auto w-full max-w-[760px] [&_.flex-col.gap-2]:grid [&_.flex-col.gap-2]:grid-cols-2">
             <motion.div
               key="sub-picker"
               initial={{ opacity: 0, scale: 0.95 }}
@@ -2690,7 +2702,43 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
                 ))}
               </div>
             </motion.div>
-          )}
+              </div>
+            </TelaDeitada>
+          ) : (
+            <motion.div
+              key="sub-picker"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              className="w-full border-l-[4px] border-rua bg-concreto"
+            >
+              <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
+                <span className="flex min-w-0 items-center gap-2 font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-rua">
+                  <ArrowRightLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} aria-hidden /> <span className="truncate">{L('Substituição', 'Substitution')} · {minute}&prime;</span>
+                </span>
+                <button type="button" onClick={() => { setSubOut(null); setPhase('playing'); scheduleNext(300); }} className="min-h-[40px] shrink-0 font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo hover:text-papel">{L('Cancelar', 'Cancel')}</button>
+              </div>
+              <p className="px-4 pb-3 text-[13px] text-suave">
+                {emIngles()
+                  ? <>Off: <span className="font-voz text-[22px] leading-none text-papel">{field.find((p) => p.id === subOut)?.name}</span> — who comes on? <span className="text-mudo">(any position)</span></>
+                  : <>Sai <span className="font-voz text-[22px] leading-none text-papel">{field.find((p) => p.id === subOut)?.name}</span> — quem entra? <span className="text-mudo">(qualquer posição)</span></>}
+              </p>
+              <div className="flex flex-col gap-2 px-4 pb-4">
+                {benchPool.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => applyAnytimeSub(b)}
+                    className="flex min-h-[52px] min-w-0 items-center gap-3 border-2 border-linha bg-asfalto-27 px-3 py-2 text-left transition-colors hover:border-rua"
+                  >
+                    <span className="w-8 shrink-0 text-center font-impact text-[19px] leading-none tabular-nums text-papel">{b.ovr}</span>
+                    <span className="min-w-0 flex-1 truncate font-voz text-[20px] leading-none text-papel">{b.name}</span>
+                    <span className="shrink-0 font-prova text-[10px] font-bold uppercase tracking-[0.08em] text-mudo">{posLabel(b.pos)} · {L('fad', 'fat')} {Math.round(b.fatigue)}%</span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          ))}
 
           {phase === 'forced' && forced?.kind === 'red' && (
             <motion.div
@@ -2721,7 +2769,24 @@ export function QuickPlanPlayer({ plan, resultadoExp, onComplete, speedMultiplie
             </motion.div>
           )}
 
-          {phase === 'shootout' && shootoutSetup && (
+          {phase === 'shootout' && shootoutSetup && modoCampo && (
+            <TelaDeitada key="shootout-deitado" rotulo={L('Disputa de pênaltis', 'Penalty shootout')}>
+              <div className="mx-auto flex min-h-full w-full max-w-[1100px] items-center">
+                <PenaltyShootout
+                  setup={shootoutSetup}
+                  seed={`${plan.seed}|so`}
+                  homeName={homeName ?? plan.home_short}
+                  awayName={awayName ?? plan.away_short}
+                  onDone={(res) => {
+                    setShootoutResult(res);
+                    setPhase('done');
+                    completeMatchRef.current(res);
+                  }}
+                />
+              </div>
+            </TelaDeitada>
+          )}
+          {phase === 'shootout' && shootoutSetup && !modoCampo && (
             <motion.div
               key="shootout"
               initial={{ opacity: 0, scale: 0.97 }}

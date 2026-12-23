@@ -15,6 +15,12 @@ import { entenderComando, type ContextoDaVoz, type Entendido } from './entender'
 import { capitaoFala, ouvir, vozDisponivel, type Escuta } from './microfone';
 
 const CONFIRMA_TROCA_MS = 2500;
+
+/**
+ * VOZ BLOQUEADA (23/12, pedido do fundador: "o botão de falar por áudio não deve estar funcionando na tela da
+ * partida, bloqueado"). Igual ao Som (SOM_LIBERADO): o botão fica, travado, com "em breve". `VITE_VOZ=1` libera (lab).
+ */
+export const VOZ_LIBERADA = import.meta.env?.VITE_VOZ === '1';
 const AVISO_MS = 3200;
 
 interface Props {
@@ -112,6 +118,21 @@ export function BotaoDeVoz({ canal, quadro, corpos, som }: Props) {
   };
 
   const exemplos = L('"sai o Caio, entra o Pedro" · "Lucas marca o 10" · "ataque total" · "chuta!"', '"sub Caio for Pedro" · "Lucas mark the 10" · "all out attack" · "shoot!"');
+
+  if (!VOZ_LIBERADA) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label={L('Comando de voz — em breve', 'Voice command — coming soon')}
+        title={L('Comando de voz — em breve', 'Voice command — coming soon')}
+        className="flex min-h-[34px] min-w-0 cursor-not-allowed flex-col items-center justify-center overflow-hidden border border-linha bg-concreto px-0.5 py-1 font-prova text-[clamp(9px,2.6vh,11px)] leading-tight whitespace-nowrap text-papel opacity-45"
+      >
+        {L('Voz', 'Voice')}
+        <span className="text-[8px] leading-none">{L('em breve', 'soon')}</span>
+      </button>
+    );
+  }
 
   return (
     <>
