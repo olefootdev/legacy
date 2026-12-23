@@ -888,6 +888,9 @@ export type GameAction =
   | { type: 'APPLY_OFFER_SETTLED_AS_SELLER'; playerId: string; playerName: string; creditExp: number; buyerClubName: string }
   | { type: 'APPLY_SQUAD_SALE_AS_SELLER'; playerIds: string[]; titulo: string; priceOlefoot: number; buyerClubName: string }
   | { type: 'APPLY_LOAN_RETURNED_AS_BORROWER'; playerIds: string[]; titulo: string }
+  // ── Create Your Player (docs/CREATE-YOUR-PLAYER.md): um jogador por conta, rosto no aparelho ──
+  | { type: 'CRIAR_JOGADOR_POR_FOTO'; id: string; nome: string; pos: import('@/criarJogador/jogador').PosicaoDoCriado; pe: import('@/entities/types').PlayerStrongFoot; idade?: number }
+  | { type: 'APAGAR_JOGADOR_POR_FOTO'; id: string }
   | {
       type: 'BUY_GENESIS_MARKET_PLAYER';
       player: import('@/entities/types').PlayerEntity;

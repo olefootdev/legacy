@@ -68,6 +68,8 @@ export type ProductEvent =
   | 'duelo_escolhido'
   /** A cabine 3D pesou no aparelho e a partida voltou pro campo 2D. */
   | 'cabine_caiu'
+  // Create Your Player (docs/CREATE-YOUR-PLAYER.md) — sem foto nem rosto nos eventos, só números
+  | 'criar_jogador_inicio' | 'criar_jogador_selfie' | 'criar_jogador_gerado' | 'criar_jogador_salvo' | 'criar_jogador_apagado'
   /** CRIAR PARTIDA (14/12): sala criada (o convite saiu), aceita pelo amigo e fechada (placar oficial). */
   | 'sala_criada'
   | 'sala_aceita'

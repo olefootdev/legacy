@@ -271,6 +271,10 @@ academyArtRoutes.post('/api/academy/upload-selfie', rateLimit(10), async (c) => 
 });
 
 academyArtRoutes.post('/api/academy/generate-portrait', rateLimit(5), async (c) => {
+  // DESLIGADA (23/12, docs/CREATE-YOUR-PLAYER.md): mandava a selfie do manager pro Freepik — regra do fundador:
+  // fotos de pessoas nunca vão pra serviço de terceiros. Nenhuma tela chama esta rota desde 05/10; o rosto agora é
+  // gerado no aparelho (src/criarJogador). OLEFOOT_RETRATO_FREEPIK=1 só pra auditoria/arquivo, nunca em produção.
+  if (process.env.OLEFOOT_RETRATO_FREEPIK !== '1') return c.json({ ok: false, error: 'Rota desligada: fotos de pessoas não vão para serviços de terceiros.' }, 410);
   const freepikKey = process.env.FREEPIK_API_KEY?.trim();
   const pinataJwt = process.env.PINATA_JWT?.trim();
   if (!freepikKey) return c.json({ ok: false, error: 'FREEPIK_API_KEY não configurada.' }, 503);

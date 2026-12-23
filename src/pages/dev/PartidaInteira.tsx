@@ -19,7 +19,22 @@ import { criarCanalAoVivo } from '@/partidaViva/canal';
 import { montarFichas } from '@/partidaViva/escalacao';
 import { RelogioDaPartida } from '@/partidaViva/relogio';
 import { MomentosDaPartida, momentos3dLigados } from '@/partida3d/momentos3d';
-import { DIGITAL_LIGADO, NOMES_DO_LAB, desligarDigitais, ligarDigitaisDoLab } from './digitaisDoLab';
+import { DIGITAIS_DO_LAB, DIGITAL_LIGADO, NOMES_DO_LAB, desligarDigitais, ligarDigitaisDoLab } from './digitaisDoLab';
+import type { PlayerEntity } from '@/entities/types';
+
+/**
+ * `?producao=1`: os rostos chegam como na partida no ar (Create Your Player, Fase 0) — o laboratório NÃO liga o
+ * provedor; as fichas levam a entidade (genesisCatalogId) e o palco liga os rostos sozinho. `?meu=home-10:foto_xxx`:
+ * aquela vaga é o jogador criado pelas fotos neste aparelho (src/criarJogador).
+ */
+const PRODUCAO = new URLSearchParams(window.location.search).get('producao') === '1';
+const [MEU_VAGA, MEU_ID] = (new URLSearchParams(window.location.search).get('meu') ?? '').split(':');
+const entidadeDoLab = (vaga: string): PlayerEntity | undefined => {
+  if (!PRODUCAO) return undefined;
+  if (vaga === MEU_VAGA && MEU_ID) return { id: MEU_ID, attrs: {}, criadoPorFoto: { em: '' } } as unknown as PlayerEntity;
+  const g = DIGITAIS_DO_LAB[vaga];
+  return g ? ({ id: `genesis-GEN-${g}`, genesisCatalogId: `GEN-${g}`, attrs: {} } as unknown as PlayerEntity) : undefined;
+};
 import { seguirAtleta } from './seguirAtleta';
 import golReal from '@/partida3d/golReal.json';
 import type { CamisaDoClube } from '@/club/camisa';
@@ -59,7 +74,7 @@ function escalar(lista: JogadorDoFixture[], forca: number, seed: string): QuickP
 
 export default function PartidaInteira() {
   const [pronto, setPronto] = useState(false);
-  useEffect(() => { void ligarDigitaisDoLab().then(() => setPronto(true)); return desligarDigitais; }, []);
+  useEffect(() => { if (PRODUCAO) { setPronto(true); return undefined; } void ligarDigitaisDoLab().then(() => setPronto(true)); return desligarDigitais; }, []);
   useEffect(() => seguirAtleta(), []);
   return pronto ? <Partida /> : <div style={{ position: 'fixed', inset: 0, background: '#07090f' }} />;
 }
@@ -135,8 +150,8 @@ function Partida() {
   }, [entrada, momentosVivos]);
 
   const fichas = useMemo(() => [
-    ...montarFichas('home', entrada.homeLineup.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: 0, velocidade: p.velocidade }))),
-    ...montarFichas('away', entrada.awayLineup.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: 0, velocidade: p.velocidade }))),
+    ...montarFichas('home', entrada.homeLineup.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: 0, velocidade: p.velocidade, entidade: entidadeDoLab(p.id) }))),
+    ...montarFichas('away', entrada.awayLineup.map((p) => ({ id: p.id, nome: p.name, pos: p.pos, fadiga: 0, velocidade: p.velocidade, entidade: entidadeDoLab(p.id) }))),
   ], [entrada]);
   const cartas = (l: QuickPlanPlayerPayload[]) => l.map((p) => ({
     id: p.id, name: p.name, pos: p.pos, ovr: Math.round((p.finalizacao + p.passe + p.marcacao + p.velocidade + p.fisico + p.confianca) / 6),

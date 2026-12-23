@@ -170,6 +170,11 @@ export interface PlayerEntity {
   /** Id no catálogo `genesis_market_players` (ex. GEN-001), sem prefixo `genesis-`. */
   genesisCatalogId?: string;
   /**
+   * CREATE YOUR PLAYER: o jogador que o manager criou com as próprias fotos (um por conta). O rosto 3D mora no
+   * aparelho (src/criarJogador/armazem.ts) — as fotos nunca saem dele. Não se vende nem se empresta.
+   */
+  criadoPorFoto?: { em: string };
+  /**
    * Conhecimento de posição acumulado via sessões de treino com agentes de lenda.
    * Contém pesos de ação por zona + traits comportamentais.
    * Zero tokens durante a partida — motor lê este JSON localmente.

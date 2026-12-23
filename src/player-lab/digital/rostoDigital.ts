@@ -63,6 +63,17 @@ export async function carregarRosto(id: string, alta = true): Promise<RostoDigit
   return { forma, normal, rosto, cabelo, tom: t.tom, olhos: t.olhos, palp: t.palp, pele: t.pele, sombraDoCabelo: alta || cabelo.tipo === 'dread' };
 }
 
+/** Os dados de um rosto já em memória (o jogador criado pelas fotos: src/criarJogador, guardado no aparelho). */
+export interface DadosDeRosto { forma: Float32Array; normal: Float32Array; textura: Blob | HTMLCanvasElement; tom: { tom: number[]; olhos: number[][]; palp: number[] }; cabelo: Omit<Cabelo, 'atlas' | 'dono' | 'franja' | 'mecha'> }
+/** Mesmo RostoDigital dos arquivos, montado de dados (sem rede). `alta` = prévia (sombra do cabelo sempre). */
+export async function rostoDeDados(d: DadosDeRosto, alta = false): Promise<RostoDigital> {
+  const img = d.textura instanceof Blob ? await createImageBitmap(d.textura) : d.textura;
+  const rosto = d.textura instanceof Blob ? new THREE.Texture(img as ImageBitmap) : new THREE.CanvasTexture(img as HTMLCanvasElement);
+  rosto.flipY = false; rosto.colorSpace = THREE.SRGBColorSpace; rosto.anisotropy = 8; rosto.needsUpdate = true;
+  const cabelo: Cabelo = { ...d.cabelo };
+  return { forma: d.forma, normal: d.normal, rosto, cabelo, tom: d.tom.tom, olhos: d.tom.olhos, palp: d.tom.palp, sombraDoCabelo: alta || cabelo.tipo === 'dread' };
+}
+
 /** O cabelo simplificado do corpo leve (scripts/digitalizar/cabelo-leve.mts). */
 export const carregarCabeloLeve = (id: string): Promise<Cabelo> => carregarCabelo(`cabelo_leve_${id}`);
 export const texturaDoCabelo = (tipo: 'lamina' | 'dread', c?: Cabelo): THREE.Texture => (c?.atlas === 3 && c.dono ? texturaDaFoto(c.dono) : tipo === 'lamina' ? texturaDeFio() : texturaDeTranca());

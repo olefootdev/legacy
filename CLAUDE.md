@@ -44,6 +44,7 @@ npm run regua:goleiro          # goleiro nos gols: a bola nunca atravessa o corp
 npm run test:relogio        # relógio único: minuto e campo no mesmo tempo em 1×/2×/4×; lance 3D e decisão sempre 1×
 npm run test:voz                # comando de voz (protótipo): a frase vira o comando certo
 npm run test:player-lab         # Player Lab: DNA, migração, semente, fábrica de 50 atletas sem clones, ZIP (docs/PLAYER-LAB.md)
+npm run test:criar-jogador      # Create Your Player (docs/CREATE-YOUR-PLAYER.md): 5 fotos → jogador 3D NO APARELHO — reducer (1 por conta), força de entrada, cortes, cabelo leve, assinatura de forma
 npm run test:contatos           # Player Factory: a marca de contato de cada golpe de pé confere com o clipe (pé que bate, apoio, hora; --json = ficha por clipe)
 npm run regua:deformacao        # Player Factory: 11 poses extremas no corpo-padrão, % de malha amassada por junta (rig cru; precisa do JOHN, fora do git)
 npm run bateria:corpo           # 20 partidas no corpo JOHN (fora do git): corpo fantasma, gramado, irregularidades, rede e trave; scripts/bateria-comparar.mts antes × depois (docs/BATERIA-CORPO.md)

@@ -25,6 +25,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { createPortal } from 'react-dom';
 import { L } from '@/i18n/L';
 import { track } from '@/analytics/track';
+import { definirProvedorDigital, provedorDigital } from '@/player-lab/digital/registro';
 import { BotaoDeVoz } from './voz/BotaoDeVoz';
 import { camisaDoGoleiro, type CamisaDoClube } from '@/club/camisa';
 import { chaveDoLance, Coreografo, DT } from './coreografo';
@@ -330,9 +331,23 @@ export function PartidaVivaPalco(p: Props) {
     // MOMENTOS 3D: o three.js só carrega com o 3D ligado (chunk à parte).
     let m3d: import('@/partida3d/naPartida').Momentos3DNaPartida | null = null;
     let tirarEscuta3d = () => {};
+    // ROSTOS NA PARTIDA (Create Your Player, Fase 0): os Genesis digitalizados e o jogador criado pelas fotos entram
+    // com o rosto deles. Antes só os laboratórios ligavam o provedor. Sem rosto em ninguém, nada muda.
+    let rostosProprios = false;
+    const ligarRostos = async (): Promise<void> => {
+      if (provedorDigital()) return;   // o laboratório já ligou os dele
+      const mapa = Object.fromEntries([...fichas, ...(p.banco ?? [])].filter((f) => f.visual3d).map((f) => [f.id, f.visual3d!]));
+      if (!Object.keys(mapa).length) return;
+      try {
+        const { criarProvedorDigital } = await import('@/player-lab/digital/elencoDigital');
+        // rede ruim: o 3D não espera os rostos pra sempre (quem não veio fica com o rosto do elenco)
+        const prov = await Promise.race([criarProvedorDigital(mapa), new Promise<null>((r) => setTimeout(() => r(null), 15000))]);
+        if (prov && !parado) { definirProvedorDigital(prov); rostosProprios = true; }
+      } catch (e) { console.warn('[partida viva] rostos não carregaram — segue com o elenco padrão', e); }
+    };
     if (p.momentos3d && onde.parentElement) {
       const extras = p.momentos3d.extras;
-      void import('@/partida3d/naPartida').then(({ Momentos3DNaPartida, coresDoConfronto }) => {
+      void Promise.all([import('@/partida3d/naPartida'), ligarRostos()]).then(([{ Momentos3DNaPartida, coresDoConfronto }]) => {
         if (parado || !onde.parentElement) return;
         m3d = new Momentos3DNaPartida(onde.parentElement, coresDoConfronto(p.camisaCasa), extras);
         m3dRef.current = m3d;
@@ -644,7 +659,7 @@ export function PartidaVivaPalco(p: Props) {
       raf = requestAnimationFrame(laco);
     });
     // Saiu do campo (fim de jogo, "Sair", troca de página): o som PARA junto.
-    return () => { parado = true; tirarEscuta3d(); cancelAnimationFrame(raf); palco.destruir(); m3d?.destruir(); m3dRef.current = null; pararSom(); };
+    return () => { parado = true; tirarEscuta3d(); cancelAnimationFrame(raf); palco.destruir(); m3d?.destruir(); m3dRef.current = null; if (rostosProprios) definirProvedorDigital(null); pararSom(); };
     // fichas/seed fixos durante a partida (o palco remonta numa partida nova)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
