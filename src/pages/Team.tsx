@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { jogadorCriadoDe } from '@/criarJogador/jogador';
 import { cn } from '@/lib/utils';
 import { BarraSegmentos, DEGRAU_CLASSES, SecaoRua } from '@/components/ui';
 import { DEGRAU_INFO, ModalTopoRua, OvrSelo, VazioRua, anelDegrau, degrauDe, ovrNumeroClasses } from '@/components/clube/escada';
@@ -84,6 +85,7 @@ export function Team() {
   const dispatch = useGameDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
   const playersById = useGameStore((s) => s.players);
+  const jogadorCriado = useMemo(() => jogadorCriadoDe(playersById), [playersById]);
   const playerHealth = useGameStore((s) => s.playerHealth);
   const lineupSaved = useGameStore((s) => s.lineup);
   const formationScheme = useGameStore((s) => s.manager.formationScheme);
@@ -375,6 +377,18 @@ export function Team() {
         }
       />
       </div>
+
+      {/* CREATE YOUR PLAYER: o jogador com o rosto do manager (docs/CREATE-YOUR-PLAYER.md). */}
+      <Link
+        to="/criar-jogador"
+        className="flex min-h-[56px] w-full items-center justify-between gap-3 border-2 border-rua px-4 py-2 text-left transition-colors hover:bg-rua/10"
+      >
+        <span className="min-w-0">
+          <span className="block font-impact text-[17px] uppercase leading-tight text-rua">{jogadorCriado ? L(`Seu jogador: ${jogadorCriado.name}`, `Your player: ${jogadorCriado.name}`) : L('Crie seu jogador', 'Create your player')}</span>
+          <span className="block text-xs text-papel/70">{jogadorCriado ? L('Refazer o rosto ou apagar', 'Redo the face or delete') : L('5 fotos e você entra em campo com o seu rosto no 3D', '5 photos and you take the pitch with your face in 3D')}</span>
+        </span>
+        <span aria-hidden className="font-impact text-xl text-rua">→</span>
+      </Link>
 
       {/*
         `items-stretch` (não `items-start`): em coluna, filhos ocupam 100% da largura útil — evita largura

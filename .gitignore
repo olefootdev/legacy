@@ -112,3 +112,6 @@ dist-vitrine/
 # Jogador real (Lugano, 02/12): imagem sob contrato, nunca no repo público.
 public/partida3d/livre/digital/*_900.*
 public/partida3d/premium/
+
+# Create Your Player: o wasm do MediaPipe é copiado do node_modules (scripts/copiar-mediapipe.mjs)
+public/mp/wasm/

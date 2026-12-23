@@ -141,6 +141,8 @@ export interface Ficha {
   /** Card do gol (29/11): o overall e a posição de quem marcou. */
   ovr?: number;
   pos?: string;
+  /** Rosto no 3D: id do Genesis digitalizado (catalogoGenesis.ts) ou `meu:<id>` = o jogador criado pelas fotos. Só visual. */
+  visual3d?: string;
 }
 
 /**

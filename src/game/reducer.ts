@@ -235,6 +235,7 @@ import type { FormationSchemeId } from '@/match-engine/types';
 import {  finalizeMatch, persistPlayers, persistPlayerGoals } from '@/supabase/matchPersistence';
 import { pushValueSnapshots } from '@/market/marketLiveClient';
 import { makeInboxItem } from './inboxItem';
+import { POSICOES_DO_CRIADO, ehIdDeCriado, jogadorCriadoDe, montarJogadorCriado, nomeValido } from '@/criarJogador/jogador';
 import { buildPostMatchStaffInboxItem } from './postMatchStaffInbox';
 import { defaultShopCatalog, findShopItem, normalizeShopCatalog, shopEffectNeedsPlayer } from './shopCatalog';
 
@@ -2994,6 +2995,28 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
           ...state.inbox,
         ].slice(0, 60),
       };
+    }
+    case 'CRIAR_JOGADOR_POR_FOTO': {
+      // Um por conta: criar de novo atualiza o MESMO jogador (o id que já existe ganha), sem duplicar.
+      if (!ehIdDeCriado(action.id) || !nomeValido(action.nome) || !POSICOES_DO_CRIADO.includes(action.pos)) return state;
+      const atual = jogadorCriadoDe(state.players);
+      const id = atual?.id ?? action.id;
+      if (!atual && state.players[id]) return state;
+      const num = atual?.num ?? nextKitNumber(state.players);
+      const novo = montarJogadorCriado({ id, num, nome: action.nome.trim(), pos: action.pos, pe: action.pe, idade: action.idade });
+      const jogador = atual ? { ...atual, name: novo.name, pos: novo.pos, zone: novo.zone, archetype: novo.archetype, strongFoot: novo.strongFoot, age: novo.age ?? atual.age, criadoPorFoto: novo.criadoPorFoto } : novo;
+      return {
+        ...state,
+        players: { ...state.players, [id]: jogador },
+        ...(atual ? {} : { managerScore: addManagerScore(state.managerScore, 'compra_jogador', L(`Criou ${jogador.name} com as próprias fotos`, `Created ${jogador.name} from photos`), Date.now()) }),
+      };
+    }
+    case 'APAGAR_JOGADOR_POR_FOTO': {
+      const p = state.players[action.id];
+      if (!p?.criadoPorFoto) return state;
+      const { [action.id]: _fora, ...players } = state.players;
+      const lineup = Object.fromEntries(Object.entries(state.lineup).filter(([, pid]) => pid !== action.id));
+      return { ...state, players, lineup };
     }
     case 'BUY_GENESIS_MARKET_PLAYER': {
       const pid = action.player.id;

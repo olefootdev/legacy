@@ -141,6 +141,7 @@ const DesignSystemShowcase = lazy(() =>
 );
 const MatchdayPreview = lazy(() => import('./pages/MatchdayPreview').then((m) => ({ default: m.MatchdayPreview })));
 const DisputaPreview = lazy(() => import('./pages/dev/DisputaPreview'));
+const CriarJogadorTeste = lazy(() => import('./pages/dev/CriarJogadorTeste'));
 const PenaltyPreview = lazy(() => import('./pages/PenaltyPreview').then((m) => ({ default: m.PenaltyPreview })));
 const SetPiecePreview = lazy(() => import('./pages/SetPiecePreview').then((m) => ({ default: m.SetPiecePreview })));
 const LegacyCardPreview = lazy(() => import('./pages/LegacyCardPreview').then((m) => ({ default: m.LegacyCardPreview })));
@@ -162,6 +163,7 @@ const LabUika = import.meta.env.DEV ? lazy(() => import('./pages/dev/LabUika')) 
 // Player Lab: fábrica de atletas 3D (ferramenta interna — painel admin; no dev abre direto em /dev/player-lab).
 const PlayerLab = lazy(() => import('./player-lab/PlayerLab'));
 const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })));
+const CriarJogador = lazy(() => import('./pages/CriarJogador'));
 const TeamTraining = lazy(() => import('./pages/TeamTraining').then((m) => ({ default: m.TeamTraining })));
 const TeamValores = lazy(() => import('./pages/TeamValores').then((m) => ({ default: m.TeamValores })));
 const MercadoVivo = lazy(() => import('./pages/MercadoVivo').then((m) => ({ default: m.MercadoVivo })));
@@ -700,6 +702,8 @@ as a nice MVP. Let's Play Together! ⚽
 
             {/* Clube subpages */}
             <Route path="/clube/elenco" element={<Team />} />
+            {/* CREATE YOUR PLAYER (docs/CREATE-YOUR-PLAYER.md): o jogador com o rosto do manager, gerado no aparelho. */}
+            <Route path="/criar-jogador" element={<CriarJogador />} />
             <Route path="/clube/uniforme" element={<ClubeUniforme />} />
             <Route path="/clube/valores" element={<TeamValores />} />
             <Route path="/clube/treino" element={<TeamTraining />} />
@@ -787,6 +791,8 @@ as a nice MVP. Let's Play Together! ⚽
               <>
                 <Route path="/dev/penalty-preview" element={<PenaltyPreview />} />
                 <Route path="/dev/disputa" element={<DisputaPreview />} />
+                <Route path="/dev/criar-jogador-teste" element={<CriarJogadorTeste />} />
+                <Route path="/dev/criar-jogador" element={<CriarJogador />} />
                 <Route path="/dev/setpiece-preview" element={<SetPiecePreview />} />
                 <Route path="/dev/legacy-card" element={<LegacyCardPreview />} />
                 <Route path="/dev/ceremony-preview" element={<CeremonyPreview />} />

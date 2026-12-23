@@ -12,6 +12,15 @@
 import type { PlayerEntity } from '@/entities/types';
 import { playerTokenSrc } from '@/lib/playerPortrait';
 import type { Ficha } from './tipos';
+import { genesisDoCatalogo } from '@/player-lab/digital/catalogoGenesis';
+
+/** O rosto 3D do jogador: o Genesis digitalizado dele, ou o rosto criado pelas fotos (Create Your Player). */
+export function visual3dDe(e?: PlayerEntity): string | undefined {
+  if (!e) return undefined;
+  if (e.criadoPorFoto) return `meu:${e.id}`;
+  const cat = e.genesisCatalogId ?? (e.id.startsWith('genesis-') ? e.id.slice(8) : undefined);
+  return (cat && genesisDoCatalogo(cat)) ?? undefined;
+}
 
 const SLOTS = ['gol', 'zag1', 'zag2', 'le', 'ld', 'vol', 'mc1', 'mc2', 'pe', 'ata', 'pd'] as const;
 
@@ -102,5 +111,6 @@ export function montarFichas(
       ovr: j.ovr,
       ...(j.entidade?.strongFoot ? { canhoto: j.entidade.strongFoot === 'left' } : {}),
       pos: j.pos,
+      ...(visual3dDe(j.entidade) ? { visual3d: visual3dDe(j.entidade) } : {}),
     }));
 }
