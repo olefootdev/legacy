@@ -94,6 +94,7 @@ import { montarFichas } from '@/partidaViva/escalacao';
 import { deitarTela, levantarTela } from '@/partidaViva/orientacao';
 import { msParaMostrar } from '@/partidaViva/cronograma';
 import { ligarSom } from '@/partidaViva/som';
+import { TelaDeitada } from '@/partidaViva/TelaDeitada';
 import { gravarEntrega, salvarFilme, type FilmeDaPartida as Filme, type Trecho } from '@/partidaViva/gravacao';
 import { enviarFilme } from '@/partidaViva/filmeServidor';
 import { expCurto, fecharPartida, type FechamentoDaLiga } from '@/legacyLeague/cliente';
@@ -464,9 +465,12 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   const relogioRef = useRef<RelogioDaPartida | null>(null);
   relogioRef.current ??= new RelogioDaPartida();
   const relogioVivo = !aoVivo ? undefined : modoVivo === 'completa' ? 2600 : 1100;
+  // APITO FINAL DEITADO (revisão 23/12): com o campo aberto, o resultado aparece deitado e a tela só levanta
+  // quando a pessoa toca em "Continuar" — antes o fim voltava pra vertical de repente.
+  const [apitoVisto, setApitoVisto] = useState(false);
   useEffect(() => {
-    if (phase === 'finished' || phase === 'error') void levantarTela();
-  }, [phase]);
+    if (phase === 'error' || (phase === 'finished' && (!aoVivo || apitoVisto))) void levantarTela();
+  }, [phase, aoVivo, apitoVisto]);
   useEffect(() => () => { void levantarTela(); }, []);
   const fichasAoVivo = useMemo(() => {
     if (!plan) return [];
@@ -486,6 +490,12 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
     // Fichas fixadas quando o plano chega (subs ao vivo entram na Fase 4).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan?.seed]);
+
+  // ELENCO INCOMPLETO (revisão 23/12): o campo precisa de 14+ fichas pra abrir. Antes a entrada ficava parada no "3"
+  // de 16 a 25 s e o jogo rodava "em campo" sem campo. Agora vai direto pro painel Classic, com o mesmo jogo.
+  useEffect(() => {
+    if (aoVivo && plan && fichasAoVivo.length < 14) setAoVivo(false);
+  }, [aoVivo, plan, fichasAoVivo.length]);
 
   // LEGACY (Fase 4c): fichas dos reservas — o rosto de quem entra arrastado do banco.
   const fichasDoBanco = useMemo(() => {
@@ -913,7 +923,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
 
   // ── Render ────────────────────────────────────────────────────────────
   if (!hasOpponent) {
-    return (
+    const procura = (
       <main className="min-h-screen bg-black flex items-center justify-center px-5">
         <div className="flex w-full max-w-sm flex-col items-start gap-5">
           <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {aoVivo ? 'Legacy TV' : 'Legacy Classic'}</p>
@@ -941,6 +951,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
         </div>
       </main>
     );
+    // Legacy TV: a tela já foi deitada no toque do modo — a procura aparece deitada também (revisão 23/12).
+    return aoVivo ? <TelaDeitada rotulo={L('Procurando adversário', 'Finding an opponent')}><div className="flex min-h-full items-center justify-center">{procura}</div></TelaDeitada> : procura;
   }
 
   return (
@@ -975,9 +987,55 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
           </span>
         </div>
 
-        {phase === 'loading' && (
+        {phase === 'loading' && (aoVivo ? (
+          <TelaDeitada rotulo={L('Carregando a partida', 'Loading the match')}>
+            <div className="mx-auto flex min-h-full w-full max-w-2xl items-center"><div className="w-full"><EsperaDoEstadio /></div></div>
+          </TelaDeitada>
+        ) : (
           <EsperaDoEstadio />
-        )}
+        ))}
+
+        {phase === 'finished' && result && aoVivo && !apitoVisto && (() => {
+          const tally = result.shootout;
+          const venceu = result.homeScore > result.awayScore || (result.homeScore === result.awayScore && tally?.winner === 'home');
+          const empate = result.homeScore === result.awayScore && !tally;
+          return (
+            <TelaDeitada rotulo={L('Fim de jogo', 'Full time')}>
+              <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-3 text-center">
+                <p className="font-prova text-[11px] font-bold uppercase tracking-[0.24em] text-rua">— {L('Fim de jogo', 'Full time')}</p>
+                <div className="flex w-full min-w-0 items-center justify-center gap-4">
+                  <span className="w-28 truncate text-right font-impact text-[20px] uppercase leading-none text-papel">{club.shortName}</span>
+                  <motion.span initial={{ scale: 1.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 16 }}
+                    className="font-spray text-[clamp(56px,min(22vh,22vw),120px)] font-black leading-none tabular-nums text-rua">
+                    {result.homeScore}<span className="mx-2 text-[0.55em]">×</span>{result.awayScore}
+                  </motion.span>
+                  <span className="w-28 truncate text-left font-impact text-[20px] uppercase leading-none text-mudo">{opponent?.shortName}</span>
+                </div>
+                {tally && (
+                  <p className="font-prova text-[12px] font-bold uppercase tracking-[0.18em] text-mudo">{L(`nos pênaltis ${tally.homeTally}–${tally.awayTally}`, `on penalties ${tally.homeTally}–${tally.awayTally}`)}</p>
+                )}
+                <p className="font-voz text-[28px] leading-none text-papel">
+                  {venceu ? L('Vitória! A rua é nossa.', 'Win! The street is ours.') : empate ? L('Empate. Ficou devendo.', 'Draw. Left something out there.') : L('Derrota. A gente volta.', "Loss. We'll be back.")}
+                </p>
+                {ligaPartida && ligaFechamento?.status === 'valida' && (
+                  <p className="font-prova text-[11px] uppercase tracking-[0.16em] text-rua">Legacy League · +{ligaFechamento.pontos ?? 0} {L('pts', 'pts')}</p>
+                )}
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-3">
+                  {filmeId && (
+                    <button type="button" onClick={() => { ligarSom(); navigate(`/match/filme/${encodeURIComponent(filmeId)}`); }}
+                      className="min-h-[48px] border-2 border-papel px-4 font-impact text-[17px] uppercase leading-none text-papel">
+                      {L('Reassistir ▶', 'Rewatch ▶')}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setApitoVisto(true)}
+                    className="min-h-[48px] bg-rua px-5 font-impact text-[19px] uppercase leading-none text-asfalto-27 shadow-[4px_4px_0_var(--color-papel)]">
+                    {L('Continuar', 'Continue')} <span aria-hidden>→</span>
+                  </button>
+                </div>
+              </div>
+            </TelaDeitada>
+          );
+        })()}
 
         {phase === 'error' && (
           <div className="border-l-[3px] border-baixa bg-concreto px-4 py-4">

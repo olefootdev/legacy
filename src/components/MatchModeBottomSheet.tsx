@@ -107,6 +107,8 @@ interface Props {
 export function MatchModeBottomSheet({ open, onClose }: Props) {
   const navigate = useNavigate();
   const sheetRef = useRef<HTMLDivElement>(null);
+  // Celular deitado (o mesmo critério do `deitado:` em index.css): lido quando a janela abre.
+  const celularDeitado = open && typeof window !== 'undefined' && window.matchMedia('(orientation: landscape) and (max-width: 1023.98px) and (max-height: 600px)').matches;
   const firstCtaRef = useRef<HTMLButtonElement>(null);
 
   // Escape pra fechar + focus inicial
@@ -172,12 +174,13 @@ export function MatchModeBottomSheet({ open, onClose }: Props) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="match-mode-sheet-title"
-            className="rua-grao fixed bottom-0 left-0 right-0 z-[61] mx-auto w-full max-w-2xl border-t-[3px] border-rua bg-asfalto-27 pb-safe"
+            className="rua-grao fixed bottom-0 left-0 right-0 z-[61] mx-auto flex max-h-[100dvh] w-full max-w-2xl flex-col border-t-[3px] border-rua bg-asfalto-27 pb-safe deitado:max-w-3xl"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            drag="y"
+            // Deitado (revisão 23/12): a janela rola em vez de arrastar — arrastar travava a rolagem e cortava os modos.
+            drag={celularDeitado ? false : 'y'}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.35 }}
             onDragEnd={(_, info) => {
@@ -185,17 +188,17 @@ export function MatchModeBottomSheet({ open, onClose }: Props) {
             }}
           >
             {/* Drag handle */}
-            <div className="flex justify-center pt-3 pb-1">
+            <div className="flex shrink-0 justify-center pt-3 pb-1 deitado:pt-1.5 deitado:pb-0">
               <span aria-hidden className="h-1 w-12 bg-fio" />
             </div>
 
             {/* Header */}
-            <div className="flex min-w-0 items-end justify-between gap-4 px-5 pt-2 pb-5">
+            <div className="flex min-w-0 shrink-0 items-end justify-between gap-4 px-5 pt-2 pb-5 deitado:pb-2 deitado:pt-0">
               <div className="min-w-0">
                 <Hashtag className="font-prova text-mudo">{L('#olefoot #modos', '#olefoot #modes')}</Hashtag>
                 <h2
                   id="match-mode-sheet-title"
-                  className="mt-1 font-impact text-[56px] uppercase leading-[0.9] text-papel"
+                  className="mt-1 font-impact text-[56px] uppercase leading-[0.9] text-papel deitado:text-[34px]"
                 >
                   {L('Jogar', 'Play')}
                 </h2>
@@ -206,7 +209,7 @@ export function MatchModeBottomSheet({ open, onClose }: Props) {
             </div>
 
             {/* Lista de modos — os disponíveis primeiro; o Legacy TV em destaque. */}
-            <ul className="space-y-3 px-4 pb-4">
+            <ul className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 deitado:grid deitado:grid-cols-2 deitado:gap-2 deitado:space-y-0 deitado:pb-2">
               {ORDEM.map((mode) => {
                 const disabled = mode.status !== 'available';
                 const refProp = mode === PRIMEIRO_DISPONIVEL ? { ref: firstCtaRef } : {};
@@ -224,8 +227,8 @@ export function MatchModeBottomSheet({ open, onClose }: Props) {
                         disabled
                           ? 'min-h-[58px] cursor-not-allowed border-2 border-dashed border-fio px-4 py-2.5'
                           : destaque
-                          ? 'min-h-[92px] bg-rua px-5 py-4 text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_var(--color-papel)]'
-                          : 'min-h-[72px] border-2 border-papel px-4 py-3 text-papel hover:bg-papel hover:text-asfalto-27',
+                          ? 'min-h-[92px] deitado:min-h-[64px] deitado:py-2 bg-rua px-5 py-4 text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_var(--color-papel)]'
+                          : 'min-h-[72px] deitado:min-h-[56px] deitado:py-2 border-2 border-papel px-4 py-3 text-papel hover:bg-papel hover:text-asfalto-27',
                       )}
                     >
                       {destaque && (
@@ -282,7 +285,7 @@ export function MatchModeBottomSheet({ open, onClose }: Props) {
               })}
             </ul>
 
-            <div className="border-t border-linha px-6 py-3 text-center font-prova text-[10px] font-bold uppercase tracking-[0.24em] text-mudo">
+            <div className="shrink-0 border-t border-linha px-6 py-3 text-center font-prova deitado:hidden text-[10px] font-bold uppercase tracking-[0.24em] text-mudo">
               {L('Arraste para baixo para fechar', 'Swipe down to close')}
             </div>
           </motion.div>
