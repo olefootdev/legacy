@@ -88,9 +88,9 @@ Ronaldo de 2002". Código em `src/criarJogador/lendas.ts` (catálogo + regras) e
   (`LENDA_DO_CRIADO`) só aceita o perfil que o sorteio deu, uma vez; trocar de posição desfaz e sorteia de novo.
 - **Sem imagem de craque em lugar nenhum.** Os atributos são nossos: a régua escrita no topo de `lendas.ts` aplicada
   a fatos públicos. Nunca copiados de EA FC / FIFA / PES / Football Manager.
-- **Nome real atrás de uma chave**: `VITE_LENDAS_NOMES=1` mostra "Ronaldo 2002" e o feito. Sem a chave aparece o
-  arquétipo ("Centroavante arrasador · 2002") — usar nome de pessoa em produto pago depende de OK jurídico
-  (Código Civil art. 18). Ligar a chave é decisão do fundador.
+- **Nome real ligado** (fundador, 23/12: "Publicar com nomes reais"), mostrando "Ronaldo 2002" e o feito. O risco
+  de usar nome de pessoa em produto pago (Código Civil art. 18) foi apontado e a decisão é do fundador.
+  `VITE_LENDAS_NOMES=0` no build desliga e volta ao arquétipo ("Centroavante arrasador · 2002").
 - Jogador criado antes dos perfis: a página mostra "Sortear o perfil lendário" e ele passa a nascer com 89.
 
 ## 1. A recomendação em uma frase

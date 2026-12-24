@@ -10,8 +10,8 @@
  *  - NENHUMA foto, imagem ou escudo de craque em lugar nenhum. Só o nome, a temporada e números.
  *  - Os atributos são NOSSOS: a régua abaixo aplicada a fatos públicos (gols, títulos, prêmios, função em
  *    campo). Nunca copiados de EA FC / FIFA / PES / Football Manager (bases protegidas).
- *  - O nome real só aparece com `VITE_LENDAS_NOMES=1` (depende de OK jurídico: Código Civil art. 18).
- *    Sem a chave, aparece o arquétipo ("Centroavante arrasador · 2002").
+ *  - O nome real aparece por decisão do fundador (23/12), ciente do risco do Código Civil art. 18.
+ *    `VITE_LENDAS_NOMES=0` desliga e volta ao arquétipo ("Centroavante arrasador · 2002").
  *
  * RÉGUA (escala 40–99 por atributo, no auge daquela temporada):
  *  99 = referência histórica no fundamento · 95 = entre os melhores do mundo · 90 = elite · 85 = muito bom
@@ -159,12 +159,16 @@ const POR_ID = new Map(LENDAS.map((l) => [l.id, l]));
 export const lendaPorId = (id: string | undefined | null): Lenda | undefined => (id ? POR_ID.get(id) : undefined);
 export const lendasDaPosicao = (pos: string): Lenda[] => LENDAS.filter((l) => l.pos === pos);
 
-/** O nome real só com a chave (OK jurídico). Sem ela, o arquétipo. */
+/** Nome real LIGADO (fundador, 23/12: "Publicar com nomes reais"). `VITE_LENDAS_NOMES=0` volta ao arquétipo. */
 export const NOMES_REAIS: boolean = (() => {
-  try { return (import.meta as { env?: Record<string, string> }).env?.VITE_LENDAS_NOMES === '1'; } catch { return false; }
+  try { return (import.meta as { env?: Record<string, string> }).env?.VITE_LENDAS_NOMES !== '0'; } catch { return true; }
 })();
 export function nomeDaLenda(l: Lenda, en = false, reais = NOMES_REAIS): string {
   return reais ? `${l.nome} ${l.ano}` : `${l.estilo[en ? 1 : 0]} · ${l.ano}`;
+}
+/** Só o título (sem a temporada): o nome real ou o arquétipo — a tela do sorteio põe o ano embaixo. */
+export function tituloDaLenda(l: Lenda, en = false, reais = NOMES_REAIS): string {
+  return reais ? l.nome : l.estilo[en ? 1 : 0];
 }
 
 /** OVR do pico na posição do perfil — o teto da evolução de quem nasceu dele. */

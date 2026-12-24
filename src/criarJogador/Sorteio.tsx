@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { L } from '@/i18n/L';
 import { overallFromAttributes } from '@/entities/player';
 import type { PlayerAttributes } from '@/entities/types';
-import { NOMES_REAIS, TROCAS_GRATIS, lendasDaPosicao, nascerComo, nomeDaLenda, ovrDoPico, sortearLenda, type Lenda } from './lendas';
+import { NOMES_REAIS, TROCAS_GRATIS, lendasDaPosicao, nascerComo, ovrDoPico, sortearLenda, tituloDaLenda, type Lenda } from './lendas';
 import { NOME_DA_POSICAO, type PosicaoDoCriado } from './jogador';
 
 const ehEn = () => L('pt', 'en') === 'en';
@@ -54,7 +54,7 @@ export default function Sorteio({ pos, semente, nomeDoJogador, onConfirmar }: { 
 
       <div className={`relative mt-3 overflow-hidden rounded-3xl border-2 p-5 text-center transition-colors ${girando ? 'border-white/15 bg-white/5' : 'border-lime-400 bg-gradient-to-b from-lime-400/20 to-transparent'}`}>
         <div className={`font-display font-black leading-none ${girando ? 'text-3xl text-white/70' : 'text-4xl text-papel'}`} aria-live="polite">
-          {nomeDaLenda(vistos, en).split(' · ')[0]}
+          {tituloDaLenda(vistos, en)}
         </div>
         <div className={`mt-1 font-display text-2xl font-black ${girando ? 'text-white/40' : 'text-lime-400'}`}>{vistos.ano}</div>
         {!girando && <>
