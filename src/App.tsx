@@ -142,6 +142,7 @@ const DesignSystemShowcase = lazy(() =>
 const MatchdayPreview = lazy(() => import('./pages/MatchdayPreview').then((m) => ({ default: m.MatchdayPreview })));
 const DisputaPreview = lazy(() => import('./pages/dev/DisputaPreview'));
 const CriarJogadorTeste = lazy(() => import('./pages/dev/CriarJogadorTeste'));
+const Semelhanca = lazy(() => import('./pages/dev/Semelhanca'));
 const PenaltyPreview = lazy(() => import('./pages/PenaltyPreview').then((m) => ({ default: m.PenaltyPreview })));
 const SetPiecePreview = lazy(() => import('./pages/SetPiecePreview').then((m) => ({ default: m.SetPiecePreview })));
 const LegacyCardPreview = lazy(() => import('./pages/LegacyCardPreview').then((m) => ({ default: m.LegacyCardPreview })));
@@ -792,6 +793,7 @@ as a nice MVP. Let's Play Together! ⚽
                 <Route path="/dev/penalty-preview" element={<PenaltyPreview />} />
                 <Route path="/dev/disputa" element={<DisputaPreview />} />
                 <Route path="/dev/criar-jogador-teste" element={<CriarJogadorTeste />} />
+                <Route path="/dev/semelhanca" element={<Semelhanca />} />
                 <Route path="/dev/criar-jogador" element={<CriarJogador />} />
                 <Route path="/dev/setpiece-preview" element={<SetPiecePreview />} />
                 <Route path="/dev/legacy-card" element={<LegacyCardPreview />} />
