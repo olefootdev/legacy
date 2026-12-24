@@ -891,6 +891,8 @@ export type GameAction =
   // ── Create Your Player (docs/CREATE-YOUR-PLAYER.md): um jogador por conta, rosto no aparelho ──
   | { type: 'CRIAR_JOGADOR_POR_FOTO'; id: string; nome: string; pos: import('@/criarJogador/jogador').PosicaoDoCriado; pe: import('@/entities/types').PlayerStrongFoot; idade?: number }
   | { type: 'APAGAR_JOGADOR_POR_FOTO'; id: string }
+  /** Perfil lendário do criado (src/criarJogador/lendas.ts): `troca` 0 = o sorteio, 1 = a troca grátis. */
+  | { type: 'LENDA_DO_CRIADO'; id: string; lenda: string; troca: number }
   | {
       type: 'BUY_GENESIS_MARKET_PLAYER';
       player: import('@/entities/types').PlayerEntity;

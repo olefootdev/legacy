@@ -235,7 +235,8 @@ import type { FormationSchemeId } from '@/match-engine/types';
 import {  finalizeMatch, persistPlayers, persistPlayerGoals } from '@/supabase/matchPersistence';
 import { pushValueSnapshots } from '@/market/marketLiveClient';
 import { makeInboxItem } from './inboxItem';
-import { POSICOES_DO_CRIADO, ehIdDeCriado, jogadorCriadoDe, montarJogadorCriado, nomeValido } from '@/criarJogador/jogador';
+import { POSICOES_DO_CRIADO, atributosDoCriado, ehIdDeCriado, jogadorCriadoDe, montarJogadorCriado, nomeValido } from '@/criarJogador/jogador';
+import { OVR_DE_NASCIMENTO, TROCAS_GRATIS, lendaPorId, nascerComo, sortearLenda } from '@/criarJogador/lendas';
 import { buildPostMatchStaffInboxItem } from './postMatchStaffInbox';
 import { defaultShopCatalog, findShopItem, normalizeShopCatalog, shopEffectNeedsPlayer } from './shopCatalog';
 
@@ -3004,12 +3005,36 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
       if (!atual && state.players[id]) return state;
       const num = atual?.num ?? nextKitNumber(state.players);
       const novo = montarJogadorCriado({ id, num, nome: action.nome.trim(), pos: action.pos, pe: action.pe, idade: action.idade });
-      const jogador = atual ? { ...atual, name: novo.name, pos: novo.pos, zone: novo.zone, archetype: novo.archetype, strongFoot: novo.strongFoot, age: novo.age ?? atual.age, criadoPorFoto: novo.criadoPorFoto } : novo;
+      // Trocar de posição desfaz o perfil lendário (ele é da posição): volta à força de entrada e sorteia de novo.
+      const lendaVale = !!atual?.criadoPorFoto?.lenda && lendaPorId(atual.criadoPorFoto.lenda.id)?.pos === novo.pos;
+      const jogador = atual
+        ? {
+            ...atual, name: novo.name, pos: novo.pos, zone: novo.zone, archetype: novo.archetype, strongFoot: novo.strongFoot, age: novo.age ?? atual.age,
+            criadoPorFoto: { ...novo.criadoPorFoto!, ...(lendaVale ? { lenda: atual.criadoPorFoto!.lenda } : {}) },
+            ...(atual.criadoPorFoto?.lenda && !lendaVale ? { attrs: { ...atual.attrs, ...atributosDoCriado(novo.pos as typeof action.pos) }, mintOverall: undefined } : {}),
+          }
+        : novo;
       return {
         ...state,
         players: { ...state.players, [id]: jogador },
         ...(atual ? {} : { managerScore: addManagerScore(state.managerScore, 'compra_jogador', L(`Criou ${jogador.name} com as próprias fotos`, `Created ${jogador.name} from photos`), Date.now()) }),
       };
+    }
+    case 'LENDA_DO_CRIADO': {
+      // O perfil é o que o sorteio do CLUBE dá para a posição (a fila é a mesma sempre): o cliente não escolhe
+      // qualquer um. Uma vez gravado, fica — só trocar de posição (CRIAR_JOGADOR_POR_FOTO) desfaz.
+      const p = state.players[action.id];
+      const l = lendaPorId(action.lenda);
+      if (!p?.criadoPorFoto || !l || p.criadoPorFoto.lenda) return state;
+      if (!Number.isInteger(action.troca) || action.troca < 0 || action.troca > TROCAS_GRATIS) return state;
+      if (l.pos !== p.pos || sortearLenda(state.club.id, p.pos, action.troca)?.id !== l.id) return state;
+      const jogador: PlayerEntity = {
+        ...p,
+        attrs: nascerComo(l),
+        mintOverall: OVR_DE_NASCIMENTO,
+        criadoPorFoto: { ...p.criadoPorFoto, lenda: { id: l.id, troca: action.troca, em: new Date().toISOString() } },
+      };
+      return { ...state, players: { ...state.players, [p.id]: jogador } };
     }
     case 'APAGAR_JOGADOR_POR_FOTO': {
       const p = state.players[action.id];
