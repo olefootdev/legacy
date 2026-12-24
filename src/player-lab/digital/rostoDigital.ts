@@ -10,7 +10,7 @@ let PASTA = `${PASTA_CORPO}digital/`;
 /** Outra pasta pros rostos (a vitrine solta lê por caminho relativo). */
 export function pastaDosRostos(p: string): void { PASTA = p; }
 interface Cabelo { tipo: 'lamina' | 'dread'; /** 1 = cabelo2 (scripts/digitalizar/cabelo2.py): lâminas em pé com o atlas de fios do Blender. */ atlas?: number; cor: number[]; /** Cor da mecha tingida: os vértices dela têm tom 2,5. */ mecha?: number[]; /** Dono da textura (atlas 3). */ dono?: string; /** Atlas 3: os últimos N índices são a franja (fio fino, com transparência de verdade). */ franja?: number; p: number[]; n: number[]; u: number[]; c: number[]; i: number[]; faixa: { p: number[]; n: number[]; i: number[] } }
-export interface RostoDigital { forma: Float32Array; normal: Float32Array; rosto: THREE.Texture; cabelo: Cabelo; tom: number[]; olhos: number[][]; palp: number[]; /** Cor da pele de verdade (sRGB). `tom` é o multiplicador da pele do JOHN: como cor, na pele clara, a pálpebra saía branca. */ pele?: number[]; /** Na partida só o dread faz sombra: a da mecha curta cai em cima da da cabeça. */ sombraDoCabelo: boolean }
+export interface RostoDigital { forma: Float32Array; normal: Float32Array; rosto: THREE.Texture; cabelo: Cabelo; tom: number[]; olhos: number[][]; palp: number[]; /** Cor da pele de verdade (sRGB). `tom` é o multiplicador da pele do JOHN: como cor, na pele clara, a pálpebra saía branca. */ pele?: number[]; /** Rosto feito por foto (Create Your Player): barba fosca, brilho do nariz curto. */ criado?: boolean; /** Na partida só o dread faz sombra: a da mecha curta cai em cima da da cabeça. */ sombraDoCabelo: boolean }
 
 async function baixar(url: string): Promise<Response> { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; }
 
@@ -71,7 +71,7 @@ export async function rostoDeDados(d: DadosDeRosto, alta = false): Promise<Rosto
   const rosto = d.textura instanceof Blob ? new THREE.Texture(img as ImageBitmap) : new THREE.CanvasTexture(img as HTMLCanvasElement);
   rosto.flipY = false; rosto.colorSpace = THREE.SRGBColorSpace; rosto.anisotropy = 8; rosto.needsUpdate = true;
   const cabelo: Cabelo = { ...d.cabelo };
-  return { forma: d.forma, normal: d.normal, rosto, cabelo, tom: d.tom.tom, olhos: d.tom.olhos, palp: d.tom.palp, sombraDoCabelo: alta || cabelo.tipo === 'dread' };
+  return { forma: d.forma, normal: d.normal, rosto, cabelo, tom: d.tom.tom, olhos: d.tom.olhos, palp: d.tom.palp, criado: true, sombraDoCabelo: alta || cabelo.tipo === 'dread' };
 }
 
 /** O cabelo simplificado do corpo leve (scripts/digitalizar/cabelo-leve.mts). */
@@ -229,7 +229,7 @@ function materialDoRosto(r: RostoDigital, boneco: THREE.Object3D): THREE.MeshSta
     // cabelo pintado no couro: 1 = vira fio (grão, fosco, relevo); 0 = como era (a casca lisa, "capacete")
     uTomPele: { value: tomPele }, uFio: { value: Number(new URLSearchParams(globalThis.location?.search ?? '').get('fio') ?? 1) } };
   boneco.userData.uPisca = u.uPisca; boneco.userData.uPele = u.uPele; boneco.userData.uCorte = u.uCorte; boneco.userData.uDetalhe = u.uDetalhe; m.userData.camadas = { uPele: u.uPele, uCorte: u.uCorte, uDetalhe: u.uDetalhe };
-  m.customProgramCacheKey = () => `rosto-digital-17-${TZ}-${r.pele ? "real" : "genesis"}`;
+  m.customProgramCacheKey = () => `rosto-digital-18-${TZ}-${r.pele ? "real" : "genesis"}${r.criado ? "-criado" : ""}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = `uniform vec3 uPalpG[2]; uniform float uTemPalpG; uniform float uPalpK; uniform float uPisca; uniform vec4 uOlho[2]; uniform vec3 uPalp; uniform vec4 uPele; uniform float uCorte; uniform float uDetalhe; uniform vec3 uTomPele; uniform float uFio;
@@ -269,7 +269,7 @@ ${r.pele ? '    gDet *= 1.0 - olhos;   // olho pintado não vira relevo na pálp
     vec2 olhoM = 0.5 * (uOlho[0].xy + uOlho[1].xy), dOlho = vMapUv - olhoM;
     float lOlho = max(abs(uOlho[1].x - uOlho[0].x), 0.02);
     float testa = smoothstep(-0.2, -0.9, dOlho.y / lOlho) * smoothstep(1.6, 0.6, abs(dOlho.x) / lOlho);
-    float nariz = smoothstep(0.42, 0.12, abs(dOlho.x) / lOlho) * smoothstep(-0.1, 0.25, dOlho.y / lOlho) * smoothstep(1.4, 0.9, dOlho.y / lOlho);
+    float nariz = smoothstep(0.42, 0.12, abs(dOlho.x) / lOlho) * smoothstep(-0.1, 0.25, dOlho.y / lOlho) * smoothstep(${r.criado ? '0.85, 0.68' : '1.4, 0.9'}, dOlho.y / lOlho);   // rosto da foto: o brilho do nariz não desce pro bigode (lia cinza)
     gTZona = max(testa, nariz);
     // Couro cabeludo (bem acima da testa): cabelo raspado/pintado é fosco — sem isto vira capacete de plástico.
     gCouro = smoothstep(-1.55, -2.25, dOlho.y / lOlho);
@@ -284,6 +284,13 @@ ${r.pele ? '    gDet *= 1.0 - olhos;   // olho pintado não vira relevo na pálp
       float grao = ruidoP(qc) * 0.55 + ruidoP(qc * 2.3 + 7.0) * 0.3 + ruidoP(qc * 0.35) * 0.15;
       float escuro = smoothstep(${r.pele ? '0.36, 0.20' : '0.62, 0.36'}, lumP / lumT + 0.35 * (grao - 0.5));
       gCab = regiao * escuro * uFio;
+      ${r.criado ? `// BARBA (rosto da foto, 24/12): abaixo do nariz, o que é bem mais escuro que a pele é pelo — fosco e com grão.
+      // Com o brilho da pele (rugosidade 0,78) a barba escura refletia o céu e lia cinza-esverdeada.
+      // a referência é a bochecha (debaixo de cada olho, borrada): no rosto criado o uTomPele é multiplicador, não cor
+      vec3 boch = 0.5 * (texture2D(map, uOlho[0].xy + vec2(0.0, 0.5 * lOlho), 4.0).rgb + texture2D(map, uOlho[1].xy + vec2(0.0, 0.5 * lOlho), 4.0).rgb);
+      float lumB = max(dot(boch, vec3(0.3, 0.59, 0.11)), 1e-3);
+      float escuroB = smoothstep(0.55, 0.3, lumP / lumB + 0.2 * (grao - 0.5));
+      gCab = max(gCab, smoothstep(0.6, 0.78, fyC) * escuroB * uFio);` : ''}
       float perto = 1.0 - smoothstep(0.4, 1.0, max(fwidth(qc.x), fwidth(qc.y)));   // grão só onde tem pixel pra ele
       diffuseColor.rgb *= mix(1.0, 0.5 + 1.0 * grao, gCab * mix(0.35, 1.0, perto));
       gFio = (grao - 0.5) * gCab * perto;

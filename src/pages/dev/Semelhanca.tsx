@@ -70,7 +70,7 @@ export default function Semelhanca() {
     const q = new URLSearchParams(location.search);
     const estilo = q.get('estilo') ?? 'curto', barba = q.get('barba') ?? 'sem';
     // ajuste do gerador pra comparar: ?normLarg=0.2&zK=0.5&forca=1.2&fov=50&queixo=0.02&semBarba=0
-    const aj: Record<string, number> = {}; for (const k of ['normLarg', 'zK', 'forca', 'fov', 'queixo', 'semBarba']) if (q.get(k)) aj[k] = Number(q.get(k));
+    const aj: Record<string, number> = {}; for (const k of ['normLarg', 'zK', 'forca', 'fov', 'queixo', 'semBarba', 'procBarba', 'barbaPintada']) if (q.get(k)) aj[k] = Number(q.get(k));
     (globalThis as unknown as { __geradorAjuste?: unknown }).__geradorAjuste = aj;
     const nomes = (new URLSearchParams(location.search).get('fotos') ?? 'jonhnes').split(',');
     const diz = (s: string) => setLog((l) => [...l, s]);

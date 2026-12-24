@@ -144,13 +144,29 @@ export async function gerarRostoDaFoto(det, base, foto, cf, cp, semente, progres
   // escuro da barba como sombra e clareava pela metade. Agora: SEM barba escolhida → ali fica a pele do John no tom da
   // pessoa (barbeado); COM barba → a barba da foto fica como é, escura em relação à pele dela (luz medida na pele, não
   // na barba borrada).
-  const yN = B[2][1], mbx = (B[61][0] + B[291][0]) / 2, mby = (B[0][1] + B[17][1]) / 2, mrx = Math.abs(B[291][0] - B[61][0]) * 0.62, mry = Math.abs(B[0][1] - B[17][1]) * 0.75;
+  const yN = B[2][1], mbx = (B[61][0] + B[291][0]) / 2, mby = (B[0][1] + B[17][1]) / 2, mrx = Math.abs(B[291][0] - B[61][0]) * 0.54, mry = Math.abs(B[0][1] - B[17][1]) * 0.56; // só os lábios (maior pegava o bigode)
+  // lábios pelo contorno de verdade (a elipse pegava o bigode e deixava ele cinza)
+  const LAB = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146].map((i) => [B[i][0], B[i][1]]);
+  const labio = (x, y) => { let d = 1e9, din = false; for (let i = 0, j = LAB.length - 1; i < LAB.length; j = i++) { const [x1, y1] = LAB[i], [x2, y2] = LAB[j]; if ((y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) din = !din; const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2))); d = Math.min(d, Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1))); } return din ? 1 : 1 - sm(0, 0.0015, d); };
   const SB = new Float32Array(G * G), SBK = AJ.semBarba ?? cf.semBarba ?? 1;
   if (SBK > 0) for (let b = 0; b < G; b++) for (let a = 0; a < G; a++) { const q = b * G + a, x = gx(a), y = gy(b); const top = yN + 0.026 * sm(0.016, 0.04, Math.abs(x)), zona = 1 - sm(top - 0.01, top, y); if (zona <= 0) continue;
-    const e = ((x - mbx) / mrx) ** 2 + ((y - mby) / mry) ** 2, boca = 1 - sm(0.8, 1.25, e), esc = 1 - sm(lp * 0.6, lp * 0.88, bF[q] * 0.5 + lF[q] * 0.5); SB[q] = Math.min(1, zona * (1 - boca) * esc * 1.4 * SBK); }
+    const boca = labio(x, y), esc = 1 - sm(lp * 0.6, lp * 0.88, bF[q] * 0.5 + lF[q] * 0.5); SB[q] = Math.min(1, zona * (1 - boca) * esc * 1.4 * SBK); }
+  // BARBA LIMPA (24/12, "o rosto ficou destruído"): copiar a barba pixel a pixel trazia as falhas, a lama da bochecha e
+  // o cinza do bigode. Da foto sai só o MAPA da barba (onde e quanto é mais escuro que a pele, suavizado); a barba é
+  // pintada na cor do cabelo, com fio, sobre a pele lisa do John no tom da pessoa.
+  const ZB = new Float32Array(G * G), DB0 = new Float32Array(G * G), RB0 = new Float32Array(G * G);
+  if (cf.barba > 0) { for (let b = 0; b < G; b++) for (let a = 0; a < G; a++) { const q = b * G + a, x = gx(a), y = gy(b); const top = yN + 0.03 * sm(0.02, 0.04, Math.abs(x)) + 0.02 * sm(0.045, 0.066, Math.abs(x)), zona = 1 - sm(top - 0.012, top, y); if (zona <= 0) continue;
+      ZB[q] = zona * (1 - labio(x, y)); DB0[q] = 1 - sm(lp * 0.38, lp * 0.72, lF[q]); RB0[q] = Math.max(0.12, Math.min(1, lF[q] / lp)); }
+  }
+  const DB = cf.barba > 0 ? borra(DB0, um, 3 * px1) : DB0, RB = cf.barba > 0 ? borra(RB0, um, 4 * px1) : RB0, cpL = Math.max(1e-4, LUM(cp)), cpn = [0, 1, 2].map((k) => (cp[k] / cpL) * [1.3, 1, 0.72][k]), // um pouco mais quente: sob a luz neutra do jogo a barba lia oliva
+    BK = AJ.barbaPintada ?? 0;
   const GR = new Float32Array(G * G * 3); for (let q = 0; q < G * G; q++) { const r = Math.max(0.55, Math.min(1.9, (bJ[q] / Math.max(0.004, bF[q])))); const rb = Math.max(0.55, Math.min(1.9, bJ[q] / Math.max(0.004, lp))), k = (cf.barba > 0 && SB[q] > 0 ? r * (1 - SB[q]) + rb * SB[q] : r) ** 0.85, nit = Math.max(0.75, Math.min(1.3, (lF[q] + 0.004) / (fF[q] + 0.004))) ** 0.9, por = Math.max(0.8, Math.min(1.2, (lj0[q] + 0.01) / (pJ[q] + 0.01))) ** 0.55;
     const l0 = lF[q], l = l0;
     for (let e = 0; e < 3; e++) { const cr = GF[q * 3 + e] / Math.max(0.002, l0), ct = (pele[e] / lp), alvo = tom[e] * pelJ[e] / LUM(tom.map((t, z) => t * pelJ[z])); const cor0 = cr * (alvo / (bC && bC[e][q] > 0.02 ? bC[e][q] * 0.8 + ct * 0.2 : ct)) ** (cf.corK ?? 0.8); GR[q * 3 + e] = l * cor0 * k * nit * (wF[q] > 0.5 ? por : 1); }
+    if (ZB[q] > 0) { const a = q % G, b = q / G | 0, x = gx(a), y = gy(b), n1 = ruido(x * 2600, y * 900, 3.1), n2 = ruido(x * 1300, y * 1300, 5.7), rala = cf.barba < 0.5, d0 = sm(0.3, 0.7, DB[q]), d = rala ? 0.5 * sm(0.3, 0.75, 0.6 * n2 + 0.4 * n1) * (0.6 + 0.4 * ZB[q]) : d0 * sm(0, 0.3, d0 * 1.4 - 0.4 * n2 + 0.15), fio = 0.5 + 1.0 * n1 * (0.5 + 0.5 * ruido(x * 700, y * 700, 8)), sj = [0, 1, 2].map((e) => GJ[q * 3 + e] * tom[e]), ls = LUM(sj), lb = ls * (rala ? 0.3 : Math.max(0.09, Math.min(0.42, RB[q] * 0.6))) * fio, foto = BK || rala ? 0 : 1, lg = LUM([GR[q * 3], GR[q * 3 + 1], GR[q * 3 + 2]]) * (0.85 + 0.3 * n1);
+      // rala: fio curto por igual (o mapa da foto pegava a sombra do bigode e do lábio)
+      // o claro/escuro da barba vem da foto; a cor, da cor do cabelo (a cor crua da foto na sombra do nariz dava cinza-azulado)
+      for (let e = 0; e < 3; e++) { const pint = cpn[e] * lb, limpo = sj[e] * (1 - d) + (cpn[e] * Math.min(lg * 0.8, ls * 0.4) * foto + pint * (1 - foto)) * d; GR[q * 3 + e] = GR[q * 3 + e] * (1 - ZB[q]) + limpo * ZB[q]; } }
     if (SB[q] > 0 && !(cf.barba > 0)) for (let e = 0; e < 3; e++) GR[q * 3 + e] = GR[q * 3 + e] * (1 - SB[q]) + GJ[q * 3 + e] * tom[e] * SB[q]; }
   const out = new ImageData(L, L), lt = LUM(tom.map((t, k) => t * pelJ[k])); const Dq = ye - B[152][1];
   const CZ = 0.012, azD = (x, z) => Math.atan2(Math.abs(x), z - CZ), uD = (y) => (y - ye) / Dq;
@@ -161,7 +177,7 @@ export async function gerarRostoDaFoto(det, base, foto, cf, cp, semente, progres
   // orelha: o que no John é pele, do lado, abaixo da linha
   const naOrelha = (x, y, z, eh) => eh * sm(0.066, 0.072, Math.abs(x)) * sm(-0.066, -0.054, z) * (1 - sm(0.002, 0.010, z)) * (1 - sm(0.15, 0.21, uD(y)));
   for (let i = 0; i < L * L; i++) { out.data[i * 4 + 3] = 255; if (i % (L * 128) == 0) { await espera(); progresso(0.5 + 0.3 * i / (L * L)); } if (!ok[i]) continue; const x = mp[i * 3], y = mp[i * 3 + 1], z = mp[i * 3 + 2], b1 = am(IO, (i % L) * kIO, (i / L | 0) * kIO), b0 = am(IL, (i % L) * kIL, (i / L | 0) * kIL);
-    const kb = y < nar.y + 0.02 && z > -0.05 ? cf.barba * (cf.careca ? 1 - sm(-0.42, -0.08, uD(y)) * sm(0.048, 0.060, Math.abs(x)) : 1) : 0, b = b0.map((q, k) => q * (1 - kb) + b1[k] * kb), lb = LUM(b), eh0 = sm(0.018, 0.16, LUM(b0)), barbaAqui = kb > 0 && uD(y) < -0.15 && z > 0.0;
+    const kb = y < nar.y + 0.02 && z > -0.05 ? cf.barba * (AJ.procBarba ?? 1) * (cf.careca ? 1 - sm(-0.42, -0.08, uD(y)) * sm(0.048, 0.060, Math.abs(x)) : 1) : 0, b = b0.map((q, k) => q * (1 - kb) + b1[k] * kb), lb = LUM(b), eh0 = sm(0.018, 0.16, LUM(b0)), barbaAqui = kb > 0 && uD(y) < -0.15 && z > 0.0;
     const por = 0.90 + 0.2 * ruido(x * 1500, y * 1500, z * 1500) - 0.06 * ruido(x * 200, y * 200, z * 200); const fill = pelJ.map((v, k) => v * tom[k] * por * 0.92);
     const ore = sm(0.066, 0.071, Math.abs(x)) * (1 - sm(0.15, 0.21, uD(y))) * sm(-0.066, -0.054, z) * (1 - sm(0.004, 0.014, z)), rk = Math.max(sm(0.025, 0.045, z) * (1 - sm(0.22, 0.46, uD(y))), 1 - sm(-0.85, -0.68, uD(y))), limpo = Math.min(eh0, sm(0.07, 0.15, minL(i))), eh1 = eh0 + (limpo - eh0) * (1 - Math.max(rk, ore)); const lfill = LUM(fill);
     let o = [0, 1, 2].map((k) => { const sk = b[k] * tom[k]; if (barbaAqui) { const e = sm(0.018, 0.11, lb); return sk * e + cp[k] * (0.4 + Math.min(2, lb * 20)) * (1 - e); } return sk * eh1 + fill[k] * (1 - eh1); }); if (!barbaAqui && rk < 0.98) { const lo = LUM(o), pi = lfill * (ore > 0.5 ? 0.42 : 0.72); if (lo < pi) { const t = Math.min(1, (pi - lo) / (pi * 0.5)) * (1 - rk); o = o.map((v, k) => v * (1 - t) + fill[k] * (pi / lfill + 0.08) * t); } }
