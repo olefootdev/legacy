@@ -67,6 +67,7 @@ export default function CapturaGuiada({ etapas, onFim, onSair }: CapturaProps) {
         const v = video.current!;
         if (!v.videoWidth) return;
         const c = paraCanvas(v, 1280);
+        c.dataset.camera = 'frontal'; // o gerador desfaz a perspectiva da câmera da frente (~40 cm do rosto)
         // a foto que vale passa pelo detector de IMAGEM (o mesmo do gerador)
         const det = await detectorDeImagem(), m = medirResultado(c, det.detect(c), pose === 'vida' ? undefined : pose);
         const manual = st.tirarJa; st.tirarJa = false;
