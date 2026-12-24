@@ -105,14 +105,23 @@ export async function gerarRostoDaFoto(det, base, foto, cf, cp, semente, progres
   const F = dados(foto), W = foto.width, Hh = foto.height, c = document.createElement('canvas'); c.width = W; c.height = Hh; c.getContext('2d').drawImage(foto, 0, 0);
   const achado = det.detect(c).faceLandmarks[0]; if (!achado) throw new Error('sem rosto na foto de frente');
   const lm = achado.slice(0, 468), px = lm.map((p) => [p.x * W, p.y * Hh]);
-  const qq = lm.map((p) => [p.x * W, -p.y * Hh, -p.z * W]); const al = alinhar(qq, B), A = qq.map((p) => al.f(p));
+  const AJ = globalThis.__geradorAjuste ?? {}; // só o laboratório (/dev/semelhanca) mexe aqui
+  // PERSPECTIVA (24/12): a câmera da frente do celular fica a ~40 cm do rosto — o que está mais atrás (bochecha,
+  // mandíbula) sai menor e o nariz maior. Desfaz pela profundidade de cada ponto (o z do MediaPipe, na escala do x):
+  // escala = (f + δ)/f, com f = distância focal em pixels (campo de visão horizontal `fov`) e δ = quanto o ponto está
+  // atrás dos olhos. Só a FORMA usa a correção; a textura continua lida na foto como ela é (px).
+  const fov = AJ.fov ?? cf.fov ?? 0, fpx = fov > 0 ? (W / 2) / Math.tan((fov * Math.PI) / 360) : 0, zOlho = (lm[33].z + lm[263].z) / 2;
+  const pxG = lm.map((p) => { if (!fpx) return [p.x * W, p.y * Hh]; const e = (fpx + (p.z - zOlho) * W) / fpx; return [W / 2 + (p.x * W - W / 2) * e, Hh / 2 + (p.y * Hh - Hh / 2) * e]; });
+  const qq = lm.map((p, i) => [pxG[i][0], -pxG[i][1], -p.z * W]); const al = alinhar(qq, B), A = qq.map((p) => al.f(p));
   const larg0 = (A[454][0] - A[234][0]) / (B[454][0] - B[234][0]);
   // a cabeça mantém o tamanho da do John: a escala não vem da foto
-  const S = (1 / larg0 - 1) * 0.75 + 1; for (const a of A) { a[0] *= S * (cf.largK ?? 1); a[1] = B[6][1] + (a[1] - B[6][1]) * (1 + (S - 1) * 0.6); }
-  const larg = larg0 * S, C = [], Dd = []; for (let i = 0; i < 468; i++) { const j = B[i], q = j[1] < B[1][1] ? 0.8 : 1; C.push([j[0], j[1], nar.z + (j[2] - B[1][2])]); Dd.push([(A[i][0] - j[0]), (A[i][1] - j[1]) * q, (A[i][2] - j[2]) * (cf.zK ?? 0.4)]); }
-  for (let i = 0; i < n; i += 3) { const v = V[i]; if (v.y < topo - 0.28) { C.push(v.toArray()); Dd.push([0, 0, 0]); } else if (v.z < nar.z - 0.14 && v.y > topo - 0.2) { C.push(v.toArray()); Dd.push([v.x * (larg - 1), 0, 0]); } }
+  const NL = AJ.normLarg ?? cf.normLarg ?? 0.75, ZK = AJ.zK ?? cf.zK ?? 0.4, FD = AJ.forca ?? 1;
+  const S = (1 / larg0 - 1) * NL + 1; for (const a of A) { a[0] *= S * (cf.largK ?? 1); a[1] = B[6][1] + (a[1] - B[6][1]) * (1 + (S - 1) * 0.6); }
+  const larg = larg0 * S, C = [], Dd = []; for (let i = 0; i < 468; i++) { const j = B[i], q = j[1] < B[1][1] ? 0.8 : 1; C.push([j[0], j[1], nar.z + (j[2] - B[1][2])]); Dd.push([(A[i][0] - j[0]) * FD, (A[i][1] - j[1]) * q * FD, (A[i][2] - j[2]) * ZK]); }
+  const QX = AJ.queixo ?? cf.queixo ?? 0; // desce as âncoras do pescoço (o queixo da pessoa pode ser mais comprido que o do John)
+  for (let i = 0; i < n; i += 3) { const v = V[i]; if (v.y < topo - 0.28 - QX) { C.push(v.toArray()); Dd.push([0, 0, 0]); } else if (v.z < nar.z - 0.14 && v.y > topo - 0.2) { C.push(v.toArray()); Dd.push([v.x * (larg - 1), 0, 0]); } }
   const f = rbf(C, Dd, 0.006, false), nova = new Float32Array(n * 3);
-  V.forEach((v, i) => { const d = f(v.toArray()), k = sm(topo - 0.33, topo - 0.25, v.y); for (let j = 0; j < 3; j++) nova[i * 3 + j] = v.getComponent(j) + d[j] * k; });
+  V.forEach((v, i) => { const d = f(v.toArray()), k = sm(topo - 0.33 - QX, topo - 0.25 - QX, v.y); for (let j = 0; j < 3; j++) nova[i * 3 + j] = v.getComponent(j) + d[j] * k; });
   if (cf.careca) { let px0 = {}; chv.forEach((k, i) => (px0[k] ??= [nova[i * 3], nova[i * 3 + 1], nova[i * 3 + 2]])); const pe = {}; chv.forEach((k, i) => { const v = V[i], u = (v.y - B[168][1]) / (B[168][1] - B[152][1]); pe[k] = sm(0.17, 0.36, u) * (Math.abs(v.x) > 0.066 && u < 0.3 ? 0 : 1); });
     for (let q = 0; q < 26; q++) { const nx = {}; for (const k in px0) { const w = pe[k], vi = viz[k]; if (!w || !vi) { nx[k] = px0[k]; continue; } const m2 = [0, 0, 0]; let cc = 0; for (const j of vi) { for (let e = 0; e < 3; e++) m2[e] += px0[j][e]; cc++; } nx[k] = px0[k].map((x, e) => x + (m2[e] / cc - x) * w * (q % 2 ? -0.53 : 0.5)); } px0 = nx; }
     chv.forEach((k, i) => nova.set(px0[k], i * 3)); }
@@ -130,9 +139,19 @@ export async function gerarRostoDaFoto(det, base, foto, cf, cp, semente, progres
   const px1 = (G - 1) / (2 * GX) / 1000, bF = borra(lF, wF, 13 * px1), bJ = borra(lJ, wJ, 13 * px1), bC = cf.corK ? [0, 1, 2].map((k) => borra(Float32Array.from({ length: G * G }, (_, q) => GF[q * 3 + k] / Math.max(0.004, lF[q])), wF, 11 * px1)) : null, fF = borra(lF, um, 0.9 * px1), lj0 = Float32Array.from({ length: G * G }, (_, q) => LUM([GJ[q * 3], GJ[q * 3 + 1], GJ[q * 3 + 2]])), pJ = borra(lj0, um, 1.1 * px1);
   await espera(); progresso(0.5);
   // rosto = traços da foto sob a luz suave do John + nitidez + poro do John
-  const GR = new Float32Array(G * G * 3); for (let q = 0; q < G * G; q++) { const r = Math.max(0.55, Math.min(1.9, (bJ[q] / Math.max(0.004, bF[q])))); const k = r ** 0.85, nit = Math.max(0.75, Math.min(1.3, (lF[q] + 0.004) / (fF[q] + 0.004))) ** 0.9, por = Math.max(0.8, Math.min(1.2, (lj0[q] + 0.01) / (pJ[q] + 0.01))) ** 0.55;
+  // BARBA DA FOTO (24/12): abaixo do nariz (e na bochecha até a linha da barba), fora da boca, o que é bem mais escuro
+  // que a pele da pessoa é pelo. Antes virava mancha: a "correção de luz" (pele borrada do John ÷ foto borrada) via o
+  // escuro da barba como sombra e clareava pela metade. Agora: SEM barba escolhida → ali fica a pele do John no tom da
+  // pessoa (barbeado); COM barba → a barba da foto fica como é, escura em relação à pele dela (luz medida na pele, não
+  // na barba borrada).
+  const yN = B[2][1], mbx = (B[61][0] + B[291][0]) / 2, mby = (B[0][1] + B[17][1]) / 2, mrx = Math.abs(B[291][0] - B[61][0]) * 0.62, mry = Math.abs(B[0][1] - B[17][1]) * 0.75;
+  const SB = new Float32Array(G * G), SBK = AJ.semBarba ?? cf.semBarba ?? 1;
+  if (SBK > 0) for (let b = 0; b < G; b++) for (let a = 0; a < G; a++) { const q = b * G + a, x = gx(a), y = gy(b); const top = yN + 0.026 * sm(0.016, 0.04, Math.abs(x)), zona = 1 - sm(top - 0.01, top, y); if (zona <= 0) continue;
+    const e = ((x - mbx) / mrx) ** 2 + ((y - mby) / mry) ** 2, boca = 1 - sm(0.8, 1.25, e), esc = 1 - sm(lp * 0.6, lp * 0.88, bF[q] * 0.5 + lF[q] * 0.5); SB[q] = Math.min(1, zona * (1 - boca) * esc * 1.4 * SBK); }
+  const GR = new Float32Array(G * G * 3); for (let q = 0; q < G * G; q++) { const r = Math.max(0.55, Math.min(1.9, (bJ[q] / Math.max(0.004, bF[q])))); const rb = Math.max(0.55, Math.min(1.9, bJ[q] / Math.max(0.004, lp))), k = (cf.barba > 0 && SB[q] > 0 ? r * (1 - SB[q]) + rb * SB[q] : r) ** 0.85, nit = Math.max(0.75, Math.min(1.3, (lF[q] + 0.004) / (fF[q] + 0.004))) ** 0.9, por = Math.max(0.8, Math.min(1.2, (lj0[q] + 0.01) / (pJ[q] + 0.01))) ** 0.55;
     const l0 = lF[q], l = l0;
-    for (let e = 0; e < 3; e++) { const cr = GF[q * 3 + e] / Math.max(0.002, l0), ct = (pele[e] / lp), alvo = tom[e] * pelJ[e] / LUM(tom.map((t, z) => t * pelJ[z])); const cor0 = cr * (alvo / (bC && bC[e][q] > 0.02 ? bC[e][q] * 0.8 + ct * 0.2 : ct)) ** (cf.corK ?? 0.8); GR[q * 3 + e] = l * cor0 * k * nit * (wF[q] > 0.5 ? por : 1); } }
+    for (let e = 0; e < 3; e++) { const cr = GF[q * 3 + e] / Math.max(0.002, l0), ct = (pele[e] / lp), alvo = tom[e] * pelJ[e] / LUM(tom.map((t, z) => t * pelJ[z])); const cor0 = cr * (alvo / (bC && bC[e][q] > 0.02 ? bC[e][q] * 0.8 + ct * 0.2 : ct)) ** (cf.corK ?? 0.8); GR[q * 3 + e] = l * cor0 * k * nit * (wF[q] > 0.5 ? por : 1); }
+    if (SB[q] > 0 && !(cf.barba > 0)) for (let e = 0; e < 3; e++) GR[q * 3 + e] = GR[q * 3 + e] * (1 - SB[q]) + GJ[q * 3 + e] * tom[e] * SB[q]; }
   const out = new ImageData(L, L), lt = LUM(tom.map((t, k) => t * pelJ[k])); const Dq = ye - B[152][1];
   const CZ = 0.012, azD = (x, z) => Math.atan2(Math.abs(x), z - CZ), uD = (y) => (y - ye) / Dq;
   const curva = (pts, x) => { for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const t = (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]); return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t * t * (3 - 2 * t); } return pts[pts.length - 1][1]; };

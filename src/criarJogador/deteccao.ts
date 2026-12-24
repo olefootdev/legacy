@@ -158,13 +158,16 @@ export function correlacao(a: Float32Array, b: Float32Array): number { let s = 0
  */
 export const LIMITE_DE_FORMA = 0.05;
 export const LIMITE_DE_APARENCIA = 0.5;
-/** Uma medida muito boa sozinha basta (a outra estragou por luz ou expressão). */
-const FORMA_FORTE = 0.03, APARENCIA_FORTE = 0.72;
+/**
+ * Aparência muito boa compensa a forma (que estraga com expressão). A FORMA SOZINHA NÃO BASTA: em 24/12, com fotos
+ * reais, três pessoas diferentes deram 0,027–0,038 entre si — a forma de osso não separa gente.
+ */
+const APARENCIA_FORTE = 0.72;
 export interface Rosto { forma: number[][]; retrato: Float32Array }
 export const rostoDe = (c: HTMLCanvasElement, p: [number, number, number][]): Rosto => ({ forma: assinatura(p), retrato: retratoNormalizado(c, p) });
 export function mesmaPessoa(a: Rosto, b: Rosto): { ok: boolean; forma: number; aparencia: number } {
   const forma = distanciaDeForma(a.forma, b.forma), aparencia = correlacao(a.retrato, b.retrato);
-  const ok = (forma <= LIMITE_DE_FORMA && aparencia >= LIMITE_DE_APARENCIA) || forma <= FORMA_FORTE || (aparencia >= APARENCIA_FORTE && forma <= 0.07);
+  const ok = (forma <= LIMITE_DE_FORMA && aparencia >= LIMITE_DE_APARENCIA) || (aparencia >= APARENCIA_FORTE && forma <= 0.07);
   return { ok, forma, aparencia };
 }
 

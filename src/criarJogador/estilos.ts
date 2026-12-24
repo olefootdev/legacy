@@ -50,7 +50,7 @@ export function corMaisPerto(srgb: [number, number, number]): CorDeCabelo {
   const [r, g, b] = srgb, l = 0.299 * r + 0.587 * g + 0.114 * b, sat = Math.max(r, g, b) - Math.min(r, g, b);
   if (l < 0.13) return CORES_DE_CABELO[0]!;
   if (sat < 0.06 && l > 0.38) return CORES_DE_CABELO[5]!;
-  if (r > g * 1.45 && r > 0.3) return CORES_DE_CABELO[3]!;
+  if (r > g * 1.75 && r > 0.3 && b < g * 0.8) return CORES_DE_CABELO[3]!; // ruivo de verdade é raro: castanho na luz quente chega a 1,6
   if (l > 0.42) return CORES_DE_CABELO[4]!;
   return l < 0.22 ? CORES_DE_CABELO[1]! : CORES_DE_CABELO[2]!;
 }
