@@ -22,10 +22,12 @@ import { detectorDeImagem, medirResultado, mesmaPessoa, paraCanvas, POSES, rosto
 import { BARBAS, CORES_DE_CABELO, ESTILOS, corMaisPerto } from '@/criarJogador/estilos';
 import { corDoCabeloNaFoto, gerarRosto, prepararGerador, sementeDe, texturaEmJpeg, type Escolhas, type RostoGerado } from '@/criarJogador/gerador';
 import { NOME_DA_POSICAO, POSICOES_DO_CRIADO, jogadorCriadoDe, nomeValido, novoIdDeCriado, type PosicaoDoCriado } from '@/criarJogador/jogador';
+import { lendaPorId, nomeDaLenda } from '@/criarJogador/lendas';
+import Sorteio from '@/criarJogador/Sorteio';
 
 const Previa3D = lazy(() => import('@/criarJogador/Previa3D'));
 const t = (x: readonly [string, string]) => L(x[0], x[1]);
-type Etapa = 'inicio' | 'galeria' | 'gerando' | 'ajustes' | 'pronto';
+type Etapa = 'inicio' | 'galeria' | 'gerando' | 'ajustes' | 'sorteio' | 'pronto';
 type Aba = 'cabelo' | 'rosto' | 'corpo' | 'dados';
 interface Foto extends Capturada { url: string }
 const PORTES: { id: PorteGenesis; nome: [string, string] }[] = [
@@ -67,6 +69,10 @@ export default function CriarJogador() {
   const [aba, setAba] = useState<Aba>('cabelo');
   const [refazendo, setRefazendo] = useState(false);
   const idRef = useRef(existente?.id ?? novoIdDeCriado());
+  // o perfil lendário que já vale para a posição (trocar de posição sorteia de novo)
+  const lendaAtual = lendaPorId(existente?.criadoPorFoto?.lenda?.id);
+  const en = L('pt', 'en') === 'en';
+  const [posDoSorteio, setPosDoSorteio] = useState<PosicaoDoCriado>(pos);
   const fotosRef = useRef(fotos); fotosRef.current = fotos;
 
   // as fotos vivem só na memória desta página: ao sair, somem
@@ -142,10 +148,18 @@ export default function CriarJogador() {
     if (!rosto || !nomeValido(nome)) return;
     const id = existente?.id ?? idRef.current;
     await guardarRosto({ id, forma: rosto.forma, normal: rosto.normal, textura: await texturaEmJpeg(rosto.textura), tom: rosto.tom, cabelo: rosto.cabelo, cabeloMeio: rosto.cabeloMeio, cabeloLeve: rosto.cabeloLeve, escolhas: { ...esc, porte, altura }, criadoEm: new Date().toISOString() });
-    dispatch({ type: 'CRIAR_JOGADOR_POR_FOTO', id, nome: nome.trim(), pos: porte === 'goleiro' ? 'GOL' : pos, pe });
+    const posFinal: PosicaoDoCriado = porte === 'goleiro' ? 'GOL' : pos;
+    dispatch({ type: 'CRIAR_JOGADOR_POR_FOTO', id, nome: nome.trim(), pos: posFinal, pe });
     track('criar_jogador_salvo', { refez: !!existente });
     soltarFotos(); // as fotos já não servem: somem agora
-    setEtapa('pronto');
+    // já tem perfil lendário desta posição → pronto; senão, o sorteio
+    if (lendaAtual?.pos === posFinal) setEtapa('pronto'); else { setPosDoSorteio(posFinal); setEtapa('sorteio'); }
+  };
+  const sortearAgora = () => {
+    if (!existente) return;
+    setNome(existente.name);
+    setPosDoSorteio(existente.pos as PosicaoDoCriado);
+    setEtapa('sorteio');
   };
   const apagar = async () => {
     if (!existente) return;
@@ -179,15 +193,22 @@ export default function CriarJogador() {
                 ['2', L('4 fotos guiadas: de frente, um lado, o outro lado e queixo erguido. Elas saem sozinhas.', '4 guided photos: front, one side, the other side and chin up. They are taken automatically.')],
                 ['3', L('Uma selfie ao vivo (piscar e virar) prova que é você.', 'A live selfie (blink and turn) proves it is you.')],
                 ['4', L('Escolha corte, barba, porte e altura vendo seu jogador em 3D.', 'Pick haircut, beard, build and height while seeing your player in 3D.')],
+                ['5', L('Sorteio do perfil lendário: ele nasce com força 89 no estilo de um craque da posição.', 'Legendary profile draw: your player starts at 89 in the style of a great of that position.')],
               ].map(([n, x]) => <li key={n} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-lime-400 text-xs font-black text-black">{n}</span><span>{x}</span></li>)}
             </ol>
             <div className="mt-4 rounded-xl bg-white/5 p-3 text-xs leading-snug text-white/80">
-              <b className="text-papel">{L('Suas fotos não saem do seu celular.', 'Your photos never leave your phone.')}</b> {L('O rosto é montado aqui mesmo e as fotos somem quando você salva ou sai. Fica guardado neste aparelho só a forma da cabeça, a pele e o cabelo do jogador. Um jogador por conta, força de entrada igual pra todos (OVR ~60), não se vende.', 'The face is built right here and the photos are gone when you save or leave. Only the head shape, skin and hair stay on this device. One player per account, same starting strength for everyone (OVR ~60), not for sale.')}
+              <b className="text-papel">{L('Suas fotos não saem do seu celular.', 'Your photos never leave your phone.')}</b> {L('O rosto é montado aqui mesmo e as fotos somem quando você salva ou sai. Fica guardado neste aparelho só a forma da cabeça, a pele e o cabelo do jogador. Um jogador por time, não se vende.', 'The face is built right here and the photos are gone when you save or leave. Only the head shape, skin and hair stay on this device. One player per team, not for sale.')}
             </div>
             {existente && (
               <div className="mt-3 rounded-xl bg-white/10 p-3 text-xs">
                 {L(`Você já criou ${existente.name}. Criar de novo troca o rosto dele.`, `You already created ${existente.name}. Creating again replaces the face.`)}{' '}
+                {lendaAtual && <>{L('Joga como', 'Plays like')} <b>{nomeDaLenda(lendaAtual, en)}</b>. </>}
                 <button type="button" onClick={() => void apagar()} className="underline">{L('Apagar jogador', 'Delete player')}</button>
+                {!lendaAtual && (
+                  <button type="button" onClick={sortearAgora} data-sortear-agora className="mt-2 block min-h-[48px] w-full rounded-xl bg-lime-400 text-sm font-black text-black">
+                    {L(`Sortear o perfil lendário de ${existente.name}`, `Draw ${existente.name}'s legendary profile`)}
+                  </button>
+                )}
               </div>
             )}
             <div className="mt-auto space-y-2 pt-4">
@@ -287,9 +308,23 @@ export default function CriarJogador() {
           </div>
         )}
 
+        {etapa === 'sorteio' && (existente ?? null) && (
+          <Sorteio
+            pos={posDoSorteio}
+            semente={clube.id}
+            nomeDoJogador={nome.trim() || existente!.name}
+            onConfirmar={(l, troca) => {
+              dispatch({ type: 'LENDA_DO_CRIADO', id: existente!.id, lenda: l.id, troca });
+              track('criar_jogador_lenda', { lenda: l.id, troca });
+              setEtapa('pronto');
+            }}
+          />
+        )}
+
         {etapa === 'pronto' && (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <div className="font-display text-4xl font-black">{nome.toUpperCase()}</div>
+            {lendaAtual && <div className="rounded-full bg-lime-400/15 px-4 py-1.5 text-sm font-bold text-lime-300">{L('Joga como', 'Plays like')} {nomeDaLenda(lendaAtual, en)} · OVR 89</div>}
             <p className="text-base">{L('Já está no seu elenco. Escale seu jogador e veja seu rosto na partida 3D (Legacy TV).', 'Already in your squad. Put your player in the lineup and see your face in the 3D match (Legacy TV).')}</p>
             <p className="text-xs text-white/60">{L('As fotos já foram apagadas. O rosto fica só neste aparelho.', 'The photos are already deleted. The face stays only on this device.')}</p>
             <div className="mt-2 flex w-full flex-col gap-2">

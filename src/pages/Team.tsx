@@ -23,6 +23,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { jogadorCriadoDe } from '@/criarJogador/jogador';
+import { caminhoAtePico, lendaPorId, nomeDaLenda } from '@/criarJogador/lendas';
 import { cn } from '@/lib/utils';
 import { BarraSegmentos, DEGRAU_CLASSES, SecaoRua } from '@/components/ui';
 import { DEGRAU_INFO, ModalTopoRua, OvrSelo, VazioRua, anelDegrau, degrauDe, ovrNumeroClasses } from '@/components/clube/escada';
@@ -385,7 +386,13 @@ export function Team() {
       >
         <span className="min-w-0">
           <span className="block font-impact text-[17px] uppercase leading-tight text-rua">{jogadorCriado ? L(`Seu jogador: ${jogadorCriado.name}`, `Your player: ${jogadorCriado.name}`) : L('Crie seu jogador', 'Create your player')}</span>
-          <span className="block text-xs text-papel/70">{jogadorCriado ? L('Refazer o rosto ou apagar', 'Redo the face or delete') : L('5 fotos e você entra em campo com o seu rosto no 3D', '5 photos and you take the pitch with your face in 3D')}</span>
+          <span className="block text-xs text-papel/70">{(() => {
+            if (!jogadorCriado) return L('5 fotos, um perfil lendário sorteado e você entra em campo com força 89', '5 photos, a drawn legendary profile and you take the pitch at 89');
+            const lenda = lendaPorId(jogadorCriado.criadoPorFoto?.lenda?.id);
+            if (!lenda) return L('Sorteie o perfil lendário (nasce com 89)', 'Draw the legendary profile (starts at 89)');
+            const en = L('pt', 'en') === 'en';
+            return L(`Joga como ${nomeDaLenda(lenda, en)} · ${caminhoAtePico(lenda, overallFromAttributes(jogadorCriado.attrs, jogadorCriado.pos))}% do caminho até o pico`, `Plays like ${nomeDaLenda(lenda, en)} · ${caminhoAtePico(lenda, overallFromAttributes(jogadorCriado.attrs, jogadorCriado.pos))}% of the way to the peak`);
+          })()}</span>
         </span>
         <span aria-hidden className="font-impact text-xl text-rua">→</span>
       </Link>

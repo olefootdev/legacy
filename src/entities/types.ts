@@ -173,7 +173,11 @@ export interface PlayerEntity {
    * CREATE YOUR PLAYER: o jogador que o manager criou com as próprias fotos (um por conta). O rosto 3D mora no
    * aparelho (src/criarJogador/armazem.ts) — as fotos nunca saem dele. Não se vende nem se empresta.
    */
-  criadoPorFoto?: { em: string };
+  criadoPorFoto?: {
+    em: string;
+    /** Perfil lendário sorteado (src/criarJogador/lendas.ts): nasceu no formato dele e evolui rumo ao pico. */
+    lenda?: { id: string; troca: number; em: string };
+  };
   /**
    * Conhecimento de posição acumulado via sessões de treino com agentes de lenda.
    * Contém pesos de ação por zona + traits comportamentais.

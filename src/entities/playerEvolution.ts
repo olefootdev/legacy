@@ -5,6 +5,7 @@ import { MANAGER_PROSPECT_EVOLVED_MAX_OVR, scaleAttrsToMaxOvr } from './managerP
 import { evolvePositionKnowledgePostMatch } from '@/gamespirit/legacy/positionKnowledgeTypes';
 import type { PositionActionKey, KnowledgeZoneKey } from '@/gamespirit/legacy/positionKnowledgeTypes';
 import { recomputeMarketValue } from '@/economy/marketValue';
+import { lendaPorId } from '@/criarJogador/lendas';
 
 /** Pilar 3 (evolução pós-jogo / tectos): mapa de rastreio em `@/lib/veracityPillarsMap`. */
 
@@ -93,6 +94,8 @@ function bumpAttrsBySwing(
   attrs: PlayerAttributes,
   swing: number,
   styleWeights?: Partial<Record<keyof PlayerAttributes, number>>,
+  /** Perfil lendário (Create Your Player): o ganho vai pro atributo mais longe do pico do craque, no formato dele. */
+  alvo?: PlayerAttributes,
 ): PlayerAttributes {
   if (swing === 0) return { ...attrs };
   const out = { ...attrs };
@@ -103,7 +106,13 @@ function bumpAttrsBySwing(
   for (let i = 0; i < steps; i++) {
     if (up) {
       let k: keyof PlayerAttributes;
-      if (hasStyle) {
+      if (alvo) {
+        // Rumo ao pico do craque: sobe quem está mais longe dele em proporção (pico/atual). Passado o pico, cada
+        // atributo vai no máximo 8 além do dele — o forte chega a 99, o fraco não vira forte (atacante não vira zagueiro).
+        const livres = keys.filter((c) => out[c] < Math.min(99, alvo[c] + 8));
+        if (!livres.length) break;
+        k = livres.reduce((best, cur) => (alvo[cur] / out[cur] > alvo[best] / out[best] ? cur : best), livres[0]!);
+      } else if (hasStyle) {
         // Maior (peso de estilo − nível normalizado): on-style e com margem primeiro.
         k = keys.reduce((best, cur) => {
           const sc = (attrs2score(styleWeights![cur] ?? 0)) - out[cur] / 99;
@@ -179,7 +188,8 @@ export function applyMatchPerformanceEvolution(
     }
   }
 
-  const nextAttrs = bumpAttrsBySwing(player.attrs, swing, styleWeights);
+  const lenda = lendaPorId(player.criadoPorFoto?.lenda?.id);
+  const nextAttrs = bumpAttrsBySwing(player.attrs, swing, styleWeights, lenda?.pico);
   const playerAfterAttrs: PlayerEntity = {
     ...player,
     attrs: nextAttrs,

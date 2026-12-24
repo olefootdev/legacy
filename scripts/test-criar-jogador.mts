@@ -5,7 +5,9 @@
  *  - a partida reconhece o criado (visual3d = meu:<id>) e os Genesis (o 3D deles);
  *  - os 12 cortes montam receita válida, barba e cor caem no lugar;
  *  - o cabelo simplificado cabe no orçamento (lâmina e dread);
- *  - a assinatura de forma: a mesma face girada/escalada dá 0, outra face não.
+ *  - a assinatura de forma: a mesma face girada/escalada dá 0, outra face não;
+ *  - PERFIS LENDÁRIOS: 100 perfis (10 por posição), nascem com 89 no formato do craque, sorteio preso ao clube,
+ *    1 troca grátis, o reducer só aceita o que o sorteio deu, a evolução caminha rumo ao pico, sem imagem.
  * O gerador inteiro (rosto da foto → forma/textura) é provado no navegador: /dev/criar-jogador-teste?id=007 compara com
  * o arquivo do Genesis (diferença média 0,00017 na forma, < 1/255 na textura).
  *
@@ -20,6 +22,9 @@ import { BARBAS, CORES_DE_CABELO, ESTILOS, corMaisPerto, receitaDoEstilo } from 
 import { simplificarCabelo, type CabeloGerado } from '../src/criarJogador/cabeloLeve';
 import { assinatura, distanciaDeForma } from '../src/criarJogador/deteccao';
 import { visual3dDe } from '../src/partidaViva/escalacao';
+import { readFileSync } from 'node:fs';
+import { CHAVES_DO_OVR, LENDAS, OVR_DE_NASCIMENTO, TROCAS_GRATIS, caminhoAtePico, lendasDaPosicao, nascerComo, nomeDaLenda, ovrDoPico, sortearLenda } from '../src/criarJogador/lendas';
+import { applyMatchPerformanceEvolution, clampPlayerToEvolutionCap, getEvolvedOverallCap } from '../src/entities/playerEvolution';
 
 let fail = 0;
 const check = (l: string, ok: boolean, d = '') => { console.log(ok ? `  ✅ ${l}` : `  ❌ ${l} ${d}`); if (!ok) fail++; };
@@ -54,6 +59,69 @@ check('ids', ehIdDeCriado(novoIdDeCriado()) && !ehIdDeCriado('genesis-GEN-007') 
 check('nomes', nomeValido('João da Silva') && nomeValido("D'Ávila") && !nomeValido('x') && !nomeValido('<script>') && !nomeValido('a'.repeat(30)));
 const ovrs = POSICOES_DO_CRIADO.map((p) => overallFromAttributes(atributosDoCriado(p) as PlayerEntity['attrs'], p));
 check('toda posição nasce na mesma faixa (±4)', Math.max(...ovrs) - Math.min(...ovrs) <= 8, ovrs.join(','));
+
+console.log('\n— perfis lendários');
+{
+  const POS = POSICOES_DO_CRIADO;
+  check(`100 perfis (${LENDAS.length})`, LENDAS.length === 100);
+  check('ids únicos', new Set(LENDAS.map((l) => l.id)).size === LENDAS.length);
+  const porPos = POS.map((p) => lendasDaPosicao(p).length);
+  check(`10 por posição (${porPos.join(',')})`, porPos.every((n) => n === 10));
+  const ruins = LENDAS.filter((l) => Object.values(l.pico).length !== 13 || Object.values(l.pico).some((v) => !Number.isInteger(v) || v < 30 || v > 99) || !l.estilo[1] || !l.marca[1] || !l.feito[1] || l.ano < 1950 || l.ano > 2026);
+  check('13 atributos 30–99, textos pt/en, temporada válida', ruins.length === 0, ruins.map((l) => l.id).join(','));
+  check('nenhuma imagem ou link no catálogo', !/https?:|\.(jpe?g|png|webp|gif|glb)\b/i.test(readFileSync('src/criarJogador/lendas.ts', 'utf8')));
+  const nasc = LENDAS.map((l) => overallFromAttributes(nascerComo(l), l.pos));
+  check(`todos nascem com ${OVR_DE_NASCIMENTO} (${Math.min(...nasc)}–${Math.max(...nasc)})`, nasc.every((o) => o === OVR_DE_NASCIMENTO));
+  // o formato: o melhor atributo de ofício do craque continua entre os 2 melhores ao nascer, e o pior entre os 2 piores
+  const forma = LENDAS.filter((l) => {
+    const n = nascerComo(l), ks = [...CHAVES_DO_OVR].slice(0, 7);
+    const top = [...ks].sort((a, b) => l.pico[b] - l.pico[a])[0]!, bot = [...ks].sort((a, b) => l.pico[a] - l.pico[b])[0]!;
+    const vs = ks.map((k) => n[k]);
+    return n[top] < Math.max(...vs) - 1 || n[bot] > Math.min(...vs) + 1;
+  });
+  check('nasce no formato do craque (forte segue forte, fraco segue fraco)', forma.length === 0, forma.map((l) => l.id).join(','));
+  const ronaldo = LENDAS.find((l) => l.id === 'ronaldo-2002')!, pirlo = LENDAS.find((l) => l.id === 'pirlo-2006')!;
+  check('Ronaldo 2002 nasce finalizador, Pirlo 2006 nasce passador', nascerComo(ronaldo).finalizacao > nascerComo(ronaldo).passe && nascerComo(pirlo).passe > nascerComo(pirlo).finalizacao);
+  check('sorteio igual para a mesma semente', sortearLenda('clube-x', 'ATA', 0)?.id === sortearLenda('clube-x', 'ATA', 0)?.id);
+  check('a troca mostra outro perfil', POS.every((p) => sortearLenda('clube-x', p, 0)?.id !== sortearLenda('clube-x', p, 1)?.id));
+  check('o sorteio é da posição', POS.every((p) => sortearLenda('c9', p, 0)?.pos === p));
+  const vistos = new Set(Array.from({ length: 400 }, (_, i) => sortearLenda(`clube-${i}`, 'ATA', 0)?.id));
+  check(`clubes diferentes, perfis diferentes (${vistos.size}/10 em 400 clubes)`, vistos.size === 10);
+  const contagem = new Map<string, number>();
+  for (let i = 0; i < 2000; i++) { const id = sortearLenda(`c-${i}`, 'MEI', 0)!.id; contagem.set(id, (contagem.get(id) ?? 0) + 1); }
+  const cs = [...contagem.values()];
+  check(`sorteio justo (cada perfil 6–14% em 2.000: ${Math.min(...cs)}–${Math.max(...cs)})`, Math.min(...cs) >= 120 && Math.max(...cs) <= 280);
+  check('nome real só com a chave', !nomeDaLenda(ronaldo, false, false).includes('Ronaldo') && nomeDaLenda(ronaldo, false, true) === 'Ronaldo 2002');
+
+  // reducer: só o que o sorteio do clube deu, uma vez, trocar de posição desfaz
+  const idL = novoIdDeCriado();
+  let r = gameReducer(base(), { type: 'CRIAR_JOGADOR_POR_FOTO', id: idL, nome: 'Craque Teste', pos: 'ATA', pe: 'right' });
+  const certo = sortearLenda('c1', 'ATA', 0)!, troca1 = sortearLenda('c1', 'ATA', 1)!;
+  const outro = lendasDaPosicao('ATA').find((l) => l.id !== certo.id && l.id !== troca1.id)!;
+  check('recusa perfil que o sorteio não deu', gameReducer(r, { type: 'LENDA_DO_CRIADO', id: idL, lenda: outro.id, troca: 0 }).players[idL]!.criadoPorFoto!.lenda === undefined);
+  check('recusa perfil de outra posição', gameReducer(r, { type: 'LENDA_DO_CRIADO', id: idL, lenda: sortearLenda('c1', 'GOL', 0)!.id, troca: 0 }).players[idL]!.criadoPorFoto!.lenda === undefined);
+  check(`recusa troca além da grátis (${TROCAS_GRATIS})`, gameReducer(r, { type: 'LENDA_DO_CRIADO', id: idL, lenda: sortearLenda('c1', 'ATA', 2)!.id, troca: 2 }).players[idL]!.criadoPorFoto!.lenda === undefined);
+  check('recusa em jogador comum', gameReducer(r, { type: 'LENDA_DO_CRIADO', id: 'a', lenda: certo.id, troca: 0 }).players.a === r.players.a);
+  r = gameReducer(r, { type: 'LENDA_DO_CRIADO', id: idL, lenda: troca1.id, troca: 1 });
+  let cl = r.players[idL]!;
+  check(`aceita a troca grátis: ${troca1.id}, OVR ${overallFromAttributes(cl.attrs, cl.pos)}`, cl.criadoPorFoto?.lenda?.id === troca1.id && overallFromAttributes(cl.attrs, cl.pos) === 89 && cl.mintOverall === 89);
+  check('depois de gravado, não sorteia de novo', gameReducer(r, { type: 'LENDA_DO_CRIADO', id: idL, lenda: certo.id, troca: 0 }).players[idL]!.criadoPorFoto!.lenda!.id === troca1.id);
+  r = gameReducer(r, { type: 'CRIAR_JOGADOR_POR_FOTO', id: idL, nome: 'Craque Novo', pos: 'ATA', pe: 'left' });
+  check('refazer o rosto na mesma posição mantém perfil e força', r.players[idL]!.criadoPorFoto?.lenda?.id === troca1.id && overallFromAttributes(r.players[idL]!.attrs, 'ATA') === 89);
+  const r2 = gameReducer(r, { type: 'CRIAR_JOGADOR_POR_FOTO', id: idL, nome: 'Craque Novo', pos: 'ZAG', pe: 'left' });
+  const o2 = overallFromAttributes(r2.players[idL]!.attrs, 'ZAG');
+  check(`trocar de posição desfaz o perfil (volta a ~60: ${o2})`, !r2.players[idL]!.criadoPorFoto?.lenda && o2 <= 66);
+
+  // evolução: teto 99, cresce no formato do craque
+  check(`teto da evolução ${getEvolvedOverallCap(cl)}`, getEvolvedOverallCap(cl) === 99);
+  let ev = cl;
+  for (let i = 0; i < 40; i++) ev = clampPlayerToEvolutionCap(applyMatchPerformanceEvolution(ev, { passesOk: 20, passesAttempt: 24, tackles: 1, km: 10.5, rating: 8.5 }, 'win'));
+  const ovEv = overallFromAttributes(ev.attrs, ev.pos);
+  const subiuNoForte = ev.attrs.finalizacao - cl.attrs.finalizacao, subiuNoFraco = ev.attrs.marcacao - cl.attrs.marcacao;
+  check(`40 vitórias boas: OVR ${overallFromAttributes(cl.attrs, cl.pos)} → ${ovEv}, caminho ${caminhoAtePico(troca1, ovEv)}%`, ovEv > 89 && ovEv <= 99);
+  check(`cresce no formato (finalização +${subiuNoForte}, marcação +${subiuNoFraco})`, subiuNoForte >= 0 && ev.attrs.marcacao <= troca1.pico.marcacao + 8 && ev.attrs.finalizacao >= troca1.pico.finalizacao);
+  check('pico de cada perfil ≥ 85', LENDAS.every((l) => ovrDoPico(l) >= 85));
+}
 
 console.log('\n— a partida reconhece');
 check('criado → meu:<id>', visual3dDe({ ...mk(id1, 1), criadoPorFoto: { em: '' } } as PlayerEntity) === `meu:${id1}`);
