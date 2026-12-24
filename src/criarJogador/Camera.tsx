@@ -23,7 +23,7 @@ const VIDA: Record<PassoDeVida, [string, string]> = {
   piscar: ['Pisque devagar', 'Blink slowly'],
   virar1: ['Vire o rosto para um lado', 'Turn your face to one side'],
   virar2: ['Agora para o outro lado', 'Now to the other side'],
-  frente: ['Volte a olhar para a câmera', 'Look back at the camera'],
+  frente: ['Olhe para a câmera e fique parado', 'Look at the camera and hold still'],
   pronto: ['Pronto!', 'Done!'],
 };
 /** Quadros seguidos com o rosto certo antes de tirar sozinha (~0,5 s parado). */

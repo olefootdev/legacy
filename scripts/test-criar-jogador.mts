@@ -20,7 +20,7 @@ import { overallFromAttributes } from '../src/entities/player';
 import { POSICOES_DO_CRIADO, atributosDoCriado, ehIdDeCriado, jogadorCriadoDe, nomeValido, novoIdDeCriado } from '../src/criarJogador/jogador';
 import { BARBAS, CORES_DE_CABELO, ESTILOS, corMaisPerto, receitaDoEstilo } from '../src/criarJogador/estilos';
 import { simplificarCabelo, type CabeloGerado } from '../src/criarJogador/cabeloLeve';
-import { assinatura, distanciaDeForma } from '../src/criarJogador/deteccao';
+import { FIRMES_DA_SELFIE, LIMITE_DE_APARENCIA, LIMITE_DE_FORMA, assinatura, avancarProva, distanciaDeForma, provaNova, type Medida } from '../src/criarJogador/deteccao';
 import { visual3dDe } from '../src/partidaViva/escalacao';
 import { readFileSync } from 'node:fs';
 import { CHAVES_DO_OVR, LENDAS, OVR_DE_NASCIMENTO, TROCAS_GRATIS, caminhoAtePico, lendasDaPosicao, nascerComo, nomeDaLenda, ovrDoPico, sortearLenda } from '../src/criarJogador/lendas';
@@ -161,6 +161,20 @@ const outro = pts.map(([x, y, z], k): [number, number, number] => [x + Math.sin(
 const d1 = distanciaDeForma(assinatura(pts), assinatura(outro));
 check(`mesma face girada/escalada ≈ 0 (${d0.toFixed(4)})`, d0 < 0.002);
 check(`outra face > limite (${d1.toFixed(4)})`, d1 > 0.036);
+
+console.log('\n— selfie viva');
+{
+  const q = (yaw: number, pitch = 0, piscada = 0.1): Medida => ({ ok: true, pontos: [[0, 0, 0]], yaw, pitch, piscada } as unknown as Medida);
+  const p = provaNova();
+  for (const m of [q(0, 0, 0.8), q(0, 0, 0.1), q(25), q(-25)]) avancarProva(p, m);
+  check('piscar → virar → virar → olhar', p.passo === 'frente', p.passo);
+  // voltando do giro: a primeira olhada de frente não tira a foto (antes tirava, borrada)
+  check('não tira no meio do giro', !avancarProva(p, q(6)) && !avancarProva(p, q(1)) && !avancarProva(p, q(-3)));
+  let tirou = false, n = 0;
+  while (!tirou && n < 20) { tirou = avancarProva(p, q(-3 + (n % 2) * 0.5)); n++; }
+  check(`tira depois de ${FIRMES_DA_SELFIE} quadros parado (${n + 3})`, tirou && n + 3 >= FIRMES_DA_SELFIE);
+  check('limites da conferência abertos para câmera real', LIMITE_DE_FORMA >= 0.05 && LIMITE_DE_APARENCIA <= 0.5);
+}
 
 console.log(fail ? `\n❌ ${fail} falha(s)` : '\n✅ Create Your Player: tudo certo');
 process.exit(fail ? 1 : 0);
