@@ -57,6 +57,9 @@ export default function CriarJogador() {
   const [captura, setCaptura] = useState<EtapaDaCaptura[] | null>(null);
   const [fotos, setFotos] = useState<Partial<Record<Pose, Foto>>>({});
   const [aviso, setAviso] = useState<string | null>(null);
+  // selfie recusada: refaz SÓ a selfie (1ª vez) ou a frente + selfie juntas (mesma luz, mesmo momento) — sem perder as outras fotos
+  const [refazer, setRefazer] = useState<EtapaDaCaptura[] | null>(null);
+  const recusas = useRef(0);
   const [progresso, setProgresso] = useState<{ f: number; etapa: [string, string] }>({ f: 0, etapa: ['', ''] });
   const [rosto, setRosto] = useState<RostoGerado | null>(null);
   const [esc, setEsc] = useState<Escolhas>({ estilo: 'curto', barba: 'sem', cor: 'preto', pele: 1 });
@@ -82,7 +85,7 @@ export default function CriarJogador() {
   const comecar = (galeria: boolean) => {
     void prepararGerador().catch(() => {});
     track('criar_jogador_inicio', { galeria });
-    setAviso(null);
+    setAviso(null); setRefazer(null); recusas.current = 0;
     if (galeria) setEtapa('galeria'); else { soltarFotos(); setCaptura(TODAS); }
   };
 
@@ -99,7 +102,17 @@ export default function CriarJogador() {
     if (!frente?.m.pontos || !s.m.pontos) { setAviso(L('Não achamos seu rosto na selfie. Tente de novo.', "We couldn't find your face in the selfie. Try again.")); return; }
     const q = mesmaPessoa(rostoDe(frente.c, frente.m.pontos), rostoDe(s.c, s.m.pontos));
     track('criar_jogador_selfie', { ok: q.ok, forma: Math.round(q.forma * 1000), aparencia: Math.round(q.aparencia * 100) });
-    if (!q.ok) { setAviso(L('A selfie não parece ser a mesma pessoa da foto de frente. Refaça, no mesmo lugar e com a mesma luz.', "The selfie doesn't look like the same person as the front photo. Redo it, in the same place and light.")); setEtapa('inicio'); return; }
+    if (!q.ok) {
+      recusas.current += 1;
+      const soSelfie = recusas.current === 1;
+      setRefazer(soSelfie ? ['vida'] : ['frente', 'vida']);
+      setAviso(soSelfie
+        ? L('Não deu pra confirmar que a selfie é você. Refaça só a selfie: no fim, olhe para a câmera e fique parado um instante.', "We couldn't confirm the selfie is you. Redo just the selfie: at the end, look at the camera and hold still for a moment.")
+        : L('Ainda não confirmou. Agora refazemos a foto de frente e a selfie juntas, com a mesma luz. Fique de frente para a luz.', "Still not confirmed. Now we redo the front photo and the selfie together, in the same light. Face the light."));
+      setEtapa('inicio');
+      return;
+    }
+    setRefazer(null); recusas.current = 0;
     void gerar(frente);
   };
 
@@ -182,7 +195,13 @@ export default function CriarJogador() {
           <h1 className="font-display text-lg font-black tracking-wide">{L('CRIE SEU JOGADOR', 'CREATE YOUR PLAYER')}</h1>
           <span className="w-[76px]" />
         </header>
-        {aviso && <div role="alert" className="mx-4 mb-2 shrink-0 rounded-xl bg-red-900/80 px-3 py-2.5 text-sm">{aviso}</div>}
+        {aviso && <div role="alert" className="mx-4 mb-2 shrink-0 rounded-xl bg-red-900/80 px-3 py-2.5 text-sm">{aviso}
+          {refazer && etapa === 'inicio' && (
+            <button type="button" data-refazer-selfie onClick={() => { const r = refazer; setRefazer(null); setAviso(null); setCaptura(r); }} className="mt-2 block min-h-[48px] w-full rounded-xl bg-lime-400 text-sm font-black text-black">
+              {refazer.length === 1 ? L('Refazer a selfie', 'Redo the selfie') : L('Refazer a frente e a selfie', 'Redo front photo and selfie')}
+            </button>
+          )}
+        </div>}
 
         {etapa === 'inicio' && (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">

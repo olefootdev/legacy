@@ -151,27 +151,42 @@ export function correlacao(a: Float32Array, b: Float32Array): number { let s = 0
  * As duas juntas: 10 de 10 vistas da mesma pessoa passam; 24% dos pares de Genesis DIFERENTES também passam (eles
  * são parecidos: mesmo estilo de card). Barreira básica, não reconhecimento facial — o próximo passo é um modelo de
  * reconhecimento rodando no aparelho (docs/CREATE-YOUR-PLAYER.md).
+ *
+ * 24/12: o fundador foi recusado DUAS vezes no celular de verdade (a calibração era com cabeças renderizadas: câmera
+ * real tem exposição automática, ruído e a selfie saía no meio do giro). Os limites abriram — recusar o dono é pior
+ * que deixar passar um parecido (a selfie já é viva: piscar e virar) — e passa se UMA das medidas for muito boa.
  */
-export const LIMITE_DE_FORMA = 0.036;
-export const LIMITE_DE_APARENCIA = 0.66;
+export const LIMITE_DE_FORMA = 0.05;
+export const LIMITE_DE_APARENCIA = 0.5;
+/** Uma medida muito boa sozinha basta (a outra estragou por luz ou expressão). */
+const FORMA_FORTE = 0.03, APARENCIA_FORTE = 0.72;
 export interface Rosto { forma: number[][]; retrato: Float32Array }
 export const rostoDe = (c: HTMLCanvasElement, p: [number, number, number][]): Rosto => ({ forma: assinatura(p), retrato: retratoNormalizado(c, p) });
 export function mesmaPessoa(a: Rosto, b: Rosto): { ok: boolean; forma: number; aparencia: number } {
   const forma = distanciaDeForma(a.forma, b.forma), aparencia = correlacao(a.retrato, b.retrato);
-  return { ok: forma <= LIMITE_DE_FORMA && aparencia >= LIMITE_DE_APARENCIA, forma, aparencia };
+  const ok = (forma <= LIMITE_DE_FORMA && aparencia >= LIMITE_DE_APARENCIA) || forma <= FORMA_FORTE || (aparencia >= APARENCIA_FORTE && forma <= 0.07);
+  return { ok, forma, aparencia };
 }
 
 // ── prova de vida ──────────────────────────────────────────────────────────────────────────────────
 /** Passos da selfie viva: piscar, virar pra um lado, virar pro outro, de frente (a foto da conferência sai daqui). */
 export type PassoDeVida = 'piscar' | 'virar1' | 'virar2' | 'frente' | 'pronto';
-export interface ProvaDeVida { passo: PassoDeVida; fechou: boolean; lado: number }
-export const provaNova = (): ProvaDeVida => ({ passo: 'piscar', fechou: false, lado: 0 });
+export interface ProvaDeVida { passo: PassoDeVida; fechou: boolean; lado: number; firmes: number; ultimo?: { yaw: number; pitch: number } }
+export const provaNova = (): ProvaDeVida => ({ passo: 'piscar', fechou: false, lado: 0, firmes: 0 });
+/** Quadros seguidos de frente e PARADO antes da selfie da conferência (sem isso ela saía no meio do giro, borrada). */
+export const FIRMES_DA_SELFIE = 5;
 /** Avança a prova com um quadro do vídeo. Devolve true quando este quadro é a selfie de frente final. */
 export function avancarProva(p: ProvaDeVida, m: Medida): boolean {
   if (!m.pontos) return false;
   if (p.passo === 'piscar') { if (m.piscada > 0.6) p.fechou = true; else if (p.fechou && m.piscada < 0.25) p.passo = 'virar1'; return false; }
   if (p.passo === 'virar1') { if (Math.abs(m.yaw) > 18) { p.lado = Math.sign(m.yaw); p.passo = 'virar2'; } return false; }
   if (p.passo === 'virar2') { if (Math.sign(m.yaw) === -p.lado && Math.abs(m.yaw) > 18) p.passo = 'frente'; return false; }
-  if (p.passo === 'frente') { if (Math.abs(m.yaw) < 8 && Math.abs(m.pitch) < 12 && m.piscada < 0.4 && m.ok) { p.passo = 'pronto'; return true; } }
+  if (p.passo === 'frente') {
+    const deFrente = Math.abs(m.yaw) < 8 && Math.abs(m.pitch) < 12 && m.piscada < 0.4 && m.ok;
+    const parado = !!p.ultimo && Math.abs(m.yaw - p.ultimo.yaw) < 2.5 && Math.abs(m.pitch - p.ultimo.pitch) < 2.5;
+    p.firmes = deFrente && (parado || p.firmes === 0) ? p.firmes + 1 : 0;
+    p.ultimo = { yaw: m.yaw, pitch: m.pitch };
+    if (p.firmes >= FIRMES_DA_SELFIE) { p.passo = 'pronto'; return true; }
+  }
   return false;
 }
