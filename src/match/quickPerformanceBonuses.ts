@@ -73,8 +73,8 @@ export function evaluatePerformanceBonuses(stats: MatchStats): PerformanceBonus[
       id: 'clean_sheet',
       name: L('Defesa Impecável', 'Clean Sheet'),
       description: L('Não sofreu nenhum gol', 'Conceded no goals'),
-      ole: 50,
-      exp: 10,
+      ole: 500,
+      exp: 100,
       icon: '🧤',
     });
   }
@@ -86,8 +86,8 @@ export function evaluatePerformanceBonuses(stats: MatchStats): PerformanceBonus[
       id: 'hattrick',
       name: 'Hat-trick',
       description: L('Um jogador marcou 3+ gols', 'One player scored 3+ goals'),
-      ole: 100,
-      exp: 20,
+      ole: 1000,
+      exp: 200,
       icon: '🎩',
     });
   }
@@ -98,8 +98,8 @@ export function evaluatePerformanceBonuses(stats: MatchStats): PerformanceBonus[
       id: 'comeback',
       name: L('Virada Épica', 'Epic Comeback'),
       description: L('Virou o jogo após estar a perder', 'Came back from behind'),
-      ole: 75,
-      exp: 15,
+      ole: 750,
+      exp: 150,
       icon: '🔥',
     });
   }
@@ -110,8 +110,8 @@ export function evaluatePerformanceBonuses(stats: MatchStats): PerformanceBonus[
       id: 'dominance',
       name: L('Domínio Total', 'Total Domination'),
       description: L('Posse >65% e 15+ finalizações', 'Possession >65% and 15+ shots'),
-      ole: 30,
-      exp: 8,
+      ole: 300,
+      exp: 80,
       icon: '👑',
     });
   }
@@ -122,8 +122,8 @@ export function evaluatePerformanceBonuses(stats: MatchStats): PerformanceBonus[
       id: 'efficiency',
       name: L('Eficiência Clínica', 'Clinical Efficiency'),
       description: L('3+ gols com ≤8 finalizações', '3+ goals from ≤8 shots'),
-      ole: 40,
-      exp: 10,
+      ole: 400,
+      exp: 100,
       icon: '🎯',
     });
   }

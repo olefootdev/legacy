@@ -44,11 +44,9 @@ As imagens ficam fora deste repositório, que é público. Vão para `respeito/`
 - "Indicado ativo" no servidor é quem tem EXP de carreira acima de zero. Agora só ativa quem jogou.
 - Conta nova tem carreira zero: em outro aparelho, no empate, a nuvem vence (`pickHigherFinance`).
 
-Ainda não ajustado:
-
-- Bônus de desempenho (30 a 100 por partida) ficaram pequenos perto da nova base.
-- Renda do Estádio e da Megaloja só entra pelo `FINALIZE_MATCH`; a partida com plano do servidor (`creditQuickPlan`) não a credita.
-- Ao abrir o save local, `persistence.ts` corta o saldo em 10 milhões e a carreira em 50 milhões. A nuvem devolve o valor maior, se já tiver sido salva.
+- Bônus de desempenho ×10 (hat-trick 1.200, virada 900), para acompanhar a nova base.
+- Estádio (em casa) e Megaloja (na vitória, ×10) rendem também na partida com plano do servidor. A renda é fixa: não multiplica com sequência nem com leitura de jogo.
+- O teto ao abrir o save subiu para 1 trilhão. Antes cortava o saldo em 10 milhões e a carreira em 50 milhões.
 
 ## O que cada nível abre (próximas etapas)
 

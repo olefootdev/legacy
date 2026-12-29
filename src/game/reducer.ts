@@ -132,7 +132,7 @@ import {
   managerProspectContractPremiumExp,
 } from '@/playerContracts/playerContracts';
 import type { ManagerProspectContractGames } from '@/playerContracts/playerContracts';
-import { tryUpgradeStructure } from '@/clubStructures/upgrade';
+import { createDefaultStructures, tryUpgradeStructure } from '@/clubStructures/upgrade';
 import { DEFAULT_BRO_PRICES_CENTS } from '@/clubStructures/broDefaults';
 import { STRUCTURE_LABELS, LEDGER_REASON_EXP, LEDGER_REASON_BRO } from '@/clubStructures/types';
 import {
@@ -1668,7 +1668,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         isHomeFixture: state.nextFixture.isHome,
         userWin: homeWin,
       });
-      const oleGain = Math.round((oleGainBase + structBonuses.totalExtra + bonusOle) * streakMultiplier);
+      const oleGain = Math.round((oleGainBase + bonusOle) * streakMultiplier) + structBonuses.totalExtra;
       const draw = lm.homeScore === lm.awayScore;
       const staffNote = buildPostMatchStaffInboxItem(state, lm);
       const structExtraLine =
@@ -2095,8 +2095,17 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
           agg: action.agg,
           shootoutWin: action.shootoutWin,
           styleWeights: styleAttrWeights(state.manager?.tacticalStyle),
+          estruturas: (userWin) => structureMatchExpBonuses({
+            structures: state.structures ?? createDefaultStructures(),
+            baseCrowdSupportPercent: state.crowd?.supportPercent ?? 0,
+            isHomeFixture: state.nextFixture?.isHome ?? false,
+            userWin,
+          }),
         },
       );
+      const rendaLinha = credit.renda.totalExtra > 0
+        ? L(` Estádio +${credit.renda.stadiumExp} EXP${credit.renda.megastoreExp ? `, Megaloja +${credit.renda.megastoreExp} EXP` : ''}.`, ` Stadium +${credit.renda.stadiumExp} EXP${credit.renda.megastoreExp ? `, Megastore +${credit.renda.megastoreExp} EXP` : ''}.`)
+        : '';
       // Empate no tempo normal é decidido nos pênaltis (nenhum jogo empata).
       const drawScore = action.homeScore === action.awayScore;
       const homeWin = action.homeScore > action.awayScore || (drawScore && action.shootoutWin === 'home');
@@ -2158,7 +2167,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         'FINANCEIRO',
         L(`+${credit.oleGain} EXP pela Partida Rápida.`, `+${credit.oleGain} EXP from the Quick Match.`),
         {
-          body: `${L('Recompensa creditada.', 'Reward credited.')}${credit.bonusNames.length ? L(` Bônus: ${credit.bonusNames.join(', ')}.`, ` Bonus: ${credit.bonusNames.join(', ')}.`) : ''}${iqLine}`,
+          body: `${L('Recompensa creditada.', 'Reward credited.')}${credit.bonusNames.length ? L(` Bônus: ${credit.bonusNames.join(', ')}.`, ` Bonus: ${credit.bonusNames.join(', ')}.`) : ''}${rendaLinha}${iqLine}`,
           deepLink: '/wallet',
           // Ponte #4: quando saiu bônus de performance, o feito MERECE o feed da
           // Home (growth orgânico). Partida rotineira sem bônus segue escondida.

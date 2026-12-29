@@ -53,7 +53,7 @@ export function effectiveCrowdSupportPercent(
  */
 export function megastoreWinExpFromCrowd(effectiveSupportPercent: number, megastoreLevel: number): number {
   const lvl = clampLevel(megastoreLevel);
-  const coef = [0.35, 0.55, 0.75, 0.95, 1.15][lvl - 1]!;
+  const coef = [3.5, 5.5, 7.5, 9.5, 11.5][lvl - 1]!;
   return Math.max(0, Math.round(effectiveSupportPercent * coef));
 }
 

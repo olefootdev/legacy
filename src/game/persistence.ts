@@ -421,8 +421,10 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
   // Teto defensivo: evita valores absurdos injetados via DevTools.
   // Não substitui validação server-side — só protege a lógica do jogo.
   const MAX_BRO_CENTS = 10_000_000; // 100k BRO (mais realista)
-  const MAX_OLE = 10_000_000;       // 10M OLE
-  const MAX_EXP = 50_000_000;       // 50M EXP
+  // 1 trilhão: folgado de propósito. Os tetos antigos (10M / 50M) cortavam saldo e carreira
+  // legítimos ao reabrir — Raro pede 80M e Lenda 250M (docs/RESPEITO.md).
+  const MAX_OLE = 1_000_000_000_000;
+  const MAX_EXP = 1_000_000_000_000;
   const rawBro = raw.finance?.broCents ?? base.finance.broCents;
   const rawOle = raw.finance?.ole ?? base.finance.ole;
 

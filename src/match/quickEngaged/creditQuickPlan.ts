@@ -54,6 +54,8 @@ export interface QuickPlanCreditInput {
   /** Pesos estilo→atributo do manager: enviesa QUAIS atributos evoluem
    *  conforme a identidade tática do time (posse→passe, pressão→físico...). */
   styleWeights?: Partial<Record<keyof PlayerEntity['attrs'], number>>;
+  /** Renda do Estádio e da Megaloja (`structureMatchExpBonuses`). */
+  estruturas?: (venceu: boolean) => { stadiumExp: number; megastoreExp: number; totalExtra: number };
 }
 
 export interface QuickPlanCreditState {
@@ -96,6 +98,8 @@ export interface QuickPlanEvolutionSummary {
 
 export interface QuickPlanCreditResult extends QuickPlanCreditState {
   oleGain: number;
+  /** Quanto do `oleGain` veio das estruturas. */
+  renda: { stadiumExp: number; megastoreExp: number; totalExtra: number };
   bonusNames: string[];
   /** Ponte #1: bônus completos (nome/ícone/recompensa) pro painel do pós-jogo. */
   bonuses: PerformanceBonus[];
@@ -144,7 +148,9 @@ export function computeQuickPlanCredit(
   // 3) Economia (espelha o FINALIZE_MATCH) × streak × Manager IQ
   const readingMult = readingMultiplier(input.reading);
   const oleGainBase = expBaseDaPartida(input.homeScore, homeWin);
-  const oleGain = Math.max(0, Math.round((oleGainBase + bonusOle + bonusExp) * streakMult * readingMult));
+  // Renda das estruturas é fixa: bilheteria não multiplica com sequência nem com leitura.
+  const renda = input.estruturas?.(homeWin) ?? { stadiumExp: 0, megastoreExp: 0, totalExtra: 0 };
+  const oleGain = Math.max(0, Math.round((oleGainBase + bonusOle + bonusExp) * streakMult * readingMult) + renda.totalExtra);
   const finance = grantEarnedExp(state.finance, oleGain);
 
   // 4) Evolução dos titulares + XP extra por boa leitura.
@@ -193,5 +199,5 @@ export function computeQuickPlanCredit(
     players[pid] = { ...p, fatigue: nextFatigue };
   }
 
-  return { finance, players, playerHealth, quickMatchStreak, oleGain, bonusNames: bonuses.map((b) => b.name), bonuses, readingMult, evolution };
+  return { finance, players, playerHealth, quickMatchStreak, oleGain, renda, bonusNames: bonuses.map((b) => b.name), bonuses, readingMult, evolution };
 }

@@ -7,6 +7,7 @@ import { snapshotDaTemporada, type ManagerGameStateSnapshot } from '../src/supab
 import { createPlayer } from '../src/entities/player';
 import { MEDALHAS, PONTOS_DO_DEGRAU, medalhasMerecidas } from '../src/respeito/medalhas';
 import { NIVEIS, TETO_POR_DIA, comRotina, eventosNovos, hidratarRespeito, juntarRespeito, medalhasPorMostrar, nivelDeRespeito, pontosDeRespeito, respeitoVazio } from '../src/respeito/respeito';
+import { calculateTotalBonusRewards, evaluatePerformanceBonuses } from '../src/match/quickPerformanceBonuses';
 import { pickHigherFinance } from '../src/game/store';
 import { expBaseDaPartida } from '../src/systems/economy';
 import { LEGENDS_CUP_PHASE_EXP, legendsCupPhaseExp } from '../src/match/legendsCup/legendsCupModel';
@@ -98,5 +99,18 @@ check('conta nova em outro aparelho não perde BRO nem EXP', pickHigherFinance(n
 check('no mesmo aparelho, o local continua valendo no empate', pickHigherFinance({ ...presente.finance, broCents: 10 }, nuvemF, false).broCents === 10);
 const antigo = rehydrateGameState({ ...novo, finance: { ...novo.finance, ole: 700_000, expLifetimeEarned: 9_000_000 } } as never);
 check('quem já joga mantém saldo e carreira', antigo?.finance.ole === 700_000 && antigo?.finance.expLifetimeEarned === 9_000_000, antigo?.finance);
+const rico = rehydrateGameState({ ...novo, finance: { ...novo.finance, ole: 90_000_000, expLifetimeEarned: 260_000_000 } } as never);
+check('reabrir o jogo não corta saldo nem carreira grande', rico?.finance.ole === 90_000_000 && rico?.finance.expLifetimeEarned === 260_000_000, rico?.finance);
+const jogo = (stadium: number, megastore: number, isHome: boolean, gols = 2) => {
+  const g = createInitialGameState();
+  const st = { ...g, structures: { ...g.structures, stadium, megastore }, crowd: { ...g.crowd, supportPercent: 60 }, nextFixture: { ...g.nextFixture, isHome } };
+  return gameReducer(st, { type: 'FINALIZE_QUICK_PLAN', homeScore: gols, awayScore: 1, homeStats: {}, homeOnPitch: [], reading: { good: 0, total: 0 }, agg: { shots: 9, possessionHome: 50, wasLosing: false } } as never).finance.ole;
+};
+check('Partida Rápida em casa rende estádio e Megaloja; obra maior rende mais', jogo(1, 1, true) > 3000 && jogo(3, 1, true) > jogo(1, 1, true) && jogo(1, 3, true) > jogo(1, 1, true), [jogo(1, 1, true), jogo(3, 1, true), jogo(1, 3, true)]);
+check('fora de casa o estádio não rende', jogo(3, 1, false) === jogo(1, 1, false));
+check('derrota não vende na Megaloja', jogo(1, 3, false, 0) === jogo(1, 1, false, 0) && jogo(1, 3, false) > jogo(1, 1, false));
+const bonus = evaluatePerformanceBonuses({ homeScore: 3, awayScore: 1, goalsAgainst: 1, possession: 50, shots: 12, events: [], wasLosing: true, won: true });
+check('virada paga 900 de bônus', calculateTotalBonusRewards(bonus).ole + calculateTotalBonusRewards(bonus).exp === 900, bonus);
+console.log('  (info) vitória 2×1 em casa, estádio e loja 1/1, 3/1, 1/3, 5/5:', jogo(1, 1, true), jogo(3, 1, true), jogo(1, 3, true), jogo(5, 5, true));
 console.log(`\n${ok} certos, ${ruim} errados`);
 process.exit(ruim ? 1 : 0);
