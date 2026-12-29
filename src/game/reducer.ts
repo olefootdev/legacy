@@ -3257,6 +3257,10 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         managerScore: addManagerScore(state.managerScore, 'compra_legend', L(`Garantiu a lenda ${action.player.name}`, `Secured the legend ${action.player.name}`), Date.now()),
       };
     }
+    case 'MARCAR_MARCO_VISTO': {
+      if (typeof action.id !== 'string' || (state.marcosVistos ?? []).includes(action.id)) return state;
+      return { ...state, marcosVistos: [...(state.marcosVistos ?? []), action.id].slice(-200) };
+    }
     case 'ABRIR_TEMPORADA_DO_CONSELHO': {
       const c = state.conselho ?? conselhoVazio();
       if (c.temporada === action.temporada) return state;

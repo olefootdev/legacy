@@ -385,6 +385,8 @@ export interface OlefootGameState {
   conselho?: import('@/clube/conselho').ConselhoState;
   /** Fase 4: passe da temporada, clássico de domingo, copa de fim de semana, evento da temporada. */
   eventos?: import('@/eventos/eventos').EventosState;
+  /** Fase 5: marcos já mostrados (cartão de compartilhar + convite). */
+  marcosVistos?: string[];
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
@@ -957,6 +959,7 @@ export type GameAction =
   | { type: 'INICIAR_PRIMEIRA_SEMANA'; dia: string }
   | { type: 'VIRAR_TEMPORADA_DO_ELENCO'; temporada: string }
   | { type: 'ABRIR_TEMPORADA_DO_CONSELHO'; temporada: string }
+  | { type: 'MARCAR_MARCO_VISTO'; id: string }
   | { type: 'FECHAR_SEMANA_DO_CAIXA'; semana: string }
   | { type: 'GERAR_PROPOSTAS_DA_SEMANA'; semana: string }
   | { type: 'RESPONDER_PROPOSTA_DA_IA'; id: string; resposta: import('@/elenco/elencoVivo').RespostaDaProposta }

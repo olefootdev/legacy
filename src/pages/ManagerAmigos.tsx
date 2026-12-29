@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useMemo } from 'react';
 import { UserPlus, X } from 'lucide-react';
 import { useFriendships } from '@/social/useFriendships';
@@ -71,6 +72,7 @@ export function ManagerAmigos() {
 
       <section className="flex flex-col gap-2">
         <SecaoRua label={L('Seus amigos', 'Your friends')} aside={f.loading ? undefined : f.data.friends.length} />
+        <Link to="/manager/liga-dos-amigos" className="font-impact text-[14px] uppercase text-rua">{L('Liga dos amigos: a tabela só da turma', 'Friends league: your crew’s own table')} →</Link>
         {f.loading ? (
           <p className="font-prova text-[12px] text-mudo">{L('Carregando…', 'Loading…')}</p>
         ) : f.data.friends.length === 0 ? (

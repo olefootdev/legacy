@@ -371,7 +371,7 @@ export function Manager() {
         <div className="grid auto-rows-[152px] grid-cols-2 gap-3.5">
           <button
             type="button"
-            onClick={() => setDrawer('career')}
+            onClick={() => navigate('/manager/carreira')}
             className="rua-alambrado flex min-w-0 flex-col justify-between bg-rua p-4 text-left text-asfalto-27 [--alambrado:rgba(13,13,12,.22)] transition-transform hover:-rotate-1"
           >
             <TrendingUp aria-hidden className="h-[28px] w-[28px]" strokeWidth={2.2} />

@@ -28,6 +28,7 @@ const GAME_STATE_PERSIST_ACTIONS = new Set<GameAction['type']>([
   'INICIAR_PRIMEIRA_SEMANA',
   'VIRAR_TEMPORADA_DO_ELENCO',
   'ABRIR_TEMPORADA_DO_CONSELHO',
+  'MARCAR_MARCO_VISTO',
   'FECHAR_SEMANA_DO_CAIXA',
   'GERAR_PROPOSTAS_DA_SEMANA',
   'RESPONDER_PROPOSTA_DA_IA',
@@ -211,6 +212,7 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
     })(),
     // Fase 2: fica o elenco vivo do lado que virou a temporada mais recente.
     elencoVivo: (local.elencoVivo?.temporada ?? '') >= (remote.onboardingFlags?.elencoVivo?.temporada ?? '') ? local.elencoVivo : hidratarElencoVivo(remote.onboardingFlags?.elencoVivo),
+    marcosVistos: [...new Set([...(remote.onboardingFlags?.marcosVistos ?? []), ...(local.marcosVistos ?? [])])].slice(-200),
     // Fase 4: fica o lado com mais XP de passe (é só soma; o outro aparelho atrasado não apaga).
     eventos: (() => {
       const r = hidratarEventos(remote.onboardingFlags?.eventos);

@@ -204,6 +204,7 @@ const GlobalLeagueRegistration = lazy(() => import('./pages/GlobalLeagueRegistra
 const GlobalLeaguePlayoffs = lazy(() => import('./pages/GlobalLeaguePlayoffs').then((m) => ({ default: m.default })));
 const GlobalLeagueDaily = lazy(() => import('./pages/GlobalLeagueDaily').then((m) => ({ default: m.default })));
 const Postgame = lazy(() => import('./pages/Postgame').then((m) => ({ default: m.default })));
+const LigaDosAmigos = lazy(() => import('./pages/LigaDosAmigos'));
 const PasseEEventos = lazy(() => import('./pages/PasseEEventos'));
 const Conselho = lazy(() => import('./pages/Conselho'));
 const ElencoVivo = lazy(() => import('./pages/ElencoVivo'));
@@ -751,6 +752,7 @@ as a nice MVP. Let's Play Together! ⚽
             <Route path="/clube/elenco-vivo" element={<ElencoVivo />} />
             <Route path="/clube/conselho" element={<Conselho />} />
             <Route path="/eventos" element={<PasseEEventos />} />
+            <Route path="/manager/liga-dos-amigos" element={<LigaDosAmigos />} />
             <Route path="/manager/config" element={<Config />} />
 
             {/* Ajuda subpages */}

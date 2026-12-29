@@ -24,6 +24,8 @@ import { virarTemporadaDoElenco, propostasDaSemana, avaliarContra, moralDoPapel,
 import { metasDaTemporada, progressoDaMeta, confiancaDoConselho, torcedoresDepois, fecharSemana, folhaSalarial, hidratarConselho, conselhoVazio } from '../src/clube/conselho';
 import { nivelDoPasse, trilhaGratis, trilhaPremium, rivalDoClube, copaDepois, copaDaSemana, adversarioDaCopa, eDomingo, eFimDeSemana, podeJogarClassico, eventosVazio, eventoDe, noEvento, hidratarEventos, idDoClassico, idDaCopa, chaveDoPasse, XP, PREMIO_DA_COPA, premioDoClassico } from '../src/eventos/eventos';
 import { TEMPORADA_ATUAL } from '../src/game/temporada';
+import { marcosAlcancados, marcoPendente, textoDoConvite } from '../src/social/marcos';
+import { amigosDe, tabelaDosAmigos } from '../server/src/lib/ligaDosAmigos';
 import { comMoralDosPapeis, comPartidaNoConselho, comPartidaNosEventos, comXpDoPasse } from '../src/game/reducer';
 import { avisosDaHora, destinatarios, chaveDoAviso } from '../server/src/lib/avisos';
 
@@ -391,6 +393,41 @@ if (roda('4')) {
   check('eventos sobrevivem ao save e à nuvem', hidratarEventos(JSON.parse(JSON.stringify(sc.eventos)))?.copa.titulos === 1 && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('eventos: s.eventos'));
   check('a partida especial usa o rival de verdade (adversário escolhido + partida rápida)', readFileSync('src/pages/PasseEEventos.tsx', 'utf8').includes("type: 'ADMIN_PATCH_NEXT_FIXTURE'") && readFileSync('src/game/reducer.ts', 'utf8').includes('comPartidaNosEventos(out, state.nextFixture?.opponent?.id'));
   check('página /eventos na rota e cartão na Home; copa na sala de troféus', readFileSync('src/App.tsx', 'utf8').includes('path="/eventos"') && readFileSync('src/pages/Home.tsx', 'utf8').includes('<EventosCard />') && readFileSync('src/pages/Ligas.tsx', 'utf8').includes('Copa de fim de semana'));
+}
+
+// ───────────────────────────────── FASE 5 ─────────────────────────────────
+if (roda('5')) {
+  fase('5', 'social e viral');
+  const am = amigosDe('eu', [
+    { requester_id: 'eu', addressee_id: 'a', status: 'accepted' }, { requester_id: 'b', addressee_id: 'eu', status: 'accepted' },
+    { requester_id: 'eu', addressee_id: 'c', status: 'pending' }, { requester_id: 'x', addressee_id: 'y', status: 'accepted' }, { requester_id: 'a', addressee_id: 'eu', status: 'accepted' },
+  ]);
+  check('liga dos amigos: só amigos aceitos, sem repetir', am.sort().join() === 'a,b');
+  const linha = (dono: string, pontos: number, v: number, jogos: number) => ({ dono, pontos, v, jogos, divisao: 'varzea', nivel: 1, sequencia: 0 }) as never;
+  const tab = tabelaDosAmigos(['eu', 'a', 'b'], [linha('a', 120, 5, 8), linha('eu', 120, 6, 9)]);
+  check('tabela: todos aparecem (quem não jogou com 0), ordenados por pontos e vitórias', tab.map((l) => l.dono).join() === 'eu,a,b' && tab[2]!.pontos === 0 && tab[0]!.posicao === 1);
+  check('a rota da liga não devolve o id dos managers (só clube)', readFileSync('server/src/routes/legacyLeague.ts', 'utf8').includes("dono: undefined, voce: l.dono === eu"));
+  check('ranking por temporada: campeões das escadas fechadas', readFileSync('server/src/routes/legacyLeague.ts', 'utf8').includes(".not('campeao', 'is', null)"));
+
+  // Marcos e convites.
+  const base = estadoBase();
+  check('save novo não tem marco pra mostrar', marcoPendente(marcosAlcancados(base), []) === null);
+  const juvenil = { ...base, finance: { ...base.finance, expLifetimeEarned: 600_000 }, eventos: { ...eventosVazio(), classico: { v: 2, e: 0, d: 0 } } };
+  const ms = marcosAlcancados(juvenil);
+  check('subir de cargo e ganhar clássico viram marcos', ms.some((m) => m.id === 'cargo-2') && ms.some((m) => m.id === 'cargo-3') && ms.some((m) => m.id === 'classico-1'));
+  const p1 = marcoPendente(ms, []);
+  check('mostra o marco mais novo; visto, passa pro próximo', !!p1 && marcoPendente(ms, [p1!.id])?.id !== p1!.id);
+  const sv = gameReducer(juvenil, { type: 'MARCAR_MARCO_VISTO', id: 'cargo-2' });
+  const sv2 = gameReducer(sv, { type: 'MARCAR_MARCO_VISTO', id: 'cargo-2' });
+  check('marco visto fica salvo uma vez', sv.marcosVistos?.join() === 'cargo-2' && sv2 === sv);
+  check('marcos vistos sobrevivem ao save e à nuvem', rehydrateGameState(JSON.parse(JSON.stringify(sv)))?.marcosVistos?.join() === 'cargo-2' && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('marcosVistos: s.marcosVistos'));
+  const txt = textoDoConvite(ms[0]!, 'Olé FC', 'https://game.olefoot.ai/register/ABC123');
+  check('o texto do convite leva o link de indicação', txt.includes('/register/ABC123') && txt.includes('Olé FC'));
+  check('sem código de indicação, o texto sai sem link (não inventa)', !textoDoConvite(ms[0]!, 'Olé FC', '').includes('http'));
+  const cartao = readFileSync('src/social/cartao.ts', 'utf8');
+  check('o cartão é só arte do jogo: nada de foto nem retrato', !/portrait|foto|photo|selfie|drawImage|<img|new Image/i.test(cartao.replace(/nada de foto do manager nem retrato de jogador/g, '')));
+  check('o cartão de marco usa o compartilhar do aparelho (com imagem)', readFileSync('src/social/MarcoCard.tsx', 'utf8').includes('shareImageWithText({ imageUrl: url'));
+  check('páginas na rota e atalhos (Home, Amigos)', readFileSync('src/App.tsx', 'utf8').includes('path="/manager/liga-dos-amigos"') && readFileSync('src/pages/Home.tsx', 'utf8').includes('<MarcoCard />') && readFileSync('src/pages/ManagerAmigos.tsx', 'utf8').includes('to="/manager/liga-dos-amigos"'));
 }
 
 // ──────────────────────────────── NOTAS ────────────────────────────────

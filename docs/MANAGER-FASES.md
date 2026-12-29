@@ -79,3 +79,12 @@ Meta do plano ("todo manager ativo recebe pelo menos 1 jovem e 2 propostas por t
 | Copa de fim de semana (Campeão+) | `copaDepois`, `adversarioDaCopa` | Sábado e domingo, 4 jogos de mata-mata, adversário mais forte a cada fase; empate/derrota elimina; campeão leva 100 mil EXP e troféu na sala; repetir a final não paga de novo. |
 | Evento da temporada | `EVENTOS['2026-12-10']` = Festival de Verão (20/12–31/01) | Vitórias na janela contam; marcos 5/15/30 vitórias = 20/50/100 mil EXP. |
 | Páginas | `/eventos` e o cartão na Home | Conferidas no navegador. |
+
+## Fase 5 — social e viral · nota 10 (14/14)
+
+| Item | Onde | Como foi medido |
+|---|---|---|
+| Liga dos amigos | `server/src/lib/ligaDosAmigos.ts`, `GET /api/liga-dos-amigos`, `/manager/liga-dos-amigos` | Você + amigos aceitos (sem repetir) na escada aberta da Legacy League; quem não jogou aparece com 0; a resposta só mostra o clube, nunca o id do manager. |
+| Ranking por temporada | mesma rota (`campeoes`) | Campeões das escadas fechadas (cada escada = uma temporada da liga), mais o link pro Best Manager of the Year. |
+| Cartões pra compartilhar | `src/social/cartao.ts` (canvas no aparelho), `MarcoCard` na Home | Só texto e cores do jogo: nenhuma foto do manager, nenhum retrato de jogador. Compartilhar do aparelho com imagem; no computador, baixar a imagem. |
+| Convite no marco | `src/social/marcos.ts` | Primeira semana, cada cargo, clássico, copa, todas as metas do conselho. O texto leva o link de indicação já existente (`/register/<código>`); sem código, sai sem link. Cada marco aparece uma vez (fica salvo e vai pra nuvem). |

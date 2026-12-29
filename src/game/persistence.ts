@@ -634,6 +634,7 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
     primeiraSemanaInicio: typeof (raw as Partial<OlefootGameState>).primeiraSemanaInicio === 'string'
       ? (raw as Partial<OlefootGameState>).primeiraSemanaInicio
       : undefined,
+    marcosVistos: Array.isArray((raw as Partial<OlefootGameState>).marcosVistos) ? (raw as Partial<OlefootGameState>).marcosVistos!.filter((x) => typeof x === 'string').slice(-200) : [],
     eventos: hidratarEventos((raw as Partial<OlefootGameState>).eventos),
     conselho: hidratarConselho((raw as Partial<OlefootGameState>).conselho),
     elencoVivo: hidratarElencoVivo((raw as Partial<OlefootGameState>).elencoVivo),

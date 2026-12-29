@@ -6,6 +6,7 @@
  *                                        adversário: o time de outro manager real)
  *   POST /api/legacy-league/resultado  — fecha a partida: vale com custódia válida + filme
  *   GET  /api/premios-do-manager       — Manager do Mês (por divisão) e Best Manager of the Year
+ *   GET  /api/liga-dos-amigos          — você e os amigos na escada aberta + campeões das escadas passadas
  *                                        (lib/premiosDoManager.ts): corrida ao vivo, vencedores e pagamento
  *
  * A tabela `legacy_league_partidas` é só do servidor (RLS fechada).
@@ -13,6 +14,7 @@
 import { Hono } from 'hono';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { donoDaSessao } from '../lib/sessao.js';
+import { amigosDe, tabelaDosAmigos, type FriendshipRow } from '../lib/ligaDosAmigos.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import {
   campeaoDaEscada, diaBRT, divisaoDe, DIVISOES, ESCADA_INICIAL, idDaEscada, inicioDoDiaBRT, LIMITE_DURO_POR_DIA, linhaDaEscada, META_DA_ESCADA, montarEscada,
@@ -417,5 +419,30 @@ legacyLeagueRoutes.post('/api/legacy-league/resultado', rateLimit(30), async (c)
     ok: true, status: linha.status, pontos: linha.pontos, golsPro: v.status === 'valida' ? v.gols_pro : null, golsContra: v.status === 'valida' ? v.gols_contra : null, motivo: linha.motivo,
     premios: novos.map(premioPublico),
     campeao,
+  });
+});
+
+
+/** LIGA DOS AMIGOS (Fase 5): a escada aberta só com você e os seus amigos aceitos. */
+legacyLeagueRoutes.get('/api/liga-dos-amigos', rateLimit(20), async (c) => {
+  const sb = getSupabaseAdmin();
+  if (!sb) return c.json({ ok: false, erro: 'indisponível' }, 503);
+  const eu = await donoDaSessao(c.req.header('Authorization'));
+  if (!eu || !UUID.test(eu)) return c.json({ ok: false, erro: 'sessão inválida' }, 401);
+  const { data: amizades } = await sb.from('manager_friendships').select('requester_id, addressee_id, status')
+    .eq('status', 'accepted').or(`requester_id.eq.${eu},addressee_id.eq.${eu}`).limit(200);
+  const membros = [eu, ...amigosDe(eu, (amizades ?? []) as FriendshipRow[])];
+  const escada = await escadaAberta(sb);
+  const { data: partidas } = await sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos, criado_em')
+    .eq('temporada', escada.id).eq('status', 'valida').in('dono', membros);
+  const tabela = tabelaDosAmigos(membros, montarEscada((partidas ?? []) as PartidaDaEscada[], Date.now()));
+  const { data: passadas } = await sb.from('legacy_league_escadas').select('numero, campeao, campeao_em')
+    .not('campeao', 'is', null).order('numero', { ascending: false }).limit(10);
+  const nomes = await clubes(sb, [...membros, ...(passadas ?? []).map((p) => p.campeao as string)]);
+  return c.json({
+    ok: true,
+    escada: escada.numero,
+    tabela: tabela.map((l) => ({ ...l, dono: undefined, voce: l.dono === eu, clube: nomes.get(l.dono) ?? null })),
+    campeoes: (passadas ?? []).map((p) => ({ escada: p.numero as number, quando: p.campeao_em as string, voce: p.campeao === eu, clube: nomes.get(p.campeao as string) ?? null })),
   });
 });
