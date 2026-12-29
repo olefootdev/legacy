@@ -1,3 +1,7 @@
+import { hidratarEventos } from '@/eventos/eventos';
+import { hidratarConselho } from '@/clube/conselho';
+import { hidratarElencoVivo } from '@/elenco/elencoVivo';
+import { reembolsarPacotesNaoEntregues } from './pacotesDaLoja';
 import { semPontosDeTemporadaVelha, TEMPORADA_ATUAL } from './temporada';
 import type { CardCollection, ClubEntity, PlayerEntity } from '@/entities/types';
 import type {
@@ -430,7 +434,7 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
   );
   const oleComDevolucao = (Number.isFinite(rawOle) ? rawOle : 0) + expDevolvidoDoExchange;
 
-  const finance = {
+  const financeSalva = {
     ...base.finance,
     ...raw.finance,
     broCents: Math.min(MAX_BRO_CENTS, Math.max(0, Number.isFinite(rawBro) ? rawBro : 0)),
@@ -444,6 +448,8 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
     broLifetimeInCents: raw.finance?.broLifetimeInCents ?? 0,
     wallet,
   };
+  // Fase 0: pacotes da loja pagos antes da entrega existir voltam pra carteira (uma vez).
+  const { finance } = reembolsarPacotesNaoEntregues(financeSalva);
 
   const leagueSeason = raw.leagueSeason
     ? { ...createInitialLeagueSeason(), ...raw.leagueSeason }
@@ -619,6 +625,19 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
     playerEvolutionTimeline,
     shopCatalog,
     shopInventory,
+    missoesResgatadas: Array.isArray((raw as Partial<OlefootGameState>).missoesResgatadas)
+      ? (raw as Partial<OlefootGameState>).missoesResgatadas!.filter((c): c is string => typeof c === 'string').slice(-400)
+      : [],
+    carreiraHistorico: Array.isArray((raw as Partial<OlefootGameState>).carreiraHistorico)
+      ? (raw as Partial<OlefootGameState>).carreiraHistorico!.filter((t) => t && typeof t.temporada === 'string').slice(-60)
+      : [],
+    primeiraSemanaInicio: typeof (raw as Partial<OlefootGameState>).primeiraSemanaInicio === 'string'
+      ? (raw as Partial<OlefootGameState>).primeiraSemanaInicio
+      : undefined,
+    marcosVistos: Array.isArray((raw as Partial<OlefootGameState>).marcosVistos) ? (raw as Partial<OlefootGameState>).marcosVistos!.filter((x) => typeof x === 'string').slice(-200) : [],
+    eventos: hidratarEventos((raw as Partial<OlefootGameState>).eventos),
+    conselho: hidratarConselho((raw as Partial<OlefootGameState>).conselho),
+    elencoVivo: hidratarElencoVivo((raw as Partial<OlefootGameState>).elencoVivo),
     temporada: TEMPORADA_ATUAL,
   };
 }

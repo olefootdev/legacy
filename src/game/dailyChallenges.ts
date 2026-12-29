@@ -24,6 +24,8 @@ export interface DailyChallengesState {
   challenges: DailyChallenge[];
   lastResetDate: string;
   streak: number;
+  /** Último dia (Brasília) que entrou na sequência. */
+  ultimoDiaDaSequencia?: string;
 }
 
 const CHALLENGE_TEMPLATES: Record<ChallengeType, { title: string; description: string; targetRange: [number, number]; rewardBase: number }> = {
@@ -199,4 +201,29 @@ export function checkChallengeCompletion(
   }
 
   return updated;
+}
+
+/** Chave do dia no fuso de Brasília (a virada do dia do jogo, decisão de 10/12). */
+export function diaDeBrasilia(agora = new Date()): string {
+  return new Date(agora.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
+}
+
+function diaAnterior(dia: string): string {
+  return new Date(Date.parse(`${dia}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Sequência de dias com pelo menos um desafio resgatado (Fase 0).
+ * O primeiro resgate do dia soma 1 se ontem também teve; senão recomeça em 1.
+ */
+export function sequenciaAoResgatar(s: Pick<DailyChallengesState, 'streak' | 'ultimoDiaDaSequencia'>, hoje: string): Pick<DailyChallengesState, 'streak' | 'ultimoDiaDaSequencia'> {
+  if (s.ultimoDiaDaSequencia === hoje) return { streak: Math.max(1, s.streak), ultimoDiaDaSequencia: hoje };
+  const continua = s.ultimoDiaDaSequencia === diaAnterior(hoje);
+  return { streak: continua ? s.streak + 1 : 1, ultimoDiaDaSequencia: hoje };
+}
+
+/** Na troca do dia a sequência só se mantém se o último dia contado foi hoje ou ontem. */
+export function sequenciaNaVirada(s: Pick<DailyChallengesState, 'streak' | 'ultimoDiaDaSequencia'>, hoje: string): number {
+  if (!s.ultimoDiaDaSequencia) return 0;
+  return s.ultimoDiaDaSequencia === hoje || s.ultimoDiaDaSequencia === diaAnterior(hoje) ? s.streak : 0;
 }

@@ -17,11 +17,13 @@
     "@supabase/supabase-js": "^2.49.4",
     "dotenv": "^16.4.7",
     "hono": "^4.7.6",
-    "openai": "^6.34.0"
+    "openai": "^6.34.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@cloudflare/containers": "^0.3.7",
     "@types/node": "^22.14.0",
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2"
   }

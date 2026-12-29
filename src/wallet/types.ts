@@ -15,7 +15,8 @@ export type WalletLedgerType =
   | 'TRANSFER'
   | 'PURCHASE'
   | 'MATCH_REWARD'
-  | 'STRUCTURE_UPGRADE';
+  | 'STRUCTURE_UPGRADE'
+  | 'REFUND';
 
 /** OLEFOOT é a moeda do jogo (legacy_olefoot_credits). OLEXP e GAT foram removidos em 2026-07-16. */
 export type WalletCurrencyExt = 'EXP' | 'BRO' | 'OLEFOOT';

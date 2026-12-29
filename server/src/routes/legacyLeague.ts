@@ -5,18 +5,26 @@
  *   POST /api/legacy-league/partida    — abre uma partida da liga (o servidor sorteia o
  *                                        adversário: o time de outro manager real)
  *   POST /api/legacy-league/resultado  — fecha a partida: vale com custódia válida + filme
+ *   GET  /api/premios-do-manager       — Manager do Mês (por divisão) e Best Manager of the Year
+ *   GET  /api/liga-dos-amigos          — você e os amigos na escada aberta + campeões das escadas passadas
+ *                                        (lib/premiosDoManager.ts): corrida ao vivo, vencedores e pagamento
  *
  * A tabela `legacy_league_partidas` é só do servidor (RLS fechada).
  */
 import { Hono } from 'hono';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { donoDaSessao } from '../lib/sessao.js';
+import { amigosDe, tabelaDosAmigos, type FriendshipRow } from '../lib/ligaDosAmigos.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import {
   campeaoDaEscada, diaBRT, divisaoDe, DIVISOES, ESCADA_INICIAL, idDaEscada, inicioDoDiaBRT, LIMITE_DURO_POR_DIA, linhaDaEscada, META_DA_ESCADA, montarEscada,
   motivoDoPremio, PERDA_POR_DIA_FORA, PONTUAM_POR_DIA, proximosPremios, VALIDADE_DA_PARTIDA_MS, veredito,
   PREMIO_CAMPEAO, type LinhaDaEscada, type PartidaDaEscada, type PremioDaEscada,
 } from '../lib/legacyLeague.js';
+import {
+  anoBRT, doAno, doMes, inicioDoPeriodoBRT, managersDoMes, mesAnterior, mesBRT, motivoDoAno, motivoDoMes, placarDoPeriodo,
+  PREMIO_BEST_MANAGER, type LinhaDoPremio, type PartidaPontuada,
+} from '../lib/premiosDoManager.js';
 
 export const legacyLeagueRoutes = new Hono();
 type Sb = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
@@ -220,6 +228,78 @@ legacyLeagueRoutes.get('/api/legacy-league', rateLimit(30), async (c) => {
   });
 });
 
+/** Paga um prêmio do manager uma vez (índice único `legacy_league:%`). true = pagou agora. */
+async function pagarPremioDoManager(sb: Sb, dono: string, reason: string, exp: number): Promise<boolean> {
+  const { error } = await sb.from('wallet_credits').insert({ user_id: dono, bro_cents: 0, exp_amount: exp, reason });
+  if (!error) return true;
+  if (error.code !== '23505') console.warn('[premios-do-manager] não creditado:', reason, error.message);
+  return false;
+}
+
+legacyLeagueRoutes.get('/api/premios-do-manager', rateLimit(20), async (c) => {
+  const sb = getSupabaseAdmin();
+  if (!sb) return c.json({ ok: false }, 503);
+  const eu = await donoDaSessao(c.req.header('Authorization'));
+  if (!eu) return c.json({ ok: false, erro: 'sessão inválida' }, 401);
+  const agoraMs = Date.now();
+  const mes = mesBRT(agoraMs);
+  const ano = anoBRT(agoraMs);
+  const mesPassado = mesAnterior(mes);
+  const anoPassado = String(Number(ano) - 1);
+  const desde = new Date(inicioDoPeriodoBRT(mes.endsWith('-01') ? anoPassado : ano)).toISOString();
+
+  const escadaAtual = await escadaAberta(sb);
+  const [{ data: partidas, error }, { data: daEscada }, { data: fechadas }] = await Promise.all([
+    sb.from('legacy_league_partidas').select('dono, pontos, criado_em').eq('status', 'valida').gte('criado_em', desde).limit(50000),
+    partidasValidas(sb, escadaAtual.id),
+    sb.from('legacy_league_escadas').select('campeao, campeao_em').not('campeao', 'is', null).gte('campeao_em', desde),
+  ]);
+  if (error) return c.json({ ok: false, erro: 'prêmios indisponíveis' }, 503);
+  const lista = (partidas ?? []) as PartidaPontuada[];
+  const titulos = (fechadas ?? []).map((f) => ({ dono: f.campeao as string, quando: f.campeao_em as string | null }));
+  const escada = montarEscada((daEscada ?? []) as PartidaDaEscada[], agoraMs);
+  const pontosNaEscada = new Map(escada.map((l) => [l.dono, l.pontos]));
+  const naEscada = (dono: string) => pontosNaEscada.get(dono) ?? 0;
+
+  const placarMes = placarDoPeriodo(lista, titulos, doMes(mes));
+  const placarMesPassado = placarDoPeriodo(lista, titulos, doMes(mesPassado));
+  const placarAno = placarDoPeriodo(lista, titulos, doAno(ano));
+  const placarAnoPassado = mes.endsWith('-01') ? placarDoPeriodo(lista, titulos, doAno(anoPassado)) : [];
+  const doMesAtual = managersDoMes(placarMes, naEscada);
+  const doMesPassado = managersDoMes(placarMesPassado, naEscada);
+  const melhorDoAnoPassado = placarAnoPassado[0] ?? null;
+
+  // Pagamento: só períodos que já acabaram, só pra quem venceu (uma vez).
+  const pagos: { motivo: string; exp: number; rotulo: string }[] = [];
+  for (const m of doMesPassado) {
+    if (m.vencedor.dono !== eu) continue;
+    if (await pagarPremioDoManager(sb, eu, motivoDoMes(mesPassado), m.premio)) pagos.push({ motivo: motivoDoMes(mesPassado), exp: m.premio, rotulo: `Manager do Mês · ${m.nome} · ${mesPassado}` });
+  }
+  if (melhorDoAnoPassado?.dono === eu && melhorDoAnoPassado.total > 0) {
+    if (await pagarPremioDoManager(sb, eu, motivoDoAno(anoPassado), PREMIO_BEST_MANAGER)) pagos.push({ motivo: motivoDoAno(anoPassado), exp: PREMIO_BEST_MANAGER, rotulo: `Best Manager of the Year ${anoPassado}` });
+  }
+  // Os prêmios que eu já ganhei (pra sala de troféus), lidos do próprio extrato.
+  const { data: meus } = await sb.from('wallet_credits').select('reason, exp_amount, created_at').eq('user_id', eu)
+    .or('reason.like.legacy_league:manager_do_mes:%,reason.like.legacy_league:best_manager:%');
+
+  const ids = [...new Set([...placarAno.slice(0, 10), ...placarMes.slice(0, 10), ...doMesAtual.map((m) => m.vencedor), ...doMesPassado.map((m) => m.vencedor), ...(melhorDoAnoPassado ? [melhorDoAnoPassado] : [])].map((l) => l.dono).concat(eu))];
+  const nomes = await clubes(sb, ids);
+  const pub = (l: LinhaDoPremio, i?: number) => ({ posicao: i != null ? i + 1 : undefined, clube: nomes.get(l.dono) ?? null, pontos: l.pontos, lendas: l.lendas, total: l.total, voce: l.dono === eu });
+  const minhaNo = (placar: LinhaDoPremio[]) => { const i = placar.findIndex((l) => l.dono === eu); return i >= 0 ? pub(placar[i]!, i) : null; };
+  const divisoes = (lista2: ReturnType<typeof managersDoMes>) => lista2.map((m) => ({ divisao: m.divisao, nome: m.nome, premio: m.premio, vencedor: pub(m.vencedor) }));
+
+  return c.json({
+    ok: true,
+    regra: { bonusPorLenda: 300, pontosPorDiaNoMaximo: 30, premioBestManager: PREMIO_BEST_MANAGER },
+    ano: { periodo: ano, corrida: placarAno.slice(0, 10).map((l, i) => pub(l, i)), minha: minhaNo(placarAno) },
+    anoPassado: placarAnoPassado.length ? { periodo: anoPassado, vencedor: melhorDoAnoPassado ? pub(melhorDoAnoPassado, 0) : null } : null,
+    mes: { periodo: mes, porDivisao: divisoes(doMesAtual), minha: minhaNo(placarMes) },
+    mesPassado: { periodo: mesPassado, porDivisao: divisoes(doMesPassado) },
+    pagosAgora: pagos,
+    meusPremios: (meus ?? []).map((r) => ({ motivo: r.reason as string, exp: r.exp_amount as number, quando: r.created_at as string })),
+  });
+});
+
 legacyLeagueRoutes.post('/api/legacy-league/partida', rateLimit(10), async (c) => {
   const sb = getSupabaseAdmin();
   if (!sb) return c.json({ ok: false }, 503);
@@ -339,5 +419,30 @@ legacyLeagueRoutes.post('/api/legacy-league/resultado', rateLimit(30), async (c)
     ok: true, status: linha.status, pontos: linha.pontos, golsPro: v.status === 'valida' ? v.gols_pro : null, golsContra: v.status === 'valida' ? v.gols_contra : null, motivo: linha.motivo,
     premios: novos.map(premioPublico),
     campeao,
+  });
+});
+
+
+/** LIGA DOS AMIGOS (Fase 5): a escada aberta só com você e os seus amigos aceitos. */
+legacyLeagueRoutes.get('/api/liga-dos-amigos', rateLimit(20), async (c) => {
+  const sb = getSupabaseAdmin();
+  if (!sb) return c.json({ ok: false, erro: 'indisponível' }, 503);
+  const eu = await donoDaSessao(c.req.header('Authorization'));
+  if (!eu || !UUID.test(eu)) return c.json({ ok: false, erro: 'sessão inválida' }, 401);
+  const { data: amizades } = await sb.from('manager_friendships').select('requester_id, addressee_id, status')
+    .eq('status', 'accepted').or(`requester_id.eq.${eu},addressee_id.eq.${eu}`).limit(200);
+  const membros = [eu, ...amigosDe(eu, (amizades ?? []) as FriendshipRow[])];
+  const escada = await escadaAberta(sb);
+  const { data: partidas } = await sb.from('legacy_league_partidas').select('dono, gols_pro, gols_contra, pontos, criado_em')
+    .eq('temporada', escada.id).eq('status', 'valida').in('dono', membros);
+  const tabela = tabelaDosAmigos(membros, montarEscada((partidas ?? []) as PartidaDaEscada[], Date.now()));
+  const { data: passadas } = await sb.from('legacy_league_escadas').select('numero, campeao, campeao_em')
+    .not('campeao', 'is', null).order('numero', { ascending: false }).limit(10);
+  const nomes = await clubes(sb, [...membros, ...(passadas ?? []).map((p) => p.campeao as string)]);
+  return c.json({
+    ok: true,
+    escada: escada.numero,
+    tabela: tabela.map((l) => ({ ...l, dono: undefined, voce: l.dono === eu, clube: nomes.get(l.dono) ?? null })),
+    campeoes: (passadas ?? []).map((p) => ({ escada: p.numero as number, quando: p.campeao_em as string, voce: p.campeao === eu, clube: nomes.get(p.campeao as string) ?? null })),
   });
 });

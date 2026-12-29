@@ -56,6 +56,9 @@ import {
   getTodaySeed,
   shouldResetDailyChallenges,
   updateChallengeProgress,
+  diaDeBrasilia,
+  sequenciaAoResgatar,
+  sequenciaNaVirada,
 } from './dailyChallenges';
 import { INJURY_LABEL_PT, tickRecoveryMatches } from '@/systems/injury';
 import {
@@ -94,6 +97,11 @@ import {
 } from '@/systems/engagement/absenceEffects';
 import { applyHealthEffect } from '@/systems/playerHealth/reducer';
 import { generateProactiveHealthActions } from '@/coach/proactiveHealthActions';
+import { computeCareerTier } from '@/systems/careerTiers';
+import { PREMIO_DA_COPA, XP, copaDaSemana, copaDepois, eventoDe, eventosVazio, noEvento, premioDoClassico } from '@/eventos/eventos';
+import { TEMPORADA_ATUAL } from './temporada';
+import { confiancaDoConselho, conselhoVazio, fecharSemana, metasBatidas, metasDaTemporada, tituloDaMeta, torcedoresDepois } from '@/clube/conselho';
+import { avaliarContra, elencoVivoVazio, moralDoPapel, propostasDaSemana, virarTemporadaDoElenco } from '@/elenco/elencoVivo';
 import { applyMatchResultToMoral, createDefaultMoral, updateFormStreak } from '@/systems/playerMoral/types';
 import type { PlayerMoral } from '@/systems/playerMoral/types';
 import { createDefaultCoachAgent } from '@/coach/defaultCoach';
@@ -239,6 +247,8 @@ import { POSICOES_DO_CRIADO, atributosDoCriado, ehIdDeCriado, jogadorCriadoDe, m
 import { OVR_DE_NASCIMENTO, TROCAS_GRATIS, lendaPorId, nascerComo, sortearLenda } from '@/criarJogador/lendas';
 import { buildPostMatchStaffInboxItem } from './postMatchStaffInbox';
 import { defaultShopCatalog, findShopItem, normalizeShopCatalog, shopEffectNeedsPlayer } from './shopCatalog';
+import { pacoteValido, regraDoPacote } from './pacotesDaLoja';
+import { comResgate } from '@/progression/missions/chaveDoResgate';
 
 function uid(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -550,6 +560,106 @@ function mapActionTypeToDecisionType(
 
 
 export function gameReducer(state: OlefootGameState, action: GameAction): OlefootGameState {
+  const next = gameReducerBase(state, action);
+  // Fase 2: depois de cada partida oficial do clube, o papel no elenco mexe na moral.
+  let out = next;
+  const fimDePartida = (action.type === 'FINALIZE_MATCH' || action.type === 'FINALIZE_QUICK_PLAN') && next.results !== state.results;
+  if (fimDePartida && out.elencoVivo) out = comMoralDosPapeis(out, state.lineup);
+  // Fase 3: a partida conta pro conselho (vitórias, jogos da base, torcedores, semana do caixa).
+  if (fimDePartida && out.conselho) out = comPartidaNoConselho(out, state.lineup);
+  // Fase 4: passe, clássico, copa de fim de semana e evento da temporada.
+  if (fimDePartida) out = comPartidaNosEventos(out, state.nextFixture?.opponent?.id ?? '', diaDeBrasilia());
+  if (action.type === 'CLAIM_CHALLENGE_REWARD' && next !== state) out = comXpDoPasse(out, XP.desafio);
+  // Fase 3: estrutura melhorada conta na meta de projeto.
+  if (out.conselho && out.structures !== state.structures) {
+    const soma = (x: OlefootGameState['structures']) => Object.values(x ?? {}).reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
+    const subiu = soma(out.structures) - soma(state.structures);
+    if (subiu > 0) out = { ...out, conselho: { ...out.conselho, contadores: { ...out.conselho.contadores, estruturas: out.conselho.contadores.estruturas + subiu } } };
+  }
+  return out;
+}
+
+/** Fase 4: soma XP no passe da temporada atual (o passe recomeça a cada temporada). */
+export function comXpDoPasse(state: OlefootGameState, xp: number): OlefootGameState {
+  const ev = state.eventos ?? eventosVazio();
+  const passe = ev.passe.temporada === TEMPORADA_ATUAL ? ev.passe : { temporada: TEMPORADA_ATUAL, xp: 0 };
+  return { ...state, eventos: { ...ev, passe: { ...passe, xp: passe.xp + xp } } };
+}
+
+/** Fase 4: o que uma partida mexe nos eventos. `oponente` = id do adversário antes da partida. */
+export function comPartidaNosEventos(state: OlefootGameState, oponente: string, dia: string): OlefootGameState {
+  const r = state.form[state.form.length - 1] ?? 'D';
+  let out = comXpDoPasse(state, XP.jogo + (r === 'W' ? XP.vitoria : 0));
+  let ev = out.eventos!;
+  const cargo = computeCareerTier(out.finance?.expLifetimeEarned ?? 0).id;
+  const pagar = (exp: number, motivo: string) => {
+    out = { ...out, finance: withExpHistory(grantEarnedExp(out.finance, exp), exp, motivo) };
+  };
+  if (oponente.startsWith('classico-')) {
+    const d = oponente.slice('classico-'.length);
+    if (ev.classico.ultimoDomingo !== d) {
+      ev = { ...ev, classico: { ...ev.classico, ultimoDomingo: d, v: ev.classico.v + (r === 'W' ? 1 : 0), e: ev.classico.e + (r === 'D' ? 1 : 0), d: ev.classico.d + (r === 'L' ? 1 : 0) }, passe: { ...ev.passe, xp: ev.passe.xp + XP.classico } };
+      if (r === 'W') {
+        pagar(premioDoClassico(cargo), L('Vitória no clássico de domingo', 'Sunday derby win'));
+        if (out.conselho) out = { ...out, conselho: { ...out.conselho, torcedores: Math.round(out.conselho.torcedores * 1.03) } };
+      }
+    }
+  }
+  const m = oponente.match(/^copafds-(\d{4}-W\d{2})-(\d)$/);
+  if (m) {
+    const copa = copaDaSemana(ev.copa, m[1]!);
+    if (Number(m[2]) === copa.rodada && !copa.eliminado) {
+      const res = copaDepois(copa, r);
+      ev = { ...ev, copa: res.copa };
+      if (res.campeao) pagar(PREMIO_DA_COPA, L('Campeão da copa de fim de semana', 'Weekend cup champion'));
+    }
+  }
+  const evento = eventoDe(TEMPORADA_ATUAL);
+  if (evento && r === 'W' && noEvento(evento, dia)) {
+    const fest = ev.festival.id === evento.id ? ev.festival : { id: evento.id, vitorias: 0 };
+    ev = { ...ev, festival: { ...fest, vitorias: fest.vitorias + 1 } };
+  }
+  return { ...out, eventos: ev };
+}
+
+/** Fase 3: o que uma partida mexe no conselho. */
+export function comPartidaNoConselho(state: OlefootGameState, lineup: Record<string, string>): OlefootGameState {
+  const c = state.conselho!;
+  const r = state.form[state.form.length - 1] ?? 'D';
+  const daBase = new Set(state.elencoVivo?.daBase ?? []);
+  const jovens = Object.values(lineup).filter((pid) => daBase.has(pid)).length;
+  const contadores = { ...c.contadores, partidas: c.contadores.partidas + 1, vitorias: c.contadores.vitorias + (r === 'W' ? 1 : 0), jogosDaBase: c.contadores.jogosDaBase + (jovens > 0 ? 1 : 0) };
+  const conf = confiancaDoConselho(c.metas, contadores, state.crowd.supportPercent, state.form);
+  return {
+    ...state,
+    conselho: {
+      ...c, contadores,
+      torcedores: torcedoresDepois(c.torcedores, r, conf),
+      daSemana: { partidas: c.daSemana.partidas + 1, vitorias: c.daSemana.vitorias + (r === 'W' ? 1 : 0) },
+      metasBatidas: metasBatidas(c.metas, contadores, state.crowd.supportPercent),
+      metasTotal: c.metas.length,
+    },
+  };
+}
+
+/** Titular fora do time −4, rodízio fora −1; quem jogou ganha (promessa +3). */
+export function comMoralDosPapeis(state: OlefootGameState, lineup: Record<string, string>): OlefootGameState {
+  const papeis = state.elencoVivo?.papeis ?? {};
+  const jogaram = new Set(Object.values(lineup));
+  const playerMoral = { ...(state.playerMoral ?? {}) };
+  let mexeu = false;
+  for (const [pid, papel] of Object.entries(papeis)) {
+    if (!state.players[pid]) continue;
+    const d = moralDoPapel(papel, jogaram.has(pid));
+    if (!d) continue;
+    const prev = playerMoral[pid] ?? createDefaultMoral(pid);
+    playerMoral[pid] = { ...prev, moral: Math.max(0, Math.min(100, prev.moral + d)) };
+    mexeu = true;
+  }
+  return mexeu ? { ...state, playerMoral } : state;
+}
+
+function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGameState {
   switch (action.type) {
     case 'APPLY_MATCH_CONSEQUENCES': {
       if (!action.events.length) return state;
@@ -3147,6 +3257,107 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         managerScore: addManagerScore(state.managerScore, 'compra_legend', L(`Garantiu a lenda ${action.player.name}`, `Secured the legend ${action.player.name}`), Date.now()),
       };
     }
+    case 'MARCAR_MARCO_VISTO': {
+      if (typeof action.id !== 'string' || (state.marcosVistos ?? []).includes(action.id)) return state;
+      return { ...state, marcosVistos: [...(state.marcosVistos ?? []), action.id].slice(-200) };
+    }
+    case 'ABRIR_TEMPORADA_DO_CONSELHO': {
+      const c = state.conselho ?? conselhoVazio();
+      if (c.temporada === action.temporada) return state;
+      const torcida = state.crowd.supportPercent;
+      const historico = c.temporada && c.metas.length
+        ? [...c.historico, { temporada: c.temporada, metasBatidas: metasBatidas(c.metas, c.contadores, torcida), metasTotal: c.metas.length, confianca: confiancaDoConselho(c.metas, c.contadores, torcida, state.form) }].slice(-30)
+        : c.historico;
+      const metas = metasDaTemporada(computeCareerTier(state.finance?.expLifetimeEarned ?? 0).id, torcida, (state.elencoVivo?.daBase ?? []).some((id) => !!state.players[id]));
+      return {
+        ...state,
+        conselho: { ...c, temporada: action.temporada, metas, historico, contadores: { vitorias: 0, partidas: 0, jogosDaBase: 0, estruturas: 0 }, metasBatidas: 0, metasTotal: metas.length },
+        inbox: [makeInboxItem(`conselho-${action.temporada}`, 'SEASON_MILESTONE', 'CLUBE', L('O conselho definiu as metas da temporada', 'The board set the season goals'), { body: metas.map(tituloDaMeta).join(' · '), deepLink: '/clube/conselho' }), ...state.inbox].slice(0, 60),
+      };
+    }
+    case 'FECHAR_SEMANA_DO_CAIXA': {
+      const c = state.conselho ?? conselhoVazio();
+      if (c.semana === action.semana) return state;
+      if (!c.semana) return { ...state, conselho: { ...c, semana: action.semana, daSemana: { partidas: 0, vitorias: 0 } } };
+      const conf = confiancaDoConselho(c.metas, c.contadores, state.crowd.supportPercent, state.form);
+      const f = fecharSemana(c.semana, c.daSemana, c.torcedores, computeCareerTier(state.finance?.expLifetimeEarned ?? 0).id, conf, Object.values(state.players));
+      const finance = f.lucro > 0 ? withExpHistory(addOle(state.finance, f.lucro), f.lucro, L(`Caixa do clube · semana ${c.semana}`, `Club cash · week ${c.semana}`)) : state.finance;
+      return { ...state, finance, conselho: { ...c, semana: action.semana, daSemana: { partidas: 0, vitorias: 0 }, fechamentos: [...c.fechamentos, f].slice(-12) } };
+    }
+    case 'VIRAR_TEMPORADA_DO_ELENCO': {
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      if (ev.temporada === action.temporada) return state;
+      const v = virarTemporadaDoElenco(state.players, {
+        clubeId: state.club.id, temporada: action.temporada,
+        nivelDaAcademia: state.structures?.youth_academy ?? 1, primeira: !ev.temporada,
+        joia: computeCareerTier(state.finance?.expLifetimeEarned ?? 0).id >= 3,
+      });
+      const fora = new Set(v.aposentados.map((a) => a.id));
+      const lineup = Object.fromEntries(Object.entries(state.lineup).filter(([, pid]) => !fora.has(pid)));
+      let finance = state.finance;
+      if (v.indenizacao > 0) finance = withExpHistory(addOle(finance, v.indenizacao), v.indenizacao, L('Indenização de aposentadoria', 'Retirement compensation'));
+      const papeis = Object.fromEntries(Object.entries(ev.papeis).filter(([id]) => !fora.has(id)));
+      for (const j of v.jovens) papeis[j.id] = 'promessa';
+      const notas = [
+        ...(v.jovens.length ? [makeInboxItem(`base-${action.temporada}`, 'SEASON_MILESTONE', 'PLANTEL', L('A base revelou jovens', 'The academy revealed youngsters'), { body: v.jovens.map((j) => `${j.name} (${j.pos}, ${j.age} ${L('anos', 'y/o')}, OVR ${j.mintOverall})`).join(' · '), deepLink: '/clube/elenco', relatedPlayerIds: v.jovens.map((j) => j.id) })] : []),
+        ...(v.aposentados.length ? [makeInboxItem(`aposentadoria-${action.temporada}`, 'PLAYER_CONTRACT', 'PLANTEL', L('Penduraram as chuteiras', 'Hung up their boots'), { body: v.aposentados.map((a) => `${a.nome} (${a.idade}) — +${a.indenizacao.toLocaleString()} EXP`).join(' · '), deepLink: '/manager/carreira' })] : []),
+      ];
+      return {
+        ...state, players: v.players, lineup, finance,
+        inbox: [...notas, ...state.inbox].slice(0, 60),
+        elencoVivo: { ...ev, temporada: action.temporada, papeis, aposentados: [...ev.aposentados, ...v.aposentados].slice(-60), daBase: [...ev.daBase, ...v.jovens.map((j) => j.id)].slice(-60) },
+      };
+    }
+    case 'GERAR_PROPOSTAS_DA_SEMANA': {
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      if (ev.semanaDasPropostas === action.semana) return state;
+      const velhas = ev.propostas.map((p) => (p.status === 'aberta' ? { ...p, status: 'expirada' as const } : p)).slice(-20);
+      return { ...state, elencoVivo: { ...ev, semanaDasPropostas: action.semana, propostas: [...velhas, ...propostasDaSemana(state.players, state.club.id, action.semana)] } };
+    }
+    case 'RESPONDER_PROPOSTA_DA_IA': {
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      const prop = ev.propostas.find((p) => p.id === action.id);
+      if (!prop || prop.status !== 'aberta') return state;
+      const jogador = state.players[prop.playerId];
+      const fechar = (status: 'aceita' | 'recusada', contra?: number) => ({ ...ev, propostas: ev.propostas.map((p) => (p.id === prop.id ? { ...p, status, contra } : p)) });
+      if (action.resposta.tipo === 'recusar' || !jogador) return { ...state, elencoVivo: fechar('recusada') };
+      // Anunciado no mercado entre managers: não vende pra IA (o anúncio ficaria fantasma).
+      if (jogador.listedOnMarket || state.managerProspectMarket?.ownListings?.some((l) => l.playerId === jogador.id)) return state;
+      let valor = prop.valor;
+      let contra: number | undefined;
+      if (action.resposta.tipo === 'contra') {
+        contra = Math.round(action.resposta.valor);
+        if (avaliarContra(prop, contra) === 'recusada') return { ...state, elencoVivo: fechar('recusada', contra) };
+        valor = contra;
+      }
+      const { [prop.playerId]: _vendido, ...players } = state.players;
+      void _vendido;
+      const lineup = Object.fromEntries(Object.entries(state.lineup).filter(([, pid]) => pid !== prop.playerId));
+      const finance = withExpHistory(addOle(state.finance, valor), valor, L(`Venda de ${prop.playerName} ao ${prop.clube}`, `Sold ${prop.playerName} to ${prop.clube}`));
+      const ev2 = fechar('aceita', contra);
+      const { [prop.playerId]: _p, ...papeis } = ev2.papeis;
+      void _p;
+      return { ...state, players, lineup, finance, elencoVivo: { ...ev2, papeis, propostas: ev2.propostas.map((p) => (p.playerId === prop.playerId && p.status === 'aberta' ? { ...p, status: 'expirada' as const } : p)) } };
+    }
+    case 'DEFINIR_PAPEL': {
+      if (!state.players[action.playerId]) return state;
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      const papeis = { ...ev.papeis };
+      if (action.papel) papeis[action.playerId] = action.papel; else delete papeis[action.playerId];
+      return { ...state, elencoVivo: { ...ev, papeis } };
+    }
+    case 'INICIAR_PRIMEIRA_SEMANA': {
+      if (state.primeiraSemanaInicio || !/^\d{4}-\d{2}-\d{2}$/.test(action.dia)) return state;
+      return { ...state, primeiraSemanaInicio: action.dia };
+    }
+    case 'CLAIM_MISSION_REWARD': {
+      const a = Math.round(action.amount);
+      if (a <= 0 || a > 100_000 || !action.chave) return state;
+      if ((state.missoesResgatadas ?? []).includes(action.chave)) return state;
+      let finance = grantEarnedExp(state.finance, a);
+      finance = withExpHistory(finance, a, action.historySource?.trim() || L('Missão', 'Mission'));
+      return { ...state, finance, missoesResgatadas: comResgate(state.missoesResgatadas, action.chave) };
+    }
     case 'GRANT_EARNED_EXP': {
       const a = Math.round(action.amount);
       if (a <= 0) return state;
@@ -4471,13 +4682,16 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
       else payBro = true;
       if (payExp && state.finance.ole < item.priceExp!) return state;
       if (payBro && state.finance.broCents < item.priceBroCents!) return state;
+      // Pacote: só cobra se vier com os jogadores sorteados (catálogo Genesis).
+      const regraPacote = item.consumable ? null : regraDoPacote(item.id);
+      if (!item.consumable && (!regraPacote || !pacoteValido(action.packPlayers, state.players, regraPacote))) return state;
 
       let finance = state.finance;
       if (payExp) {
         finance = withExpHistory(addOle(finance, -item.priceExp!), -item.priceExp!, L(`Loja · ${item.title}`, `Shop · ${item.title}`));
         finance = financeWithLedger(finance, {
           type: 'PURCHASE', currency: 'EXP', amount: -item.priceExp!,
-          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title },
+          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title, entregue: true },
         });
       }
       if (payBro) {
@@ -4485,7 +4699,7 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         finance = syncWalletSpotBro(finance);
         finance = financeWithLedger(finance, {
           type: 'PURCHASE', currency: 'BRO', amount: -item.priceBroCents!,
-          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title },
+          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title, entregue: true },
         });
       }
 
@@ -4512,18 +4726,23 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         };
       }
 
+      const novos = action.packPlayers!;
+      const playersComPacote = { ...state.players };
+      for (const p of novos) playersComPacote[p.id] = { ...p, listedOnMarket: false };
+      const nomes = novos.map((p) => p.name).join(', ');
       return {
         ...state,
         finance,
+        players: playersComPacote,
         inbox: [
           makeInboxItem(
             `shop-pack-${Date.now()}`,
-            'STAFF_ADVICE',
-            'CLUBE',
-            L(`Pedido: ${item.title}`, `Order: ${item.title}`),
+            'PLAYER_BOUGHT',
+            'PLANTEL',
+            L(`${item.title} aberto`, `${item.title} opened`),
             {
-              body: L(`**${item.title}** — entrega de pack em desenvolvimento; o pagamento foi registrado.`, `**${item.title}** — pack delivery in development; the payment was recorded.`),
-              deepLink: '/store',
+              body: L(`Chegaram ao elenco: **${nomes}**.`, `Joined the squad: **${nomes}**.`),
+              deepLink: '/clube/elenco',
             },
           ),
           ...state.inbox,
@@ -4630,7 +4849,8 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         dailyChallenges: {
           challenges,
           lastResetDate: new Date().toISOString(),
-          streak: 0,
+          streak: state.dailyChallenges ? sequenciaNaVirada(state.dailyChallenges, diaDeBrasilia()) : 0,
+          ultimoDiaDaSequencia: state.dailyChallenges?.ultimoDiaDaSequencia,
         },
       };
     }
@@ -4685,6 +4905,7 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         dailyChallenges: {
           ...state.dailyChallenges,
           challenges,
+          ...sequenciaAoResgatar(state.dailyChallenges, diaDeBrasilia()),
         },
       };
     }

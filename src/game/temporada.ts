@@ -17,6 +17,7 @@
  * (docs/OLEFOOT-ENGAJADO.md §8).
  */
 import type { OlefootGameState } from './types';
+import { comTemporada, resumoDaTemporada } from '@/carreira/carreira';
 
 export const TEMPORADA_ATUAL = '2026-12-10';
 
@@ -70,6 +71,10 @@ export function eDaTemporadaAtual(marca: unknown): boolean {
 export function semPontosDeTemporadaVelha<T extends Partial<OlefootGameState>>(raw: T): T {
   if (eDaTemporadaAtual(raw.temporada)) return raw;
   const limpo: Record<string, unknown> = { ...raw };
+  // Fase 1: antes de zerar, a temporada que acabou vira uma linha do histórico da carreira.
+  if ((raw.results?.length ?? 0) > 0 || (raw.finance?.expLifetimeEarned ?? 0) > 0) {
+    limpo.carreiraHistorico = comTemporada(raw.carreiraHistorico, resumoDaTemporada(raw));
+  }
   for (const campo of CAMPOS_DA_TEMPORADA) delete limpo[campo];
   return limpo as T;
 }

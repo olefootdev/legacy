@@ -352,7 +352,10 @@ export function Team() {
   return (
     <div className="w-full max-w-[100vw] min-w-0 mx-auto overflow-x-hidden pb-8">
       <div className="w-full max-w-6xl min-w-0 mx-auto px-3 sm:px-4 lg:px-8 space-y-6 md:space-y-8">
-      <BackButton to="/clube" label={L('Clube', 'Club')} />
+      <div className="flex items-center justify-between gap-3">
+        <BackButton to="/clube" label={L('Clube', 'Club')} />
+        <Link to="/clube/elenco-vivo" className="font-impact text-[14px] uppercase text-rua">{L('Elenco vivo', 'Living squad')} →</Link>
+      </div>
       <div data-tutorial-anchor="team-hero">
       <TeamMeuTimeHeader
         title={L('Plantel Principal', 'First Team')}

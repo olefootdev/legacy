@@ -36,7 +36,7 @@ export interface ManagerGameStateSnapshot {
    * `clubIdentidade`: a fundação do clube (DNA, camisa, frase) mora aqui — é o
    * onboarding novo, e a coluna já é jsonb (sem migration).
    */
-  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null } | null;
+  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null; missoesResgatadas?: string[]; carreiraHistorico?: import('@/carreira/carreira').TemporadaDaCarreira[]; primeiraSemanaInicio?: string; elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState; conselho?: import('@/clube/conselho').ConselhoState; eventos?: import('@/eventos/eventos').EventosState; marcosVistos?: string[] } | null;
   /** Saldo do manager (ole, broCents, expLifetimeEarned, etc) — sem isto, logout zera tudo. */
   finance:                  OlefootGameState['finance'] | null;
 }
@@ -106,6 +106,19 @@ export async function persistManagerGameState(s: OlefootGameState): Promise<void
         clubIdentidade: s.club?.identidade ?? null,
         // A camisa editada no Clube (14/10): mora aqui também (jsonb, sem migration).
         clubCamisa: s.club?.camisa ?? null,
+        // Fase 0: missões já pagas — união entre aparelhos, nunca paga duas vezes.
+        missoesResgatadas: s.missoesResgatadas ?? [],
+        // Fase 1: histórico da carreira e início da primeira semana.
+        carreiraHistorico: s.carreiraHistorico ?? [],
+        primeiraSemanaInicio: s.primeiraSemanaInicio ?? null,
+        // Fase 2: papéis, propostas da IA, aposentados, jovens da base.
+        elencoVivo: s.elencoVivo ?? null,
+        // Fase 3: metas do conselho, torcedores e caixa.
+        conselho: s.conselho ?? null,
+        // Fase 4: passe, clássico, copa e evento.
+        eventos: s.eventos ?? null,
+        // Fase 5: marcos já mostrados.
+        marcosVistos: s.marcosVistos ?? [],
       },
       finance:                     s.finance ?? null,
     },

@@ -22,6 +22,7 @@ const LEDGER_TYPE_OPTIONS: { value: WalletLedgerType | ''; label: string }[] = [
   { value: 'PURCHASE', label: L('Compra', 'Purchase') },
   { value: 'TRANSFER', label: L('Transferência', 'Transfer') },
   { value: 'STRUCTURE_UPGRADE', label: L('Estrutura', 'Facility') },
+  { value: 'REFUND', label: L('Reembolso', 'Refund') },
 ];
 
 // Função, não const de módulo: `moedaDoJogo()` depende do idioma, e uma lista

@@ -1,0 +1,21 @@
+# Avisos no celular (Fase 1 do plano "Olefoot engajado"): acorda o motor e manda
+# os avisos da hora (18h30 e 20h de Brasília). Precisa dos segredos do repositório
+# OLEFOOT_MOTOR_URL (ex.: https://olefoot-server.onrender.com) e OLEFOOT_CRON_SEGREDO.
+name: avisos
+on:
+  schedule:
+    - cron: '35 21 * * *'   # 18h35 BRT
+    - cron: '5 23 * * *'    # 20h05 BRT
+  workflow_dispatch: {}
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mandar os avisos da hora
+        env:
+          URL: ${{ secrets.OLEFOOT_MOTOR_URL }}
+          SEGREDO: ${{ secrets.OLEFOOT_CRON_SEGREDO }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SEGREDO" ]; then echo "sem segredos: nada a fazer"; exit 0; fi
+          curl -fsS --retry 4 --retry-delay 20 --max-time 90 -X POST "$URL/api/interno/avisos" -H "x-olefoot-segredo: $SEGREDO"

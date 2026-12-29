@@ -11,6 +11,8 @@
  *
  * Ligas mortas no código (ligas locais Classic, ranking competitivo) ficam de fora.
  */
+import { titulosDosPremios, usePremiosDoManager } from '@/carreira/premiosCliente';
+import { semanaCompleta } from '@/carreira/carreira';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -220,7 +222,14 @@ function AbaTrofeus({ meuTime }: { meuTime: GlobalTeam | null }) {
   // Troféu da Lenda: chegou primeiro a 1.000 numa escada da Legacy League (guardado no servidor).
   const liga = useLegacyLeague();
   const lendas = liga && typeof liga === 'object' ? liga.titulos ?? [] : [];
-  const total = ligaOleTitles + legendsCupTitles + coroas + lendas.length;
+  // Fase 1: prêmios do manager (servidor) e o troféu da primeira semana (save).
+  const premios = usePremiosDoManager();
+  const titulosManager = premios && typeof premios === 'object' ? titulosDosPremios(premios.meusPremios) : [];
+  const meses = titulosManager.filter((t) => t.tipo === 'mes');
+  const anos = titulosManager.filter((t) => t.tipo === 'ano');
+  const semana = useGameStore((s) => semanaCompleta(s.missoesResgatadas ?? [])) ? 1 : 0;
+  const copasFds = useGameStore((s) => s.eventos?.copa.titulos ?? 0);
+  const total = ligaOleTitles + legendsCupTitles + coroas + lendas.length + meses.length + anos.length + semana + copasFds;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-baseline justify-between gap-3">
@@ -235,6 +244,10 @@ function AbaTrofeus({ meuTime }: { meuTime: GlobalTeam | null }) {
           como={L('Chegue primeiro a 1.000 na escada da Legacy League.', 'Be first to 1,000 on the Legacy League ladder.')}
           detalhe={lendas.length ? lendas.map((t) => L(`Escada ${t.numero}`, `Ladder ${t.numero}`)).join(' · ') : undefined}
         />
+        <Prateleira nome="Best Manager of the Year" qtd={anos.length} ouro como={L('Termine o ano com mais pontos na Legacy League.', 'Finish the year with the most Legacy League points.')} detalhe={anos.length ? anos.map((t) => t.periodo).join(' · ') : undefined} />
+        <Prateleira nome={L('Manager do Mês', 'Manager of the Month')} qtd={meses.length} como={L('Feche o mês em 1º na sua divisão.', 'Finish the month 1st in your division.')} detalhe={meses.length ? meses.map((t) => t.periodo).join(' · ') : undefined} />
+        <Prateleira nome={L('Copa de fim de semana', 'Weekend cup')} qtd={copasFds} como={L('Vença os 4 jogos da copa num fim de semana (cargo Campeão+).', 'Win all 4 cup games in one weekend (Champion rank+).')} />
+        <Prateleira nome={L('Primeira semana', 'First week')} qtd={semana} como={L('Cumpra as 7 tarefas da primeira semana.', 'Complete the 7 first-week tasks.')} />
         <Prateleira nome="Legends Cup" qtd={legendsCupTitles} ouro como={L('Vença as 5 fases contra as lendas.', 'Beat the 5 rounds against the legends.')} />
         <Prateleira nome="Liga Olé" qtd={ligaOleTitles} como={L('Ganhe a final do mata-mata de 32.', 'Win the 32-club knockout final.')} />
         <Prateleira nome={L('Coroa do Dia', 'Crown of the Day')} qtd={coroas} como={L('Vença o mata-mata das 19h da Liga Global.', 'Win the Global League 7pm knockout.')} />
