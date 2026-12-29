@@ -17,6 +17,7 @@ const TYPE_META: Record<WalletLedgerType, { label: string; icon: string }> = {
   PURCHASE: { label: L('Compra', 'Purchase'), icon: '◉' },
   MATCH_REWARD: { label: L('Prêmio de partida', 'Match reward'), icon: '★' },
   STRUCTURE_UPGRADE: { label: L('Upgrade estrutura', 'Facility upgrade'), icon: '⬡' },
+  REFUND: { label: L('Reembolso', 'Refund'), icon: '↺' },
 };
 
 function formatAmount(amount: number, currency: string): string {

@@ -373,6 +373,8 @@ export interface OlefootGameState {
   shopCatalog: ShopCatalogItem[];
   /** Inventário local de consumíveis comprados (`itemId` → quantidade). */
   shopInventory: Record<string, number>;
+  /** Fase 0: chaves de missões já pagas (`chaveDoResgate`) — o pagamento acontece uma vez por chave. */
+  missoesResgatadas?: string[];
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
@@ -942,10 +944,11 @@ export type GameAction =
     }
   /** Gera ofertas NPC no mercado EXP (olheiro afecta qualidade e preço). */
   /** Ganho de EXP “canónico” (missões, prémios) — actualiza saldo + lifetime + histórico. */
+  | { type: 'CLAIM_MISSION_REWARD'; chave: string; amount: number; historySource: string }
   | { type: 'GRANT_EARNED_EXP'; amount: number; historySource?: string }
   /** Anunciar venda de EXP por BRO (EXP retido até venda ou cancelamento). */
   /** Comprar lote do livro (ordens NPC; P2P quando existir match de clube). */
-  | { type: 'SHOP_PURCHASE_ITEM'; itemId: string; currency: 'exp' | 'bro' }
+  | { type: 'SHOP_PURCHASE_ITEM'; itemId: string; currency: 'exp' | 'bro'; /** Pacotes: jogadores sorteados do catálogo Genesis. */ packPlayers?: import('@/entities/types').PlayerEntity[] }
   | { type: 'CONSUME_SHOP_ITEM'; itemId: string; playerId?: string }
   | { type: 'ADMIN_SET_SHOP_CATALOG'; items: ShopCatalogItem[] }
   | { type: 'RESET_DAILY_CHALLENGES' }

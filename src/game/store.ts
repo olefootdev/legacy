@@ -21,6 +21,7 @@ const GAME_STATE_PERSIST_ACTIONS = new Set<GameAction['type']>([
   'FINALIZE_MATCH',
   'UPGRADE_STRUCTURE',
   'GRANT_EARNED_EXP',
+  'CLAIM_MISSION_REWARD',
   'ADMIN_GRANT_RESOURCES',
   'SET_OLEFOOT_LEAGUE',
   'SHOP_PURCHASE_ITEM',
@@ -192,6 +193,8 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
     // Milestones Liga Global: união de IDs (jamais regredir um marco já
     // pago em qualquer browser).
     globalLeagueMilestonesClaimed: mergeMilestoneIds(local.globalLeagueMilestonesClaimed, remote.globalLeagueMilestonesClaimed),
+    // Missões pagas: união (Fase 0) — o resgate nunca volta a ficar disponível.
+    missoesResgatadas: [...new Set([...(local.missoesResgatadas ?? []), ...(remote.onboardingFlags?.missoesResgatadas ?? [])])].slice(-400),
     // Liga Classic / Fast Liga: usa o lado com mais partidas (jamais regredir).
     localLeagues: mergeLocalLeagues(local.localLeagues, remote.localLeagues),
     // Flag de onboarding: OR entre local e remote — proteção monotônica.

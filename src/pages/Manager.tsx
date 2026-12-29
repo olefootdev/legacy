@@ -32,6 +32,7 @@ import { MEMORABLE_TROPHY_SLOTS } from '@/trophies/memorableCatalog';
 import { useManagerCrowns } from '@/hooks/useManagerCrowns';
 import { CAREER_TIERS, computeCareerTier, nextCareerTier, tierProgress01 } from '@/systems/careerTiers';
 import { CareerTierBadge } from '@/components/CareerTierBadge';
+import { createInitialRenown, renownNextTier, renownTitle } from '@/systems/renown';
 import { useFriendships } from '@/social/useFriendships';
 import { BarraSegmentos, BotaoRua, Hashtag, MarcaRua, SecaoRua, UmaLinha } from '@/components/ui';
 
@@ -95,6 +96,8 @@ export function Manager() {
   const currentTier = useMemo(() => computeCareerTier(expLifetime), [expLifetime]);
   const nextTier = useMemo(() => nextCareerTier(currentTier.id), [currentTier.id]);
   const tierFrac = useMemo(() => tierProgress01(expLifetime), [expLifetime]);
+  const renome = useGameStore((s) => s.clubRenown) ?? createInitialRenown();
+  const renomeProximo = renownNextTier(renome.total);
   const missingToNext = nextTier ? Math.max(0, nextTier.minExp - expLifetime) : 0;
   const TierIcon = TIER_ICONS[currentTier.id] ?? Medal;
 
@@ -290,6 +293,26 @@ export function Manager() {
             <UmaLinha className="font-voz text-[22px] leading-none text-ouro-27">{L('Topo da carreira.', 'Top of the career.')}</UmaLinha>
           )}
         </button>
+
+        {/* Renome do clube (Fase 0): calculado pelos feitos, agora visível */}
+        <div className="flex flex-col gap-2 border-2 border-linha px-4 py-3">
+          <div className="flex min-w-0 items-baseline justify-between gap-3">
+            <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-mudo">{L('Renome do clube', 'Club renown')}</span>
+            <span className="shrink-0 font-prova text-[12px] font-bold text-ouro-27">{renome.total}</span>
+          </div>
+          <UmaLinha className="font-impact text-[22px] uppercase leading-[1.2] text-papel">{renownTitle(renome.total)}</UmaLinha>
+          {renomeProximo ? (
+            <>
+              <UmaLinha className="font-voz text-[18px] leading-none text-papel">
+                {L(`Faltam ${renomeProximo.min - renome.total} de renome pra ${renomeProximo.title}.`, `${renomeProximo.min - renome.total} renown to ${renomeProximo.title}.`)}
+              </UmaLinha>
+              <BarraSegmentos valor={renomeProximo.pct / 100} max={1} />
+            </>
+          ) : null}
+          {renome.log[0] ? (
+            <span className="font-prova text-[11.5px] text-mudo">{L(`Último feito: ${renome.log[0].reason} (+${renome.log[0].amount})`, `Last feat: ${renome.log[0].reason} (+${renome.log[0].amount})`)}</span>
+          ) : null}
+        </div>
 
         {/* Três números — nenhum é saldo (saldo é da Carteira) */}
         <div className="grid grid-cols-3 divide-x-2 divide-linha border-y-2 border-linha">

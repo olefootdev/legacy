@@ -56,6 +56,9 @@ import {
   getTodaySeed,
   shouldResetDailyChallenges,
   updateChallengeProgress,
+  diaDeBrasilia,
+  sequenciaAoResgatar,
+  sequenciaNaVirada,
 } from './dailyChallenges';
 import { INJURY_LABEL_PT, tickRecoveryMatches } from '@/systems/injury';
 import {
@@ -239,6 +242,8 @@ import { POSICOES_DO_CRIADO, atributosDoCriado, ehIdDeCriado, jogadorCriadoDe, m
 import { OVR_DE_NASCIMENTO, TROCAS_GRATIS, lendaPorId, nascerComo, sortearLenda } from '@/criarJogador/lendas';
 import { buildPostMatchStaffInboxItem } from './postMatchStaffInbox';
 import { defaultShopCatalog, findShopItem, normalizeShopCatalog, shopEffectNeedsPlayer } from './shopCatalog';
+import { pacoteValido, regraDoPacote } from './pacotesDaLoja';
+import { comResgate } from '@/progression/missions/chaveDoResgate';
 
 function uid(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -3147,6 +3152,14 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         managerScore: addManagerScore(state.managerScore, 'compra_legend', L(`Garantiu a lenda ${action.player.name}`, `Secured the legend ${action.player.name}`), Date.now()),
       };
     }
+    case 'CLAIM_MISSION_REWARD': {
+      const a = Math.round(action.amount);
+      if (a <= 0 || a > 100_000 || !action.chave) return state;
+      if ((state.missoesResgatadas ?? []).includes(action.chave)) return state;
+      let finance = grantEarnedExp(state.finance, a);
+      finance = withExpHistory(finance, a, action.historySource?.trim() || L('Missão', 'Mission'));
+      return { ...state, finance, missoesResgatadas: comResgate(state.missoesResgatadas, action.chave) };
+    }
     case 'GRANT_EARNED_EXP': {
       const a = Math.round(action.amount);
       if (a <= 0) return state;
@@ -4471,13 +4484,16 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
       else payBro = true;
       if (payExp && state.finance.ole < item.priceExp!) return state;
       if (payBro && state.finance.broCents < item.priceBroCents!) return state;
+      // Pacote: só cobra se vier com os jogadores sorteados (catálogo Genesis).
+      const regraPacote = item.consumable ? null : regraDoPacote(item.id);
+      if (!item.consumable && (!regraPacote || !pacoteValido(action.packPlayers, state.players, regraPacote))) return state;
 
       let finance = state.finance;
       if (payExp) {
         finance = withExpHistory(addOle(finance, -item.priceExp!), -item.priceExp!, L(`Loja · ${item.title}`, `Shop · ${item.title}`));
         finance = financeWithLedger(finance, {
           type: 'PURCHASE', currency: 'EXP', amount: -item.priceExp!,
-          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title },
+          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title, entregue: true },
         });
       }
       if (payBro) {
@@ -4485,7 +4501,7 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         finance = syncWalletSpotBro(finance);
         finance = financeWithLedger(finance, {
           type: 'PURCHASE', currency: 'BRO', amount: -item.priceBroCents!,
-          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title },
+          source: 'loja', metadata: { itemId: item.id, itemTitle: item.title, entregue: true },
         });
       }
 
@@ -4512,18 +4528,23 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         };
       }
 
+      const novos = action.packPlayers!;
+      const playersComPacote = { ...state.players };
+      for (const p of novos) playersComPacote[p.id] = { ...p, listedOnMarket: false };
+      const nomes = novos.map((p) => p.name).join(', ');
       return {
         ...state,
         finance,
+        players: playersComPacote,
         inbox: [
           makeInboxItem(
             `shop-pack-${Date.now()}`,
-            'STAFF_ADVICE',
-            'CLUBE',
-            L(`Pedido: ${item.title}`, `Order: ${item.title}`),
+            'PLAYER_BOUGHT',
+            'PLANTEL',
+            L(`${item.title} aberto`, `${item.title} opened`),
             {
-              body: L(`**${item.title}** — entrega de pack em desenvolvimento; o pagamento foi registrado.`, `**${item.title}** — pack delivery in development; the payment was recorded.`),
-              deepLink: '/store',
+              body: L(`Chegaram ao elenco: **${nomes}**.`, `Joined the squad: **${nomes}**.`),
+              deepLink: '/clube/elenco',
             },
           ),
           ...state.inbox,
@@ -4630,7 +4651,8 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         dailyChallenges: {
           challenges,
           lastResetDate: new Date().toISOString(),
-          streak: 0,
+          streak: state.dailyChallenges ? sequenciaNaVirada(state.dailyChallenges, diaDeBrasilia()) : 0,
+          ultimoDiaDaSequencia: state.dailyChallenges?.ultimoDiaDaSequencia,
         },
       };
     }
@@ -4685,6 +4707,7 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         dailyChallenges: {
           ...state.dailyChallenges,
           challenges,
+          ...sequenciaAoResgatar(state.dailyChallenges, diaDeBrasilia()),
         },
       };
     }

@@ -36,7 +36,7 @@ export interface ManagerGameStateSnapshot {
    * `clubIdentidade`: a fundação do clube (DNA, camisa, frase) mora aqui — é o
    * onboarding novo, e a coluna já é jsonb (sem migration).
    */
-  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null } | null;
+  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null; missoesResgatadas?: string[] } | null;
   /** Saldo do manager (ole, broCents, expLifetimeEarned, etc) — sem isto, logout zera tudo. */
   finance:                  OlefootGameState['finance'] | null;
 }
@@ -106,6 +106,8 @@ export async function persistManagerGameState(s: OlefootGameState): Promise<void
         clubIdentidade: s.club?.identidade ?? null,
         // A camisa editada no Clube (14/10): mora aqui também (jsonb, sem migration).
         clubCamisa: s.club?.camisa ?? null,
+        // Fase 0: missões já pagas — união entre aparelhos, nunca paga duas vezes.
+        missoesResgatadas: s.missoesResgatadas ?? [],
       },
       finance:                     s.finance ?? null,
     },

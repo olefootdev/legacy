@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { MISSION_BY_ID, MISSION_CATALOG } from './missions/catalog';
 import { getDailyResetKey, getWeeklyResetKey } from './missions/resetKeys';
 import { getManagerLevel, expToNextLevel } from './levelSystem';
@@ -89,7 +90,7 @@ interface ProgressionActions {
 
 type Store = ProgressionSlice & ProgressionActions;
 
-export const useProgressionStore = create<Store>((set, get) => ({
+export const useProgressionStore = create<Store>()(persist((set, get) => ({
   expBalance: 0,
   expLifetimeEarned: 0,
   dailyResetKey: '',
@@ -168,6 +169,15 @@ export const useProgressionStore = create<Store>((set, get) => ({
       weeklyResetKey: '',
       missions: initialMissions(),
     });
+  },
+}), {
+  // Fase 0: o progresso das missões sobrevive à recarga. O pagamento em si é
+  // travado por chave no save do jogo (`missoesResgatadas`), não aqui.
+  name: 'olefoot-missoes-v1',
+  partialize: (s) => ({ dailyResetKey: s.dailyResetKey, weeklyResetKey: s.weeklyResetKey, missions: s.missions }),
+  merge: (salvo, atual) => {
+    const p = (salvo ?? {}) as Partial<ProgressionSlice>;
+    return { ...atual, ...p, missions: { ...initialMissions(), ...(p.missions ?? {}) } };
   },
 }));
 

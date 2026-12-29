@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -16,6 +16,8 @@ import { StoreViewToggle, type StoreViewMode } from '@/store/StoreViewToggle';
 import { StoreItemList } from '@/store/StoreItemList';
 import { BotaoRua, FitaRua, SecaoRua, SeloRua } from '@/components/ui/Rua';
 import { L, LOCALE } from '@/i18n/L';
+import { candidatosDoPacote, regraDoPacote, sortearPacote } from '@/game/pacotesDaLoja';
+import { fetchGenesisMarketPlayerRowsOrdered, genesisRowToPlayerEntity } from '@/supabase/genesisMarket';
 
 type ShopTab = 'todos' | ShopTabId;
 
@@ -100,7 +102,29 @@ export function Store() {
   const dispatch = useGameDispatch();
   const navigate = useNavigate();
   const finance = useGameStore((s) => s.finance);
-  const catalog = useGameStore((s) => s.shopCatalog);
+  const catalogoSalvo = useGameStore((s) => s.shopCatalog);
+  const elenco = useGameStore((s) => s.players);
+  // Pacote só aparece se o catálogo Genesis consegue cumprir o que ele promete
+  // (Fase 0: nada de vender promessa que não chega). null = ainda conferindo.
+  const [pacotesPossiveis, setPacotesPossiveis] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void fetchGenesisMarketPlayerRowsOrdered().then((rows) => {
+      if (!vivo) return;
+      const ents = rows.map(genesisRowToPlayerEntity);
+      const ok = new Set<string>();
+      for (const it of catalogoSalvo) {
+        const r = it.consumable ? null : regraDoPacote(it.id);
+        if (r && candidatosDoPacote(ents, elenco, r).length >= r.quantidade) ok.add(it.id);
+      }
+      setPacotesPossiveis(ok);
+    });
+    return () => { vivo = false; };
+  }, [catalogoSalvo, elenco]);
+  const catalog = useMemo(
+    () => catalogoSalvo.filter((it) => it.consumable || !regraDoPacote(it.id) || (pacotesPossiveis?.has(it.id) ?? false)),
+    [catalogoSalvo, pacotesPossiveis],
+  );
   const inventory = useGameStore((s) => s.shopInventory);
 
   const [tab, setTab] = useState<ShopTab>('todos');
@@ -117,7 +141,7 @@ export function Store() {
     [tab, catalog],
   );
 
-  const tryPurchase = (item: ShopCatalogItem, currency: 'exp' | 'bro') => {
+  const tryPurchase = async (item: ShopCatalogItem, currency: 'exp' | 'bro') => {
     setPurchaseErr(null);
     const canExp = item.priceExp != null && item.priceExp > 0;
     const canBro = item.priceBroCents != null && item.priceBroCents > 0;
@@ -138,11 +162,32 @@ export function Store() {
       return;
     }
 
+    // Pacote: sorteia do catálogo Genesis antes de cobrar; sem jogadores, não cobra.
+    let packPlayers: import('@/entities/types').PlayerEntity[] | undefined;
+    const regra = item.consumable ? null : regraDoPacote(item.id);
+    if (regra) {
+      const rows = await fetchGenesisMarketPlayerRowsOrdered();
+      const sorteio = sortearPacote(rows.map(genesisRowToPlayerEntity), getGameState().players, regra);
+      if (!sorteio) {
+        setConfirmItem(null);
+        setPurchaseOutcome({
+          kind: 'error',
+          title: L('Pacote esgotado para o seu clube', 'Pack sold out for your club'),
+          message: L(
+            `Não há ${regra.quantidade} jogador(es) ${regra.ovrMinimo}+ do catálogo que você ainda não tenha. Nada foi cobrado.`,
+            `There aren't ${regra.quantidade} ${regra.ovrMinimo}+ catalog player(s) you don't already own. Nothing was charged.`,
+          ),
+        });
+        return;
+      }
+      packPlayers = sorteio;
+    }
+
     const before = getGameState();
     const ole0 = Math.floor(Number(before.finance.ole ?? 0));
     const bro0 = Math.floor(Number(before.finance.broCents ?? 0));
 
-    dispatch({ type: 'SHOP_PURCHASE_ITEM', itemId: item.id, currency });
+    dispatch({ type: 'SHOP_PURCHASE_ITEM', itemId: item.id, currency, packPlayers });
     trackMissionEvent('store_purchase');
 
     const after = getGameState();

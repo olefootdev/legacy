@@ -20,6 +20,8 @@ import type { MissionDef, MissionEvent, MissionKind } from '@/progression/types'
 import { normalizeWalletState } from '@/wallet/initial';
 import { inviteLinkForCode } from '@/wallet/referralCode';
 import { computeCareerTier } from '@/systems/careerTiers';
+import { chaveDoResgate } from '@/progression/missions/chaveDoResgate';
+import { MISSION_BY_ID } from '@/progression/missions/catalog';
 import { SecaoRua } from '@/components/ui';
 import { L } from '@/i18n/L';
 
@@ -78,7 +80,9 @@ export function Missions() {
   const ensureResets = useProgressionStore((s) => s.ensureResets);
   const claimMission = useProgressionStore((s) => s.claimMission);
   const runtime = useProgressionStore((s) => s.missions);
-  const expLifetimeEarned = useProgressionStore((s) => s.expLifetimeEarned);
+  // O cargo vem do EXP da carreira no save do jogo (o store de progressão ficava sempre em 0).
+  const expLifetimeEarned = finance.expLifetimeEarned ?? 0;
+  const resgatadas = useGameStore((s) => s.missoesResgatadas);
   const currentTier = useMemo(() => computeCareerTier(expLifetimeEarned), [expLifetimeEarned]);
   const [filterKind, setFilterKind] = useState<MissionKind | 'all'>('all');
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -96,7 +100,9 @@ export function Missions() {
   const missions = useMemo<MissionStub[]>(() => {
     return MISSION_CATALOG.map((def: MissionDef) => {
       const isLocked = (def.minTier ?? 1) > currentTier.id;
-      const st = runtime[def.id] ?? { progress: 0, claimed: false, distinctDone: [] };
+      const st0 = runtime[def.id] ?? { progress: 0, claimed: false, distinctDone: [] };
+      const jaPaga = (resgatadas ?? []).includes(chaveDoResgate(def));
+      const st = jaPaga ? { ...st0, claimed: true, progress: Math.max(st0.progress, def.targetCount) } : st0;
       const status: MissionStub['status'] = isLocked
         ? 'locked'
         : st.claimed
@@ -118,7 +124,7 @@ export function Missions() {
         minTier: def.minTier,
       };
     });
-  }, [runtime, currentTier.id]);
+  }, [runtime, currentTier.id, resgatadas]);
 
   const visibleMissions = useMemo(() => {
     if (filterKind === 'all') return missions;
@@ -140,10 +146,14 @@ export function Missions() {
 
   const completeMission = (m: MissionStub) => {
     if ((m.progress?.current ?? 0) >= m.target) {
+      const def = MISSION_BY_ID.get(m.id);
+      const chave = def ? chaveDoResgate(def) : m.id;
+      if ((resgatadas ?? []).includes(chave)) return;
       const ok = claimMission(m.id);
       if (ok) {
         dispatch({
-          type: 'GRANT_EARNED_EXP',
+          type: 'CLAIM_MISSION_REWARD',
+          chave,
           amount: m.reward,
           historySource: L(`Missão: ${m.title}`, `Mission: ${m.title}`),
         });
