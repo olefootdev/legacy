@@ -97,6 +97,8 @@ import {
 } from '@/systems/engagement/absenceEffects';
 import { applyHealthEffect } from '@/systems/playerHealth/reducer';
 import { generateProactiveHealthActions } from '@/coach/proactiveHealthActions';
+import { computeCareerTier } from '@/systems/careerTiers';
+import { avaliarContra, elencoVivoVazio, moralDoPapel, propostasDaSemana, virarTemporadaDoElenco } from '@/elenco/elencoVivo';
 import { applyMatchResultToMoral, createDefaultMoral, updateFormStreak } from '@/systems/playerMoral/types';
 import type { PlayerMoral } from '@/systems/playerMoral/types';
 import { createDefaultCoachAgent } from '@/coach/defaultCoach';
@@ -555,6 +557,32 @@ function mapActionTypeToDecisionType(
 
 
 export function gameReducer(state: OlefootGameState, action: GameAction): OlefootGameState {
+  const next = gameReducerBase(state, action);
+  // Fase 2: depois de cada partida oficial do clube, o papel no elenco mexe na moral.
+  if ((action.type === 'FINALIZE_MATCH' || action.type === 'FINALIZE_QUICK_PLAN') && next.results !== state.results && next.elencoVivo) {
+    return comMoralDosPapeis(next, state.lineup);
+  }
+  return next;
+}
+
+/** Titular fora do time −4, rodízio fora −1; quem jogou ganha (promessa +3). */
+export function comMoralDosPapeis(state: OlefootGameState, lineup: Record<string, string>): OlefootGameState {
+  const papeis = state.elencoVivo?.papeis ?? {};
+  const jogaram = new Set(Object.values(lineup));
+  const playerMoral = { ...(state.playerMoral ?? {}) };
+  let mexeu = false;
+  for (const [pid, papel] of Object.entries(papeis)) {
+    if (!state.players[pid]) continue;
+    const d = moralDoPapel(papel, jogaram.has(pid));
+    if (!d) continue;
+    const prev = playerMoral[pid] ?? createDefaultMoral(pid);
+    playerMoral[pid] = { ...prev, moral: Math.max(0, Math.min(100, prev.moral + d)) };
+    mexeu = true;
+  }
+  return mexeu ? { ...state, playerMoral } : state;
+}
+
+function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGameState {
   switch (action.type) {
     case 'APPLY_MATCH_CONSEQUENCES': {
       if (!action.events.length) return state;
@@ -3151,6 +3179,68 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         clubRenown: addRenown(state.clubRenown, 50, L(`Contratou a lenda ${action.player.name}`, `Signed the legend ${action.player.name}`), Date.now()),
         managerScore: addManagerScore(state.managerScore, 'compra_legend', L(`Garantiu a lenda ${action.player.name}`, `Secured the legend ${action.player.name}`), Date.now()),
       };
+    }
+    case 'VIRAR_TEMPORADA_DO_ELENCO': {
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      if (ev.temporada === action.temporada) return state;
+      const v = virarTemporadaDoElenco(state.players, {
+        clubeId: state.club.id, temporada: action.temporada,
+        nivelDaAcademia: state.structures?.youth_academy ?? 1, primeira: !ev.temporada,
+        joia: computeCareerTier(state.finance?.expLifetimeEarned ?? 0).id >= 3,
+      });
+      const fora = new Set(v.aposentados.map((a) => a.id));
+      const lineup = Object.fromEntries(Object.entries(state.lineup).filter(([, pid]) => !fora.has(pid)));
+      let finance = state.finance;
+      if (v.indenizacao > 0) finance = withExpHistory(addOle(finance, v.indenizacao), v.indenizacao, L('Indenização de aposentadoria', 'Retirement compensation'));
+      const papeis = Object.fromEntries(Object.entries(ev.papeis).filter(([id]) => !fora.has(id)));
+      for (const j of v.jovens) papeis[j.id] = 'promessa';
+      const notas = [
+        ...(v.jovens.length ? [makeInboxItem(`base-${action.temporada}`, 'SEASON_MILESTONE', 'PLANTEL', L('A base revelou jovens', 'The academy revealed youngsters'), { body: v.jovens.map((j) => `${j.name} (${j.pos}, ${j.age} ${L('anos', 'y/o')}, OVR ${j.mintOverall})`).join(' · '), deepLink: '/clube/elenco', relatedPlayerIds: v.jovens.map((j) => j.id) })] : []),
+        ...(v.aposentados.length ? [makeInboxItem(`aposentadoria-${action.temporada}`, 'PLAYER_CONTRACT', 'PLANTEL', L('Penduraram as chuteiras', 'Hung up their boots'), { body: v.aposentados.map((a) => `${a.nome} (${a.idade}) — +${a.indenizacao.toLocaleString()} EXP`).join(' · '), deepLink: '/manager/carreira' })] : []),
+      ];
+      return {
+        ...state, players: v.players, lineup, finance,
+        inbox: [...notas, ...state.inbox].slice(0, 60),
+        elencoVivo: { ...ev, temporada: action.temporada, papeis, aposentados: [...ev.aposentados, ...v.aposentados].slice(-60), daBase: [...ev.daBase, ...v.jovens.map((j) => j.id)].slice(-60) },
+      };
+    }
+    case 'GERAR_PROPOSTAS_DA_SEMANA': {
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      if (ev.semanaDasPropostas === action.semana) return state;
+      const velhas = ev.propostas.map((p) => (p.status === 'aberta' ? { ...p, status: 'expirada' as const } : p)).slice(-20);
+      return { ...state, elencoVivo: { ...ev, semanaDasPropostas: action.semana, propostas: [...velhas, ...propostasDaSemana(state.players, state.club.id, action.semana)] } };
+    }
+    case 'RESPONDER_PROPOSTA_DA_IA': {
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      const prop = ev.propostas.find((p) => p.id === action.id);
+      if (!prop || prop.status !== 'aberta') return state;
+      const jogador = state.players[prop.playerId];
+      const fechar = (status: 'aceita' | 'recusada', contra?: number) => ({ ...ev, propostas: ev.propostas.map((p) => (p.id === prop.id ? { ...p, status, contra } : p)) });
+      if (action.resposta.tipo === 'recusar' || !jogador) return { ...state, elencoVivo: fechar('recusada') };
+      // Anunciado no mercado entre managers: não vende pra IA (o anúncio ficaria fantasma).
+      if (jogador.listedOnMarket || state.managerProspectMarket?.ownListings?.some((l) => l.playerId === jogador.id)) return state;
+      let valor = prop.valor;
+      let contra: number | undefined;
+      if (action.resposta.tipo === 'contra') {
+        contra = Math.round(action.resposta.valor);
+        if (avaliarContra(prop, contra) === 'recusada') return { ...state, elencoVivo: fechar('recusada', contra) };
+        valor = contra;
+      }
+      const { [prop.playerId]: _vendido, ...players } = state.players;
+      void _vendido;
+      const lineup = Object.fromEntries(Object.entries(state.lineup).filter(([, pid]) => pid !== prop.playerId));
+      const finance = withExpHistory(addOle(state.finance, valor), valor, L(`Venda de ${prop.playerName} ao ${prop.clube}`, `Sold ${prop.playerName} to ${prop.clube}`));
+      const ev2 = fechar('aceita', contra);
+      const { [prop.playerId]: _p, ...papeis } = ev2.papeis;
+      void _p;
+      return { ...state, players, lineup, finance, elencoVivo: { ...ev2, papeis, propostas: ev2.propostas.map((p) => (p.playerId === prop.playerId && p.status === 'aberta' ? { ...p, status: 'expirada' as const } : p)) } };
+    }
+    case 'DEFINIR_PAPEL': {
+      if (!state.players[action.playerId]) return state;
+      const ev = state.elencoVivo ?? elencoVivoVazio();
+      const papeis = { ...ev.papeis };
+      if (action.papel) papeis[action.playerId] = action.papel; else delete papeis[action.playerId];
+      return { ...state, elencoVivo: { ...ev, papeis } };
     }
     case 'INICIAR_PRIMEIRA_SEMANA': {
       if (state.primeiraSemanaInicio || !/^\d{4}-\d{2}-\d{2}$/.test(action.dia)) return state;

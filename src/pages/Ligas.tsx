@@ -227,7 +227,7 @@ function AbaTrofeus({ meuTime }: { meuTime: GlobalTeam | null }) {
   const titulosManager = premios && typeof premios === 'object' ? titulosDosPremios(premios.meusPremios) : [];
   const meses = titulosManager.filter((t) => t.tipo === 'mes');
   const anos = titulosManager.filter((t) => t.tipo === 'ano');
-  const semana = semanaCompleta(useGameStore((s) => s.missoesResgatadas ?? [])) ? 1 : 0;
+  const semana = useGameStore((s) => semanaCompleta(s.missoesResgatadas ?? [])) ? 1 : 0;
   const total = ligaOleTitles + legendsCupTitles + coroas + lendas.length + meses.length + anos.length + semana;
   return (
     <div className="flex flex-col gap-5">

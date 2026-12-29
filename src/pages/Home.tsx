@@ -8,6 +8,7 @@ import { fetchMarketActivities } from '@/supabase/marketActivities';
 import type { MarketActivity } from '@/market/socialTrade';
 import { shouldResetDailyChallenges } from '@/game/dailyChallenges';
 import { PrimeiraSemanaCard } from '@/carreira/PrimeiraSemanaCard';
+import { ElencoVivoCard } from '@/elenco/ElencoVivoCard';
 import { CerimoniaDePremios } from '@/carreira/CerimoniaDePremios';
 import { shouldRefreshChallenges } from '@/match/quickStreakChallenges';
 import { fetchMyPendingPvpResults, claimPvpMatchResult } from '@/supabase/pvpMatches';
@@ -339,6 +340,7 @@ export function Home() {
         {/* Fase 1: a primeira semana guiada (some quando fecha) e a cerimônia de prêmios. */}
         <PrimeiraSemanaCard />
         <CerimoniaDePremios />
+        <ElencoVivoCard />
 
         {/* Na horizontal larga (xl) a decisão e as missões ficam lado a lado; no celular, a ordem de sempre. */}
         <div className="grid grid-cols-1 gap-10 xl:grid-cols-2 xl:gap-8">

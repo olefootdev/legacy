@@ -20,6 +20,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { reputacao, vantagens, temVantagem, resumoDaTemporada, comTemporada, estadoDaSemana, tarefasDaPrimeiraSemana, chaveDaSemana, semanaCompleta } from '../src/carreira/carreira';
 import { semPontosDeTemporadaVelha } from '../src/game/temporada';
 import { placarDoPeriodo, managersDoMes, doMes, doAno, mesAnterior, mesBRT, anoBRT, premioDoMes, BONUS_POR_LENDA, motivoDoMes, motivoDoAno } from '../server/src/lib/premiosDoManager';
+import { virarTemporadaDoElenco, propostasDaSemana, avaliarContra, moralDoPapel, relatorioDoOlheiro, linhaMaisFraca, jovensPorNivel, protegido, valorEmExp, semanaISO, hidratarElencoVivo, ovrDe } from '../src/elenco/elencoVivo';
+import { comMoralDosPapeis } from '../src/game/reducer';
 import { avisosDaHora, destinatarios, chaveDoAviso } from '../server/src/lib/avisos';
 
 const SO = process.env.FASE;
@@ -198,6 +200,83 @@ if (roda('1')) {
   const ins = [{ endpoint: 'e1', user_id: 'u1', enviados: [] }, { endpoint: 'e2', user_id: 'u2', enviados: [] }, { endpoint: 'e3', user_id: 'u3', enviados: [ch] }];
   check('lembrete só pra quem não jogou e nunca duas vezes no dia', destinatarios('ausente', ins, new Set(['u1']), ch).join() === 'e2');
   check('service worker e agendador existem', existsSync('public/sw-avisos.js') && existsSync('.github/workflows/avisos.yml') && existsSync('supabase/migrations/20261229120000_push_inscricoes.sql'));
+}
+
+// ───────────────────────────────── FASE 2 ─────────────────────────────────
+if (roda('2')) {
+  fase('2', 'elenco vivo');
+  const mk = (i: number, v: number, extra: Partial<PlayerEntity> = {}) => ({ ...genesis(i, v), ...extra });
+  const elenco: Record<string, PlayerEntity> = {};
+  for (let i = 0; i < 14; i++) elenco[`genesis-${i}`] = mk(i, 55 + i, { age: 20 + i });
+  elenco['genesis-90'] = mk(90, 70, { age: 37, marketValueExp: 400_000 });
+  elenco['genesis-91'] = mk(91, 70, { age: 37, criadoPorFoto: { em: '2026-12-01' } });
+  elenco['genesis-92'] = mk(92, 70); // sem idade
+
+  const pri = virarTemporadaDoElenco(elenco, { clubeId: 'c1', temporada: 'T1', nivelDaAcademia: 1, primeira: true });
+  check('primeira virada: ninguém envelhece, quem não tinha ganha idade', pri.players['genesis-0']!.age === 20 && typeof pri.players['genesis-92']!.age === 'number' && pri.envelheceram === 0);
+  check('primeira virada já revela pelo menos 1 jovem (meta: todo manager recebe)', pri.jovens.length >= 1 && pri.jovens.every((j) => (j.age ?? 0) >= 16 && (j.age ?? 99) <= 18));
+  const v = virarTemporadaDoElenco(pri.players, { clubeId: 'c1', temporada: 'T2', nivelDaAcademia: 4, primeira: false });
+  check('idade sobe 1 por temporada', v.players['genesis-0']!.age === 21);
+  check('aos 38 aposenta e paga o valor de mercado', !v.players['genesis-90'] && v.indenizacao === 400_000 && v.aposentados[0]?.nome === 'G90');
+  check('o jogador criado pela foto nunca se aposenta', !!v.players['genesis-91'] && protegido(v.players['genesis-91']!));
+  const antes = pri.players['genesis-13']!.attrs.passe; // 33 → 34
+  check('a partir de 33 o corpo pesa (−1 por temporada)', v.players['genesis-13']!.attrs.passe === antes - 1 && v.players['genesis-0']!.attrs.passe === pri.players['genesis-0']!.attrs.passe);
+  check('academia nível 4 revela 3 jovens; nível 1 revela 1', v.jovens.length === 3 && jovensPorNivel(1) === 1 && jovensPorNivel(2) === 2);
+  const v2 = virarTemporadaDoElenco(pri.players, { clubeId: 'c1', temporada: 'T2', nivelDaAcademia: 4, primeira: false });
+  check('jovens determinísticos (mesmo clube e temporada = mesmos jovens em todo aparelho)', v2.jovens.map((j) => j.id + j.name).join() === v.jovens.map((j) => j.id + j.name).join());
+  const joia = virarTemporadaDoElenco(pri.players, { clubeId: 'c1', temporada: 'T2', nivelDaAcademia: 4, primeira: false, joia: true });
+  check('cargo Amador: um jovem nasce joia (OVR maior)', (joia.jovens[0]!.mintOverall ?? 0) > (v.jovens[0]!.mintOverall ?? 0));
+
+  // Reducer: virada uma vez por temporada.
+  let s = { ...estadoBase(), players: elenco, lineup: { gk: 'genesis-90' } };
+  s = gameReducer(s, { type: 'VIRAR_TEMPORADA_DO_ELENCO', temporada: 'T1' });
+  const n1 = Object.keys(s.players).length;
+  s = gameReducer(s, { type: 'VIRAR_TEMPORADA_DO_ELENCO', temporada: 'T1' });
+  check('a virada roda uma vez por temporada', Object.keys(s.players).length === n1 && s.elencoVivo?.temporada === 'T1');
+  const ole = s.finance.ole;
+  s = gameReducer(s, { type: 'VIRAR_TEMPORADA_DO_ELENCO', temporada: 'T2' });
+  check('aposentado sai da escalação e a indenização entra no saldo', !Object.values(s.lineup).includes('genesis-90') && s.finance.ole === ole + 400_000);
+  check('jovens da base entram como promessa e com aviso na caixa', (s.elencoVivo?.daBase.length ?? 0) >= 2 && s.elencoVivo!.daBase.every((id) => s.elencoVivo!.papeis[id] === 'promessa') && s.inbox.some((i) => i.id === 'base-T2'));
+
+  // Propostas da IA.
+  const props = propostasDaSemana(s.players, s.club.id, '2026-W52');
+  check('2 propostas por semana (meta), por jogadores diferentes', props.length === 2 && props[0]!.playerId !== props[1]!.playerId);
+  check('a IA nunca faz proposta pelo jogador da foto', !propostasDaSemana({ a: mk(1, 60, { criadoPorFoto: { em: 'x' } }) }, 'c', 'W1').length);
+  s = gameReducer(s, { type: 'GERAR_PROPOSTAS_DA_SEMANA', semana: '2026-W52' });
+  s = gameReducer(s, { type: 'GERAR_PROPOSTAS_DA_SEMANA', semana: '2026-W52' });
+  check('propostas da semana geradas uma vez', s.elencoVivo!.propostas.filter((p) => p.status === 'aberta').length === 2);
+  const [pa, pb] = s.elencoVivo!.propostas.filter((p) => p.status === 'aberta');
+  const ole2 = s.finance.ole;
+  let s3 = gameReducer(s, { type: 'RESPONDER_PROPOSTA_DA_IA', id: pa!.id, resposta: { tipo: 'aceitar' } });
+  check('aceitar: o jogador sai e o valor entra', !s3.players[pa!.playerId] && s3.finance.ole === ole2 + pa!.valor);
+  s3 = gameReducer(s3, { type: 'RESPONDER_PROPOSTA_DA_IA', id: pa!.id, resposta: { tipo: 'aceitar' } });
+  check('não dá pra aceitar a mesma proposta duas vezes', s3.finance.ole === ole2 + pa!.valor);
+  const sC = gameReducer(s, { type: 'RESPONDER_PROPOSTA_DA_IA', id: pb!.id, resposta: { tipo: 'contra', valor: pb!.teto } });
+  const sX = gameReducer(s, { type: 'RESPONDER_PROPOSTA_DA_IA', id: pb!.id, resposta: { tipo: 'contra', valor: pb!.teto + 1000 } });
+  check('contraproposta até o teto fecha pelo valor pedido; acima, encerra', sC.finance.ole === ole2 + pb!.teto && !!sX.players[pb!.playerId] && sX.elencoVivo!.propostas.find((p) => p.id === pb!.id)?.status === 'recusada');
+  const sL = { ...s, players: { ...s.players, [pb!.playerId]: { ...s.players[pb!.playerId]!, listedOnMarket: true } } };
+  check('jogador anunciado no mercado não pode ser vendido pra IA', !!gameReducer(sL, { type: 'RESPONDER_PROPOSTA_DA_IA', id: pb!.id, resposta: { tipo: 'aceitar' } }).players[pb!.playerId] && readFileSync('src/elenco/PropostasDaIA.tsx', 'utf8').includes('presoNoMercado'));
+  check('teto ≥ oferta (contrapropor nunca é armadilha)', props.every((p) => p.teto >= p.valor) && avaliarContra(props[0]!, props[0]!.valor) === 'aceita');
+  const s4 = gameReducer(s, { type: 'GERAR_PROPOSTAS_DA_SEMANA', semana: '2027-W01' });
+  check('na semana seguinte as abertas expiram e chegam novas', s4.elencoVivo!.propostas.filter((p) => p.status === 'expirada').length === 2 && s4.elencoVivo!.propostas.filter((p) => p.status === 'aberta').length === 2);
+
+  // Papéis e moral.
+  check('titular fora perde moral; promessa que joga ganha', moralDoPapel('titular', false) < 0 && moralDoPapel('promessa', true) > 0 && moralDoPapel(undefined, false) === 0);
+  let sp = gameReducer(s, { type: 'DEFINIR_PAPEL', playerId: 'genesis-0', papel: 'titular' });
+  sp = comMoralDosPapeis(sp, {});
+  check('depois da partida o titular que ficou fora fica chateado', (sp.playerMoral?.['genesis-0']?.moral ?? 50) < 50);
+  check('a moral dos papéis roda no fim da partida (FINALIZE_MATCH e FINALIZE_QUICK_PLAN)', readFileSync('src/game/reducer.ts', 'utf8').includes("(action.type === 'FINALIZE_MATCH' || action.type === 'FINALIZE_QUICK_PLAN')"));
+
+  // Olheiro.
+  const fraco: PlayerEntity[] = [mk(1, 70, { pos: 'GOL' }), mk(2, 70, { pos: 'ZAG' }), mk(3, 70, { pos: 'ZAG' }), mk(4, 50, { pos: 'ATA' }), mk(5, 50, { pos: 'ATA' }), mk(6, 70, { pos: 'MC' }), mk(7, 70, { pos: 'MC' })];
+  check('olheiro acha a linha mais fraca', linhaMaisFraca(fraco) === 'ataque');
+  const cat = [mk(20, 65, { pos: 'ATA' }), mk(21, 45, { pos: 'ATA' }), mk(22, 80, { pos: 'MC' }), mk(23, 60, { pos: 'PE' }), mk(24, 75, { pos: 'PD' }), mk(4, 90, { pos: 'ATA' })];
+  const rel = relatorioDoOlheiro(fraco, cat, '2026-W52');
+  check('olheiro indica até 3 da linha fraca, melhores que o elenco e que você não tem', rel.indicados.length === 3 && rel.indicados.every((p) => ['ATA', 'PE', 'PD'].includes(p.pos) && ovrDe(p) > 50 && p.id !== 'genesis-4'));
+  check('semana ISO certa na virada do ano', semanaISO('2026-12-31') === '2026-W53' && semanaISO('2027-01-04') === '2027-W01');
+  check('elenco vivo sobrevive ao save e à nuvem', hidratarElencoVivo(JSON.parse(JSON.stringify(s.elencoVivo))).propostas.length === s.elencoVivo!.propostas.length && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('elencoVivo: s.elencoVivo'));
+  check('valor de quem não tem preço sai do OVR', valorEmExp(mk(1, 60)) > 0);
+  check('página /clube/elenco-vivo na rota e atalho no elenco', readFileSync('src/App.tsx', 'utf8').includes('path="/clube/elenco-vivo"') && readFileSync('src/pages/Team.tsx', 'utf8').includes('to="/clube/elenco-vivo"'));
 }
 
 // ──────────────────────────────── NOTAS ────────────────────────────────

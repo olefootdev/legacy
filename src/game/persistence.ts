@@ -1,3 +1,4 @@
+import { hidratarElencoVivo } from '@/elenco/elencoVivo';
 import { reembolsarPacotesNaoEntregues } from './pacotesDaLoja';
 import { semPontosDeTemporadaVelha, TEMPORADA_ATUAL } from './temporada';
 import type { CardCollection, ClubEntity, PlayerEntity } from '@/entities/types';
@@ -631,6 +632,7 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
     primeiraSemanaInicio: typeof (raw as Partial<OlefootGameState>).primeiraSemanaInicio === 'string'
       ? (raw as Partial<OlefootGameState>).primeiraSemanaInicio
       : undefined,
+    elencoVivo: hidratarElencoVivo((raw as Partial<OlefootGameState>).elencoVivo),
     temporada: TEMPORADA_ATUAL,
   };
 }

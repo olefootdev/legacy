@@ -1,3 +1,4 @@
+import { hidratarElencoVivo } from '@/elenco/elencoVivo';
 import { useCallback, useSyncExternalStore } from 'react';
 import type { OlefootGameState } from './types';
 import type { GameAction } from './types';
@@ -23,6 +24,10 @@ const GAME_STATE_PERSIST_ACTIONS = new Set<GameAction['type']>([
   'GRANT_EARNED_EXP',
   'CLAIM_MISSION_REWARD',
   'INICIAR_PRIMEIRA_SEMANA',
+  'VIRAR_TEMPORADA_DO_ELENCO',
+  'GERAR_PROPOSTAS_DA_SEMANA',
+  'RESPONDER_PROPOSTA_DA_IA',
+  'DEFINIR_PAPEL',
   'ADMIN_GRANT_RESOURCES',
   'SET_OLEFOOT_LEAGUE',
   'SHOP_PURCHASE_ITEM',
@@ -200,6 +205,8 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
       for (const t of [...(remote.onboardingFlags?.carreiraHistorico ?? []), ...(local.carreiraHistorico ?? [])]) if (t?.temporada) m.set(t.temporada, t);
       return [...m.values()].slice(-60);
     })(),
+    // Fase 2: fica o elenco vivo do lado que virou a temporada mais recente.
+    elencoVivo: (local.elencoVivo?.temporada ?? '') >= (remote.onboardingFlags?.elencoVivo?.temporada ?? '') ? local.elencoVivo : hidratarElencoVivo(remote.onboardingFlags?.elencoVivo),
     primeiraSemanaInicio: [local.primeiraSemanaInicio, remote.onboardingFlags?.primeiraSemanaInicio ?? undefined].filter((x): x is string => !!x).sort()[0],
     missoesResgatadas: [...new Set([...(local.missoesResgatadas ?? []), ...(remote.onboardingFlags?.missoesResgatadas ?? [])])].slice(-400),
     // Liga Classic / Fast Liga: usa o lado com mais partidas (jamais regredir).

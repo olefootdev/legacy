@@ -379,6 +379,8 @@ export interface OlefootGameState {
   carreiraHistorico?: import('@/carreira/carreira').TemporadaDaCarreira[];
   /** Fase 1: dia (Brasília) em que a primeira semana guiada começou. */
   primeiraSemanaInicio?: string;
+  /** Fase 2: idade/aposentadoria, base, propostas da IA, papéis no elenco. */
+  elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState;
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
@@ -949,6 +951,10 @@ export type GameAction =
   /** Gera ofertas NPC no mercado EXP (olheiro afecta qualidade e preço). */
   /** Ganho de EXP “canónico” (missões, prémios) — actualiza saldo + lifetime + histórico. */
   | { type: 'INICIAR_PRIMEIRA_SEMANA'; dia: string }
+  | { type: 'VIRAR_TEMPORADA_DO_ELENCO'; temporada: string }
+  | { type: 'GERAR_PROPOSTAS_DA_SEMANA'; semana: string }
+  | { type: 'RESPONDER_PROPOSTA_DA_IA'; id: string; resposta: import('@/elenco/elencoVivo').RespostaDaProposta }
+  | { type: 'DEFINIR_PAPEL'; playerId: string; papel: import('@/elenco/elencoVivo').Papel | null }
   | { type: 'CLAIM_MISSION_REWARD'; chave: string; amount: number; historySource: string }
   | { type: 'GRANT_EARNED_EXP'; amount: number; historySource?: string }
   /** Anunciar venda de EXP por BRO (EXP retido até venda ou cancelamento). */

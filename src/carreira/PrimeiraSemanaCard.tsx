@@ -17,7 +17,8 @@ import { cn } from '@/lib/utils';
 export function PrimeiraSemanaCard({ className }: { className?: string }) {
   const dispatch = useGameDispatch();
   const inicio = useGameStore((s) => s.primeiraSemanaInicio);
-  const resgatadas = useGameStore((s) => s.missoesResgatadas ?? []);
+  const resgatadasSalvas = useGameStore((s) => s.missoesResgatadas);
+  const resgatadas = useMemo(() => resgatadasSalvas ?? [], [resgatadasSalvas]);
   const contadores = useProgressionStore((s) => s.contadores);
   const marcas = useProgressionStore((s) => s.marcasDaSemana);
   const marcar = useProgressionStore((s) => s.marcarTarefaDaSemana);

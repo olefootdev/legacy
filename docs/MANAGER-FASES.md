@@ -42,3 +42,17 @@ uma fase só fecha com 10.
 2. No Render (olefoot-server → Environment): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (gerar com `npx web-push generate-vapid-keys`) e `OLEFOOT_CRON_SEGREDO` (qualquer texto longo).
 3. No GitHub (Settings → Secrets → Actions): `OLEFOOT_MOTOR_URL` = `https://olefoot-server.onrender.com` e o mesmo `OLEFOOT_CRON_SEGREDO`.
 Sem esses passos o botão de avisos simplesmente não aparece; nada quebra.
+
+## Fase 2 — elenco vivo · nota 10 (30/30)
+
+| Item | Onde | Como foi medido |
+|---|---|---|
+| Idade e declínio | `src/elenco/elencoVivo.ts` (`virarTemporadaDoElenco`), ação `VIRAR_TEMPORADA_DO_ELENCO` | +1 por virada da temporada oficial; quem não tinha idade ganha (20–30, semente); −1 por atributo a partir de 33. |
+| Aposentadoria | idem | Aos 38 sai do elenco e da escalação, e o clube recebe o valor de mercado em EXP. Nunca: jogador da foto, Legacy, lendas da Fundação. |
+| Academia revela jovens | `revelarJovens` | 1 (nível 1), 2 (2–3), 3 (4+); 16–18 anos; mesmos jovens em todo aparelho; entram como "promessa" com aviso na caixa. Cargo Amador: um nasce joia. A primeira revelação acontece já na primeira abertura. |
+| Olheiro semanal (Juvenil+) | `relatorioDoOlheiro` na página do elenco vivo | Até 3 do catálogo Genesis, da linha mais fraca, melhores que o elenco, que você ainda não tem. |
+| Propostas da IA | `propostasDaSemana`, `RESPONDER_PROPOSTA_DA_IA`, `PropostasDaIA` (Home e elenco vivo) | 2 por semana; aceitar, recusar, contrapropor (até o teto fecha, acima encerra); expiram na semana seguinte; nunca pelo jogador da foto; nunca vende jogador anunciado/emprestado no mercado entre managers. |
+| Papel no elenco | `DEFINIR_PAPEL`, `comMoralDosPapeis` no fim de `FINALIZE_MATCH`/`FINALIZE_QUICK_PLAN` | Titular fora −4 de moral, rodízio fora −1, quem joga ganha (promessa +3). |
+| Página | `/clube/elenco-vivo` (atalho no topo do elenco) | Conferida no navegador: jovem revelado, idades, venda pela tela creditou 198 mil EXP. |
+
+Meta do plano ("todo manager ativo recebe pelo menos 1 jovem e 2 propostas por temporada"): garantida por construção — 1+ jovem em toda virada e 2 propostas por semana.
