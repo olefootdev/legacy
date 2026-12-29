@@ -56,3 +56,15 @@ Sem esses passos o botão de avisos simplesmente não aparece; nada quebra.
 | Página | `/clube/elenco-vivo` (atalho no topo do elenco) | Conferida no navegador: jovem revelado, idades, venda pela tela creditou 198 mil EXP. |
 
 Meta do plano ("todo manager ativo recebe pelo menos 1 jovem e 2 propostas por temporada"): garantida por construção — 1+ jovem em toda virada e 2 propostas por semana.
+
+## Fase 3 — metas do conselho e caixa do clube · nota 10 (22/22)
+
+| Item | Onde | Como foi medido |
+|---|---|---|
+| 3 metas por temporada | `src/clube/conselho.ts` (`metasDaTemporada`), ação `ABRIR_TEMPORADA_DO_CONSELHO` | Vitórias (8 + 2 × cargo), apoio da torcida +10 pontos, projeto (5 jogos de jovens da base, ou 1 estrutura). Uma vez por temporada, com aviso; a anterior vai pro histórico. |
+| Confiança 0–100 | `confiancaDoConselho` = 50 + 40 × progresso + forma (±10) | 40 no pior caso, 100 com tudo batido e 5 vitórias. Mexe no patrocínio e no crescimento da torcida. **O dono nunca é demitido** (nenhuma ação de demissão existe). |
+| Metas na reputação | `reputacao().metas` (até 15) | 3/3 batidas = 15 pontos. |
+| Torcedores | `torcedoresDepois` no fim de cada partida | Vitória +1,5%, empate +0,3%, derrota −1%, ajuste pela confiança; mínimo 100. |
+| Caixa semanal | `fecharSemana`, ação `FECHAR_SEMANA_DO_CAIXA` | Bilheteria (jogos × torcedores × 1,5) + loja + patrocínio (cargo × confiança) − folha (OVR² × 0,1). Só rende em semana com jogo; fecha uma vez; o lucro entra no saldo. Iniciante com 5 jogos lucra. |
+| Salário real | — | Decisão em aberto do fundador. Padrão adotado: a folha reduz o lucro, **nunca** deixa o clube devendo. |
+| Página | `/clube/conselho` (no hub do clube, junto com o Elenco vivo) | Conferida no navegador. |

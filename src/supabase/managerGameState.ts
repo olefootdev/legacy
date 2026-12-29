@@ -36,7 +36,7 @@ export interface ManagerGameStateSnapshot {
    * `clubIdentidade`: a fundação do clube (DNA, camisa, frase) mora aqui — é o
    * onboarding novo, e a coluna já é jsonb (sem migration).
    */
-  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null; missoesResgatadas?: string[]; carreiraHistorico?: import('@/carreira/carreira').TemporadaDaCarreira[]; primeiraSemanaInicio?: string; elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState } | null;
+  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null; missoesResgatadas?: string[]; carreiraHistorico?: import('@/carreira/carreira').TemporadaDaCarreira[]; primeiraSemanaInicio?: string; elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState; conselho?: import('@/clube/conselho').ConselhoState } | null;
   /** Saldo do manager (ole, broCents, expLifetimeEarned, etc) — sem isto, logout zera tudo. */
   finance:                  OlefootGameState['finance'] | null;
 }
@@ -113,6 +113,8 @@ export async function persistManagerGameState(s: OlefootGameState): Promise<void
         primeiraSemanaInicio: s.primeiraSemanaInicio ?? null,
         // Fase 2: papéis, propostas da IA, aposentados, jovens da base.
         elencoVivo: s.elencoVivo ?? null,
+        // Fase 3: metas do conselho, torcedores e caixa.
+        conselho: s.conselho ?? null,
       },
       finance:                     s.finance ?? null,
     },

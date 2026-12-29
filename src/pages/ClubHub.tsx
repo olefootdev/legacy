@@ -62,6 +62,18 @@ const quickActions: Array<{
     description: L('Instalações e upgrades', 'Facilities and upgrades'),
     href: '/clube/estruturas',
   },
+  {
+    tag: L('#conselho', '#board'),
+    title: L('Conselho e caixa', 'Board and cash'),
+    description: L('Metas, torcida e lucro da semana', 'Goals, fans and weekly profit'),
+    href: '/clube/conselho',
+  },
+  {
+    tag: L('#elenco', '#squad'),
+    title: L('Elenco vivo', 'Living squad'),
+    description: L('Papéis, base, olheiro e propostas', 'Roles, academy, scout and offers'),
+    href: '/clube/elenco-vivo',
+  },
 ];
 
 export function ClubHub() {

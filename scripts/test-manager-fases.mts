@@ -21,7 +21,8 @@ import { reputacao, vantagens, temVantagem, resumoDaTemporada, comTemporada, est
 import { semPontosDeTemporadaVelha } from '../src/game/temporada';
 import { placarDoPeriodo, managersDoMes, doMes, doAno, mesAnterior, mesBRT, anoBRT, premioDoMes, BONUS_POR_LENDA, motivoDoMes, motivoDoAno } from '../server/src/lib/premiosDoManager';
 import { virarTemporadaDoElenco, propostasDaSemana, avaliarContra, moralDoPapel, relatorioDoOlheiro, linhaMaisFraca, jovensPorNivel, protegido, valorEmExp, semanaISO, hidratarElencoVivo, ovrDe } from '../src/elenco/elencoVivo';
-import { comMoralDosPapeis } from '../src/game/reducer';
+import { metasDaTemporada, progressoDaMeta, confiancaDoConselho, torcedoresDepois, fecharSemana, folhaSalarial, hidratarConselho, conselhoVazio } from '../src/clube/conselho';
+import { comMoralDosPapeis, comPartidaNoConselho } from '../src/game/reducer';
 import { avisosDaHora, destinatarios, chaveDoAviso } from '../server/src/lib/avisos';
 
 const SO = process.env.FASE;
@@ -277,6 +278,54 @@ if (roda('2')) {
   check('elenco vivo sobrevive ao save e à nuvem', hidratarElencoVivo(JSON.parse(JSON.stringify(s.elencoVivo))).propostas.length === s.elencoVivo!.propostas.length && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('elencoVivo: s.elencoVivo'));
   check('valor de quem não tem preço sai do OVR', valorEmExp(mk(1, 60)) > 0);
   check('página /clube/elenco-vivo na rota e atalho no elenco', readFileSync('src/App.tsx', 'utf8').includes('path="/clube/elenco-vivo"') && readFileSync('src/pages/Team.tsx', 'utf8').includes('to="/clube/elenco-vivo"'));
+}
+
+// ───────────────────────────────── FASE 3 ─────────────────────────────────
+if (roda('3')) {
+  fase('3', 'metas do conselho e caixa do clube');
+  const metas = metasDaTemporada(2, 40, true);
+  check('3 metas por temporada (esportiva, torcida, projeto)', metas.length === 3 && metas.map((m) => m.tipo).join() === 'vitorias,torcida,base');
+  check('clube maior, meta maior (cargo 1 → 10 vitórias, cargo 5 → 18)', metasDaTemporada(1, 40, false)[0]!.alvo === 10 && metasDaTemporada(5, 40, false)[0]!.alvo === 18);
+  check('sem jovem da base, a meta de projeto é melhorar uma estrutura', metasDaTemporada(1, 40, false)[2]!.tipo === 'estrutura');
+  const zero = { vitorias: 0, partidas: 0, jogosDaBase: 0, estruturas: 0 };
+  check('meta de torcida mede o quanto subiu desde o começo', progressoDaMeta(metas[1]!, zero, 45) === 0.5 && progressoDaMeta(metas[1]!, zero, 60) === 1);
+  const cheio = { vitorias: 99, partidas: 99, jogosDaBase: 9, estruturas: 1 };
+  check('confiança vai de baixa (nada feito, só derrotas) a alta (tudo batido, só vitórias)', confiancaDoConselho(metas, zero, 40, ['L', 'L', 'L', 'L', 'L']) === 40 && confiancaDoConselho(metas, cheio, 60, ['W', 'W', 'W', 'W', 'W']) === 100);
+  check('torcedores: vitória traz, derrota afasta, nunca abaixo de 100', torcedoresDepois(1000, 'W', 50) > 1000 && torcedoresDepois(1000, 'L', 50) < 1000 && torcedoresDepois(100, 'L', 0) === 100);
+  const elenco = Array.from({ length: 15 }, (_, i) => genesis(i, 65));
+  const f0 = fecharSemana('W1', { partidas: 0, vitorias: 0 }, 1000, 1, 60, elenco);
+  const f5 = fecharSemana('W1', { partidas: 5, vitorias: 3 }, 1000, 1, 60, elenco);
+  check('semana sem jogo não rende nada (e não cobra)', f0.lucro === 0);
+  check('manager iniciante ativo (5 jogos) tem lucro na semana', f5.lucro > 0, JSON.stringify(f5));
+  check('a folha nunca deixa o clube devendo', fecharSemana('W1', { partidas: 1, vitorias: 0 }, 100, 1, 0, Array.from({ length: 40 }, (_, i) => genesis(i, 90))).lucro === 0);
+  check('folha sobe com a qualidade do elenco', folhaSalarial([genesis(1, 80)]) > folhaSalarial([genesis(1, 60)]));
+  check('confiança alta paga mais patrocínio', fecharSemana('W', { partidas: 3, vitorias: 0 }, 1000, 3, 90, elenco).patrocinio > fecharSemana('W', { partidas: 3, vitorias: 0 }, 1000, 3, 20, elenco).patrocinio);
+
+  // Reducer.
+  let s = { ...estadoBase(), players: Object.fromEntries(elenco.map((p) => [p.id, p])) };
+  s = gameReducer(s, { type: 'ABRIR_TEMPORADA_DO_CONSELHO', temporada: 'T1' });
+  const metas1 = s.conselho!.metas;
+  s = gameReducer(s, { type: 'ABRIR_TEMPORADA_DO_CONSELHO', temporada: 'T1' });
+  check('metas definidas uma vez por temporada, com aviso na caixa', s.conselho!.metas === metas1 && metas1.length === 3 && s.inbox.some((i) => i.id === 'conselho-T1'));
+  const sW = comPartidaNoConselho({ ...s, form: [...s.form.slice(1), 'W'] }, {});
+  check('vitória conta na meta e na semana do caixa', sW.conselho!.contadores.vitorias === 1 && sW.conselho!.daSemana.partidas === 1 && sW.conselho!.torcedores > s.conselho!.torcedores);
+  const comJovem = { ...s, elencoVivo: { ...(s.elencoVivo ?? { papeis: {}, propostas: [], aposentados: [], daBase: [] }), daBase: ['genesis-3'] }, form: [...s.form.slice(1), 'L' as const] };
+  check('jovem da base escalado conta na meta de projeto', comPartidaNoConselho(comJovem, { a: 'genesis-3' }).conselho!.contadores.jogosDaBase === 1);
+  const up = gameReducer({ ...s }, { type: 'FECHAR_SEMANA_DO_CAIXA', semana: 'W1' });
+  check('primeiro fechamento só marca a semana (não paga do nada)', up.finance.ole === s.finance.ole && up.conselho!.semana === 'W1');
+  const comJogos = { ...up, conselho: { ...up.conselho!, daSemana: { partidas: 5, vitorias: 3 } } };
+  const pago = gameReducer(comJogos, { type: 'FECHAR_SEMANA_DO_CAIXA', semana: 'W2' });
+  const pago2 = gameReducer(pago, { type: 'FECHAR_SEMANA_DO_CAIXA', semana: 'W2' });
+  const lucro = pago.conselho!.fechamentos[0]!.lucro;
+  check('a semana fecha uma vez, paga o lucro e zera a contagem', lucro > 0 && pago.finance.ole === up.finance.ole + lucro && pago2.finance.ole === pago.finance.ole && pago.conselho!.daSemana.partidas === 0);
+  const sT2 = gameReducer({ ...s, conselho: { ...s.conselho!, contadores: { vitorias: 99, partidas: 99, jogosDaBase: 9, estruturas: 1 } } }, { type: 'ABRIR_TEMPORADA_DO_CONSELHO', temporada: 'T2' });
+  check('na virada a temporada vai pro histórico com as metas batidas', sT2.conselho!.historico[0]?.temporada === 'T1' && (sT2.conselho!.historico[0]?.metasBatidas ?? 0) >= 2 && sT2.conselho!.contadores.vitorias === 0);
+  check('metas batidas entram na reputação', reputacao({ form: [], clubRenown: undefined, memorableTrophyUnlockedIds: [], ligaOleTitles: 0, legendsCupTitles: 0, conselho: { metasBatidas: 3, metasTotal: 3 } }).metas === 15);
+  check('o conselho sobrevive ao save e à nuvem', hidratarConselho(JSON.parse(JSON.stringify(pago.conselho)))?.fechamentos.length === 1 && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('conselho: s.conselho'));
+  check('estrutura melhorada conta na meta (gancho no reducer)', readFileSync('src/game/reducer.ts', 'utf8').includes('out.structures !== state.structures'));
+  check('o dono nunca é demitido (nenhuma ação de demissão no jogo)', !/DEMITIR|FIRE_MANAGER|managerFired|demitirManager/.test(readFileSync('src/game/reducer.ts', 'utf8') + readFileSync('src/clube/conselho.ts', 'utf8') + readFileSync('src/game/types.ts', 'utf8')));
+  check('página /clube/conselho na rota e no hub do clube', readFileSync('src/App.tsx', 'utf8').includes('path="/clube/conselho"') && readFileSync('src/pages/ClubHub.tsx', 'utf8').includes("href: '/clube/conselho'"));
+  void conselhoVazio;
 }
 
 // ──────────────────────────────── NOTAS ────────────────────────────────

@@ -1,3 +1,4 @@
+import { hidratarConselho } from '@/clube/conselho';
 import { hidratarElencoVivo } from '@/elenco/elencoVivo';
 import { useCallback, useSyncExternalStore } from 'react';
 import type { OlefootGameState } from './types';
@@ -25,6 +26,8 @@ const GAME_STATE_PERSIST_ACTIONS = new Set<GameAction['type']>([
   'CLAIM_MISSION_REWARD',
   'INICIAR_PRIMEIRA_SEMANA',
   'VIRAR_TEMPORADA_DO_ELENCO',
+  'ABRIR_TEMPORADA_DO_CONSELHO',
+  'FECHAR_SEMANA_DO_CAIXA',
   'GERAR_PROPOSTAS_DA_SEMANA',
   'RESPONDER_PROPOSTA_DA_IA',
   'DEFINIR_PAPEL',
@@ -207,6 +210,15 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
     })(),
     // Fase 2: fica o elenco vivo do lado que virou a temporada mais recente.
     elencoVivo: (local.elencoVivo?.temporada ?? '') >= (remote.onboardingFlags?.elencoVivo?.temporada ?? '') ? local.elencoVivo : hidratarElencoVivo(remote.onboardingFlags?.elencoVivo),
+    // Fase 3: fica o conselho com mais partidas contadas (a mesma temporada) ou o da temporada mais nova.
+    conselho: (() => {
+      const r = hidratarConselho(remote.onboardingFlags?.conselho);
+      const l = local.conselho;
+      if (!r) return l;
+      if (!l) return r;
+      if ((l.temporada ?? '') !== (r.temporada ?? '')) return (l.temporada ?? '') > (r.temporada ?? '') ? l : r;
+      return l.contadores.partidas >= r.contadores.partidas ? l : r;
+    })(),
     primeiraSemanaInicio: [local.primeiraSemanaInicio, remote.onboardingFlags?.primeiraSemanaInicio ?? undefined].filter((x): x is string => !!x).sort()[0],
     missoesResgatadas: [...new Set([...(local.missoesResgatadas ?? []), ...(remote.onboardingFlags?.missoesResgatadas ?? [])])].slice(-400),
     // Liga Classic / Fast Liga: usa o lado com mais partidas (jamais regredir).

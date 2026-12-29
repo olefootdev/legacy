@@ -381,6 +381,8 @@ export interface OlefootGameState {
   primeiraSemanaInicio?: string;
   /** Fase 2: idade/aposentadoria, base, propostas da IA, papéis no elenco. */
   elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState;
+  /** Fase 3: metas do conselho, confiança, torcedores e caixa semanal. */
+  conselho?: import('@/clube/conselho').ConselhoState;
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
@@ -952,6 +954,8 @@ export type GameAction =
   /** Ganho de EXP “canónico” (missões, prémios) — actualiza saldo + lifetime + histórico. */
   | { type: 'INICIAR_PRIMEIRA_SEMANA'; dia: string }
   | { type: 'VIRAR_TEMPORADA_DO_ELENCO'; temporada: string }
+  | { type: 'ABRIR_TEMPORADA_DO_CONSELHO'; temporada: string }
+  | { type: 'FECHAR_SEMANA_DO_CAIXA'; semana: string }
   | { type: 'GERAR_PROPOSTAS_DA_SEMANA'; semana: string }
   | { type: 'RESPONDER_PROPOSTA_DA_IA'; id: string; resposta: import('@/elenco/elencoVivo').RespostaDaProposta }
   | { type: 'DEFINIR_PAPEL'; playerId: string; papel: import('@/elenco/elencoVivo').Papel | null }

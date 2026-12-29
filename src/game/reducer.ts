@@ -98,6 +98,7 @@ import {
 import { applyHealthEffect } from '@/systems/playerHealth/reducer';
 import { generateProactiveHealthActions } from '@/coach/proactiveHealthActions';
 import { computeCareerTier } from '@/systems/careerTiers';
+import { confiancaDoConselho, conselhoVazio, fecharSemana, metasBatidas, metasDaTemporada, tituloDaMeta, torcedoresDepois } from '@/clube/conselho';
 import { avaliarContra, elencoVivoVazio, moralDoPapel, propostasDaSemana, virarTemporadaDoElenco } from '@/elenco/elencoVivo';
 import { applyMatchResultToMoral, createDefaultMoral, updateFormStreak } from '@/systems/playerMoral/types';
 import type { PlayerMoral } from '@/systems/playerMoral/types';
@@ -559,10 +560,38 @@ function mapActionTypeToDecisionType(
 export function gameReducer(state: OlefootGameState, action: GameAction): OlefootGameState {
   const next = gameReducerBase(state, action);
   // Fase 2: depois de cada partida oficial do clube, o papel no elenco mexe na moral.
-  if ((action.type === 'FINALIZE_MATCH' || action.type === 'FINALIZE_QUICK_PLAN') && next.results !== state.results && next.elencoVivo) {
-    return comMoralDosPapeis(next, state.lineup);
+  let out = next;
+  const fimDePartida = (action.type === 'FINALIZE_MATCH' || action.type === 'FINALIZE_QUICK_PLAN') && next.results !== state.results;
+  if (fimDePartida && out.elencoVivo) out = comMoralDosPapeis(out, state.lineup);
+  // Fase 3: a partida conta pro conselho (vitórias, jogos da base, torcedores, semana do caixa).
+  if (fimDePartida && out.conselho) out = comPartidaNoConselho(out, state.lineup);
+  // Fase 3: estrutura melhorada conta na meta de projeto.
+  if (out.conselho && out.structures !== state.structures) {
+    const soma = (x: OlefootGameState['structures']) => Object.values(x ?? {}).reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
+    const subiu = soma(out.structures) - soma(state.structures);
+    if (subiu > 0) out = { ...out, conselho: { ...out.conselho, contadores: { ...out.conselho.contadores, estruturas: out.conselho.contadores.estruturas + subiu } } };
   }
-  return next;
+  return out;
+}
+
+/** Fase 3: o que uma partida mexe no conselho. */
+export function comPartidaNoConselho(state: OlefootGameState, lineup: Record<string, string>): OlefootGameState {
+  const c = state.conselho!;
+  const r = state.form[state.form.length - 1] ?? 'D';
+  const daBase = new Set(state.elencoVivo?.daBase ?? []);
+  const jovens = Object.values(lineup).filter((pid) => daBase.has(pid)).length;
+  const contadores = { ...c.contadores, partidas: c.contadores.partidas + 1, vitorias: c.contadores.vitorias + (r === 'W' ? 1 : 0), jogosDaBase: c.contadores.jogosDaBase + (jovens > 0 ? 1 : 0) };
+  const conf = confiancaDoConselho(c.metas, contadores, state.crowd.supportPercent, state.form);
+  return {
+    ...state,
+    conselho: {
+      ...c, contadores,
+      torcedores: torcedoresDepois(c.torcedores, r, conf),
+      daSemana: { partidas: c.daSemana.partidas + 1, vitorias: c.daSemana.vitorias + (r === 'W' ? 1 : 0) },
+      metasBatidas: metasBatidas(c.metas, contadores, state.crowd.supportPercent),
+      metasTotal: c.metas.length,
+    },
+  };
 }
 
 /** Titular fora do time −4, rodízio fora −1; quem jogou ganha (promessa +3). */
@@ -3179,6 +3208,29 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         clubRenown: addRenown(state.clubRenown, 50, L(`Contratou a lenda ${action.player.name}`, `Signed the legend ${action.player.name}`), Date.now()),
         managerScore: addManagerScore(state.managerScore, 'compra_legend', L(`Garantiu a lenda ${action.player.name}`, `Secured the legend ${action.player.name}`), Date.now()),
       };
+    }
+    case 'ABRIR_TEMPORADA_DO_CONSELHO': {
+      const c = state.conselho ?? conselhoVazio();
+      if (c.temporada === action.temporada) return state;
+      const torcida = state.crowd.supportPercent;
+      const historico = c.temporada && c.metas.length
+        ? [...c.historico, { temporada: c.temporada, metasBatidas: metasBatidas(c.metas, c.contadores, torcida), metasTotal: c.metas.length, confianca: confiancaDoConselho(c.metas, c.contadores, torcida, state.form) }].slice(-30)
+        : c.historico;
+      const metas = metasDaTemporada(computeCareerTier(state.finance?.expLifetimeEarned ?? 0).id, torcida, (state.elencoVivo?.daBase ?? []).some((id) => !!state.players[id]));
+      return {
+        ...state,
+        conselho: { ...c, temporada: action.temporada, metas, historico, contadores: { vitorias: 0, partidas: 0, jogosDaBase: 0, estruturas: 0 }, metasBatidas: 0, metasTotal: metas.length },
+        inbox: [makeInboxItem(`conselho-${action.temporada}`, 'SEASON_MILESTONE', 'CLUBE', L('O conselho definiu as metas da temporada', 'The board set the season goals'), { body: metas.map(tituloDaMeta).join(' · '), deepLink: '/clube/conselho' }), ...state.inbox].slice(0, 60),
+      };
+    }
+    case 'FECHAR_SEMANA_DO_CAIXA': {
+      const c = state.conselho ?? conselhoVazio();
+      if (c.semana === action.semana) return state;
+      if (!c.semana) return { ...state, conselho: { ...c, semana: action.semana, daSemana: { partidas: 0, vitorias: 0 } } };
+      const conf = confiancaDoConselho(c.metas, c.contadores, state.crowd.supportPercent, state.form);
+      const f = fecharSemana(c.semana, c.daSemana, c.torcedores, computeCareerTier(state.finance?.expLifetimeEarned ?? 0).id, conf, Object.values(state.players));
+      const finance = f.lucro > 0 ? withExpHistory(addOle(state.finance, f.lucro), f.lucro, L(`Caixa do clube · semana ${c.semana}`, `Club cash · week ${c.semana}`)) : state.finance;
+      return { ...state, finance, conselho: { ...c, semana: action.semana, daSemana: { partidas: 0, vitorias: 0 }, fechamentos: [...c.fechamentos, f].slice(-12) } };
     }
     case 'VIRAR_TEMPORADA_DO_ELENCO': {
       const ev = state.elencoVivo ?? elencoVivoVazio();
