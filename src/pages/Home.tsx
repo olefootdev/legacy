@@ -8,6 +8,7 @@ import { fetchMarketActivities } from '@/supabase/marketActivities';
 import type { MarketActivity } from '@/market/socialTrade';
 import { shouldResetDailyChallenges } from '@/game/dailyChallenges';
 import { PrimeiraSemanaCard } from '@/carreira/PrimeiraSemanaCard';
+import { EventosCard } from '@/eventos/EventosCard';
 import { ElencoVivoCard } from '@/elenco/ElencoVivoCard';
 import { CerimoniaDePremios } from '@/carreira/CerimoniaDePremios';
 import { shouldRefreshChallenges } from '@/match/quickStreakChallenges';
@@ -338,6 +339,7 @@ export function Home() {
         <ConviteFundacao />
 
         {/* Fase 1: a primeira semana guiada (some quando fecha) e a cerimônia de prêmios. */}
+        <EventosCard />
         <PrimeiraSemanaCard />
         <CerimoniaDePremios />
         <ElencoVivoCard />

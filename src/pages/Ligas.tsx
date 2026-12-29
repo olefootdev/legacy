@@ -228,7 +228,8 @@ function AbaTrofeus({ meuTime }: { meuTime: GlobalTeam | null }) {
   const meses = titulosManager.filter((t) => t.tipo === 'mes');
   const anos = titulosManager.filter((t) => t.tipo === 'ano');
   const semana = useGameStore((s) => semanaCompleta(s.missoesResgatadas ?? [])) ? 1 : 0;
-  const total = ligaOleTitles + legendsCupTitles + coroas + lendas.length + meses.length + anos.length + semana;
+  const copasFds = useGameStore((s) => s.eventos?.copa.titulos ?? 0);
+  const total = ligaOleTitles + legendsCupTitles + coroas + lendas.length + meses.length + anos.length + semana + copasFds;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-baseline justify-between gap-3">
@@ -245,6 +246,7 @@ function AbaTrofeus({ meuTime }: { meuTime: GlobalTeam | null }) {
         />
         <Prateleira nome="Best Manager of the Year" qtd={anos.length} ouro como={L('Termine o ano com mais pontos na Legacy League.', 'Finish the year with the most Legacy League points.')} detalhe={anos.length ? anos.map((t) => t.periodo).join(' · ') : undefined} />
         <Prateleira nome={L('Manager do Mês', 'Manager of the Month')} qtd={meses.length} como={L('Feche o mês em 1º na sua divisão.', 'Finish the month 1st in your division.')} detalhe={meses.length ? meses.map((t) => t.periodo).join(' · ') : undefined} />
+        <Prateleira nome={L('Copa de fim de semana', 'Weekend cup')} qtd={copasFds} como={L('Vença os 4 jogos da copa num fim de semana (cargo Campeão+).', 'Win all 4 cup games in one weekend (Champion rank+).')} />
         <Prateleira nome={L('Primeira semana', 'First week')} qtd={semana} como={L('Cumpra as 7 tarefas da primeira semana.', 'Complete the 7 first-week tasks.')} />
         <Prateleira nome="Legends Cup" qtd={legendsCupTitles} ouro como={L('Vença as 5 fases contra as lendas.', 'Beat the 5 rounds against the legends.')} />
         <Prateleira nome="Liga Olé" qtd={ligaOleTitles} como={L('Ganhe a final do mata-mata de 32.', 'Win the 32-club knockout final.')} />

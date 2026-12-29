@@ -98,6 +98,8 @@ import {
 import { applyHealthEffect } from '@/systems/playerHealth/reducer';
 import { generateProactiveHealthActions } from '@/coach/proactiveHealthActions';
 import { computeCareerTier } from '@/systems/careerTiers';
+import { PREMIO_DA_COPA, XP, copaDaSemana, copaDepois, eventoDe, eventosVazio, noEvento, premioDoClassico } from '@/eventos/eventos';
+import { TEMPORADA_ATUAL } from './temporada';
 import { confiancaDoConselho, conselhoVazio, fecharSemana, metasBatidas, metasDaTemporada, tituloDaMeta, torcedoresDepois } from '@/clube/conselho';
 import { avaliarContra, elencoVivoVazio, moralDoPapel, propostasDaSemana, virarTemporadaDoElenco } from '@/elenco/elencoVivo';
 import { applyMatchResultToMoral, createDefaultMoral, updateFormStreak } from '@/systems/playerMoral/types';
@@ -565,6 +567,9 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
   if (fimDePartida && out.elencoVivo) out = comMoralDosPapeis(out, state.lineup);
   // Fase 3: a partida conta pro conselho (vitórias, jogos da base, torcedores, semana do caixa).
   if (fimDePartida && out.conselho) out = comPartidaNoConselho(out, state.lineup);
+  // Fase 4: passe, clássico, copa de fim de semana e evento da temporada.
+  if (fimDePartida) out = comPartidaNosEventos(out, state.nextFixture?.opponent?.id ?? '', diaDeBrasilia());
+  if (action.type === 'CLAIM_CHALLENGE_REWARD' && next !== state) out = comXpDoPasse(out, XP.desafio);
   // Fase 3: estrutura melhorada conta na meta de projeto.
   if (out.conselho && out.structures !== state.structures) {
     const soma = (x: OlefootGameState['structures']) => Object.values(x ?? {}).reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
@@ -572,6 +577,49 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
     if (subiu > 0) out = { ...out, conselho: { ...out.conselho, contadores: { ...out.conselho.contadores, estruturas: out.conselho.contadores.estruturas + subiu } } };
   }
   return out;
+}
+
+/** Fase 4: soma XP no passe da temporada atual (o passe recomeça a cada temporada). */
+export function comXpDoPasse(state: OlefootGameState, xp: number): OlefootGameState {
+  const ev = state.eventos ?? eventosVazio();
+  const passe = ev.passe.temporada === TEMPORADA_ATUAL ? ev.passe : { temporada: TEMPORADA_ATUAL, xp: 0 };
+  return { ...state, eventos: { ...ev, passe: { ...passe, xp: passe.xp + xp } } };
+}
+
+/** Fase 4: o que uma partida mexe nos eventos. `oponente` = id do adversário antes da partida. */
+export function comPartidaNosEventos(state: OlefootGameState, oponente: string, dia: string): OlefootGameState {
+  const r = state.form[state.form.length - 1] ?? 'D';
+  let out = comXpDoPasse(state, XP.jogo + (r === 'W' ? XP.vitoria : 0));
+  let ev = out.eventos!;
+  const cargo = computeCareerTier(out.finance?.expLifetimeEarned ?? 0).id;
+  const pagar = (exp: number, motivo: string) => {
+    out = { ...out, finance: withExpHistory(grantEarnedExp(out.finance, exp), exp, motivo) };
+  };
+  if (oponente.startsWith('classico-')) {
+    const d = oponente.slice('classico-'.length);
+    if (ev.classico.ultimoDomingo !== d) {
+      ev = { ...ev, classico: { ...ev.classico, ultimoDomingo: d, v: ev.classico.v + (r === 'W' ? 1 : 0), e: ev.classico.e + (r === 'D' ? 1 : 0), d: ev.classico.d + (r === 'L' ? 1 : 0) }, passe: { ...ev.passe, xp: ev.passe.xp + XP.classico } };
+      if (r === 'W') {
+        pagar(premioDoClassico(cargo), L('Vitória no clássico de domingo', 'Sunday derby win'));
+        if (out.conselho) out = { ...out, conselho: { ...out.conselho, torcedores: Math.round(out.conselho.torcedores * 1.03) } };
+      }
+    }
+  }
+  const m = oponente.match(/^copafds-(\d{4}-W\d{2})-(\d)$/);
+  if (m) {
+    const copa = copaDaSemana(ev.copa, m[1]!);
+    if (Number(m[2]) === copa.rodada && !copa.eliminado) {
+      const res = copaDepois(copa, r);
+      ev = { ...ev, copa: res.copa };
+      if (res.campeao) pagar(PREMIO_DA_COPA, L('Campeão da copa de fim de semana', 'Weekend cup champion'));
+    }
+  }
+  const evento = eventoDe(TEMPORADA_ATUAL);
+  if (evento && r === 'W' && noEvento(evento, dia)) {
+    const fest = ev.festival.id === evento.id ? ev.festival : { id: evento.id, vitorias: 0 };
+    ev = { ...ev, festival: { ...fest, vitorias: fest.vitorias + 1 } };
+  }
+  return { ...out, eventos: ev };
 }
 
 /** Fase 3: o que uma partida mexe no conselho. */

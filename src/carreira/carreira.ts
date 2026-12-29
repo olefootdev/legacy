@@ -36,7 +36,7 @@ export function vantagens(): Vantagem[] {
 }
 
 /** Vantagens que já funcionam no jogo (as outras aparecem como "em breve"). */
-const NO_AR: ReadonlySet<IdDaVantagem> = new Set<IdDaVantagem>(['primeira_semana', 'olheiro', 'joia_da_base', 'sala_da_fama', 'estatua']);
+const NO_AR: ReadonlySet<IdDaVantagem> = new Set<IdDaVantagem>(['primeira_semana', 'olheiro', 'joia_da_base', 'copa_fim_de_semana', 'sala_da_fama', 'estatua']);
 export function vantagemNoAr(id: IdDaVantagem): boolean { return NO_AR.has(id); }
 
 export function cargoAtual(state: Pick<OlefootGameState, 'finance'>): number {

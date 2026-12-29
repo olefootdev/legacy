@@ -68,3 +68,14 @@ Meta do plano ("todo manager ativo recebe pelo menos 1 jovem e 2 propostas por t
 | Caixa semanal | `fecharSemana`, ação `FECHAR_SEMANA_DO_CAIXA` | Bilheteria (jogos × torcedores × 1,5) + loja + patrocínio (cargo × confiança) − folha (OVR² × 0,1). Só rende em semana com jogo; fecha uma vez; o lucro entra no saldo. Iniciante com 5 jogos lucra. |
 | Salário real | — | Decisão em aberto do fundador. Padrão adotado: a folha reduz o lucro, **nunca** deixa o clube devendo. |
 | Página | `/clube/conselho` (no hub do clube, junto com o Elenco vivo) | Conferida no navegador. |
+
+## Fase 4 — passe e eventos · nota 10 (24/24)
+
+| Item | Onde | Como foi medido |
+|---|---|---|
+| Passe da temporada | `src/eventos/eventos.ts` (`trilhaGratis`, `nivelDoPasse`), `comXpDoPasse` | 30 níveis de 100 XP; jogar +10, vencer +20, desafio diário +15, clássico +30; recomeça a cada temporada; cada nível resgata uma vez (chave `passe:<temporada>:<nível>`). |
+| Trilha premium | `trilhaPremium` | Aparece como "em breve", só visual. Como se paga é decisão em aberto do fundador; não há compra no código. |
+| Clássico de domingo | `rivalDoClube`, `comPartidaNosEventos` | Rival fixo por clube; abre no domingo, conta uma vez; vitória paga 15 mil × cargo (até 100 mil), +3% de torcida; retrospecto V/E/D. A partida é de verdade: adversário escolhido + partida rápida (o mesmo caminho da Liga Olé/Legends Cup). |
+| Copa de fim de semana (Campeão+) | `copaDepois`, `adversarioDaCopa` | Sábado e domingo, 4 jogos de mata-mata, adversário mais forte a cada fase; empate/derrota elimina; campeão leva 100 mil EXP e troféu na sala; repetir a final não paga de novo. |
+| Evento da temporada | `EVENTOS['2026-12-10']` = Festival de Verão (20/12–31/01) | Vitórias na janela contam; marcos 5/15/30 vitórias = 20/50/100 mil EXP. |
+| Páginas | `/eventos` e o cartão na Home | Conferidas no navegador. |

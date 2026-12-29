@@ -22,7 +22,9 @@ import { semPontosDeTemporadaVelha } from '../src/game/temporada';
 import { placarDoPeriodo, managersDoMes, doMes, doAno, mesAnterior, mesBRT, anoBRT, premioDoMes, BONUS_POR_LENDA, motivoDoMes, motivoDoAno } from '../server/src/lib/premiosDoManager';
 import { virarTemporadaDoElenco, propostasDaSemana, avaliarContra, moralDoPapel, relatorioDoOlheiro, linhaMaisFraca, jovensPorNivel, protegido, valorEmExp, semanaISO, hidratarElencoVivo, ovrDe } from '../src/elenco/elencoVivo';
 import { metasDaTemporada, progressoDaMeta, confiancaDoConselho, torcedoresDepois, fecharSemana, folhaSalarial, hidratarConselho, conselhoVazio } from '../src/clube/conselho';
-import { comMoralDosPapeis, comPartidaNoConselho } from '../src/game/reducer';
+import { nivelDoPasse, trilhaGratis, trilhaPremium, rivalDoClube, copaDepois, copaDaSemana, adversarioDaCopa, eDomingo, eFimDeSemana, podeJogarClassico, eventosVazio, eventoDe, noEvento, hidratarEventos, idDoClassico, idDaCopa, chaveDoPasse, XP, PREMIO_DA_COPA, premioDoClassico } from '../src/eventos/eventos';
+import { TEMPORADA_ATUAL } from '../src/game/temporada';
+import { comMoralDosPapeis, comPartidaNoConselho, comPartidaNosEventos, comXpDoPasse } from '../src/game/reducer';
 import { avisosDaHora, destinatarios, chaveDoAviso } from '../server/src/lib/avisos';
 
 const SO = process.env.FASE;
@@ -326,6 +328,69 @@ if (roda('3')) {
   check('o dono nunca é demitido (nenhuma ação de demissão no jogo)', !/DEMITIR|FIRE_MANAGER|managerFired|demitirManager/.test(readFileSync('src/game/reducer.ts', 'utf8') + readFileSync('src/clube/conselho.ts', 'utf8') + readFileSync('src/game/types.ts', 'utf8')));
   check('página /clube/conselho na rota e no hub do clube', readFileSync('src/App.tsx', 'utf8').includes('path="/clube/conselho"') && readFileSync('src/pages/ClubHub.tsx', 'utf8').includes("href: '/clube/conselho'"));
   void conselhoVazio;
+}
+
+// ───────────────────────────────── FASE 4 ─────────────────────────────────
+if (roda('4')) {
+  fase('4', 'passe e eventos');
+  check('passe: 30 níveis de 100 XP', nivelDoPasse(0) === 0 && nivelDoPasse(250) === 2 && nivelDoPasse(99_999) === 30);
+  const tg = trilhaGratis();
+  check('trilha grátis paga em todo nível, sempre ≤ 100 mil (cabe no resgate)', tg.length === 30 && tg.every((p) => p.exp > 0 && p.exp <= 100_000));
+  check('trilha premium só visual (nada de força) e sem compra no código', trilhaPremium().every((p) => !/OVR|força|atribut/i.test(p.descricao)) && !readFileSync('src/pages/PasseEEventos.tsx', 'utf8').includes('SHOP_PURCHASE'));
+  check('dias: 03/01/2027 é domingo, 02/01 é sábado, 04/01 não é fim de semana', eDomingo('2027-01-03') && eFimDeSemana('2027-01-02') && !eFimDeSemana('2027-01-04'));
+  const rv = rivalDoClube('clube-x');
+  check('rival fixo: o mesmo clube tem sempre o mesmo rival', rivalDoClube('clube-x').nome === rv.nome && rv.sigla.length >= 2);
+
+  let s = estadoBase();
+  const lastW = (st: typeof s) => ({ ...st, form: [...st.form.slice(1), 'W' as const] });
+  const lastL = (st: typeof s) => ({ ...st, form: [...st.form.slice(1), 'L' as const] });
+  const s1 = comPartidaNosEventos(lastW(s), 'qualquer', '2027-01-05');
+  check('jogar e vencer soma XP no passe da temporada', s1.eventos!.passe.xp === XP.jogo + XP.vitoria && s1.eventos!.passe.temporada === TEMPORADA_ATUAL);
+  const velho = { ...s1, eventos: { ...s1.eventos!, passe: { temporada: '2020-01-01', xp: 2_000 } } };
+  check('o passe recomeça na temporada nova', comXpDoPasse(velho, 10).eventos!.passe.xp === 10);
+
+  // Clássico.
+  const dom = '2027-01-03';
+  check('clássico só no domingo e uma vez por domingo', podeJogarClassico(eventosVazio(), dom) && !podeJogarClassico(eventosVazio(), '2027-01-04') && !podeJogarClassico({ ...eventosVazio(), classico: { v: 0, e: 0, d: 0, ultimoDomingo: dom } }, dom));
+  const ole0 = s.finance.ole;
+  const c1 = comPartidaNosEventos(lastW(s), idDoClassico(dom), dom);
+  const c2 = comPartidaNosEventos(lastW(c1), idDoClassico(dom), dom);
+  check('vitória no clássico paga o prêmio uma vez e soma no retrospecto', c1.finance.ole === ole0 + premioDoClassico(1) && c1.eventos!.classico.v === 1 && c2.finance.ole === c1.finance.ole && c2.eventos!.classico.v === 1);
+  check('clássico dá XP extra no passe', c1.eventos!.passe.xp === XP.jogo + XP.vitoria + XP.classico);
+  const cL = comPartidaNosEventos(lastL(s), idDoClassico(dom), dom);
+  check('derrota no clássico conta no retrospecto e não paga', cL.eventos!.classico.d === 1 && cL.finance.ole === ole0);
+
+  // Copa de fim de semana.
+  let c = copaDaSemana(eventosVazio().copa, '2027-W01');
+  let campeao = false;
+  for (let i = 0; i < 4; i++) { const r = copaDepois(c, 'W'); c = r.copa; campeao = r.campeao; }
+  check('4 vitórias = campeão da copa (troféu)', campeao && c.titulos === 1 && c.rodada === 4);
+  const el = copaDepois(copaDaSemana(eventosVazio().copa, 'W'), 'D');
+  check('empate ou derrota elimina', el.copa.eliminado && !copaDepois(el.copa, 'W').campeao);
+  check('semana nova, copa nova (títulos ficam)', copaDaSemana({ ...c, semana: '2027-W01' }, '2027-W02').rodada === 0 && copaDaSemana({ ...c, semana: '2027-W01' }, '2027-W02').titulos === 1);
+  check('adversário mais forte a cada fase', adversarioDaCopa('W', 3, 60).forca > adversarioDaCopa('W', 0, 60).forca);
+  let sc = s;
+  for (let i = 0; i < 4; i++) sc = comPartidaNosEventos(lastW(sc), idDaCopa('2027-W01', i), '2027-01-02');
+  check('copa no reducer: 4 vitórias pagam o prêmio do campeão', sc.eventos!.copa.titulos === 1 && sc.finance.ole - ole0 === PREMIO_DA_COPA);
+  const replay = comPartidaNosEventos(lastW(sc), idDaCopa('2027-W01', 3), '2027-01-02');
+  check('repetir o jogo da final não paga de novo', replay.eventos!.copa.titulos === 1 && replay.finance.ole === sc.finance.ole);
+
+  // Evento da temporada.
+  const evento = eventoDe(TEMPORADA_ATUAL);
+  check('a temporada atual tem um evento com janela e 3 marcos', !!evento && evento.marcos.length === 3 && noEvento(evento, '2027-01-10') && !noEvento(evento, '2027-02-10'));
+  const f1 = comPartidaNosEventos(lastW(s), 'x', '2027-01-10');
+  const f2 = comPartidaNosEventos(lastW(s), 'x', '2027-02-10');
+  check('vitória dentro da janela conta pro evento; fora, não', f1.eventos!.festival.vitorias === 1 && f2.eventos!.festival.vitorias === 0);
+
+  // Resgates e persistência.
+  const k = chaveDoPasse(TEMPORADA_ATUAL, 1);
+  const r1 = gameReducer(s, { type: 'CLAIM_MISSION_REWARD', chave: k, amount: tg[0]!.exp, historySource: 'x' });
+  const r2 = gameReducer(r1, { type: 'CLAIM_MISSION_REWARD', chave: k, amount: tg[0]!.exp, historySource: 'x' });
+  check('nível do passe resgata uma vez', r1.finance.ole === ole0 + tg[0]!.exp && r2.finance.ole === r1.finance.ole);
+  check('resgatar desafio diário dá XP no passe', readFileSync('src/game/reducer.ts', 'utf8').includes("action.type === 'CLAIM_CHALLENGE_REWARD' && next !== state) out = comXpDoPasse(out, XP.desafio)"));
+  check('eventos sobrevivem ao save e à nuvem', hidratarEventos(JSON.parse(JSON.stringify(sc.eventos)))?.copa.titulos === 1 && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('eventos: s.eventos'));
+  check('a partida especial usa o rival de verdade (adversário escolhido + partida rápida)', readFileSync('src/pages/PasseEEventos.tsx', 'utf8').includes("type: 'ADMIN_PATCH_NEXT_FIXTURE'") && readFileSync('src/game/reducer.ts', 'utf8').includes('comPartidaNosEventos(out, state.nextFixture?.opponent?.id'));
+  check('página /eventos na rota e cartão na Home; copa na sala de troféus', readFileSync('src/App.tsx', 'utf8').includes('path="/eventos"') && readFileSync('src/pages/Home.tsx', 'utf8').includes('<EventosCard />') && readFileSync('src/pages/Ligas.tsx', 'utf8').includes('Copa de fim de semana'));
 }
 
 // ──────────────────────────────── NOTAS ────────────────────────────────

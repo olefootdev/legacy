@@ -1,3 +1,4 @@
+import { hidratarEventos } from '@/eventos/eventos';
 import { hidratarConselho } from '@/clube/conselho';
 import { hidratarElencoVivo } from '@/elenco/elencoVivo';
 import { useCallback, useSyncExternalStore } from 'react';
@@ -210,6 +211,14 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
     })(),
     // Fase 2: fica o elenco vivo do lado que virou a temporada mais recente.
     elencoVivo: (local.elencoVivo?.temporada ?? '') >= (remote.onboardingFlags?.elencoVivo?.temporada ?? '') ? local.elencoVivo : hidratarElencoVivo(remote.onboardingFlags?.elencoVivo),
+    // Fase 4: fica o lado com mais XP de passe (é só soma; o outro aparelho atrasado não apaga).
+    eventos: (() => {
+      const r = hidratarEventos(remote.onboardingFlags?.eventos);
+      const l = local.eventos;
+      if (!r) return l;
+      if (!l) return r;
+      return (l.passe.temporada ?? '') + String(l.passe.xp).padStart(9, '0') >= (r.passe.temporada ?? '') + String(r.passe.xp).padStart(9, '0') ? l : r;
+    })(),
     // Fase 3: fica o conselho com mais partidas contadas (a mesma temporada) ou o da temporada mais nova.
     conselho: (() => {
       const r = hidratarConselho(remote.onboardingFlags?.conselho);

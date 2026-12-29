@@ -383,6 +383,8 @@ export interface OlefootGameState {
   elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState;
   /** Fase 3: metas do conselho, confiança, torcedores e caixa semanal. */
   conselho?: import('@/clube/conselho').ConselhoState;
+  /** Fase 4: passe da temporada, clássico de domingo, copa de fim de semana, evento da temporada. */
+  eventos?: import('@/eventos/eventos').EventosState;
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
