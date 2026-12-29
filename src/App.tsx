@@ -204,6 +204,7 @@ const GlobalLeagueRegistration = lazy(() => import('./pages/GlobalLeagueRegistra
 const GlobalLeaguePlayoffs = lazy(() => import('./pages/GlobalLeaguePlayoffs').then((m) => ({ default: m.default })));
 const GlobalLeagueDaily = lazy(() => import('./pages/GlobalLeagueDaily').then((m) => ({ default: m.default })));
 const Postgame = lazy(() => import('./pages/Postgame').then((m) => ({ default: m.default })));
+const Carreira = lazy(() => import('./pages/Carreira'));
 const Missions = lazy(() => import('./pages/Missions').then((m) => ({ default: m.Missions })));
 const CalendarPage = lazy(() => import('./pages/Calendar').then((m) => ({ default: m.Calendar })));
 const Leagues = lazy(() => import('./pages/Leagues').then((m) => ({ default: m.Leagues })));
@@ -743,6 +744,7 @@ as a nice MVP. Let's Play Together! ⚽
             <Route path="/manager/scouts/player/:playerId" element={<ManagerScoutsPlayer />} />
             <Route path="/manager/pro" element={<ManagerPro />} />
             <Route path="/manager/missoes" element={<Missions />} />
+            <Route path="/manager/carreira" element={<Carreira />} />
             <Route path="/manager/config" element={<Config />} />
 
             {/* Ajuda subpages */}

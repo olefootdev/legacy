@@ -261,7 +261,7 @@ export function Manager() {
         {/* O degrau da carreira — toca e abre o plano */}
         <button
           type="button"
-          onClick={() => setDrawer('career')}
+          onClick={() => navigate('/manager/carreira')}
           className="flex w-full flex-col gap-3.5 border-l-[5px] border-rua bg-concreto px-[18px] py-4 text-left transition-colors hover:bg-linha"
         >
           <div className="flex min-w-0 items-center justify-between gap-3">

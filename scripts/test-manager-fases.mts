@@ -17,6 +17,10 @@ import { diaDeBrasilia, sequenciaAoResgatar, sequenciaNaVirada } from '../src/ga
 import { computeCareerTier } from '../src/systems/careerTiers';
 import { rehydrateGameState } from '../src/game/persistence';
 import { existsSync, readFileSync } from 'node:fs';
+import { reputacao, vantagens, temVantagem, resumoDaTemporada, comTemporada, estadoDaSemana, tarefasDaPrimeiraSemana, chaveDaSemana, semanaCompleta } from '../src/carreira/carreira';
+import { semPontosDeTemporadaVelha } from '../src/game/temporada';
+import { placarDoPeriodo, managersDoMes, doMes, doAno, mesAnterior, mesBRT, anoBRT, premioDoMes, BONUS_POR_LENDA, motivoDoMes, motivoDoAno } from '../server/src/lib/premiosDoManager';
+import { avisosDaHora, destinatarios, chaveDoAviso } from '../server/src/lib/avisos';
 
 const SO = process.env.FASE;
 const notas: Record<string, { ok: number; total: number }> = {};
@@ -115,6 +119,85 @@ if (roda('0')) {
   check('rota morta /ligas-locais redireciona', !existsSync('src/pages/LocalLeagues.tsx') && readFileSync('src/App.tsx', 'utf8').includes('path="/ligas-locais" element={<Navigate'));
   check('a loja esconde pacote que o catálogo não consegue cumprir', readFileSync('src/pages/Store.tsx', 'utf8').includes('pacotesPossiveis?.has(it.id)'));
   check('a loja não fala mais em "entrega em desenvolvimento"', !readFileSync('src/game/reducer.ts', 'utf8').includes('entrega de pack em desenvolvimento'));
+}
+
+// ───────────────────────────────── FASE 1 ─────────────────────────────────
+if (roda('1')) {
+  fase('1', 'carreira que conta');
+  const vs = vantagens();
+  check('8 cargos, 8 vantagens (uma por cargo, em ordem)', vs.length === 8 && vs.every((v, i) => v.cargo === i + 1));
+  const s0 = estadoBase();
+  check('Fraldinha tem a primeira semana e não tem o olheiro', temVantagem(s0, 'primeira_semana') && !temVantagem(s0, 'olheiro'));
+  check('Juvenil (100 mil EXP) ganha o olheiro', temVantagem({ finance: { ...s0.finance, expLifetimeEarned: 100_000 } }, 'olheiro'));
+
+  const base = { form: [] as ('W' | 'D' | 'L')[], clubRenown: undefined, memorableTrophyUnlockedIds: [] as string[], ligaOleTitles: 0, legendsCupTitles: 0 };
+  const r0 = reputacao(base);
+  const rTop = reputacao({ ...base, form: Array(10).fill('W'), clubRenown: { total: 1000 } as never, memorableTrophyUnlockedIds: Array(9).fill('x'), conselho: { metasBatidas: 3, metasTotal: 3 } });
+  check('reputação vai de 0 (começo) a 100 (tudo no máximo)', r0.total === 0 && rTop.total === 100, `${r0.total}/${rTop.total}`);
+  const rV = reputacao({ ...base, form: ['W', 'W', 'W', 'W', 'W'] });
+  const rD = reputacao({ ...base, form: ['W', 'W', 'W', 'W', 'W', 'L', 'L', 'L', 'L', 'L'] });
+  check('reputação cai com derrotas (forma)', rD.total < rV.total, `${rV.total}→${rD.total}`);
+  check('título da Lenda conta na reputação', reputacao(base, { titulosDaLenda: 1 }).total === 3);
+
+  // Histórico sobrevive à virada da temporada.
+  const velho = { ...estadoBase(), temporada: '2026-01-01', results: [{ result: 'win' }, { result: 'win' }, { result: 'loss' }] as never, ligaOleTitles: 2, finance: { ...s0.finance, expLifetimeEarned: 600_000 } };
+  const virado = semPontosDeTemporadaVelha(velho);
+  const linha = virado.carreiraHistorico?.[0];
+  check('virada da temporada guarda uma linha do histórico', !!linha && linha.temporada === '2026-01-01' && linha.vitorias === 2 && linha.derrotas === 1 && linha.titulos === 2 && linha.cargo === 3);
+  const rehid = rehydrateGameState(JSON.parse(JSON.stringify(virado)));
+  check('o histórico sobrevive a recarregar o save', rehid?.carreiraHistorico?.length === 1);
+  check('virar de novo a mesma temporada não duplica', comTemporada(virado.carreiraHistorico, resumoDaTemporada(velho)).length === 1);
+  check('o histórico vai pra nuvem (onboarding_flags)', readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('carreiraHistorico: s.carreiraHistorico'));
+
+  // Primeira semana.
+  check('primeira semana: 7 tarefas, uma por dia', tarefasDaPrimeiraSemana().length === 7);
+  const dia1 = estadoDaSemana('2026-12-29', '2026-12-29', [], () => false);
+  check('no dia 1 só a tarefa 1 está aberta', dia1[0]!.estado === 'fazendo' && dia1.slice(1).every((t) => t.estado === 'amanha'));
+  const dia3 = estadoDaSemana('2026-12-29', '2026-12-31', [chaveDaSemana(1)], (t) => t.dia === 2);
+  check('no dia 3: 1 feita, 2 pronta pra resgatar, 3 fazendo', dia3[0]!.estado === 'feita' && dia3[1]!.estado === 'pronta' && dia3[2]!.estado === 'fazendo' && dia3[3]!.estado === 'amanha');
+  let s = gameReducer(estadoBase(), { type: 'INICIAR_PRIMEIRA_SEMANA', dia: '2026-12-29' });
+  const s2 = gameReducer(s, { type: 'INICIAR_PRIMEIRA_SEMANA', dia: '2027-01-05' });
+  check('a semana começa uma vez só', s.primeiraSemanaInicio === '2026-12-29' && s2.primeiraSemanaInicio === '2026-12-29');
+  const ole0 = s.finance.ole;
+  for (const t of tarefasDaPrimeiraSemana()) {
+    s = gameReducer(s, { type: 'CLAIM_MISSION_REWARD', chave: chaveDaSemana(t.dia), amount: t.exp, historySource: 'x' });
+    s = gameReducer(s, { type: 'CLAIM_MISSION_REWARD', chave: chaveDaSemana(t.dia), amount: t.exp, historySource: 'x' });
+  }
+  const totalSemana = tarefasDaPrimeiraSemana().reduce((a, t) => a + t.exp, 0);
+  check('as 7 tarefas pagam uma vez cada e fecham a semana (troféu)', s.finance.ole - ole0 === totalSemana && semanaCompleta(s.missoesResgatadas ?? []), `${s.finance.ole - ole0} vs ${totalSemana}`);
+  check('a tarefa só conta o que acontece depois de abrir (marca do evento)', readFileSync('src/carreira/PrimeiraSemanaCard.tsx', 'utf8').includes('(contadores[t.evento] ?? 0) > marca'));
+
+  // Prêmios: Manager do Mês e Best Manager of the Year.
+  const P = (dono: string, iso: string, pontos: number) => ({ dono, criado_em: iso, pontos });
+  const partidas = [
+    P('a', '2026-12-10T15:00:00Z', 25), P('a', '2026-12-10T16:00:00Z', 25), // mesmo dia: só 30 contam
+    P('b', '2026-12-11T15:00:00Z', 20), P('b', '2026-12-12T15:00:00Z', 20),
+    P('c', '2026-12-01T02:00:00Z', 30), // 23h de 30/11 em Brasília: é de novembro
+  ];
+  const dez = placarDoPeriodo(partidas, [], doMes('2026-12'));
+  check('teto de 30 pontos por dia no prêmio', dez.find((l) => l.dono === 'a')?.pontos === 30);
+  check('o dia é o de Brasília (23h do dia 30/11 é novembro)', !dez.some((l) => l.dono === 'c') && placarDoPeriodo(partidas, [], doMes('2026-11'))[0]?.dono === 'c');
+  check('quem fez mais pontos lidera (b 40 × a 30)', dez[0]?.dono === 'b');
+  const comLenda = placarDoPeriodo(partidas, [{ dono: 'a', quando: '2026-12-20T15:00:00Z' }], doAno('2026'));
+  check(`troféu da Lenda vale +${BONUS_POR_LENDA} no ano`, comLenda[0]?.dono === 'a' && comLenda[0]?.total === 30 + BONUS_POR_LENDA);
+  const empate = placarDoPeriodo([P('x', '2026-12-05T15:00:00Z', 10), P('y', '2026-12-04T15:00:00Z', 10)], [], doMes('2026-12'));
+  check('empate: quem chegou primeiro leva', empate[0]?.dono === 'y');
+  const porDiv = managersDoMes(dez, (d) => (d === 'a' ? 300 : 50));
+  check('um Manager do Mês por divisão', porDiv.length === 2 && porDiv.find((x) => x.divisao === 'varzea')?.vencedor.dono === 'b' && porDiv.find((x) => x.nivel === 3)?.vencedor.dono === 'a', JSON.stringify(porDiv.map((x) => [x.divisao, x.vencedor.dono])));
+  check('prêmio do mês cresce com a divisão (100 mil → 700 mil)', premioDoMes(1) === 100_000 && premioDoMes(7) === 700_000);
+  check('virada de ano: mês anterior a janeiro é dezembro', mesAnterior('2027-01') === '2026-12' && mesBRT(Date.parse('2027-01-01T02:00:00Z')) === '2026-12' && anoBRT(Date.parse('2027-01-01T02:00:00Z')) === '2026');
+  check('motivos únicos usam o índice que paga uma vez', motivoDoMes('2026-12').startsWith('legacy_league:') && motivoDoAno('2026').startsWith('legacy_league:'));
+  check('página /manager/carreira existe e está na rota', existsSync('src/pages/Carreira.tsx') && readFileSync('src/App.tsx', 'utf8').includes('path="/manager/carreira"'));
+  check('a Home mostra a primeira semana e a cerimônia', /PrimeiraSemanaCard \/>[\s\S]*CerimoniaDePremios \/>/.test(readFileSync('src/pages/Home.tsx', 'utf8')));
+  check('a sala de troféus tem Manager do Mês e Best Manager', readFileSync('src/pages/Ligas.tsx', 'utf8').includes('Best Manager of the Year'));
+
+  // Avisos no celular.
+  const brt = (h: number, m: number) => Date.parse(`2026-12-29T${String(h + 3).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
+  check('18h35 manda o aviso do mata-mata; 20h05 o de quem não jogou; 15h nada', avisosDaHora(brt(18, 35)).join() === 'mata_mata' && avisosDaHora(brt(20, 5)).join() === 'ausente' && avisosDaHora(brt(15, 0)).length === 0);
+  const ch = chaveDoAviso('ausente', brt(20, 5));
+  const ins = [{ endpoint: 'e1', user_id: 'u1', enviados: [] }, { endpoint: 'e2', user_id: 'u2', enviados: [] }, { endpoint: 'e3', user_id: 'u3', enviados: [ch] }];
+  check('lembrete só pra quem não jogou e nunca duas vezes no dia', destinatarios('ausente', ins, new Set(['u1']), ch).join() === 'e2');
+  check('service worker e agendador existem', existsSync('public/sw-avisos.js') && existsSync('.github/workflows/avisos.yml') && existsSync('supabase/migrations/20261229120000_push_inscricoes.sql'));
 }
 
 // ──────────────────────────────── NOTAS ────────────────────────────────

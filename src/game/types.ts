@@ -375,6 +375,10 @@ export interface OlefootGameState {
   shopInventory: Record<string, number>;
   /** Fase 0: chaves de missões já pagas (`chaveDoResgate`) — o pagamento acontece uma vez por chave. */
   missoesResgatadas?: string[];
+  /** Fase 1: uma linha por temporada encerrada (sobrevive à virada). */
+  carreiraHistorico?: import('@/carreira/carreira').TemporadaDaCarreira[];
+  /** Fase 1: dia (Brasília) em que a primeira semana guiada começou. */
+  primeiraSemanaInicio?: string;
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
@@ -944,6 +948,7 @@ export type GameAction =
     }
   /** Gera ofertas NPC no mercado EXP (olheiro afecta qualidade e preço). */
   /** Ganho de EXP “canónico” (missões, prémios) — actualiza saldo + lifetime + histórico. */
+  | { type: 'INICIAR_PRIMEIRA_SEMANA'; dia: string }
   | { type: 'CLAIM_MISSION_REWARD'; chave: string; amount: number; historySource: string }
   | { type: 'GRANT_EARNED_EXP'; amount: number; historySource?: string }
   /** Anunciar venda de EXP por BRO (EXP retido até venda ou cancelamento). */

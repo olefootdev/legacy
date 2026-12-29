@@ -22,6 +22,7 @@ const GAME_STATE_PERSIST_ACTIONS = new Set<GameAction['type']>([
   'UPGRADE_STRUCTURE',
   'GRANT_EARNED_EXP',
   'CLAIM_MISSION_REWARD',
+  'INICIAR_PRIMEIRA_SEMANA',
   'ADMIN_GRANT_RESOURCES',
   'SET_OLEFOOT_LEAGUE',
   'SHOP_PURCHASE_ITEM',
@@ -194,6 +195,12 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
     // pago em qualquer browser).
     globalLeagueMilestonesClaimed: mergeMilestoneIds(local.globalLeagueMilestonesClaimed, remote.globalLeagueMilestonesClaimed),
     // Missões pagas: união (Fase 0) — o resgate nunca volta a ficar disponível.
+    carreiraHistorico: (() => {
+      const m = new Map<string, import('@/carreira/carreira').TemporadaDaCarreira>();
+      for (const t of [...(remote.onboardingFlags?.carreiraHistorico ?? []), ...(local.carreiraHistorico ?? [])]) if (t?.temporada) m.set(t.temporada, t);
+      return [...m.values()].slice(-60);
+    })(),
+    primeiraSemanaInicio: [local.primeiraSemanaInicio, remote.onboardingFlags?.primeiraSemanaInicio ?? undefined].filter((x): x is string => !!x).sort()[0],
     missoesResgatadas: [...new Set([...(local.missoesResgatadas ?? []), ...(remote.onboardingFlags?.missoesResgatadas ?? [])])].slice(-400),
     // Liga Classic / Fast Liga: usa o lado com mais partidas (jamais regredir).
     localLeagues: mergeLocalLeagues(local.localLeagues, remote.localLeagues),

@@ -3152,6 +3152,10 @@ export function gameReducer(state: OlefootGameState, action: GameAction): Olefoo
         managerScore: addManagerScore(state.managerScore, 'compra_legend', L(`Garantiu a lenda ${action.player.name}`, `Secured the legend ${action.player.name}`), Date.now()),
       };
     }
+    case 'INICIAR_PRIMEIRA_SEMANA': {
+      if (state.primeiraSemanaInicio || !/^\d{4}-\d{2}-\d{2}$/.test(action.dia)) return state;
+      return { ...state, primeiraSemanaInicio: action.dia };
+    }
     case 'CLAIM_MISSION_REWARD': {
       const a = Math.round(action.amount);
       if (a <= 0 || a > 100_000 || !action.chave) return state;

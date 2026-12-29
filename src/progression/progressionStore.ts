@@ -71,6 +71,10 @@ export interface ProgressionSlice {
   dailyResetKey: string;
   weeklyResetKey: string;
   missions: Record<string, MissionRuntimeState>;
+  /** Fase 1: quantas vezes cada evento aconteceu neste aparelho (nunca zera). */
+  contadores: Partial<Record<MissionEvent, number>>;
+  /** Fase 1: o contador do evento no momento em que a tarefa N da primeira semana abriu. */
+  marcasDaSemana: Record<number, number>;
 }
 
 interface ProgressionActions {
@@ -86,6 +90,8 @@ interface ProgressionActions {
   grantExp: (amount: number) => void;
   /** Para testes / admin */
   resetProgression: () => void;
+  /** Fase 1: grava a marca da tarefa da primeira semana (só a primeira vez). */
+  marcarTarefaDaSemana: (dia: number, evento: MissionEvent) => void;
 }
 
 type Store = ProgressionSlice & ProgressionActions;
@@ -96,6 +102,12 @@ export const useProgressionStore = create<Store>()(persist((set, get) => ({
   dailyResetKey: '',
   weeklyResetKey: '',
   missions: initialMissions(),
+  contadores: {},
+  marcasDaSemana: {},
+
+  marcarTarefaDaSemana: (dia, evento) => {
+    set((s) => (s.marcasDaSemana[dia] != null ? s : { ...s, marcasDaSemana: { ...s.marcasDaSemana, [dia]: s.contadores[evento] ?? 0 } }));
+  },
 
   ensureResets: () => {
     set((s) => {
@@ -115,7 +127,8 @@ export const useProgressionStore = create<Store>()(persist((set, get) => ({
         if (!canTrack(def, ms)) continue;
         missions[def.id] = applyEventToMission(def, ms, event, amount);
       }
-      return { ...s, ...r, missions };
+      const contadores = { ...s.contadores, [event]: (s.contadores[event] ?? 0) + amount };
+      return { ...s, ...r, missions, contadores };
     });
   },
 
@@ -174,7 +187,7 @@ export const useProgressionStore = create<Store>()(persist((set, get) => ({
   // Fase 0: o progresso das missões sobrevive à recarga. O pagamento em si é
   // travado por chave no save do jogo (`missoesResgatadas`), não aqui.
   name: 'olefoot-missoes-v1',
-  partialize: (s) => ({ dailyResetKey: s.dailyResetKey, weeklyResetKey: s.weeklyResetKey, missions: s.missions }),
+  partialize: (s) => ({ dailyResetKey: s.dailyResetKey, weeklyResetKey: s.weeklyResetKey, missions: s.missions, contadores: s.contadores, marcasDaSemana: s.marcasDaSemana }),
   merge: (salvo, atual) => {
     const p = (salvo ?? {}) as Partial<ProgressionSlice>;
     return { ...atual, ...p, missions: { ...initialMissions(), ...(p.missions ?? {}) } };

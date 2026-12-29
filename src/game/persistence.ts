@@ -625,6 +625,12 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
     missoesResgatadas: Array.isArray((raw as Partial<OlefootGameState>).missoesResgatadas)
       ? (raw as Partial<OlefootGameState>).missoesResgatadas!.filter((c): c is string => typeof c === 'string').slice(-400)
       : [],
+    carreiraHistorico: Array.isArray((raw as Partial<OlefootGameState>).carreiraHistorico)
+      ? (raw as Partial<OlefootGameState>).carreiraHistorico!.filter((t) => t && typeof t.temporada === 'string').slice(-60)
+      : [],
+    primeiraSemanaInicio: typeof (raw as Partial<OlefootGameState>).primeiraSemanaInicio === 'string'
+      ? (raw as Partial<OlefootGameState>).primeiraSemanaInicio
+      : undefined,
     temporada: TEMPORADA_ATUAL,
   };
 }

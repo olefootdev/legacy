@@ -23,3 +23,22 @@ uma fase só fecha com 10.
 - **Rota morta** `/ligas-locais` vira redirecionamento para `/ligas`.
 - O bônus de 7 dias continua fora: pela decisão de 10/12 ele virou o prêmio de dia ativo da Legacy League.
 - O troféu da Lenda já existia (Sala de troféus).
+
+## Fase 1 — carreira que conta · nota 10 (31/31)
+
+| Item | Onde | Como foi medido |
+|---|---|---|
+| Uma vantagem por cargo (8) | `src/carreira/carreira.ts` (`vantagens`, `temVantagem`, `vantagemNoAr`) | 8 em ordem; Fraldinha tem a semana guiada, Juvenil ganha o olheiro. As que dependem das fases 2–4 aparecem como "em breve". |
+| Reputação 0–100 | `reputacao()` — forma 35 + renome 25 + conquistas 25 + metas do conselho 15 | 0 no começo, 100 com tudo no máximo; cai com derrotas; troféu da Lenda conta. |
+| Histórico da carreira | `semPontosDeTemporadaVelha` guarda `resumoDaTemporada` em `carreiraHistorico` antes de zerar | Sobrevive à virada, a recarregar o save e vai pra nuvem (`onboarding_flags`); não duplica. |
+| Primeira semana guiada | `PrimeiraSemanaCard` (Home e Carreira), `INICIAR_PRIMEIRA_SEMANA`, chaves `semana1:dN` | 7 tarefas, uma abre por dia; só conta o que acontece depois de abrir (marca do contador); paga uma vez; troféu na sala. |
+| Manager do Mês e Best Manager of the Year | `server/src/lib/premiosDoManager.ts`, `GET /api/premios-do-manager` | Teto de 30/dia, dia de Brasília, +300 por Lenda, empate pra quem chegou antes, um por divisão, 100 mil → 700 mil EXP no mês, 10 milhões no ano; pagamento único pelo índice de `wallet_credits`. |
+| Cerimônia | `CerimoniaDePremios` na Home | Abre uma vez por período fechado; mostra o que você ganhou. |
+| Página da carreira | `/manager/carreira` (o botão "Plano" do Manager leva pra lá) | Cargo, reputação, avisos, semana, vantagens, premiação, histórico. |
+| Avisos no celular | `public/sw-avisos.js`, `src/carreira/avisos.ts`, `server/src/routes/push.ts`, `server/src/lib/avisos.ts`, `.github/workflows/avisos.yml` | 18h30 mata-mata; 20h só pra quem não jogou; nunca duas vezes no dia. |
+
+**Para ligar os avisos (passos do fundador):**
+1. Aplicar a migração `supabase/migrations/20261229120000_push_inscricoes.sql`.
+2. No Render (olefoot-server → Environment): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (gerar com `npx web-push generate-vapid-keys`) e `OLEFOOT_CRON_SEGREDO` (qualquer texto longo).
+3. No GitHub (Settings → Secrets → Actions): `OLEFOOT_MOTOR_URL` = `https://olefoot-server.onrender.com` e o mesmo `OLEFOOT_CRON_SEGREDO`.
+Sem esses passos o botão de avisos simplesmente não aparece; nada quebra.

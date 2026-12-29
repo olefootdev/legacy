@@ -7,6 +7,8 @@ import { makeInboxItem } from '@/game/inboxItem';
 import { fetchMarketActivities } from '@/supabase/marketActivities';
 import type { MarketActivity } from '@/market/socialTrade';
 import { shouldResetDailyChallenges } from '@/game/dailyChallenges';
+import { PrimeiraSemanaCard } from '@/carreira/PrimeiraSemanaCard';
+import { CerimoniaDePremios } from '@/carreira/CerimoniaDePremios';
 import { shouldRefreshChallenges } from '@/match/quickStreakChallenges';
 import { fetchMyPendingPvpResults, claimPvpMatchResult } from '@/supabase/pvpMatches';
 import { managerScoreToday } from '@/systems/managerScore/managerScore';
@@ -333,6 +335,10 @@ export function Home() {
         </div>
 
         <ConviteFundacao />
+
+        {/* Fase 1: a primeira semana guiada (some quando fecha) e a cerimônia de prêmios. */}
+        <PrimeiraSemanaCard />
+        <CerimoniaDePremios />
 
         {/* Na horizontal larga (xl) a decisão e as missões ficam lado a lado; no celular, a ordem de sempre. */}
         <div className="grid grid-cols-1 gap-10 xl:grid-cols-2 xl:gap-8">
