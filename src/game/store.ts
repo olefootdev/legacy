@@ -253,7 +253,7 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
     // regredir. Se o user fez cerimônia em outro browser e ganhou EXP, e o
     // local zerou (localStorage limpo no logout), o remoto vence.
     finance: (() => {
-      const merged = pickHigherFinance(local.finance, remote.finance);
+      const merged = pickHigherFinance(local.finance, remote.finance, !local.userSettings?.hasDoneOnboarding);
       console.info('[applyHydrated] finance merge: local.exp=', local.finance?.expLifetimeEarned ?? 0, 'remote.exp=', remote.finance?.expLifetimeEarned ?? 0, '→ merged.exp=', merged?.expLifetimeEarned ?? 0);
       return merged;
     })(),
@@ -329,15 +329,17 @@ function mergeAcademyQueue(
  * Merge granular do `finance` — campos monotônicos usam MAX, BRO usa o lado
  * mais atualizado (proxy: maior expLifetimeEarned). Evita zerar BRO legítimo.
  */
-function pickHigherFinance(
+export function pickHigherFinance(
   local: OlefootGameState['finance'] | undefined,
   remote: OlefootGameState['finance'] | null | undefined,
+  /** Aparelho novo (sem fundação feita): no empate de carreira a nuvem vence, senão o BRO zerava. */
+  localVazio = false,
 ): OlefootGameState['finance'] {
   if (!remote) return local!;
   if (!local) return remote;
   const localLifetime = local.expLifetimeEarned ?? 0;
   const remoteLifetime = remote.expLifetimeEarned ?? 0;
-  const remoteIsNewer = remoteLifetime > localLifetime;
+  const remoteIsNewer = remoteLifetime > localLifetime || (localVazio && remoteLifetime === localLifetime);
   return {
     ...(remoteIsNewer ? remote : local),
     expLifetimeEarned: Math.max(localLifetime, remoteLifetime),

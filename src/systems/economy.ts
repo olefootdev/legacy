@@ -26,6 +26,19 @@ export function grantEarnedExp(f: FinanceState, amount: number): FinanceState {
   return { ...next, expLifetimeEarned: life + rounded };
 }
 
+/**
+ * EXP dado de presente (boas-vindas): só saldo. Não conta como carreira — cargo é
+ * conquista, e "indicado ativo" no servidor é quem tem EXP de carreira > 0, isto é, já jogou.
+ */
+export function grantGiftExp(f: FinanceState, amount: number): FinanceState {
+  return addOle(f, Math.max(0, Math.round(amount)));
+}
+
+/** EXP-base da partida do manager: vitória com 2 gols = 3.000 (docs/RESPEITO.md, 29/12). */
+export function expBaseDaPartida(gols: number, venceu: boolean): number {
+  return 900 + gols * 400 + (venceu ? 1_300 : 0);
+}
+
 export function addBroCents(f: FinanceState, cents: number): FinanceState {
   return { ...f, broCents: Math.max(0, f.broCents + cents) };
 }

@@ -29,30 +29,26 @@ O save mora no aparelho e sobe para a nuvem. Ele não serve para prêmio em dinh
 
 As imagens ficam fora deste repositório, que é público. Vão para `respeito/` no repositório privado `olefoot-arte`, e `publicar.yml` copia para `public/respeito/`. Sem elas, a medalha mostra o número no metal.
 
-## A economia hoje (medido no código)
+## A economia (ajuste aplicado em 29/12)
 
-| Fonte ou gasto | EXP | Em vitórias |
-|---|---|---|
-| Vitória comum, 2 gols | 270 | 1 |
-| Todas as estruturas até o nível 3 | 20.350 | 75 |
-| Passe grátis inteiro | 483.500 | 1.791 |
-| Campanha campeã da Liga Olé | 2.150.000 | 7.963 |
-| Primeira campanha campeã da Legends Cup | 177.500.000 | 657.407 |
-| Legends Cup da terceira campanha em diante | 710.000.000 | 2.629.630 |
-
-- Uma Legends Cup leva qualquer cargo direto a Raro; a segunda, a Lenda. A carreira de 8 cargos acaba em duas copas.
-- O sorteio de boas-vindas conta como carreira: 5% começam Profissional sem jogar.
-- Tudo que se constrói com EXP custa menos que o sorteio mínimo (250 mil). Não há escolha difícil no começo.
-
-## Proposta de ajuste (NÃO aplicada: decisão do fundador)
-
-| O quê | Hoje | Proposta | Por quê |
+| | Antes | Agora | Onde |
 |---|---|---|---|
-| Vitória comum | 270 | 3.000 | Jogar precisa aparecer na conta |
-| Legends Cup campeã | 177,5 mi, até 4× | 3,5 mi, até 2× | Maior prêmio do jogo, sem acabar com ele |
-| Boas-vindas | conta na carreira | só na carteira | Cargo é conquista |
-| Estruturas até o nível 3 | 20 mil | 1,2 milhão | Cada obra vira uma escolha |
-| Quem já tem saldo | | não muda | Ninguém perde nada |
+| Vitória com 2 gols | 270 | 3.000 | `expBaseDaPartida` |
+| Derrota sem gol | 80 | 900 | `expBaseDaPartida` |
+| Legends Cup campeã | 177,5 milhões, até 4× | 3,5 milhões, até 2× | `LEGENDS_CUP_PHASE_EXP` |
+| Boas-vindas | carteira e carreira | só carteira | `grantGiftExp` |
+| Estruturas até o nível 3 | 20.350 | 1,2 milhão | `EXP_UPGRADE_COSTS` |
+
+- Ninguém perde saldo, carreira nem estrutura já feita.
+- Todo mundo começa Fraldinha: cargo é conquista. O cargo de Lenda passa de 2 copas para cerca de 37, contando só a Legends Cup.
+- "Indicado ativo" no servidor é quem tem EXP de carreira acima de zero. Agora só ativa quem jogou.
+- Conta nova tem carreira zero: em outro aparelho, no empate, a nuvem vence (`pickHigherFinance`).
+
+Ainda não ajustado:
+
+- Bônus de desempenho (30 a 100 por partida) ficaram pequenos perto da nova base.
+- Renda do Estádio e da Megaloja só entra pelo `FINALIZE_MATCH`; a partida com plano do servidor (`creditQuickPlan`) não a credita.
+- Ao abrir o save local, `persistence.ts` corta o saldo em 10 milhões e a carreira em 50 milhões. A nuvem devolve o valor maior, se já tiver sido salva.
 
 ## O que cada nível abre (próximas etapas)
 

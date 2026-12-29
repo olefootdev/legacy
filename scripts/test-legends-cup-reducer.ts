@@ -83,9 +83,9 @@ check('o placar entrou na tabela do manager', s.legendsCup?.standings[MANAGER_TE
 check('gols pró/contra registrados', s.legendsCup?.standings[MANAGER_TEAM_ID]?.goalsFor === 3 && s.legendsCup?.standings[MANAGER_TEAM_ID]?.goalsAgainst === 1);
 check('o jogo dos rivais também foi resolvido', (s.legendsCup?.groupFixtures.filter((f) => f.round === 0 && f.scoreHome !== undefined).length ?? 0) === 2);
 check('a marca de "partida do Cup" foi limpa', !s.legendsCup?.pendingOpponentId);
-// A Quick credita o EXP dela normalmente (algumas centenas). O que NÃO pode
+// A Quick credita o EXP dela normalmente (alguns milhares). O que NÃO pode
 // acontecer é sair prêmio de FASE antes do grupo terminar.
-check('fase de grupos não paga prêmio de fase por jogo', s.finance.expLifetimeEarned - expAntes < 1_000_000, `+${s.finance.expLifetimeEarned - expAntes}`);
+check('fase de grupos não paga prêmio de fase por jogo', s.finance.expLifetimeEarned - expAntes < 50_000, `+${s.finance.expLifetimeEarned - expAntes}`);
 
 // ── uma Quick avulsa não pode mexer na campanha ──
 const avulsa = gameReducer(s, finalize(5, 0));
@@ -97,7 +97,7 @@ g = gameReducer(g, finalize(2, 0));
 for (let i = 1; i < GROUP_MATCHES; i += 1) g = gameReducer(arm(g), finalize(2, 0));
 check('3 rodadas disputadas encerram o grupo', !isGroupStage(g.legendsCup?.roundIndex ?? 0), `round=${g.legendsCup?.roundIndex}`);
 check('classificou pro Playoff', roundOf(g.legendsCup?.roundIndex ?? 0) === 'Playoff' && g.legendsCup?.status === 'active');
-check('classificar pagou os 2,5M do prêmio', g.finance.expLifetimeEarned >= 2_500_000 && g.finance.expLifetimeEarned < 2_600_000, `=${g.finance.expLifetimeEarned}`);
+check('classificar pagou os 100 mil do prêmio', g.finance.expLifetimeEarned >= 100_000 && g.finance.expLifetimeEarned < 200_000, `=${g.finance.expLifetimeEarned}`);
 check('o inbox avisou', g.inbox.some((i) => /Legends Cup|Fase de Grupos/i.test(JSON.stringify(i))));
 
 // ── derrota no mata-mata elimina e limpa a campanha ──
@@ -112,11 +112,11 @@ let champ = g;
 for (let i = 1; i < LEGENDS_CUP_ROUNDS.length; i += 1) champ = gameReducer(arm(champ), finalize(2, 1));
 check('vencer todo o mata-mata dá o título', champ.legendsCupResultFlash?.outcome === 'champion', `flash=${JSON.stringify(champ.legendsCupResultFlash)}`);
 check('o título é contabilizado', champ.legendsCupTitles === 1, `=${champ.legendsCupTitles}`);
-// 2,5M + 5M + 10M + 20M + 40M + 100M = 177,5M em prêmios de fase, mais o
+// 100k + 200k + 350k + 550k + 800k + 1,5M = 3,5M em prêmios de fase, mais o
 // crédito normal das 8 partidas (algumas milhares).
 check(
-  'prêmios das 6 fases somam 177,5M',
-  champ.finance.expLifetimeEarned >= 177_500_000 && champ.finance.expLifetimeEarned < 177_600_000,
+  'prêmios das 6 fases somam 3,5M',
+  champ.finance.expLifetimeEarned >= 3_500_000 && champ.finance.expLifetimeEarned < 3_650_000,
   `=${champ.finance.expLifetimeEarned}`,
 );
 

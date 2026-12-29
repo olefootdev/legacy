@@ -13,7 +13,7 @@
 import type { PlayerEntity } from '@/entities/types';
 import type { FinanceState } from '@/entities/types';
 import type { PlayerHealth } from '@/systems/playerHealth/types';
-import { grantEarnedExp } from '@/systems/economy';
+import { grantEarnedExp, expBaseDaPartida } from '@/systems/economy';
 import { updateStreak } from '@/game/quickMatchStreak';
 import { evaluatePerformanceBonuses, calculateTotalBonusRewards, type PerformanceBonus } from '@/match/quickPerformanceBonuses';
 import type { MatchEventEntry } from '@/engine/types';
@@ -143,7 +143,7 @@ export function computeQuickPlanCredit(
 
   // 3) Economia (espelha o FINALIZE_MATCH) × streak × Manager IQ
   const readingMult = readingMultiplier(input.reading);
-  const oleGainBase = 80 + input.homeScore * 35 + (homeWin ? 120 : 0);
+  const oleGainBase = expBaseDaPartida(input.homeScore, homeWin);
   const oleGain = Math.max(0, Math.round((oleGainBase + bonusOle + bonusExp) * streakMult * readingMult));
   const finance = grantEarnedExp(state.finance, oleGain);
 

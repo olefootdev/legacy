@@ -250,20 +250,20 @@ export function simGroupMatch(
  * porque é lá que entram as lendas — o degrau tem que se pagar.
  */
 export const LEGENDS_CUP_PHASE_EXP: number[] = [
-  2_500_000,   // Fase de Grupos (classificou)
-  5_000_000,   // Playoff
-  10_000_000,  // Oitavas
-  20_000_000,  // Quartas
-  40_000_000,  // Semifinal
-  100_000_000, // Final — título
+  100_000,   // Fase de Grupos (classificou)
+  200_000,   // Playoff
+  350_000,   // Oitavas
+  550_000,   // Quartas
+  800_000,   // Semifinal
+  1_500_000, // Final — título
 ];
 
 /**
  * Multiplicador por campanha repetida. Dobra a cada campanha, mas COM TETO —
- * sem isso, 100M viram 800M em três rodadas e o Cup imprime mais EXP que todas
- * as outras fontes do jogo somadas.
+ * sem isso o Cup imprime mais EXP que todas as outras fontes do jogo somadas.
+ * (29/12: a soma caiu de 177,5M para 3,5M e o teto de 4× para 2× — docs/RESPEITO.md.)
  */
-export const EXP_MULTIPLIER_CAP = 4;
+export const EXP_MULTIPLIER_CAP = 2;
 
 export function expMultiplier(runNumber: number): number {
   const n = Math.max(1, Math.floor(runNumber));

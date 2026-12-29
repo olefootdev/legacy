@@ -50,7 +50,7 @@ import {
   ensureMintOverall,
 } from '@/entities/playerEvolution';
 import { validateAcademyProspectName } from '@/entities/managerProspectReservedNames';
-import { addBroCents, addOle,  grantEarnedExp } from '@/systems/economy';
+import { addBroCents, addOle, grantEarnedExp, expBaseDaPartida, grantGiftExp } from '@/systems/economy';
 import { JANELA_ELENCO_MINIMO, valorNaVarzea } from '@/onboarding/janelaEstreia';
 import { tripKmForFixture, applyTravelFatigueToSquad } from '@/systems/logistics';
 import { updateStreak } from './quickMatchStreak';
@@ -1661,7 +1661,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         }
       }
 
-      const oleGainBase = 80 + lm.homeScore * 35 + (homeWin ? 120 : 0);
+      const oleGainBase = expBaseDaPartida(lm.homeScore, homeWin);
       const structBonuses = structureMatchExpBonuses({
         structures: state.structures,
         baseCrowdSupportPercent: state.crowd.supportPercent,
@@ -4138,7 +4138,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
       }
       const finance =
         action.starterExpAmount > 0
-          ? grantEarnedExp(state.finance, action.starterExpAmount)
+          ? grantGiftExp(state.finance, action.starterExpAmount)
           : state.finance;
 
       // Auto-registrar na liga global ao receber o plantel

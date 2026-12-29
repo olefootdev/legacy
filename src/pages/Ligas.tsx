@@ -138,7 +138,7 @@ function AbaLigas({ meuTime }: { meuTime: GlobalTeam | null }) {
       tipo: 'joga',
       como: L('Grupo contra 3 clubes reais e depois mata-mata contra times de lendas.', 'Group vs 3 real clubs, then a knockout vs legend teams.'),
       quando: L('Quando quiser · grupo + 5 fases', 'Whenever you want · group + 5 rounds'),
-      premio: L('2,5 milhões a 100 milhões de EXP · o título dobra a próxima campanha', '2.5M to 100M EXP · a title doubles the next run'),
+      premio: L('100 mil a 1,5 milhão de EXP por fase · o título dobra as próximas campanhas', '100k to 1.5M EXP per round · a title doubles the next runs'),
       status: legendsCup?.status === 'active' ? L(`Na ${roundOf(legendsCup.roundIndex)}`, `In the ${roundOf(legendsCup.roundIndex)}`) : null,
       cta: { to: '/legends-cup', label: legendsCup?.status === 'active' ? L('Continuar campanha', 'Continue run') : L('Começar campanha', 'Start run') },
     },

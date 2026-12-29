@@ -7,6 +7,10 @@ import { snapshotDaTemporada, type ManagerGameStateSnapshot } from '../src/supab
 import { createPlayer } from '../src/entities/player';
 import { MEDALHAS, PONTOS_DO_DEGRAU, medalhasMerecidas } from '../src/respeito/medalhas';
 import { NIVEIS, TETO_POR_DIA, comRotina, eventosNovos, hidratarRespeito, juntarRespeito, medalhasPorMostrar, nivelDeRespeito, pontosDeRespeito, respeitoVazio } from '../src/respeito/respeito';
+import { pickHigherFinance } from '../src/game/store';
+import { expBaseDaPartida } from '../src/systems/economy';
+import { LEGENDS_CUP_PHASE_EXP, legendsCupPhaseExp } from '../src/match/legendsCup/legendsCupModel';
+import { EXP_UPGRADE_COSTS } from '../src/clubStructures/expCosts';
 import { existsSync, readFileSync } from 'node:fs';
 
 let ok = 0, ruim = 0;
@@ -81,5 +85,18 @@ const visto = gameReducer(s, { type: 'MARCAR_MEDALHAS_VISTAS', ids: medalhasPorM
 check('cerimônia vista não volta', medalhasPorMostrar(s.respeito).length > 0 && medalhasPorMostrar(visto.respeito).length === 0 && pontosDeRespeito(visto.respeito) === pontosDeRespeito(s.respeito));
 const app = readFileSync('src/App.tsx', 'utf8');
 check('álbum na rota, cerimônia na casca, cartão no Manager', app.includes('/manager/medalhas') && app.includes('<CerimoniaDaMedalha />') && readFileSync('src/pages/Manager.tsx', 'utf8').includes('<CartaoDoRespeito />'));
+console.log('\n══ economia do EXP (ajuste de 29/12)');
+check('vitória com 2 gols paga 3.000', expBaseDaPartida(2, true) === 3000, expBaseDaPartida(2, true));
+check('vencer paga mais que perder com os mesmos gols', expBaseDaPartida(1, true) > expBaseDaPartida(1, false));
+check('Legends Cup campeã soma 3,5 milhões, teto de 2×', LEGENDS_CUP_PHASE_EXP.reduce((a, b) => a + b, 0) === 3_500_000 && legendsCupPhaseExp(5, 9) === 3_000_000);
+check('estruturas até o nível 3 somam 1,2 milhão', Object.values(EXP_UPGRADE_COSTS).reduce((a, c) => a + c.level1to2 + c.level2to3, 0) === 1_200_000);
+const novo = createInitialGameState();
+const presente = gameReducer(novo, { type: 'GRANT_ONBOARDING_PACKAGE', players: {}, lineup: {}, starterExpAmount: 2_500_000 } as never);
+check('boas-vindas entra na carteira e não na carreira', presente.finance.ole === novo.finance.ole + 2_500_000 && (presente.finance.expLifetimeEarned ?? 0) === 0, presente.finance);
+const nuvemF = { ...presente.finance, broCents: 1234 };
+check('conta nova em outro aparelho não perde BRO nem EXP', pickHigherFinance(novo.finance, nuvemF, true).broCents === 1234 && pickHigherFinance(novo.finance, nuvemF, true).ole === 2_500_000);
+check('no mesmo aparelho, o local continua valendo no empate', pickHigherFinance({ ...presente.finance, broCents: 10 }, nuvemF, false).broCents === 10);
+const antigo = rehydrateGameState({ ...novo, finance: { ...novo.finance, ole: 700_000, expLifetimeEarned: 9_000_000 } } as never);
+check('quem já joga mantém saldo e carreira', antigo?.finance.ole === 700_000 && antigo?.finance.expLifetimeEarned === 9_000_000, antigo?.finance);
 console.log(`\n${ok} certos, ${ruim} errados`);
 process.exit(ruim ? 1 : 0);

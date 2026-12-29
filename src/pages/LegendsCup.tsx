@@ -494,11 +494,11 @@ function StartCard({ onStart, drawing }: { onStart: () => void; drawing: boolean
           </Rule>
           <Rule n={4} title={L('Prêmio', 'Prize')} ouro>
             {emIngles() ? <>
-            EXP for every round won, from 2.5M for qualifying to <strong>100M for the title</strong>. Winning the
-            Cup doubles the prize of your next campaign (up to 4×).
+            EXP for every round won, from 100k for qualifying to <strong>1.5M for the title</strong>. Winning the
+            Cup doubles the prize of your next campaigns (up to 2×).
             </> : <>
-            EXP por fase vencida, de 2,5M na classificação a <strong>100M no título</strong>. Ganhar o
-            Cup dobra o prêmio da próxima campanha (até 4×).
+            EXP por fase vencida, de 100 mil na classificação a <strong>1,5 milhão no título</strong>. Ganhar o
+            Cup dobra o prêmio das próximas campanhas (até 2×).
             </>}
           </Rule>
         </ol>

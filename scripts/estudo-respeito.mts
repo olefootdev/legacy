@@ -7,21 +7,22 @@ import { trilhaGratis } from '../src/eventos/eventos';
 import { computeCareerTier } from '../src/systems/careerTiers';
 import { MEDALHAS, PONTOS_DO_DEGRAU } from '../src/respeito/medalhas';
 import { NIVEIS, TETO_POR_DIA } from '../src/respeito/respeito';
+import { expBaseDaPartida } from '../src/systems/economy';
 import { sorteador } from '../src/elenco/elencoVivo';
 
 const soma = (x: readonly number[]) => x.reduce((a, b) => a + b, 0);
 const nf = (n: number) => Math.round(n).toLocaleString('pt-BR');
-const vitoria = 80 + 2 * 35 + 120; // creditQuickPlan: 2 gols, vitória, sem bônus nem sequência
+const vitoria = expBaseDaPartida(2, true); // creditQuickPlan: 2 gols, vitória, sem bônus nem sequência
 const cup = soma(LEGENDS_CUP_PHASE_EXP);
 const linhas: [string, number][] = [
   ['Vitória comum (2 gols)', vitoria], ['Passe grátis inteiro (30 níveis)', soma(trilhaGratis().map((p) => p.exp))],
-  ['Campanha campeã da Liga Olé', soma(LIGA_OLE_ROUND_REWARDS)], ['1ª campanha campeã da Legends Cup', cup], ['Legends Cup no teto (3ª em diante)', cup * EXP_MULTIPLIER_CAP],
+  ['Campanha campeã da Liga Olé', soma(LIGA_OLE_ROUND_REWARDS)], ['1ª campanha campeã da Legends Cup', cup], ['Legends Cup no teto (depois do 1º título)', cup * EXP_MULTIPLIER_CAP],
   ['Todas as estruturas até o nível 3', soma(Object.values(EXP_UPGRADE_COSTS).map((c) => c.level1to2 + c.level2to3))],
 ];
 console.log('EXP HOJE'); for (const [k, v] of linhas) console.log(`  ${k.padEnd(40)} ${nf(v).padStart(14)}  = ${nf(v / vitoria)} vitórias`);
 const peso = soma(STARTER_EXP_TIERS.map((t) => t.weight));
-console.log('  Sorteio de boas-vindas:'); for (const t of STARTER_EXP_TIERS) console.log(`    ${((t.weight / peso) * 100).toFixed(0).padStart(3)}% começam com ${nf(t.amount)} → ${computeCareerTier(t.amount).name}`);
-console.log(`  Cargo depois de 1 Legends Cup: ${computeCareerTier(cup).name}; depois de 2: ${computeCareerTier(cup * 3).name}`);
+console.log('  Sorteio de boas-vindas:'); for (const t of STARTER_EXP_TIERS) console.log(`    ${((t.weight / peso) * 100).toFixed(0).padStart(3)}% começam com ${nf(t.amount)} na carteira (carreira zero)`);
+console.log(`  Cargo depois de 1 Legends Cup: ${computeCareerTier(cup).name}; depois de 2: ${computeCareerTier(cup * 3).name}; para Lenda: ${Math.ceil((250e6 - cup) / (cup * EXP_MULTIPLIER_CAP)) + 1} copas`);
 
 // Dias (típicos) até cada tipo de medalha, por perfil. Suposição de ritmo, não medição: calibrar com jogador real.
 const PERFIS = [

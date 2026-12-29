@@ -151,9 +151,9 @@ check('isFinalRound só na última', isFinalRound(LEGENDS_CUP_ROUNDS.length - 1)
 console.log('\n  prêmios:');
 check('há prêmio pra cada uma das 6 fases', LEGENDS_CUP_PHASE_EXP.length === LEGENDS_CUP_ROUNDS.length);
 check('prêmio cresce a cada fase', LEGENDS_CUP_PHASE_EXP.every((v, i) => i === 0 || v > LEGENDS_CUP_PHASE_EXP[i - 1]!));
-check('multiplicador dobra por título', expMultiplier(1) === 1 && expMultiplier(2) === 2 && expMultiplier(3) === 4);
+check('multiplicador dobra por título', expMultiplier(1) === 1 && expMultiplier(2) === 2 && expMultiplier(3) === 2);
 check(`multiplicador tem teto ${EXP_MULTIPLIER_CAP}×`, expMultiplier(9) === EXP_MULTIPLIER_CAP);
-check('título paga 100M na 1ª campanha', legendsCupPhaseExp(LEGENDS_CUP_ROUNDS.length - 1, 1) === 100_000_000);
+check('título paga 1,5M na 1ª campanha', legendsCupPhaseExp(LEGENDS_CUP_ROUNDS.length - 1, 1) === 1_500_000);
 check('índice fora da faixa não quebra o prêmio', legendsCupPhaseExp(99, 1) > 0 && legendsCupPhaseExp(-5, 1) > 0);
 
 // ── treinador máquina ──
