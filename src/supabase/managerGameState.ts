@@ -3,6 +3,10 @@
  * Complementa managerSquad.ts (players/lineup) cobrindo dados que ficavam
  * apenas no localStorage e se perdiam ao trocar de browser/dispositivo.
  */
+import { respeitoConferido } from '@/respeito/conferir';
+import { diaDeBrasilia } from '@/game/dailyChallenges';
+import { hidratarEventos } from '@/eventos/eventos';
+import { hidratarConselho } from '@/clube/conselho';
 import { eDaTemporadaAtual, TEMPORADA_ATUAL } from '@/game/temporada';
 import { getSupabase, isSupabaseConfigured } from './client';
 import type { OlefootGameState } from '@/game/types';
@@ -36,7 +40,7 @@ export interface ManagerGameStateSnapshot {
    * `clubIdentidade`: a fundação do clube (DNA, camisa, frase) mora aqui — é o
    * onboarding novo, e a coluna já é jsonb (sem migration).
    */
-  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null; missoesResgatadas?: string[]; carreiraHistorico?: import('@/carreira/carreira').TemporadaDaCarreira[]; primeiraSemanaInicio?: string; elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState; conselho?: import('@/clube/conselho').ConselhoState; eventos?: import('@/eventos/eventos').EventosState; marcosVistos?: string[] } | null;
+  onboardingFlags:          { temporada?: string; hasDoneOnboarding?: boolean; clubIdentidade?: import('@/club/identidade').IdentidadeDoClube | null; clubCamisa?: import('@/club/camisa').CamisaDoClube | null; missoesResgatadas?: string[]; carreiraHistorico?: import('@/carreira/carreira').TemporadaDaCarreira[]; primeiraSemanaInicio?: string; elencoVivo?: import('@/elenco/elencoVivo').ElencoVivoState; conselho?: import('@/clube/conselho').ConselhoState; eventos?: import('@/eventos/eventos').EventosState; marcosVistos?: string[]; respeito?: import('@/respeito/respeito').RespeitoState } | null;
   /** Saldo do manager (ole, broCents, expLifetimeEarned, etc) — sem isto, logout zera tudo. */
   finance:                  OlefootGameState['finance'] | null;
 }
@@ -119,6 +123,8 @@ export async function persistManagerGameState(s: OlefootGameState): Promise<void
         eventos: s.eventos ?? null,
         // Fase 5: marcos já mostrados.
         marcosVistos: s.marcosVistos ?? [],
+        // Respeito: nível e medalhas (união entre aparelhos).
+        respeito: s.respeito ?? null,
       },
       finance:                     s.finance ?? null,
     },
@@ -179,8 +185,15 @@ export async function loadManagerGameState(): Promise<ManagerGameStateSnapshot |
  */
 export function snapshotDaTemporada(s: ManagerGameStateSnapshot): ManagerGameStateSnapshot {
   if (eDaTemporadaAtual(s.onboardingFlags?.temporada)) return s;
+  // Respeito: as provas da temporada velha viram medalha antes de sair do snapshot.
+  const f = s.onboardingFlags;
+  const respeito = respeitoConferido(
+    { results: s.results ?? undefined, finance: s.finance ?? undefined, eventos: hidratarEventos(f?.eventos), conselho: hidratarConselho(f?.conselho), missoesResgatadas: f?.missoesResgatadas, respeito: f?.respeito },
+    diaDeBrasilia(), f?.temporada ?? 'antes-de-2026-12-10',
+  );
   return {
     ...s,
+    onboardingFlags: { ...f, respeito },
     leagueSeason: null,
     results: null,
     trophyIds: null,

@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { CartaoDoRespeito } from '@/respeito/CartaoDoRespeito';
 import { cn } from '@/lib/utils';
 import { L } from '@/i18n/L';
 import { useGameStore } from '@/game/store';
@@ -293,6 +294,8 @@ export function Manager() {
             <UmaLinha className="font-voz text-[22px] leading-none text-ouro-27">{L('Topo da carreira.', 'Top of the career.')}</UmaLinha>
           )}
         </button>
+
+        <CartaoDoRespeito />
 
         {/* Renome do clube (Fase 0): calculado pelos feitos, agora visível */}
         <div className="flex flex-col gap-2 border-2 border-linha px-4 py-3">

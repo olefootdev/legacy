@@ -17,6 +17,8 @@
  * (docs/OLEFOOT-ENGAJADO.md §8).
  */
 import type { OlefootGameState } from './types';
+import { respeitoConferido } from '@/respeito/conferir';
+import { diaDeBrasilia } from './dailyChallenges';
 import { comTemporada, resumoDaTemporada } from '@/carreira/carreira';
 
 export const TEMPORADA_ATUAL = '2026-12-10';
@@ -71,6 +73,8 @@ export function eDaTemporadaAtual(marca: unknown): boolean {
 export function semPontosDeTemporadaVelha<T extends Partial<OlefootGameState>>(raw: T): T {
   if (eDaTemporadaAtual(raw.temporada)) return raw;
   const limpo: Record<string, unknown> = { ...raw };
+  // Respeito: o que a temporada velha provou vira medalha ANTES de os títulos zerarem.
+  limpo.respeito = respeitoConferido(raw, diaDeBrasilia(), raw.temporada ?? 'antes-de-2026-12-10');
   // Fase 1: antes de zerar, a temporada que acabou vira uma linha do histórico da carreira.
   if ((raw.results?.length ?? 0) > 0 || (raw.finance?.expLifetimeEarned ?? 0) > 0) {
     limpo.carreiraHistorico = comTemporada(raw.carreiraHistorico, resumoDaTemporada(raw));

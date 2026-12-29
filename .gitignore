@@ -115,3 +115,6 @@ public/partida3d/premium/
 
 # Create Your Player: o wasm do MediaPipe é copiado do node_modules (scripts/copiar-mediapipe.mjs)
 public/mp/wasm/
+
+# Arte das medalhas do 9 de Respeito: mora no repositório PRIVADO olefoot-arte (docs/RESPEITO.md)
+public/respeito/

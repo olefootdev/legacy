@@ -2,6 +2,8 @@ import { hidratarEventos } from '@/eventos/eventos';
 import { hidratarConselho } from '@/clube/conselho';
 import { hidratarElencoVivo } from '@/elenco/elencoVivo';
 import { reembolsarPacotesNaoEntregues } from './pacotesDaLoja';
+import { respeitoConferido } from '@/respeito/conferir';
+import { diaDeBrasilia } from './dailyChallenges';
 import { semPontosDeTemporadaVelha, TEMPORADA_ATUAL } from './temporada';
 import type { CardCollection, ClubEntity, PlayerEntity } from '@/entities/types';
 import type {
@@ -635,6 +637,8 @@ function hydrateState(rawSalvo: OlefootGameState): OlefootGameState {
       ? (raw as Partial<OlefootGameState>).primeiraSemanaInicio
       : undefined,
     marcosVistos: Array.isArray((raw as Partial<OlefootGameState>).marcosVistos) ? (raw as Partial<OlefootGameState>).marcosVistos!.filter((x) => typeof x === 'string').slice(-200) : [],
+    // Lê o `raw` já virado: `semPontosDeTemporadaVelha` guardou as medalhas antes de zerar.
+    respeito: respeitoConferido({ ...raw, players }, diaDeBrasilia(), TEMPORADA_ATUAL),
     eventos: hidratarEventos((raw as Partial<OlefootGameState>).eventos),
     conselho: hidratarConselho((raw as Partial<OlefootGameState>).conselho),
     elencoVivo: hidratarElencoVivo((raw as Partial<OlefootGameState>).elencoVivo),

@@ -387,6 +387,8 @@ export interface OlefootGameState {
   eventos?: import('@/eventos/eventos').EventosState;
   /** Fase 5: marcos já mostrados (cartão de compartilhar + convite). */
   marcosVistos?: string[];
+  /** Respeito: nível permanente e medalhas (docs/RESPEITO.md). Nunca zera na virada. */
+  respeito?: import('@/respeito/respeito').RespeitoState;
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
@@ -960,6 +962,10 @@ export type GameAction =
   | { type: 'VIRAR_TEMPORADA_DO_ELENCO'; temporada: string }
   | { type: 'ABRIR_TEMPORADA_DO_CONSELHO'; temporada: string }
   | { type: 'MARCAR_MARCO_VISTO'; id: string }
+  /** Respeito: a cerimônia destas medalhas (e do nível atual) já passou. */
+  | { type: 'MARCAR_MEDALHAS_VISTAS'; ids: string[] }
+  /** Respeito: prêmios que só o servidor conhece (Manager do Mês, do Ano, topo da escada). */
+  | { type: 'REGISTRAR_MEDALHAS_DO_SERVIDOR'; ids: string[] }
   | { type: 'FECHAR_SEMANA_DO_CAIXA'; semana: string }
   | { type: 'GERAR_PROPOSTAS_DA_SEMANA'; semana: string }
   | { type: 'RESPONDER_PROPOSTA_DA_IA'; id: string; resposta: import('@/elenco/elencoVivo').RespostaDaProposta }

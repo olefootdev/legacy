@@ -410,7 +410,7 @@ function CabineManager() {
   return (
     <>
       <section className="flex flex-col gap-2.5" aria-label={L('Pontuação', 'Score')}>
-        <Secao label={L('Respeito na carreira', 'Career respect')} />
+        <Secao label={L('Pontuação da temporada', 'Season score')} />
         <div className="flex items-baseline justify-between gap-2 bg-concreto px-4 py-3">
           <span className="font-spray text-[34px] font-black leading-none text-ouro-27 tabular-nums">{nf(score?.total ?? 0)}</span>
           {(score?.today ?? 0) > 0 && <span className="font-prova text-[12px] font-bold text-alta">+{nf(score!.today)} {L('hoje', 'today')}</span>}

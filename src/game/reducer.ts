@@ -15,6 +15,9 @@
  * 📧 Contact: contact@olefoot.ai
  */
 
+import { comRespeito } from '@/respeito/conferir';
+import { DO_SERVIDOR } from '@/respeito/medalhas';
+import { comMedalhas, hidratarRespeito, nivelDeRespeito, respeitoVazio } from '@/respeito/respeito';
 import { L, LOCALE } from '@/i18n/L';
 import { pitchPlayersFromLineup, roleFromPos } from '@/engine/pitchFromLineup';
 import { runMatchMinute } from '@/engine/runMatchMinute';
@@ -560,6 +563,11 @@ function mapActionTypeToDecisionType(
 
 
 export function gameReducer(state: OlefootGameState, action: GameAction): OlefootGameState {
+  // Respeito: medalhas e rotina, depois de tudo que a ação mexeu (src/respeito/conferir.ts).
+  return comRespeito(state, gameReducerDasFases(state, action), diaDeBrasilia, TEMPORADA_ATUAL);
+}
+
+function gameReducerDasFases(state: OlefootGameState, action: GameAction): OlefootGameState {
   const next = gameReducerBase(state, action);
   // Fase 2: depois de cada partida oficial do clube, o papel no elenco mexe na moral.
   let out = next;
@@ -3260,6 +3268,15 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
     case 'MARCAR_MARCO_VISTO': {
       if (typeof action.id !== 'string' || (state.marcosVistos ?? []).includes(action.id)) return state;
       return { ...state, marcosVistos: [...(state.marcosVistos ?? []), action.id].slice(-200) };
+    }
+    case 'MARCAR_MEDALHAS_VISTAS': {
+      const r = hidratarRespeito(state.respeito);
+      return { ...state, respeito: { ...r, vistas: [...new Set([...r.vistas, ...action.ids.filter((id) => r.medalhas[id])])], nivelVisto: Math.max(r.nivelVisto, nivelDeRespeito(r).nivel) } };
+    }
+    case 'REGISTRAR_MEDALHAS_DO_SERVIDOR': {
+      const base = state.respeito ?? respeitoVazio();
+      const r = comMedalhas(base, action.ids.filter((id) => DO_SERVIDOR.has(id)), diaDeBrasilia(), TEMPORADA_ATUAL);
+      return r === base ? state : { ...state, respeito: r };
     }
     case 'ABRIR_TEMPORADA_DO_CONSELHO': {
       const c = state.conselho ?? conselhoVazio();

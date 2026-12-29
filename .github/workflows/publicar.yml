@@ -48,7 +48,10 @@ jobs:
       - if: steps.arte.outputs.tem == 'true'
         run: |
           mkdir -p public/partida3d
-          rm -rf public/partida3d/comprado && cp -r _arte/comprado public/partida3d/comprado && rm -rf _arte
+          rm -rf public/partida3d/comprado && cp -r _arte/comprado public/partida3d/comprado
+          # medalhas do 9 de Respeito (docs/RESPEITO.md); sem a pasta, o álbum mostra o número no metal
+          if [ -d _arte/respeito ]; then rm -rf public/respeito && cp -r _arte/respeito public/respeito; else echo "::warning::sem respeito/ no olefoot-arte: medalhas sem ilustração"; fi
+          rm -rf _arte
           ls public/partida3d/comprado
       # npm ci recusa o lock (dependência opcional fora de sincronia); install tolera
       - run: npm install --no-audit --no-fund

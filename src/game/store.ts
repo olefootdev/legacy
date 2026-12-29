@@ -1,3 +1,7 @@
+import { respeitoConferido } from '@/respeito/conferir';
+import { hidratarRespeito, juntarRespeito } from '@/respeito/respeito';
+import { diaDeBrasilia } from './dailyChallenges';
+import { TEMPORADA_ATUAL } from './temporada';
 import { hidratarEventos } from '@/eventos/eventos';
 import { hidratarConselho } from '@/clube/conselho';
 import { hidratarElencoVivo } from '@/elenco/elencoVivo';
@@ -29,6 +33,8 @@ const GAME_STATE_PERSIST_ACTIONS = new Set<GameAction['type']>([
   'VIRAR_TEMPORADA_DO_ELENCO',
   'ABRIR_TEMPORADA_DO_CONSELHO',
   'MARCAR_MARCO_VISTO',
+  'MARCAR_MEDALHAS_VISTAS',
+  'REGISTRAR_MEDALHAS_DO_SERVIDOR',
   'FECHAR_SEMANA_DO_CAIXA',
   'GERAR_PROPOSTAS_DA_SEMANA',
   'RESPONDER_PROPOSTA_DA_IA',
@@ -265,6 +271,8 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
       camisa: camisaMaisRecente(local.club?.camisa, remote.onboardingFlags?.clubCamisa ? normalizarCamisa(remote.onboardingFlags.clubCamisa) : null),
     },
   };
+  // Respeito: junta os dois lados e confere de novo com o save já mesclado.
+  state = { ...state, respeito: respeitoConferido({ ...state, respeito: juntarRespeito(local.respeito, remote.onboardingFlags?.respeito ? hidratarRespeito(remote.onboardingFlags.respeito) : undefined) }, diaDeBrasilia(), TEMPORADA_ATUAL) };
   saveGameState(state);
   // Hidratação completa — libera o gate de persist debounced.
   markGameStateHydrated();
@@ -519,7 +527,8 @@ export function dispatchGame(action: GameAction): void {
   // O frontend só lê (hidratação + realtime) e registra o próprio time via
   // registerGlobalTeamIdentity — nunca reescreve o snapshot da liga.
 
-  if (GAME_STATE_PERSIST_ACTIONS.has(action.type)) {
+  // Medalha ou ponto de Respeito novo sempre sobe pra nuvem, venha de que ação vier.
+  if (GAME_STATE_PERSIST_ACTIONS.has(action.type) || prev.respeito !== state.respeito) {
     scheduleGameStatePersist();
   }
 

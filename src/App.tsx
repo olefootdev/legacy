@@ -27,6 +27,7 @@ import { subscribeGlobalLeagueChanges } from './supabase/globalLeagueRealtime';
 import { GenesisCatalogPortraitsHydrate } from './game/GenesisCatalogPortraitsHydrate';
 import { GenesisTestSquadsHydrate } from './game/GenesisTestSquadsHydrate';
 import { AnnouncementsHydrate } from './game/AnnouncementsHydrate';
+import { CerimoniaDaMedalha } from './respeito/CerimoniaDaMedalha';
 import { OnboardingCeremony } from './onboarding/OnboardingCeremony';
 import { FundacaoGate } from './onboarding/FundacaoGate';
 import { ManagerSquadHydrator } from './game/ManagerSquadHydrator';
@@ -209,6 +210,7 @@ const PasseEEventos = lazy(() => import('./pages/PasseEEventos'));
 const Conselho = lazy(() => import('./pages/Conselho'));
 const ElencoVivo = lazy(() => import('./pages/ElencoVivo'));
 const Carreira = lazy(() => import('./pages/Carreira'));
+const Medalhas = lazy(() => import('./pages/Medalhas'));
 const Missions = lazy(() => import('./pages/Missions').then((m) => ({ default: m.Missions })));
 const CalendarPage = lazy(() => import('./pages/Calendar').then((m) => ({ default: m.Calendar })));
 const Leagues = lazy(() => import('./pages/Leagues').then((m) => ({ default: m.Leagues })));
@@ -342,6 +344,7 @@ function GameShell() {
       <Suspense fallback={<RouteFallback />}>
         <Outlet />
       </Suspense>
+      <CerimoniaDaMedalha />
     </Layout>
   );
 }
@@ -749,6 +752,7 @@ as a nice MVP. Let's Play Together! ⚽
             <Route path="/manager/pro" element={<ManagerPro />} />
             <Route path="/manager/missoes" element={<Missions />} />
             <Route path="/manager/carreira" element={<Carreira />} />
+            <Route path="/manager/medalhas" element={<Medalhas />} />
             <Route path="/clube/elenco-vivo" element={<ElencoVivo />} />
             <Route path="/clube/conselho" element={<Conselho />} />
             <Route path="/eventos" element={<PasseEEventos />} />
