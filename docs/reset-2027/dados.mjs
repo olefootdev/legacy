@@ -115,15 +115,15 @@ export const metas = [
 ];
 
 export const etapas = [
-  { ate: '8 de janeiro', nome: 'Decidir', voce: 'Responder às decisões, mandar o Figma e a lista de craques', eu: 'Muro e quatro medalhas-piloto desenhados', pronto: 'Você aprova o estilo' },
-  { ate: '22 de janeiro', nome: 'Prova 1: o Muro', porta: true, voce: 'Mandar o link a 200 pessoas de fora da equipe', eu: 'Página pública com nome, frase e cartão. Nada mais', pronto: 'Pelo menos 60 de cada 100 escrevem um nome. Se não, a ideia central muda antes de gastar com o resto' },
-  { ate: '12 de fevereiro', nome: 'Medalhas no jogo', voce: 'Aprovar os desenhos e a publicação', eu: 'Lista permanente, entrega a quem já cumpriu, galeria e cartão', pronto: 'Um save antigo recebe tudo uma vez só' },
-  { ate: '12 de março', nome: 'Capítulo 1 com o ciclo inteiro', voce: 'Jogar do começo ao fim no seu celular', eu: 'Cena, ficha do chefe, preparo, desafio com amigo, Cida e capa', pronto: 'Dá para vencer com um clube grátis' },
-  { ate: '2 de abril', nome: 'Prova 2: eles voltam?', porta: true, voce: 'Chamar managers de verdade', eu: 'Medir três semanas e corrigir', pronto: '40 de cada 100 voltam, e metade de quem perde se prepara antes de tentar de novo' },
-  { ate: '7 de maio', nome: 'Capítulos 2 a 4', voce: 'Aprovar roteiro, Passe e preço', eu: 'Encosta aí, Cria da casa, Noite do Viaduto e Passe 9', pronto: 'Prova 3: alguém paga pelo visual sem reclamar de vantagem' },
-  { ate: '11 de junho', nome: 'Capítulos 5 a 7', voce: 'Fechar craques, marca e parceiro da camisa', eu: 'Jornal, Casa das Lendas, finais e cidade aberta', pronto: 'História completa, com os três finais jogados' },
-  { ate: '2 de julho', nome: 'Congelar e abrir o Muro', voce: 'Ligar a campanha com os craques', eu: 'Celulares reais, carga do servidor, medalhas salvas antes da virada', pronto: 'Nenhum erro que trave' },
-  { ate: '9 de julho', nome: 'Lançar', voce: 'Dar o ok final', eu: 'Publicar o site e avisar do deploy manual do servidor', pronto: 'O primeiro traço do 9 está no Muro' },
+  { nome: 'Decidir', voce: 'Responder às decisões, mandar o Figma e a lista de craques', eu: 'Muro e quatro medalhas-piloto desenhados', pronto: 'Você aprova o estilo' },
+  { nome: 'Prova 1: o Muro', porta: true, voce: 'Mandar o link a 200 pessoas de fora da equipe', eu: 'Página pública com nome, frase e cartão. Nada mais', pronto: 'Pelo menos 60 de cada 100 escrevem um nome. Se não, a ideia central muda antes de gastar com o resto' },
+  { nome: 'Medalhas no jogo', voce: 'Aprovar os desenhos e a publicação', eu: 'Lista permanente, entrega a quem já cumpriu, galeria e cartão', pronto: 'Um save antigo recebe tudo uma vez só' },
+  { nome: 'Capítulo 1 com o ciclo inteiro', voce: 'Jogar do começo ao fim no seu celular', eu: 'Cena, ficha do chefe, preparo, desafio com amigo, Cida e capa', pronto: 'Dá para vencer com um clube grátis' },
+  { nome: 'Prova 2: eles voltam?', porta: true, voce: 'Chamar managers de verdade', eu: 'Medir, corrigir e medir de novo', pronto: '40 de cada 100 voltam, e metade de quem perde se prepara antes de tentar de novo' },
+  { nome: 'Capítulos 2 a 4', voce: 'Aprovar roteiro, Passe e preço', eu: 'Encosta aí, Cria da casa, Noite do Viaduto e Passe 9', pronto: 'Prova 3: alguém paga pelo visual sem reclamar de vantagem' },
+  { nome: 'Capítulos 5 a 7', voce: 'Fechar craques, marca e parceiro da camisa', eu: 'Jornal, Casa das Lendas, finais e cidade aberta', pronto: 'História completa, com os três finais jogados' },
+  { nome: 'Congelar e abrir o Muro', voce: 'Ligar a campanha com os craques', eu: 'Celulares reais, carga do servidor, medalhas salvas antes da virada', pronto: 'Nenhum erro que trave' },
+  { nome: 'Lançar', voce: 'Dar o ok final', eu: 'Publicar o site e avisar do deploy manual do servidor', pronto: 'O primeiro traço do 9 está no Muro' },
 ];
 
 export const riscos = [
@@ -136,10 +136,32 @@ export const riscos = [
 ];
 
 export const decisoes = [
-  ['Data', 'Mudo a recomendação para sexta, 9 de julho de 2027: o 9 e o 7 juntos, com final em 20 de agosto.', 'O plano cresceu e 9 de abril não cabe sem cortar as provas. A Copa do Mundo feminina no Brasil está prevista para a mesma época: ajuda no clima, mas não podemos usar marcas dela.'],
   ['O centro da campanha', '"Quem é o teu 9 de respeito?" no lugar de "Respeito não se compra. Se veste."', 'A primeira frase é sobre a pessoa. A segunda continua como assinatura da camisa.'],
-  ['Primeiro investimento', 'Só o Muro, até 22 de janeiro.', 'É a peça mais barata e testa amor e viral antes de todo o resto.'],
+  ['Primeiro investimento', 'Medalhas e Muro.', 'As medalhas já têm arte. O Muro testa amor e viral antes de todo o resto.'],
   ['O que o reset zera', 'Pontos, tabelas e títulos da temporada.', 'Ficam EXP, elenco, clube, histórico, medalhas e o nome no Muro.'],
   ['Passe 9', 'Pago, só visual, a partir do capítulo 2.', 'O preço sai do teste. Você decide a moeda: Pix ou BRO.'],
   ['Um campo de verdade', 'Parte da venda da camisa 9 reforma um campo de várzea.', 'Só anunciamos com campo escolhido, valor fechado e contrato. Promessa vaga destrói o que a campanha constrói.'],
+];
+
+// [id, nome, o que acontece, duração, como construir]
+export const animacoes = [
+  ['abertura', 'Abertura do capítulo', 'A câmera atravessa a cena, a poeira sobe e o nome do capítulo é pintado na tela.', '5 s', 'motion + a cena em webp; toque pula.'],
+  ['chefe', 'Entrada do chefe', 'Clarão amarelo, o retrato bate em três pedaços e se encaixa.', '3 s', 'motion com recorte em três faixas.'],
+  ['traco', 'O traço no muro', 'Venceu: mais um pedaço do 9 é pintado na parede do Terrão, com escorrido.', '3 s', 'SVG do 9 em sete polígonos.'],
+  ['medalha', 'Medalha conquistada', 'A medalha cai girando, bate, levanta pó e recebe luz. A de Lenda pesa mais.', '3 s', 'CSS 3D + canvas para o pó.'],
+  ['capa', 'Capa da Resenha', 'O jornal chega girando e para com a manchete do seu clube.', '3 s', 'motion; o cartão sai de src/social/cartao.ts.'],
+  ['nome', 'O nome entra em campo', 'Capítulo 7: o nome que você escreveu aparece nas costas da camisa 9.', '5 s', 'texto do jogo sobre a cena 7.'],
+];
+
+// [etapa, o que entra, onde, pronto quando]
+export const construcao = [
+  ['Arte dentro do jogo', 'As 61 imagens leves, carregadas só quando a tela pede.', '`public/historia/`, `src/historia/arte.ts`', 'a Home não fica mais pesada: nada da história carrega antes de abrir a história.'],
+  ['Medalhas que não se perdem', 'Catálogo, regra de cada medalha, entrega única e lista permanente no save.', '`src/medalhas/`, `src/game/reducer.ts`, `src/game/persistence.ts`, `src/supabase/managerGameState.ts`', 'um save antigo recebe tudo o que já cumpriu, uma vez só, e a virada de temporada não apaga nada.'],
+  ['Álbum e medalha conquistada', 'Tela do álbum, detalhe, animação e cartão para compartilhar.', '`src/pages/Medalhas.tsx`, `src/medalhas/MedalhaGanha.tsx`, `src/social/cartao.ts`', 'funciona em celular simples e respeita quem desliga animações.'],
+  ['Motor da história', 'Estado do capítulo, escolhas, missões, chefe de força fixa, derrota que avança a história.', '`src/historia/`, `src/game/types.ts`', '1.000 partidas por chefe mostram que um clube grátis e preparado vence; o placar continua sendo só do motor.'],
+  ['Capítulo 1 inteiro', 'Abertura, nome na parede, ficha da Dona Cida, preparo, jogo, traço, medalha e capa.', '`src/pages/Historia.tsx`, `src/historia/cenas/`', 'você joga do começo ao fim no seu celular e quer ver o capítulo 2.'],
+  ['O Muro e o desafio por link', 'Página aberta para escrever o nome e situação jogável antes do cadastro.', '`src/pages/Muro.tsx`, `server/src/routes/`', 'o link mostra a imagem certa no WhatsApp e nomes públicos passam por filtro.'],
+  ['Capítulos 2 a 7', 'Seis chefes e o modo que cada um deixa no jogo.', '`src/historia/capitulos/`', 'os três finais foram jogados por gente de fora da equipe.'],
+  ['Passe visual e páginas dos craques', 'Só aparência à venda; craque só com autorização assinada.', '`src/pages/`, `/playervip`', 'nenhum item vendido muda força, medalha ou capítulo.'],
+  ['O reset', 'Medalhas conferidas, temporada virada, campanha aberta.', '`src/game/temporada.ts`', 'cópia dos saves guardada e o seu ok para publicar.'],
 ];

@@ -1,4 +1,4 @@
-# 9 de Respeito — plano do reset 2027 (versão 2)
+# 9 de Respeito — plano do reset 2027 
 
 > Gerado por `node docs/reset-2027/gerar.mjs` a partir de `dados.mjs`. Não edite à mão.
 > 29/12/2026 · proposta, nada implementado. Números de meta são hipóteses.
@@ -192,6 +192,29 @@ Não se vende: Capítulo, chefe, medalha ou vitória; Sorteio pago dentro da his
 | Comunidade | Dono da resenha | TOP | Vencer a liga dos amigos | Corre | pede ajuste |
 | Comunidade | Duelo marcado | X1 | Vencer em Criar Partida | Chão | a partir do lançamento |
 
+## Construção (ordem, sem datas)
+1. **Arte dentro do jogo.** As 61 imagens leves, carregadas só quando a tela pede. Arquivos: `public/historia/`, `src/historia/arte.ts`. Pronto quando: a Home não fica mais pesada: nada da história carrega antes de abrir a história.
+2. **Medalhas que não se perdem.** Catálogo, regra de cada medalha, entrega única e lista permanente no save. Arquivos: `src/medalhas/`, `src/game/reducer.ts`, `src/game/persistence.ts`, `src/supabase/managerGameState.ts`. Pronto quando: um save antigo recebe tudo o que já cumpriu, uma vez só, e a virada de temporada não apaga nada.
+3. **Álbum e medalha conquistada.** Tela do álbum, detalhe, animação e cartão para compartilhar. Arquivos: `src/pages/Medalhas.tsx`, `src/medalhas/MedalhaGanha.tsx`, `src/social/cartao.ts`. Pronto quando: funciona em celular simples e respeita quem desliga animações.
+4. **Motor da história.** Estado do capítulo, escolhas, missões, chefe de força fixa, derrota que avança a história. Arquivos: `src/historia/`, `src/game/types.ts`. Pronto quando: 1.000 partidas por chefe mostram que um clube grátis e preparado vence; o placar continua sendo só do motor.
+5. **Capítulo 1 inteiro.** Abertura, nome na parede, ficha da Dona Cida, preparo, jogo, traço, medalha e capa. Arquivos: `src/pages/Historia.tsx`, `src/historia/cenas/`. Pronto quando: você joga do começo ao fim no seu celular e quer ver o capítulo 2.
+6. **O Muro e o desafio por link.** Página aberta para escrever o nome e situação jogável antes do cadastro. Arquivos: `src/pages/Muro.tsx`, `server/src/routes/`. Pronto quando: o link mostra a imagem certa no WhatsApp e nomes públicos passam por filtro.
+7. **Capítulos 2 a 7.** Seis chefes e o modo que cada um deixa no jogo. Arquivos: `src/historia/capitulos/`. Pronto quando: os três finais foram jogados por gente de fora da equipe.
+8. **Passe visual e páginas dos craques.** Só aparência à venda; craque só com autorização assinada. Arquivos: `src/pages/`, `/playervip`. Pronto quando: nenhum item vendido muda força, medalha ou capítulo.
+9. **O reset.** Medalhas conferidas, temporada virada, campanha aberta. Arquivos: `src/game/temporada.ts`. Pronto quando: cópia dos saves guardada e o seu ok para publicar.
+
+## Animações
+- **Abertura do capítulo** (5 s): A câmera atravessa a cena, a poeira sobe e o nome do capítulo é pintado na tela. motion + a cena em webp; toque pula.
+- **Entrada do chefe** (3 s): Clarão amarelo, o retrato bate em três pedaços e se encaixa. motion com recorte em três faixas.
+- **O traço no muro** (3 s): Venceu: mais um pedaço do 9 é pintado na parede do Terrão, com escorrido. SVG do 9 em sete polígonos.
+- **Medalha conquistada** (3 s): A medalha cai girando, bate, levanta pó e recebe luz. A de Lenda pesa mais. CSS 3D + canvas para o pó.
+- **Capa da Resenha** (3 s): O jornal chega girando e para com a manchete do seu clube. motion; o cartão sai de src/social/cartao.ts.
+- **O nome entra em campo** (5 s): Capítulo 7: o nome que você escreveu aparece nas costas da camisa 9. texto do jogo sobre a cena 7.
+
+## Arte
+Ilustrações em `img/` (7 chefes, 7 cenas, 47 medalhas), geradas no Figma "Olefoot 2027 · 9 de Respeito · Arte". `recortar-arte.py` recorta as folhas originais em medalhas. Personagens inventados.
+Regra: nenhuma chuteira ou camisa com listra, símbolo ou marca. Nome e número entram por cima, em texto do jogo, nunca dentro da imagem.
+
 ## No código
 - **Medalhas:** catálogo puro em `src/medalhas/`; lista permanente fora de `CAMPOS_DA_TEMPORADA`; conceder **antes** de `semPontosDeTemporadaVelha` apagar os campos; união entre aparelhos em `onboarding_flags`; Manager do Mês, Best Manager e Topo da escada vêm do servidor. Régua `test:medalhas`.
 - **Chefes:** id `historia-c1`… (como `classico-…`); força fixa, não `forcaDoXi + n` como na copa. Capítulo 5 usa `tecnico.habito`; capítulo 7 usa `planoSalvo`.
@@ -210,17 +233,17 @@ Não se vende: Capítulo, chefe, medalha ou vitória; Sorteio pago dentro da his
 - **Comercial:** De cada 100 ativos no capítulo 2, quantos compram o Passe: 3
 
 ## Etapas
-| Até | Etapa | Fundador | Claude | Segue se |
+| Ordem | Etapa | Fundador | Claude | Segue se |
 |---|---|---|---|---|
-| 8 de janeiro | Decidir | Responder às decisões, mandar o Figma e a lista de craques | Muro e quatro medalhas-piloto desenhados | Você aprova o estilo |
-| 22 de janeiro | Prova 1: o Muro | Mandar o link a 200 pessoas de fora da equipe | Página pública com nome, frase e cartão. Nada mais | Pelo menos 60 de cada 100 escrevem um nome. Se não, a ideia central muda antes de gastar com o resto |
-| 12 de fevereiro | Medalhas no jogo | Aprovar os desenhos e a publicação | Lista permanente, entrega a quem já cumpriu, galeria e cartão | Um save antigo recebe tudo uma vez só |
-| 12 de março | Capítulo 1 com o ciclo inteiro | Jogar do começo ao fim no seu celular | Cena, ficha do chefe, preparo, desafio com amigo, Cida e capa | Dá para vencer com um clube grátis |
-| 2 de abril | Prova 2: eles voltam? | Chamar managers de verdade | Medir três semanas e corrigir | 40 de cada 100 voltam, e metade de quem perde se prepara antes de tentar de novo |
-| 7 de maio | Capítulos 2 a 4 | Aprovar roteiro, Passe e preço | Encosta aí, Cria da casa, Noite do Viaduto e Passe 9 | Prova 3: alguém paga pelo visual sem reclamar de vantagem |
-| 11 de junho | Capítulos 5 a 7 | Fechar craques, marca e parceiro da camisa | Jornal, Casa das Lendas, finais e cidade aberta | História completa, com os três finais jogados |
-| 2 de julho | Congelar e abrir o Muro | Ligar a campanha com os craques | Celulares reais, carga do servidor, medalhas salvas antes da virada | Nenhum erro que trave |
-| 9 de julho | Lançar | Dar o ok final | Publicar o site e avisar do deploy manual do servidor | O primeiro traço do 9 está no Muro |
+| 1 | Decidir | Responder às decisões, mandar o Figma e a lista de craques | Muro e quatro medalhas-piloto desenhados | Você aprova o estilo |
+| 2 | Prova 1: o Muro | Mandar o link a 200 pessoas de fora da equipe | Página pública com nome, frase e cartão. Nada mais | Pelo menos 60 de cada 100 escrevem um nome. Se não, a ideia central muda antes de gastar com o resto |
+| 3 | Medalhas no jogo | Aprovar os desenhos e a publicação | Lista permanente, entrega a quem já cumpriu, galeria e cartão | Um save antigo recebe tudo uma vez só |
+| 4 | Capítulo 1 com o ciclo inteiro | Jogar do começo ao fim no seu celular | Cena, ficha do chefe, preparo, desafio com amigo, Cida e capa | Dá para vencer com um clube grátis |
+| 5 | Prova 2: eles voltam? | Chamar managers de verdade | Medir, corrigir e medir de novo | 40 de cada 100 voltam, e metade de quem perde se prepara antes de tentar de novo |
+| 6 | Capítulos 2 a 4 | Aprovar roteiro, Passe e preço | Encosta aí, Cria da casa, Noite do Viaduto e Passe 9 | Prova 3: alguém paga pelo visual sem reclamar de vantagem |
+| 7 | Capítulos 5 a 7 | Fechar craques, marca e parceiro da camisa | Jornal, Casa das Lendas, finais e cidade aberta | História completa, com os três finais jogados |
+| 8 | Congelar e abrir o Muro | Ligar a campanha com os craques | Celulares reais, carga do servidor, medalhas salvas antes da virada | Nenhum erro que trave |
+| 9 | Lançar | Dar o ok final | Publicar o site e avisar do deploy manual do servidor | O primeiro traço do 9 está no Muro |
 
 ## Riscos
 - **Força dos chefes.** O catálogo Genesis vai até força 50, e o craque criado pode nascer com 89. Antes de fixar os chefes, preciso medir a força real dos times. Senão, ou ninguém passa, ou o craque resolve sozinho.
@@ -231,9 +254,8 @@ Não se vende: Capítulo, chefe, medalha ou vitória; Sorteio pago dentro da his
 - **Cansaço.** Sete modos novos é muito. Cada um só fica se for usado; o que não for, sai na temporada seguinte.
 
 ## Decisões do fundador
-- **Data.** Mudo a recomendação para sexta, 9 de julho de 2027: o 9 e o 7 juntos, com final em 20 de agosto. O plano cresceu e 9 de abril não cabe sem cortar as provas. A Copa do Mundo feminina no Brasil está prevista para a mesma época: ajuda no clima, mas não podemos usar marcas dela.
 - **O centro da campanha.** "Quem é o teu 9 de respeito?" no lugar de "Respeito não se compra. Se veste." A primeira frase é sobre a pessoa. A segunda continua como assinatura da camisa.
-- **Primeiro investimento.** Só o Muro, até 22 de janeiro. É a peça mais barata e testa amor e viral antes de todo o resto.
+- **Primeiro investimento.** Medalhas e Muro. As medalhas já têm arte. O Muro testa amor e viral antes de todo o resto.
 - **O que o reset zera.** Pontos, tabelas e títulos da temporada. Ficam EXP, elenco, clube, histórico, medalhas e o nome no Muro.
 - **Passe 9.** Pago, só visual, a partir do capítulo 2. O preço sai do teste. Você decide a moeda: Pix ou BRO.
 - **Um campo de verdade.** Parte da venda da camisa 9 reforma um campo de várzea. Só anunciamos com campo escolhido, valor fechado e contrato. Promessa vaga destrói o que a campanha constrói.
