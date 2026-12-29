@@ -1,103 +1,146 @@
-# 9 de Respeito — plano do reset 2027
+# 9 de Respeito — plano do reset 2027 (versão 2)
 
 > Gerado por `node docs/reset-2027/gerar.mjs` a partir de `dados.mjs`. Não edite à mão.
-> 29/12/2026 · proposta, nada implementado. Substitui `docs/RESET-2027.md`.
+> 29/12/2026 · proposta, nada implementado. Números de meta são hipóteses.
 
-## Ideia
-Uma camisa 9 sem dono, 7 capítulos, um traço do 9 no muro por capítulo. Frase: **"Respeito não se compra. Se veste."**
-Visual: parte da Home atual (ingresso amarelo, alambrado, Pirata One, o 9). Amarelo chama, ouro premia.
-Carreira e Eventos são as primeiras telas a subir para o nível da Home.
+**Pergunta central:** "Quem é o teu 9 de respeito?" Cada pessoa dá à camisa 9 o nome de quem lhe ensinou a amar futebol.
+O nome escrito no capítulo 1 reaparece nas costas da camisa no 6 e entra em campo no 7.
 
-## História
-Regras: o placar é sempre do motor; perder abre revanche; personagens e lugares inventados; sem compra que pule capítulo.
-O 9 é pintado de baixo para cima, um traço por capítulo.
+**Regra:** nada entra se não servir a pelo menos três das cinco dimensões, e uma delas é o amor pelo futebol.
 
+## Dimensões
+- **Amor pelo futebol.** É o centro. Se a pessoa não sentir nada, as outras quatro não se sustentam. Cada um dá um nome à camisa 9: quem lhe ensinou a amar o jogo.
+- **Engajamento.** Um motivo para voltar toda semana, que nunca castiga quem trabalha e tem vida. Chefe anunciado na sexta. A semana é o preparo.
+- **Expansão do jogo.** Cada capítulo deixa um modo que fica para sempre. Sete capítulos, sete partes novas do Olefoot.
+- **Viral.** As pessoas compartilham algo delas, não um anúncio nosso. O nome no Muro, o desafio por link e a manchete.
+- **Comercial.** Vende identidade e memória. Nunca vende vitória. Passe, uniforme, camisa com nome, lendas e marcas.
+
+## A semana
+- **Sexta — Abre o capítulo.** Cena, ficha do chefe e Noite do Viaduto.
+- **Fim de semana — Missões.** A copa e o clássico que já existem contam.
+- **Segunda — Resenha.** Manchete da rodada e o que a cidade diz.
+- **Terça a quinta — Preparo.** Treino com alvo, mercado, base e um amigo.
+- **Quando quiser — Chefe.** Perdeu, melhora e volta. Ninguém perde o capítulo por atraso.
+
+**Chefe com força fixa**, vencível por um clube grátis. Criar, treinar, comprar, revelar e chamar amigo são a resposta ao chefe.
+
+## Capítulos
 ### 1. Chão — O Terrão
-**Chefe:** Dona Cida, dona do campo de terra; depois de vencida, vira a mentora. **Capa:** "QUEM É ESSE TIME SEM REDE?"
+**Dona Cida**, dona do campo de terra; depois de vencida, vira a mentora. Capa: "QUEM É ESSE TIME SEM REDE?" · 20.000 EXP (uma vez)
 
-Você volta ao bairro um ano depois. O campo virou estacionamento de caminhão; só sobrou um gol, sem rede. Na parede, a sombra de uma camisa 9 que alguém arrancou. Cida joga uma chave no seu peito: "Quer o campo? Ganha dele primeiro."
+O campo virou estacionamento de caminhão. Sobrou um gol sem rede e, na parede, a marca de uma camisa 9 que alguém arrancou. Cida entrega um giz: "Antes de jogar aqui, escreve quem te ensinou." Você escreve um nome. O jogo guarda.
 
-- **Jogo do chefe:** Joga simples e fechada. Ensina escalação, plano de jogo e primeira ordem.
-- **No motor:** plano "retranca" para o rival
-- **Missões:** Montar os 11 com quem apareceu · Marca da cal: cinco pênaltis num gol sem rede · Clássico de bairro contra o time dos caminhoneiros
-- **Escolha:** O craque que você criou vira titular já ou começa no banco. Muda a relação dele com o grupo.
-- **Se perder:** Cida deixa você varrer o campo e tentar de novo no dia seguinte.
-- **Libera:** Uniforme da história e Dona Cida como mentora · 20.000 EXP (uma vez)
+- Jogo do chefe: Time fechado e simples. Ensina escalação, plano de jogo e a primeira ordem.
+- Escolha: O craque que você criou começa jogando ou no banco.
+- Se perder: Você varre o campo com ela e joga de novo.
+- **Amor pelo futebol:** Chinelo de trave, terra na meia, o primeiro campo da vida.
+- **Engajamento:** Ficha do chefe: três sinais do jogo dela e três jeitos de se preparar.
+- **Fica no jogo:** O Muro: a parede de nomes e medalhas de cada manager.
+- **Viral:** "Meu 9 de respeito é…": um cartão só com o nome e a frase.
+- **Comercial:** Nada à venda. O primeiro capítulo é um presente.
 
 ### 2. Corre — O Morro
-**Chefe:** Mola, entrega de moto de dia, contra-ataque de noite. **Capa:** "SUBIU O MORRO E DESCEU COM TRÊS PONTOS"
+**Mola**, entrega de moto de dia, contra-ataque de noite. Capa: "SUBIU O MORRO E DESCEU COM TRÊS PONTOS" · 30.000 EXP (uma vez)
 
-O campo é inclinado e a torcida assiste da laje. Mola não fala: aponta o relógio. Lá em cima, todo mundo já ouviu que o seu antigo sócio, Ícaro, está comprando campo por campo.
+Campo inclinado, torcida na laje. Mola não fala: aponta o relógio. Lá em cima já sabem que Ícaro, seu antigo sócio, está comprando campo por campo, e que ele manda dinheiro para você também.
 
-- **Jogo do chefe:** Entrega a bola e mata no espaço. Quem ataca sem cobertura paga.
-- **No motor:** plano "contra-ataque" para o rival
-- **Missões:** Segura a bronca: assumir aos 70 minutos ganhando por um · Vencer sem levar gol de contra-ataque · Encosta aí: desafio contra o time de um manager ausente
-- **Escolha:** Aceitar o dinheiro adiantado do Ícaro ou subir o morro devendo. O dinheiro volta no capítulo 7.
-- **Se perder:** Mola mostra em quadrinho o minuto em que você se abriu. A revanche começa dali.
-- **Libera:** Olheiro do morro e o primeiro patrocinador · 30.000 EXP (uma vez)
+- Jogo do chefe: Entrega a bola e mata no espaço. Quem ataca sem cobertura paga.
+- Escolha: Aceitar o dinheiro do Ícaro ou subir devendo. Isso volta no capítulo 7.
+- Se perder: Mola mostra o minuto em que você se abriu. A revanche começa dali.
+- **Amor pelo futebol:** Torcida na laje, rádio alto, vizinho que grita o seu nome errado.
+- **Engajamento:** Segura a bronca: assumir aos 70 minutos, ganhando por um.
+- **Fica no jogo:** Encosta aí: desafiar o plano salvo de qualquer manager.
+- **Viral:** Link de desafio: "eu segurei 20 minutos. E você?"
+- **Comercial:** Abre o Passe 9: visual e comemorações, sem força.
 
 ### 3. Persista — O Porto
-**Chefe:** Capitão Maré, estivador, zagueiro, nunca saiu de campo machucado. **Capa:** "NÃO CAI. NÃO SAI. NÃO PEDE."
+**Capitão Maré**, estivador e zagueiro que nunca pediu para sair. Capa: "NÃO CAI. NÃO SAI. NÃO PEDE." · 40.000 EXP (uma vez)
 
-Chove. O craque sente a coxa no aquecimento e pede para jogar. É o capítulo em que o time apanha. No vestiário do porto, um menino da base pergunta se pode entrar.
+Chove. O craque sente a coxa e pede para jogar mesmo assim. No vestiário, um menino segura a chuteira emprestada: "Tio, se faltar um, eu entro." É o capítulo em que quase todo mundo perde pelo menos uma vez.
 
-- **Jogo do chefe:** Jogo físico, bola aérea, desgaste. Ensina elenco, cansaço e substituição.
-- **No motor:** rival com físico e cabeceio acima da média
-- **Missões:** Fechar um jogo com dois titulares cansados · Bola parada: três faltas da intermediária · Colocar um jovem da base em campo
-- **Escolha:** Poupar o craque ou arriscar. Se arriscar, o chefe do capítulo 4 vem com ele abaixo do ideal.
-- **Se perder:** Perder aqui faz parte: destrava a cena da Cida sobre a camisa 9. Ninguém passa sem persistir.
-- **Libera:** A base: o menino do porto entra no elenco da história · 40.000 EXP (uma vez)
+- Jogo do chefe: Físico, bola aérea e desgaste. Ganha quem treinou e soube trocar.
+- Escolha: Poupar o craque ou arriscar. Se arriscar, ele chega cansado ao Viaduto.
+- Se perder: Destrava a conversa da Cida sobre a camisa. Persistir é a regra do capítulo.
+- **Amor pelo futebol:** O primeiro jogo de um menino, e a mãe dele procurando lugar na arquibancada.
+- **Engajamento:** Treino com alvo: preparar o time para um rival certo.
+- **Fica no jogo:** Cria da casa: jovens da base com história própria e um padrinho no elenco.
+- **Viral:** Chama um pro time: o amigo apadrinha o seu jovem e acompanha a estreia.
+- **Comercial:** Patrocinador do bairro: a primeira vaga para uma marca real.
 
 ### 4. Correloko — O Viaduto
-**Chefe:** Os Gêmeos Faísca, Tita e Teco, técnicos do mesmo time, terminam a frase um do outro. **Capa:** "A CIDADE NÃO DORMIU"
+**Os Gêmeos Faísca**, Tita e Teco, dois técnicos, um time só. Capa: "A CIDADE NÃO DORMIU" · 50.000 EXP (uma vez)
 
-Meia-noite, quadra debaixo do viaduto, farol de carro como refletor. Som alto, pressão desde o apito. É a noite em que o seu time deixa de ser azarão e vira assunto.
+Meia-noite, farol de carro como refletor. Som alto, pressão desde o apito, gente que saiu do turno e veio direto. É a noite em que o seu time deixa de ser azarão.
 
-- **Jogo do chefe:** Pressão alta o jogo todo. Empate vai para os pênaltis.
-- **No motor:** plano "pressão" para o rival e disputa de pênaltis
-- **Missões:** Marcar nos primeiros 15 minutos · Sair da pressão: vencer com 3 trocas de plano · Marca da cal valendo a noite
-- **Escolha:** Tita quer jogar no seu time; Teco pede para não. Escolher um perde a amizade do outro.
-- **Se perder:** O farol apaga. A revanche é na noite seguinte, com a torcida deles maior.
-- **Libera:** Comemoração do viaduto e noite de final no estádio · 50.000 EXP (uma vez)
+- Jogo do chefe: Pressão alta o jogo inteiro. Empate vai para os pênaltis.
+- Escolha: Tita quer jogar com você; Teco pede para ela ficar.
+- Se perder: O farol apaga. A revanche é na noite seguinte, com mais gente.
+- **Amor pelo futebol:** O jogo depois do trabalho, quando ninguém devia ter mais perna.
+- **Engajamento:** Noite do Viaduto: duelos curtos toda sexta.
+- **Fica no jogo:** Duelo ao vivo e pênaltis como modo fixo de sexta à noite.
+- **Viral:** Sala por link no grupo de amigos: quem perde fica na capa.
+- **Comercial:** Uniformes dos sete bairros e comemorações.
 
 ### 5. Resenha — O Centro
-**Chefe:** A Doutora, ex-analista do Ícaro; estuda você desde o capítulo 1. **Capa:** "ELA SABIA. ELE MUDOU."
+**A Doutora**, ex-analista do Ícaro; estuda você desde o capítulo 1. Capa: "ELA SABIA. VOCÊ MUDOU." · 60.000 EXP (uma vez)
 
-Ela abre um caderno com todos os seus jogos. "Você sempre faz a mesma coisa quando está ganhando." No bar ao lado, a resenha do rádio discute se o seu time é de verdade.
+Ela abre um caderno com todos os seus jogos. "Você faz sempre a mesma coisa quando está ganhando." No bar ao lado, a mesa discute se o seu time é de verdade.
 
-- **Jogo do chefe:** Lê o seu hábito e se prepara para ele. Só ganha quem muda.
-- **No motor:** técnico do adversário que lê o hábito do manager (já existe)
-- **Missões:** Vencer com um plano que você nunca usou · Arena: melhorar um jogo que ela perdeu · Entrevista: três respostas que mudam a torcida
-- **Escolha:** A Doutora oferece o caderno do Ícaro. Aceitar mostra a tática dele no 7; recusar rende o respeito dela.
-- **Se perder:** Ela entrega a página que explica por que você perdeu.
-- **Libera:** Caderno: leitura do rival antes do jogo · 60.000 EXP (uma vez)
+- Jogo do chefe: Lê o seu hábito e se prepara para ele. Só ganha quem muda.
+- Escolha: Aceitar o caderno do Ícaro ou recusar e ganhar o respeito dela.
+- Se perder: Ela entrega a página que explica por que você perdeu.
+- **Amor pelo futebol:** Segunda-feira, mesa de bar, todo mundo é técnico.
+- **Engajamento:** Vencer com um plano que você nunca usou.
+- **Fica no jogo:** Jornal da Rodada e rival declarado: a cidade fala do que você fez.
+- **Viral:** Manchete com o seu clube e o do rival, pronta para o grupo.
+- **Comercial:** Uma marca assina o jornal, uma por temporada.
 
 ### 6. Respeito — O Estádio Velho
-**Chefe:** Seu Nove, o último a vestir a 9 da cidade; irmão da Dona Cida. **Capa:** "O ESTÁDIO VELHO ACENDEU"
+**Seu Nove**, o último a vestir a 9 da cidade; irmão da Dona Cida. Capa: "O ESTÁDIO VELHO ACENDEU" · 80.000 EXP (uma vez)
 
-O estádio está fechado e a grama, alta. Ele guarda a camisa que faltava na parede do Terrão: arrancou no dia em que o campo foi vendido, para ninguém comprar. "Essa não tem preço. Tem dono, e ele ainda não apareceu."
+Foi ele quem arrancou a camisa da parede, para ninguém comprar. Ele abre a caixa e vira a camisa. Nas costas está o nome que você escreveu a giz no capítulo 1. "Cada um que chega aqui lê um nome diferente."
 
-- **Jogo do chefe:** O time mais completo da cidade. Posse, paciência e um camisa 9 que não perdoa.
-- **No motor:** plano "posse" e um atacante de nível lenda, inventado
-- **Missões:** Reabrir o estádio: três vitórias seguidas · Virar um jogo a partir do intervalo · Reunir os cinco chefes: eles entram na arquibancada
-- **Escolha:** Contar ou esconder que o Ícaro já foi seu sócio. A verdade custa uma partida; a mentira custa a camisa por um capítulo.
-- **Se perder:** Ele convida você para treinar. A revanche vem com uma dica verdadeira.
-- **Libera:** A camisa 9, ainda sem dono · 80.000 EXP (uma vez)
+- Jogo do chefe: O time mais completo da cidade: posse, paciência e um 9 que não perdoa.
+- Escolha: Contar ou esconder que o Ícaro foi seu sócio.
+- Se perder: Ele convida você para treinar e dá uma dica verdadeira.
+- **Amor pelo futebol:** O ídolo de quem veio antes, e o que ele deixou para você.
+- **Engajamento:** Três vitórias seguidas para reabrir o estádio.
+- **Fica no jogo:** Casa das Lendas: uma missão e uma página por craque autorizado.
+- **Viral:** Cada craque responde: "quem é o teu 9 de respeito?"
+- **Comercial:** Cartas das lendas que assinaram, com a parte do atleta.
 
 ### 7. Ouro — A Arena
-**Chefe:** Ícaro, seu antigo sócio, que vendeu o time na véspera da final. **Capa:** "A 9 TEM DONO"
+**Ícaro**, o sócio que vendeu o time na véspera da final. Capa: "A 9 TEM DONO" · 100.000 EXP (uma vez)
 
-Tudo brilha e nada tem dono. Ele aperta a sua mão como se nada tivesse acontecido. Do lado de fora, a cidade inteira desce a pé. Na parede do Terrão falta só um traço do 9.
+Tudo brilha e nada tem dono. Do lado de fora, a cidade inteira desce a pé e cada um traz um nome. É a final que você não jogou. Falta um traço do 9.
 
-- **Jogo do chefe:** Conhece você melhor que ninguém: joga com o plano que você mais usou.
-- **No motor:** plano salvo do próprio manager, invertido contra ele
-- **Missões:** Devolver ou não o dinheiro do capítulo 2 · A caminhada: os seis chefes, cada um com um conselho · A final que você não jogou
-- **Escolha:** Quem veste a 9: o craque, o menino do porto, ou ninguém, e ela volta para a parede do Terrão. São três finais.
-- **Se perder:** A cidade espera. A final pode ser jogada de novo, e a cena muda a cada tentativa.
-- **Libera:** O 9 completo e a liga aberta da cidade · 100.000 EXP (uma vez)
+- Jogo do chefe: Conhece você melhor que ninguém: joga com o plano que você mais usou.
+- Escolha: Quem veste a 9: o craque, o menino do porto, ou ninguém, e ela volta para a parede do Terrão. Três finais.
+- Se perder: A cidade espera. A cena muda a cada tentativa.
+- **Amor pelo futebol:** O campo volta a ser de todos, e o nome entra em campo com você.
+- **Engajamento:** Tudo o que você escolheu volta de uma vez.
+- **Fica no jogo:** Cidade aberta: bairros disputados entre managers e chefe novo por temporada.
+- **Viral:** O filme da sua final, com o nome nas costas da 9.
+- **Comercial:** A camisa 9 com o seu nome: digital no jogo, física com parceiro.
 
-## Medalhas (46)
-Degraus: Chão → Corre → Respeito → Lenda (os mesmos das cartas, `DEGRAU_CLASSES`). Save: 24 na hora, 8 pedem ajuste, 14 a partir do lançamento.
+## Viral
+- **O Muro.** A pessoa escreve um nome, recebe o cartão e manda para quem está nele ou para quem lembra dele. Quem recebe é perguntado: "e o teu?" Funciona sem conta. A conta serve para guardar o nome.
+- **O desafio.** "Eu segurei 20 minutos. E você?" O link abre direto na situação. Dá para jogar antes de se cadastrar; o cadastro salva o resultado.
+- **A manchete.** Goleada, virada, revanche e capa de capítulo viram notícia com o nome dos dois clubes. Provoca quem perdeu, com respeito. Ninguém é humilhado por estar embaixo.
+
+## Comercial
+| Produto | O que é | Entra em | Situação |
+|---|---|---|---|
+| Passe 9 | Trilha visual da temporada: moldura, comemoração, uniforme | Cap. 2 | A trilha existe; falta cobrar e entregar |
+| Uniformes dos bairros | Sete camisas da cidade para o seu time em 3D | Cap. 4 | O uniforme 3D existe; falta a loja de camisas |
+| Cartas de lendas | Craques que assinaram, com repasse ao atleta | Cap. 6 | Já se vende hoje |
+| Camisa 9 com nome | No jogo e, com parceiro, de verdade em casa | Cap. 7 | Tudo novo na versão física |
+| Marcas | Patrocinador de bairro e do jornal, um por vez | Cap. 3 e 5 | Tudo novo; precisa de venda direta |
+
+Não se vende: Capítulo, chefe, medalha ou vitória; Sorteio pago dentro da história; Vantagem de força no Passe; Token ou ganho financeiro como motivo para convidar.
+
+## Medalhas (47)
+24 na hora, 8 pedem ajuste, 15 novas. Degraus: os das cartas (`DEGRAU_CLASSES`).
 
 | Família | Medalha | Número | Como ganha | Degrau | Quem já joga |
 |---|---|---|---|---|---|
@@ -108,6 +151,7 @@ Degraus: Chão → Corre → Respeito → Lenda (os mesmos das cartas, `DEGRAU_C
 | História | Dono do Centro | 5 | Vencer o capítulo 5 | Respeito | a partir do lançamento |
 | História | Dono do Estádio Velho | 6 | Vencer o capítulo 6 | Respeito | a partir do lançamento |
 | História | Dono da Cidade | 7 | Vencer o capítulo 7 | Respeito | a partir do lançamento |
+| História | Meu 9 | EU | Pôr um nome no Muro | Chão | a partir do lançamento |
 | História | Capa da Resenha | CAPA | Juntar as 7 capas | Corre | a partir do lançamento |
 | História | 9 de Respeito | 9 | Todos os capítulos e todas as missões | Lenda | a partir do lançamento |
 | Carreira | Fraldinha | 1 | Fundar o clube | Chão | na hora |
@@ -148,46 +192,48 @@ Degraus: Chão → Corre → Respeito → Lenda (os mesmos das cartas, `DEGRAU_C
 | Comunidade | Dono da resenha | TOP | Vencer a liga dos amigos | Corre | pede ajuste |
 | Comunidade | Duelo marcado | X1 | Vencer em Criar Partida | Chão | a partir do lançamento |
 
-### Implementação
-1. Catálogo puro `src/medalhas/catalogo.ts`: id fixo, degrau, condição sobre o save.
-2. Lista permanente no save **fora** de `CAMPOS_DA_TEMPORADA` (`src/game/temporada.ts`), com união entre aparelhos em `onboarding_flags`, como `missoesResgatadas`.
-3. **Conceder antes de `semPontosDeTemporadaVelha` apagar os campos.** Sem isso somem as provas de Primeira vitória, Goleada, Muralha, Liga Olé, Legends Cup e Dinastia.
-4. Manager do Mês, Best Manager e Topo da escada: a verdade vem do servidor.
-5. Galeria em `Carreira.tsx`, três favoritas no perfil, `cartao.ts`, animação no `MarcoCard.tsx`.
-6. Régua `npm run test:medalhas`: save antigo recebe tudo uma vez, virada não apaga, dois aparelhos não duplicam.
+## No código
+- **Medalhas:** catálogo puro em `src/medalhas/`; lista permanente fora de `CAMPOS_DA_TEMPORADA`; conceder **antes** de `semPontosDeTemporadaVelha` apagar os campos; união entre aparelhos em `onboarding_flags`; Manager do Mês, Best Manager e Topo da escada vêm do servidor. Régua `test:medalhas`.
+- **Chefes:** id `historia-c1`… (como `classico-…`); força fixa, não `forcaDoXi + n` como na copa. Capítulo 5 usa `tecnico.habito`; capítulo 7 usa `planoSalvo`.
+- **Encosta aí / Segura a bronca:** `planoSalvo.ts` e `arena.ts`. Hoje pedem conta; jogar sem conta é novo.
+- **Noite do Viaduto:** `sala.ts` guarda as salas na memória do servidor; evento com muita gente precisa de teste de carga.
+- **Jornal e rival:** propostas 1 e 2 de `docs/RPG-SOCIAL.md`.
+- **Página de craque:** partir de `/playervip/:handle` (pública). `/legend/:id` pede login. As duas precisam de título e imagem no HTML inicial.
+- **Convite da história:** não credita a rede de Expansão.
+- **Calibragem:** medir a força real dos elencos; 1.000 partidas por chefe com clube grátis, médio e forte.
 
-### História no código
-- Partida do capítulo reconhecida pelo id do adversário (`historia-c1`…), como `classico-…` e `copafds-…`.
-- EXP e medalha com chave de resgate única por capítulo.
-- Liberação semanal por data de Brasília, conferida no servidor.
-- Mapa, quadrinhos, roteiro PT/EN e trilha são trabalho novo.
-
-## Campanha
-- 2 a 8/4: "Quem veste a 9?", muro vazio.
-- 9 de abril: Chão · 16 de abril: Corre · 23 de abril: Persista · 30 de abril: Correloko · 7 de maio: Resenha · 14 de maio: Respeito · 21 de maio: Ouro
-- Toda sexta: capítulo, vídeo do traço, capa compartilhável e página de um craque **com autorização assinada**.
-- Páginas: tirar `/legend/:id` de `RequireRegistration` e gerar o HTML com título e imagem de cada jogador.
-- Medir: link → conta, fim do capítulo 1, volta na sexta seguinte, capas compartilhadas → contas.
+## Metas de partida (hipóteses)
+- **Amor:** De cada 100 que abrem o Muro, quantos escrevem um nome: 60
+- **Viral:** De cada 100 que escrevem, quantas pessoas novas escrevem: 30
+- **Engajamento:** De cada 100 que vencem a Cida, quantos voltam na outra semana: 40
+- **Expansão:** De cada 100 que perdem do chefe, quantos treinam ou contratam antes de voltar: 50
+- **Comercial:** De cada 100 ativos no capítulo 2, quantos compram o Passe: 3
 
 ## Etapas
-| Até | Etapa | Fundador | Claude | Fecha quando |
+| Até | Etapa | Fundador | Claude | Segue se |
 |---|---|---|---|---|
-| 8 de janeiro | Decidir e desenhar os 4 pilotos | Responder às decisões, mandar o Figma e a lista de jogadores | Fraldinha, Goleada, Campeão da copa e 9 de Respeito, uma por degrau | Você aprova o estilo das quatro |
-| 22 de janeiro | Fechar as 46 medalhas | Aprovar por família; colher autorizações assinadas | História, carreira e depois as outras 27 | 46 desenhos aprovados, legíveis em 48 px |
-| 5 de fevereiro | Medalhas no jogo | Dar o ok para publicar | Lista permanente, entrega retroativa, galeria, cartão e animação | Um save antigo recebe tudo que merece e nada em dobro |
-| 19 de fevereiro | Capítulo 1 jogável | Jogar do começo ao fim no seu celular | Mapa, quadrinhos, missões, chefe, revanche e capa | Você quer jogar o capítulo 2. Se não quiser, paramos e corrigimos |
-| 12 de março | Capítulos 2, 3 e 4 | Aprovar roteiro e trilha | Os três capítulos e as páginas públicas de jogador | Nenhum chefe é impossível nem de graça em 1.000 partidas |
-| 25 de março | Capítulos 5, 6 e 7 | Aprovar os três finais | Caderno da Doutora, Estádio Velho, Arena e finais | História completa jogada do início ao fim |
-| 8 de abril | Congelar e testar | Chamar managers de confiança | Corrigir erros, medir em celulares reais, preparar a virada | Sem erro que trave; medalhas salvas antes da virada |
-| 9 de abril | Lançar | Dar o ok final | Publicar o site e avisar você do deploy manual do servidor | O primeiro traço do 9 está no muro |
+| 8 de janeiro | Decidir | Responder às decisões, mandar o Figma e a lista de craques | Muro e quatro medalhas-piloto desenhados | Você aprova o estilo |
+| 22 de janeiro | Prova 1: o Muro | Mandar o link a 200 pessoas de fora da equipe | Página pública com nome, frase e cartão. Nada mais | Pelo menos 60 de cada 100 escrevem um nome. Se não, a ideia central muda antes de gastar com o resto |
+| 12 de fevereiro | Medalhas no jogo | Aprovar os desenhos e a publicação | Lista permanente, entrega a quem já cumpriu, galeria e cartão | Um save antigo recebe tudo uma vez só |
+| 12 de março | Capítulo 1 com o ciclo inteiro | Jogar do começo ao fim no seu celular | Cena, ficha do chefe, preparo, desafio com amigo, Cida e capa | Dá para vencer com um clube grátis |
+| 2 de abril | Prova 2: eles voltam? | Chamar managers de verdade | Medir três semanas e corrigir | 40 de cada 100 voltam, e metade de quem perde se prepara antes de tentar de novo |
+| 7 de maio | Capítulos 2 a 4 | Aprovar roteiro, Passe e preço | Encosta aí, Cria da casa, Noite do Viaduto e Passe 9 | Prova 3: alguém paga pelo visual sem reclamar de vantagem |
+| 11 de junho | Capítulos 5 a 7 | Fechar craques, marca e parceiro da camisa | Jornal, Casa das Lendas, finais e cidade aberta | História completa, com os três finais jogados |
+| 2 de julho | Congelar e abrir o Muro | Ligar a campanha com os craques | Celulares reais, carga do servidor, medalhas salvas antes da virada | Nenhum erro que trave |
+| 9 de julho | Lançar | Dar o ok final | Publicar o site e avisar do deploy manual do servidor | O primeiro traço do 9 está no Muro |
 
-Corte, se apertar: missões extras → abertura animada → trilha por bairro. Nunca capítulo ou chefe.
-Calibragem: ~70% de vitória na primeira tentativa no capítulo 1 até ~40% no 7, em 1.000 partidas por chefe.
+## Riscos
+- **Força dos chefes.** O catálogo Genesis vai até força 50, e o craque criado pode nascer com 89. Antes de fixar os chefes, preciso medir a força real dos times. Senão, ou ninguém passa, ou o craque resolve sozinho.
+- **Nomes de pessoas no Muro.** Privado por padrão. Público só com primeiro nome ou apelido, filtro, denúncia e botão de apagar.
+- **Craques famosos.** Sem autorização assinada de nome e imagem, não entram. Vale também para vídeo e carta.
+- **Menores de idade.** A lei brasileira restringe sorteio pago em jogos acessíveis a menores. A história não tem nenhum; a Cápsula da loja precisa de revisão com advogado.
+- **Convite e dinheiro.** O convite da história dá medalha e visual. A rede de Expansão da carteira fica fora da campanha.
+- **Cansaço.** Sete modos novos é muito. Cada um só fica se for usado; o que não for, sai na temporada seguinte.
 
 ## Decisões do fundador
-- **Data.** Sexta, 9 de abril de 2027. São 7 semanas até 21 de maio. Se um critério não passar, a data anda. Alternativa forte: 9/7, o 7 e o 9 juntos.
-- **O que o reset zera.** Pontos, tabelas e títulos da temporada, como em 10/12. Ficam EXP, elenco, clube, histórico e medalhas.
-- **Quem é o herói.** O craque criado em Create Your Player; o manager é você. Quem não criou joga com um camisa 9 inventado.
-- **Como a história sai.** Os 7 capítulos prontos antes do dia 1 e liberados um por semana. Se precisar cortar, cortamos missões, nunca capítulos.
-- **Preço.** A história é grátis. Nada de pagar para pular capítulo ou ganhar medalha.
-- **Jogadores famosos.** Só entram os que assinaram autorização de nome e imagem. Até 7, um por semana. Quantos já assinaram?
+- **Data.** Mudo a recomendação para sexta, 9 de julho de 2027: o 9 e o 7 juntos, com final em 20 de agosto. O plano cresceu e 9 de abril não cabe sem cortar as provas. A Copa do Mundo feminina no Brasil está prevista para a mesma época: ajuda no clima, mas não podemos usar marcas dela.
+- **O centro da campanha.** "Quem é o teu 9 de respeito?" no lugar de "Respeito não se compra. Se veste." A primeira frase é sobre a pessoa. A segunda continua como assinatura da camisa.
+- **Primeiro investimento.** Só o Muro, até 22 de janeiro. É a peça mais barata e testa amor e viral antes de todo o resto.
+- **O que o reset zera.** Pontos, tabelas e títulos da temporada. Ficam EXP, elenco, clube, histórico, medalhas e o nome no Muro.
+- **Passe 9.** Pago, só visual, a partir do capítulo 2. O preço sai do teste. Você decide a moeda: Pix ou BRO.
+- **Um campo de verdade.** Parte da venda da camisa 9 reforma um campo de várzea. Só anunciamos com campo escolhido, valor fechado e contrato. Promessa vaga destrói o que a campanha constrói.

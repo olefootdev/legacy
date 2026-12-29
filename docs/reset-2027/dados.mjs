@@ -1,47 +1,42 @@
-// Fonte única do plano "9 de Respeito". `node docs/reset-2027/gerar.mjs` gera PLANO.md e pagina.html.
+// Fonte única do plano "9 de Respeito" (versão 2, cinco dimensões).
+// `node docs/reset-2027/gerar.mjs` gera PLANO.md e pagina.html.
+export const dims = [
+  ['amor', 'Amor pelo futebol', 'É o centro. Se a pessoa não sentir nada, as outras quatro não se sustentam.', 'Cada um dá um nome à camisa 9: quem lhe ensinou a amar o jogo.'],
+  ['engajamento', 'Engajamento', 'Um motivo para voltar toda semana, que nunca castiga quem trabalha e tem vida.', 'Chefe anunciado na sexta. A semana é o preparo.'],
+  ['expansao', 'Expansão do jogo', 'Cada capítulo deixa um modo que fica para sempre.', 'Sete capítulos, sete partes novas do Olefoot.'],
+  ['viral', 'Viral', 'As pessoas compartilham algo delas, não um anúncio nosso.', 'O nome no Muro, o desafio por link e a manchete.'],
+  ['comercial', 'Comercial', 'Vende identidade e memória. Nunca vende vitória.', 'Passe, uniforme, camisa com nome, lendas e marcas.'],
+];
+
 export const capitulos = [
-  { n: 1, nome: 'Chão', lugar: 'O Terrão', chefe: 'Dona Cida', quem: 'dona do campo de terra; depois de vencida, vira a mentora',
-    cena: 'Você volta ao bairro um ano depois. O campo virou estacionamento de caminhão; só sobrou um gol, sem rede. Na parede, a sombra de uma camisa 9 que alguém arrancou. Cida joga uma chave no seu peito: "Quer o campo? Ganha dele primeiro."',
-    regra: 'Joga simples e fechada. Ensina escalação, plano de jogo e primeira ordem.', motor: 'plano "retranca" para o rival',
-    missoes: ['Montar os 11 com quem apareceu', 'Marca da cal: cinco pênaltis num gol sem rede', 'Clássico de bairro contra o time dos caminhoneiros'],
-    escolha: 'O craque que você criou vira titular já ou começa no banco. Muda a relação dele com o grupo.',
-    perdeu: 'Cida deixa você varrer o campo e tentar de novo no dia seguinte.', libera: 'Uniforme da história e Dona Cida como mentora', exp: 20000, capa: 'QUEM É ESSE TIME SEM REDE?' },
-  { n: 2, nome: 'Corre', lugar: 'O Morro', chefe: 'Mola', quem: 'entrega de moto de dia, contra-ataque de noite',
-    cena: 'O campo é inclinado e a torcida assiste da laje. Mola não fala: aponta o relógio. Lá em cima, todo mundo já ouviu que o seu antigo sócio, Ícaro, está comprando campo por campo.',
-    regra: 'Entrega a bola e mata no espaço. Quem ataca sem cobertura paga.', motor: 'plano "contra-ataque" para o rival',
-    missoes: ['Segura a bronca: assumir aos 70 minutos ganhando por um', 'Vencer sem levar gol de contra-ataque', 'Encosta aí: desafio contra o time de um manager ausente'],
-    escolha: 'Aceitar o dinheiro adiantado do Ícaro ou subir o morro devendo. O dinheiro volta no capítulo 7.',
-    perdeu: 'Mola mostra em quadrinho o minuto em que você se abriu. A revanche começa dali.', libera: 'Olheiro do morro e o primeiro patrocinador', exp: 30000, capa: 'SUBIU O MORRO E DESCEU COM TRÊS PONTOS' },
-  { n: 3, nome: 'Persista', lugar: 'O Porto', chefe: 'Capitão Maré', quem: 'estivador, zagueiro, nunca saiu de campo machucado',
-    cena: 'Chove. O craque sente a coxa no aquecimento e pede para jogar. É o capítulo em que o time apanha. No vestiário do porto, um menino da base pergunta se pode entrar.',
-    regra: 'Jogo físico, bola aérea, desgaste. Ensina elenco, cansaço e substituição.', motor: 'rival com físico e cabeceio acima da média',
-    missoes: ['Fechar um jogo com dois titulares cansados', 'Bola parada: três faltas da intermediária', 'Colocar um jovem da base em campo'],
-    escolha: 'Poupar o craque ou arriscar. Se arriscar, o chefe do capítulo 4 vem com ele abaixo do ideal.',
-    perdeu: 'Perder aqui faz parte: destrava a cena da Cida sobre a camisa 9. Ninguém passa sem persistir.', libera: 'A base: o menino do porto entra no elenco da história', exp: 40000, capa: 'NÃO CAI. NÃO SAI. NÃO PEDE.' },
-  { n: 4, nome: 'Correloko', lugar: 'O Viaduto', chefe: 'Os Gêmeos Faísca', quem: 'Tita e Teco, técnicos do mesmo time, terminam a frase um do outro',
-    cena: 'Meia-noite, quadra debaixo do viaduto, farol de carro como refletor. Som alto, pressão desde o apito. É a noite em que o seu time deixa de ser azarão e vira assunto.',
-    regra: 'Pressão alta o jogo todo. Empate vai para os pênaltis.', motor: 'plano "pressão" para o rival e disputa de pênaltis',
-    missoes: ['Marcar nos primeiros 15 minutos', 'Sair da pressão: vencer com 3 trocas de plano', 'Marca da cal valendo a noite'],
-    escolha: 'Tita quer jogar no seu time; Teco pede para não. Escolher um perde a amizade do outro.',
-    perdeu: 'O farol apaga. A revanche é na noite seguinte, com a torcida deles maior.', libera: 'Comemoração do viaduto e noite de final no estádio', exp: 50000, capa: 'A CIDADE NÃO DORMIU' },
-  { n: 5, nome: 'Resenha', lugar: 'O Centro', chefe: 'A Doutora', quem: 'ex-analista do Ícaro; estuda você desde o capítulo 1',
-    cena: 'Ela abre um caderno com todos os seus jogos. "Você sempre faz a mesma coisa quando está ganhando." No bar ao lado, a resenha do rádio discute se o seu time é de verdade.',
-    regra: 'Lê o seu hábito e se prepara para ele. Só ganha quem muda.', motor: 'técnico do adversário que lê o hábito do manager (já existe)',
-    missoes: ['Vencer com um plano que você nunca usou', 'Arena: melhorar um jogo que ela perdeu', 'Entrevista: três respostas que mudam a torcida'],
-    escolha: 'A Doutora oferece o caderno do Ícaro. Aceitar mostra a tática dele no 7; recusar rende o respeito dela.',
-    perdeu: 'Ela entrega a página que explica por que você perdeu.', libera: 'Caderno: leitura do rival antes do jogo', exp: 60000, capa: 'ELA SABIA. ELE MUDOU.' },
-  { n: 6, nome: 'Respeito', lugar: 'O Estádio Velho', chefe: 'Seu Nove', quem: 'o último a vestir a 9 da cidade; irmão da Dona Cida',
-    cena: 'O estádio está fechado e a grama, alta. Ele guarda a camisa que faltava na parede do Terrão: arrancou no dia em que o campo foi vendido, para ninguém comprar. "Essa não tem preço. Tem dono, e ele ainda não apareceu."',
-    regra: 'O time mais completo da cidade. Posse, paciência e um camisa 9 que não perdoa.', motor: 'plano "posse" e um atacante de nível lenda, inventado',
-    missoes: ['Reabrir o estádio: três vitórias seguidas', 'Virar um jogo a partir do intervalo', 'Reunir os cinco chefes: eles entram na arquibancada'],
-    escolha: 'Contar ou esconder que o Ícaro já foi seu sócio. A verdade custa uma partida; a mentira custa a camisa por um capítulo.',
-    perdeu: 'Ele convida você para treinar. A revanche vem com uma dica verdadeira.', libera: 'A camisa 9, ainda sem dono', exp: 80000, capa: 'O ESTÁDIO VELHO ACENDEU' },
-  { n: 7, nome: 'Ouro', lugar: 'A Arena', chefe: 'Ícaro', quem: 'seu antigo sócio, que vendeu o time na véspera da final',
-    cena: 'Tudo brilha e nada tem dono. Ele aperta a sua mão como se nada tivesse acontecido. Do lado de fora, a cidade inteira desce a pé. Na parede do Terrão falta só um traço do 9.',
-    regra: 'Conhece você melhor que ninguém: joga com o plano que você mais usou.', motor: 'plano salvo do próprio manager, invertido contra ele',
-    missoes: ['Devolver ou não o dinheiro do capítulo 2', 'A caminhada: os seis chefes, cada um com um conselho', 'A final que você não jogou'],
-    escolha: 'Quem veste a 9: o craque, o menino do porto, ou ninguém, e ela volta para a parede do Terrão. São três finais.',
-    perdeu: 'A cidade espera. A final pode ser jogada de novo, e a cena muda a cada tentativa.', libera: 'O 9 completo e a liga aberta da cidade', exp: 100000, capa: 'A 9 TEM DONO' },
+  { n: 1, nome: 'Chão', lugar: 'O Terrão', chefe: 'Dona Cida', quem: 'dona do campo de terra; depois de vencida, vira a mentora', capa: 'QUEM É ESSE TIME SEM REDE?', exp: 20000,
+    cena: 'O campo virou estacionamento de caminhão. Sobrou um gol sem rede e, na parede, a marca de uma camisa 9 que alguém arrancou. Cida entrega um giz: "Antes de jogar aqui, escreve quem te ensinou." Você escreve um nome. O jogo guarda.',
+    jogo: 'Time fechado e simples. Ensina escalação, plano de jogo e a primeira ordem.', escolha: 'O craque que você criou começa jogando ou no banco.', perdeu: 'Você varre o campo com ela e joga de novo.',
+    amor: 'Chinelo de trave, terra na meia, o primeiro campo da vida.', engajamento: 'Ficha do chefe: três sinais do jogo dela e três jeitos de se preparar.', expansao: 'O Muro: a parede de nomes e medalhas de cada manager.', viral: '"Meu 9 de respeito é…": um cartão só com o nome e a frase.', comercial: 'Nada à venda. O primeiro capítulo é um presente.' },
+  { n: 2, nome: 'Corre', lugar: 'O Morro', chefe: 'Mola', quem: 'entrega de moto de dia, contra-ataque de noite', capa: 'SUBIU O MORRO E DESCEU COM TRÊS PONTOS', exp: 30000,
+    cena: 'Campo inclinado, torcida na laje. Mola não fala: aponta o relógio. Lá em cima já sabem que Ícaro, seu antigo sócio, está comprando campo por campo, e que ele manda dinheiro para você também.',
+    jogo: 'Entrega a bola e mata no espaço. Quem ataca sem cobertura paga.', escolha: 'Aceitar o dinheiro do Ícaro ou subir devendo. Isso volta no capítulo 7.', perdeu: 'Mola mostra o minuto em que você se abriu. A revanche começa dali.',
+    amor: 'Torcida na laje, rádio alto, vizinho que grita o seu nome errado.', engajamento: 'Segura a bronca: assumir aos 70 minutos, ganhando por um.', expansao: 'Encosta aí: desafiar o plano salvo de qualquer manager.', viral: 'Link de desafio: "eu segurei 20 minutos. E você?"', comercial: 'Abre o Passe 9: visual e comemorações, sem força.' },
+  { n: 3, nome: 'Persista', lugar: 'O Porto', chefe: 'Capitão Maré', quem: 'estivador e zagueiro que nunca pediu para sair', capa: 'NÃO CAI. NÃO SAI. NÃO PEDE.', exp: 40000,
+    cena: 'Chove. O craque sente a coxa e pede para jogar mesmo assim. No vestiário, um menino segura a chuteira emprestada: "Tio, se faltar um, eu entro." É o capítulo em que quase todo mundo perde pelo menos uma vez.',
+    jogo: 'Físico, bola aérea e desgaste. Ganha quem treinou e soube trocar.', escolha: 'Poupar o craque ou arriscar. Se arriscar, ele chega cansado ao Viaduto.', perdeu: 'Destrava a conversa da Cida sobre a camisa. Persistir é a regra do capítulo.',
+    amor: 'O primeiro jogo de um menino, e a mãe dele procurando lugar na arquibancada.', engajamento: 'Treino com alvo: preparar o time para um rival certo.', expansao: 'Cria da casa: jovens da base com história própria e um padrinho no elenco.', viral: 'Chama um pro time: o amigo apadrinha o seu jovem e acompanha a estreia.', comercial: 'Patrocinador do bairro: a primeira vaga para uma marca real.' },
+  { n: 4, nome: 'Correloko', lugar: 'O Viaduto', chefe: 'Os Gêmeos Faísca', quem: 'Tita e Teco, dois técnicos, um time só', capa: 'A CIDADE NÃO DORMIU', exp: 50000,
+    cena: 'Meia-noite, farol de carro como refletor. Som alto, pressão desde o apito, gente que saiu do turno e veio direto. É a noite em que o seu time deixa de ser azarão.',
+    jogo: 'Pressão alta o jogo inteiro. Empate vai para os pênaltis.', escolha: 'Tita quer jogar com você; Teco pede para ela ficar.', perdeu: 'O farol apaga. A revanche é na noite seguinte, com mais gente.',
+    amor: 'O jogo depois do trabalho, quando ninguém devia ter mais perna.', engajamento: 'Noite do Viaduto: duelos curtos toda sexta.', expansao: 'Duelo ao vivo e pênaltis como modo fixo de sexta à noite.', viral: 'Sala por link no grupo de amigos: quem perde fica na capa.', comercial: 'Uniformes dos sete bairros e comemorações.' },
+  { n: 5, nome: 'Resenha', lugar: 'O Centro', chefe: 'A Doutora', quem: 'ex-analista do Ícaro; estuda você desde o capítulo 1', capa: 'ELA SABIA. VOCÊ MUDOU.', exp: 60000,
+    cena: 'Ela abre um caderno com todos os seus jogos. "Você faz sempre a mesma coisa quando está ganhando." No bar ao lado, a mesa discute se o seu time é de verdade.',
+    jogo: 'Lê o seu hábito e se prepara para ele. Só ganha quem muda.', escolha: 'Aceitar o caderno do Ícaro ou recusar e ganhar o respeito dela.', perdeu: 'Ela entrega a página que explica por que você perdeu.',
+    amor: 'Segunda-feira, mesa de bar, todo mundo é técnico.', engajamento: 'Vencer com um plano que você nunca usou.', expansao: 'Jornal da Rodada e rival declarado: a cidade fala do que você fez.', viral: 'Manchete com o seu clube e o do rival, pronta para o grupo.', comercial: 'Uma marca assina o jornal, uma por temporada.' },
+  { n: 6, nome: 'Respeito', lugar: 'O Estádio Velho', chefe: 'Seu Nove', quem: 'o último a vestir a 9 da cidade; irmão da Dona Cida', capa: 'O ESTÁDIO VELHO ACENDEU', exp: 80000,
+    cena: 'Foi ele quem arrancou a camisa da parede, para ninguém comprar. Ele abre a caixa e vira a camisa. Nas costas está o nome que você escreveu a giz no capítulo 1. "Cada um que chega aqui lê um nome diferente."',
+    jogo: 'O time mais completo da cidade: posse, paciência e um 9 que não perdoa.', escolha: 'Contar ou esconder que o Ícaro foi seu sócio.', perdeu: 'Ele convida você para treinar e dá uma dica verdadeira.',
+    amor: 'O ídolo de quem veio antes, e o que ele deixou para você.', engajamento: 'Três vitórias seguidas para reabrir o estádio.', expansao: 'Casa das Lendas: uma missão e uma página por craque autorizado.', viral: 'Cada craque responde: "quem é o teu 9 de respeito?"', comercial: 'Cartas das lendas que assinaram, com a parte do atleta.' },
+  { n: 7, nome: 'Ouro', lugar: 'A Arena', chefe: 'Ícaro', quem: 'o sócio que vendeu o time na véspera da final', capa: 'A 9 TEM DONO', exp: 100000,
+    cena: 'Tudo brilha e nada tem dono. Do lado de fora, a cidade inteira desce a pé e cada um traz um nome. É a final que você não jogou. Falta um traço do 9.',
+    jogo: 'Conhece você melhor que ninguém: joga com o plano que você mais usou.', escolha: 'Quem veste a 9: o craque, o menino do porto, ou ninguém, e ela volta para a parede do Terrão. Três finais.', perdeu: 'A cidade espera. A cena muda a cada tentativa.',
+    amor: 'O campo volta a ser de todos, e o nome entra em campo com você.', engajamento: 'Tudo o que você escolheu volta de uma vez.', expansao: 'Cidade aberta: bairros disputados entre managers e chefe novo por temporada.', viral: 'O filme da sua final, com o nome nas costas da 9.', comercial: 'A camisa 9 com o seu nome: digital no jogo, física com parceiro.' },
 ];
 
 // [id, familia, nome, número na medalha, como ganha, degrau, save]
@@ -50,6 +45,7 @@ const M = (familia, linhas) => linhas.map(([nome, num, como, degrau, save]) => (
 export const medalhas = [
   ...M('História', [
     ...['Dono do Terrão', 'Dono do Morro', 'Dono do Porto', 'Dono do Viaduto', 'Dono do Centro', 'Dono do Estádio Velho', 'Dono da Cidade'].map((nome, i) => [nome, String(i + 1), `Vencer o capítulo ${i + 1}`, i < 2 ? 'chao' : i < 4 ? 'corre' : 'respeito', 'novo']),
+    ['Meu 9', 'EU', 'Pôr um nome no Muro', 'chao', 'novo'],
     ['Capa da Resenha', 'CAPA', 'Juntar as 7 capas', 'corre', 'novo'],
     ['9 de Respeito', '9', 'Todos os capítulos e todas as missões', 'lenda', 'novo'],
   ]),
@@ -86,24 +82,64 @@ export const medalhas = [
 ];
 export const nomeSave = { ja: 'na hora', ajuste: 'pede ajuste', novo: 'a partir do lançamento' };
 
-export const etapas = [
-  { ate: '8 de janeiro', nome: 'Decidir e desenhar os 4 pilotos', voce: 'Responder às decisões, mandar o Figma e a lista de jogadores', eu: 'Fraldinha, Goleada, Campeão da copa e 9 de Respeito, uma por degrau', pronto: 'Você aprova o estilo das quatro' },
-  { ate: '22 de janeiro', nome: 'Fechar as 46 medalhas', voce: 'Aprovar por família; colher autorizações assinadas', eu: 'História, carreira e depois as outras 27', pronto: '46 desenhos aprovados, legíveis em 48 px' },
-  { ate: '5 de fevereiro', nome: 'Medalhas no jogo', voce: 'Dar o ok para publicar', eu: 'Lista permanente, entrega retroativa, galeria, cartão e animação', pronto: 'Um save antigo recebe tudo que merece e nada em dobro' },
-  { ate: '19 de fevereiro', nome: 'Capítulo 1 jogável', voce: 'Jogar do começo ao fim no seu celular', eu: 'Mapa, quadrinhos, missões, chefe, revanche e capa', pronto: 'Você quer jogar o capítulo 2. Se não quiser, paramos e corrigimos' },
-  { ate: '12 de março', nome: 'Capítulos 2, 3 e 4', voce: 'Aprovar roteiro e trilha', eu: 'Os três capítulos e as páginas públicas de jogador', pronto: 'Nenhum chefe é impossível nem de graça em 1.000 partidas' },
-  { ate: '25 de março', nome: 'Capítulos 5, 6 e 7', voce: 'Aprovar os três finais', eu: 'Caderno da Doutora, Estádio Velho, Arena e finais', pronto: 'História completa jogada do início ao fim' },
-  { ate: '8 de abril', nome: 'Congelar e testar', voce: 'Chamar managers de confiança', eu: 'Corrigir erros, medir em celulares reais, preparar a virada', pronto: 'Sem erro que trave; medalhas salvas antes da virada' },
-  { ate: '9 de abril', nome: 'Lançar', voce: 'Dar o ok final', eu: 'Publicar o site e avisar você do deploy manual do servidor', pronto: 'O primeiro traço do 9 está no muro' },
+
+export const semana = [
+  ['Sexta', 'Abre o capítulo', 'Cena, ficha do chefe e Noite do Viaduto'],
+  ['Fim de semana', 'Missões', 'A copa e o clássico que já existem contam'],
+  ['Segunda', 'Resenha', 'Manchete da rodada e o que a cidade diz'],
+  ['Terça a quinta', 'Preparo', 'Treino com alvo, mercado, base e um amigo'],
+  ['Quando quiser', 'Chefe', 'Perdeu, melhora e volta. Ninguém perde o capítulo por atraso'],
 ];
 
-export const semanas = ['9 de abril', '16 de abril', '23 de abril', '30 de abril', '7 de maio', '14 de maio', '21 de maio'];
+export const vende = [
+  ['Passe 9', 'Trilha visual da temporada: moldura, comemoração, uniforme', 'Cap. 2', 'A trilha existe; falta cobrar e entregar'],
+  ['Uniformes dos bairros', 'Sete camisas da cidade para o seu time em 3D', 'Cap. 4', 'O uniforme 3D existe; falta a loja de camisas'],
+  ['Cartas de lendas', 'Craques que assinaram, com repasse ao atleta', 'Cap. 6', 'Já se vende hoje'],
+  ['Camisa 9 com nome', 'No jogo e, com parceiro, de verdade em casa', 'Cap. 7', 'Tudo novo na versão física'],
+  ['Marcas', 'Patrocinador de bairro e do jornal, um por vez', 'Cap. 3 e 5', 'Tudo novo; precisa de venda direta'],
+];
+export const naoVende = ['Capítulo, chefe, medalha ou vitória', 'Sorteio pago dentro da história', 'Vantagem de força no Passe', 'Token ou ganho financeiro como motivo para convidar'];
+
+export const lacos = [
+  ['O Muro', 'A pessoa escreve um nome, recebe o cartão e manda para quem está nele ou para quem lembra dele. Quem recebe é perguntado: "e o teu?"', 'Funciona sem conta. A conta serve para guardar o nome.'],
+  ['O desafio', '"Eu segurei 20 minutos. E você?" O link abre direto na situação.', 'Dá para jogar antes de se cadastrar; o cadastro salva o resultado.'],
+  ['A manchete', 'Goleada, virada, revanche e capa de capítulo viram notícia com o nome dos dois clubes.', 'Provoca quem perdeu, com respeito. Ninguém é humilhado por estar embaixo.'],
+];
+
+export const metas = [
+  ['Amor', 'De cada 100 que abrem o Muro, quantos escrevem um nome', '60'],
+  ['Viral', 'De cada 100 que escrevem, quantas pessoas novas escrevem', '30'],
+  ['Engajamento', 'De cada 100 que vencem a Cida, quantos voltam na outra semana', '40'],
+  ['Expansão', 'De cada 100 que perdem do chefe, quantos treinam ou contratam antes de voltar', '50'],
+  ['Comercial', 'De cada 100 ativos no capítulo 2, quantos compram o Passe', '3'],
+];
+
+export const etapas = [
+  { ate: '8 de janeiro', nome: 'Decidir', voce: 'Responder às decisões, mandar o Figma e a lista de craques', eu: 'Muro e quatro medalhas-piloto desenhados', pronto: 'Você aprova o estilo' },
+  { ate: '22 de janeiro', nome: 'Prova 1: o Muro', porta: true, voce: 'Mandar o link a 200 pessoas de fora da equipe', eu: 'Página pública com nome, frase e cartão. Nada mais', pronto: 'Pelo menos 60 de cada 100 escrevem um nome. Se não, a ideia central muda antes de gastar com o resto' },
+  { ate: '12 de fevereiro', nome: 'Medalhas no jogo', voce: 'Aprovar os desenhos e a publicação', eu: 'Lista permanente, entrega a quem já cumpriu, galeria e cartão', pronto: 'Um save antigo recebe tudo uma vez só' },
+  { ate: '12 de março', nome: 'Capítulo 1 com o ciclo inteiro', voce: 'Jogar do começo ao fim no seu celular', eu: 'Cena, ficha do chefe, preparo, desafio com amigo, Cida e capa', pronto: 'Dá para vencer com um clube grátis' },
+  { ate: '2 de abril', nome: 'Prova 2: eles voltam?', porta: true, voce: 'Chamar managers de verdade', eu: 'Medir três semanas e corrigir', pronto: '40 de cada 100 voltam, e metade de quem perde se prepara antes de tentar de novo' },
+  { ate: '7 de maio', nome: 'Capítulos 2 a 4', voce: 'Aprovar roteiro, Passe e preço', eu: 'Encosta aí, Cria da casa, Noite do Viaduto e Passe 9', pronto: 'Prova 3: alguém paga pelo visual sem reclamar de vantagem' },
+  { ate: '11 de junho', nome: 'Capítulos 5 a 7', voce: 'Fechar craques, marca e parceiro da camisa', eu: 'Jornal, Casa das Lendas, finais e cidade aberta', pronto: 'História completa, com os três finais jogados' },
+  { ate: '2 de julho', nome: 'Congelar e abrir o Muro', voce: 'Ligar a campanha com os craques', eu: 'Celulares reais, carga do servidor, medalhas salvas antes da virada', pronto: 'Nenhum erro que trave' },
+  { ate: '9 de julho', nome: 'Lançar', voce: 'Dar o ok final', eu: 'Publicar o site e avisar do deploy manual do servidor', pronto: 'O primeiro traço do 9 está no Muro' },
+];
+
+export const riscos = [
+  ['Força dos chefes', 'O catálogo Genesis vai até força 50, e o craque criado pode nascer com 89. Antes de fixar os chefes, preciso medir a força real dos times. Senão, ou ninguém passa, ou o craque resolve sozinho.'],
+  ['Nomes de pessoas no Muro', 'Privado por padrão. Público só com primeiro nome ou apelido, filtro, denúncia e botão de apagar.'],
+  ['Craques famosos', 'Sem autorização assinada de nome e imagem, não entram. Vale também para vídeo e carta.'],
+  ['Menores de idade', 'A lei brasileira restringe sorteio pago em jogos acessíveis a menores. A história não tem nenhum; a Cápsula da loja precisa de revisão com advogado.'],
+  ['Convite e dinheiro', 'O convite da história dá medalha e visual. A rede de Expansão da carteira fica fora da campanha.'],
+  ['Cansaço', 'Sete modos novos é muito. Cada um só fica se for usado; o que não for, sai na temporada seguinte.'],
+];
 
 export const decisoes = [
-  ['Data', 'Sexta, 9 de abril de 2027. São 7 semanas até 21 de maio.', 'Se um critério não passar, a data anda. Alternativa forte: 9/7, o 7 e o 9 juntos.'],
-  ['O que o reset zera', 'Pontos, tabelas e títulos da temporada, como em 10/12.', 'Ficam EXP, elenco, clube, histórico e medalhas.'],
-  ['Quem é o herói', 'O craque criado em Create Your Player; o manager é você.', 'Quem não criou joga com um camisa 9 inventado.'],
-  ['Como a história sai', 'Os 7 capítulos prontos antes do dia 1 e liberados um por semana.', 'Se precisar cortar, cortamos missões, nunca capítulos.'],
-  ['Preço', 'A história é grátis.', 'Nada de pagar para pular capítulo ou ganhar medalha.'],
-  ['Jogadores famosos', 'Só entram os que assinaram autorização de nome e imagem.', 'Até 7, um por semana. Quantos já assinaram?'],
+  ['Data', 'Mudo a recomendação para sexta, 9 de julho de 2027: o 9 e o 7 juntos, com final em 20 de agosto.', 'O plano cresceu e 9 de abril não cabe sem cortar as provas. A Copa do Mundo feminina no Brasil está prevista para a mesma época: ajuda no clima, mas não podemos usar marcas dela.'],
+  ['O centro da campanha', '"Quem é o teu 9 de respeito?" no lugar de "Respeito não se compra. Se veste."', 'A primeira frase é sobre a pessoa. A segunda continua como assinatura da camisa.'],
+  ['Primeiro investimento', 'Só o Muro, até 22 de janeiro.', 'É a peça mais barata e testa amor e viral antes de todo o resto.'],
+  ['O que o reset zera', 'Pontos, tabelas e títulos da temporada.', 'Ficam EXP, elenco, clube, histórico, medalhas e o nome no Muro.'],
+  ['Passe 9', 'Pago, só visual, a partir do capítulo 2.', 'O preço sai do teste. Você decide a moeda: Pix ou BRO.'],
+  ['Um campo de verdade', 'Parte da venda da camisa 9 reforma um campo de várzea.', 'Só anunciamos com campo escolhido, valor fechado e contrato. Promessa vaga destrói o que a campanha constrói.'],
 ];
