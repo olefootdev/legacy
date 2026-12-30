@@ -32,7 +32,19 @@ As 10 da família `historia` agora se ganham: uma por capítulo, Meu 9 (escrever
 
 `npm run estudo:historia` (`N=1000` para fechar números). Vitória, com pênaltis meio a meio:
 
-(em medição)
+```
+50 cartas do catálogo · 1000 partidas por confronto, 5 clubes sorteados · % de vitória (pênaltis meio a meio)
+Clube                   média   OVR     TER     COR     EST     FAI     CEN     VEL     ICA
+Grátis, sem craque         30    40     38%     34%     18%     20%     17%     12%      9%
+Grátis, 1 craque           35    44     51%     53%     30%     36%     32%     24%     16%
+Preparado (+6)             40    45     60%     67%     38%     47%     41%     32%     22%
+Montado (+14)              51    52     73%     85%     60%     70%     64%     57%     41%
+Forte (+24)                61    63     81%     92%     72%     88%     82%     77%     61%
+Chefe (média/OVR)                     32/40   43/45   43/45   51/53   55/57   59/61   64/66
+Gols por jogo, clube preparado      1.7-1.2 2.2-1.3 1.3-1.8 1.8-1.9 1.6-2.0 1.5-2.3 1.1-2.6
+```
+
+O clube do teste usa cartas Basic e Rare do catálogo; "craque" é o jogador criado, com 82 ou mais em tudo.
 
 Mexeu em `src/historia/chefes.ts` ou no motor: rode de novo. A formação pesa muito: no motor de hoje,
 4-4-2 e 4-2-3-1 rendem bem menos que 4-3-3 e 5-3-2 com os mesmos jogadores.
