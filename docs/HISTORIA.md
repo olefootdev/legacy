@@ -55,7 +55,7 @@ Mexeu em `src/historia/chefes.ts` ou no motor: rode de novo. A formação pesa m
 
 - `src/historia/historia.ts`: estado e regras (puro). `chefes.ts`: os 7 times. `capitulos.ts`: os textos.
 - `src/historia/Palco.tsx`: as animações (abertura, chefe, traço, capa, nome). Toque pula; com menos movimento, quadro parado.
-- `src/pages/Historia.tsx`: mapa, capítulo, ficha do chefe e resultado. `HistoriaCard.tsx`: a entrada na Home.
+- `src/pages/Historia.tsx`: mapa, capítulo, ficha do chefe e resultado. `HistoriaCard.tsx`: o banner do Modo Carreira na Home, logo abaixo do nome do manager; a aba Carreira do menu fica em `Layout.tsx`.
 - Arte: `public/historia-arte/` (`cena-1..7`, `chefe-1..7`), **fora do git**. Na publicação vem da pasta `historia/`
   do `olefoot-arte`. Sem ela, a história roda com fundo liso.
 - `npm run test:historia`: 33 verificações.

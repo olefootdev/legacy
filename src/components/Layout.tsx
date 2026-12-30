@@ -18,6 +18,7 @@ import {
   Calendar,
   ShoppingBag,
   LogOut,
+  Flag,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MarcaRua } from '@/components/ui/Rua';
@@ -28,6 +29,7 @@ import { TrainerAvatarHeaderControl } from '@/components/TrainerAvatarHeaderCont
 import { NotificationsDropdown } from '@/components/NotificationsDropdown';
 import { getGameState, useGameStore } from '@/game/store';
 import { formatExp } from '@/systems/economy';
+import { quantosVencidos } from '@/historia/historia';
 import { getSupabase, isSupabaseConfigured } from '@/supabase/client';
 import { signOutGame } from '@/supabase/auth';
 import { hydrateManagerFirstNameFromSupabase } from '@/supabase/profileDisplayName';
@@ -55,12 +57,12 @@ function rotaAtiva(pathname: string, path: string): boolean {
   return path === '/ligas' && ROTAS_DAS_LIGAS.some((r) => pathname === r || pathname.startsWith(r + '/'));
 }
 
-function SeloNav({ texto, ativo }: { texto: string; ativo: boolean }) {
+function SeloNav({ texto, ativo, calmo }: { texto: string; ativo: boolean; /** Progresso, não pendência. */ calmo?: boolean }) {
   return (
     <span
       className={cn(
         'ml-auto shrink-0 whitespace-nowrap px-1.5 py-0.5 font-prova text-[10px] font-bold leading-none tracking-[0.08em] tabular-nums',
-        ativo ? 'bg-asfalto-27 text-rua' : 'bg-rua text-asfalto-27',
+        ativo ? 'bg-asfalto-27 text-rua' : calmo ? 'bg-linha text-papel' : 'bg-rua text-asfalto-27',
       )}
     >
       {texto}
@@ -79,6 +81,7 @@ type NavItem = {
 
 const mainNavItems: NavItem[] = [
   { icon: Home, label: 'HOME', path: '/' },
+  { icon: Flag, label: L('CARREIRA', 'CAREER'), path: '/historia' },
   { icon: Users, label: L('CLUBE', 'CLUB'), path: '/clube' },
   { icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
   { icon: Crown, label: 'LEGENDS', path: '/legend' },
@@ -246,7 +249,9 @@ export function Layout({ children }: { children: ReactNode }) {
   // Partida imersiva não tem coluna da direita: o palco tem a própria barra.
   const isHome = location.pathname === '/';
   const semColunaDireita = isQuickMatchRoute || isImmersiveMatchRoute;
+  const capitulosVencidos = useGameStore((s) => quantosVencidos(s.historia));
   const seloDe = (path: string): string | null => {
+    if (path === '/historia') return `${capitulosVencidos}/7`;
     if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
     if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
     if (path === '/ligas' && ligaInativaHoje) return '!';
@@ -370,7 +375,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 ) : (
                   <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
                 )}
-                {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} />}
+                {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} calmo={item.path === '/historia'} />}
               </Link>
             );
           })}
@@ -634,7 +639,7 @@ export function Layout({ children }: { children: ReactNode }) {
                       ) : (
                         <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
                       )}
-                      {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} />}
+                      {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} calmo={item.path === '/historia'} />}
                     </Link>
                   );
                 })}

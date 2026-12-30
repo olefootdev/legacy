@@ -330,7 +330,9 @@ export function Home() {
             <span className="shrink-0 font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">{carimbo}</span>
           </header>
 
-          {/* Olefoot engajado (fase 2): a Legacy League é a liga principal — vem primeiro. */}
+          {/* Modo Carreira: a porta de entrada do jogo, logo abaixo do nome do manager. */}
+          <HistoriaCard />
+          {/* Olefoot engajado (fase 2): a Legacy League é a liga principal. */}
           <LegacyLeagueRua />
           <PausaLigaGlobal />
           <Ingresso clubName={club.name} fixture={heroFixture} division={divisionView?.division ?? null} rank={myRank} />
@@ -339,7 +341,6 @@ export function Home() {
           <FaixaRespeito scoreTotal={scoreTotal} scoreToday={scoreToday} rank={myRank} pulse={pulse} />
         </div>
 
-        <HistoriaCard />
         <ConviteFundacao />
 
         {/* Fase 1: a primeira semana guiada (some quando fecha) e a cerimônia de prêmios. */}
