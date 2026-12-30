@@ -26,7 +26,7 @@ npm run test:smart-profile
 npm run test:uma-verdade    # Fase 0: 0 gols no aparelho + 200 partidas placar == custódia
 npm run test:respeito       # Respeito (docs/RESPEITO.md): 47 medalhas, 9 níveis, nada comprado conta, sobrevive à virada
 npm run estudo:respeito     # quanto cada coisa paga de EXP hoje e em quantos dias cada nível chega
-npm run test:historia       # Modo história (docs/HISTORIA.md): ordem dos capítulos, prêmio único, escolhas, missões, medalhas, save
+npm run test:historia       # Modo história (docs/HISTORIA.md): ordem dos capítulos, prêmio único, escolhas, missões, medalhas, cansaço, card do craque, save
 npm run estudo:historia     # % de vitória contra cada chefe por tipo de clube (N=1000 fecha os números)
 npm run test:muro           # O Muro e o desafio por link (docs/HISTORIA.md): filtro do nome público, publicar/denunciar/apagar, preview do WhatsApp por link, Segura a bronca (mesma partida pra todos, decisão muda o fim)
 npm run gerar:og            # refaz as imagens de preview dos links (public/og); GRAVAR=1 npx tsx scripts/escolher-sementes.mts refaz as partidas do desafio

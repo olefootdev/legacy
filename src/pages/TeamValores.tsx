@@ -14,7 +14,7 @@
  * venda sai via APPLY_SQUAD_SALE_AS_SELLER + ack (o plantel local é snapshot
  * e, sem o ack, o próximo persist ressuscitaria o vendido).
  */
-import { ehEdicaoFundacao } from '@/onboarding/sorteioFundacao';
+import { ehEdicaoFundacao, naoSaiDoClube } from '@/onboarding/sorteioFundacao';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeDollarSign, RotateCcw, Tag, TrendingDown, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -491,9 +491,9 @@ export function TeamValores() {
                         className="inline-flex min-h-[40px] items-center border-2 border-dashed border-fio px-3 font-prova text-[11px] font-bold uppercase tracking-[0.06em] text-suave hover:border-baixa hover:text-papel disabled:opacity-50">
                         {anuncio.kind === 'loan' ? L('Pra alugar', 'For loan') : L('À venda', 'For sale')} {L('por', 'at')} {tok(Number(anuncio.priceOlefoot))} · {L('tirar', 'remove')}
                       </button>
-                    ) : ehEdicaoFundacao(p) ? (
+                    ) : naoSaiDoClube(p) ? (
                       // Lenda do sorteio da Fundação: joga, mas não sai do clube (o servidor também recusa).
-                      <SeloRua tom="ouro-contorno">{L('Edição Fundação · fica no clube', 'Founding Edition · stays at the club')}</SeloRua>
+                      <SeloRua tom="ouro-contorno">{ehEdicaoFundacao(p) ? L('Edição Fundação · fica no clube', 'Founding Edition · stays at the club') : L('Seu jogador · fica no clube', 'Your player · stays at the club')}</SeloRua>
                     ) : (
                       <>
                         <button type="button"

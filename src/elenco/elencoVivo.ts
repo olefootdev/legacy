@@ -99,7 +99,7 @@ export const IDADE_DA_APOSENTADORIA = 38;
 
 /** Quem nunca se aposenta nem recebe proposta da IA. */
 export function protegido(p: PlayerEntity): boolean {
-  return !!p.criadoPorFoto || !!p.isLegacy || !!p.edicaoFundacao;
+  return !!p.criadoPorFoto || !!p.cardDaHistoria || !!p.isLegacy || !!p.edicaoFundacao;
 }
 
 export function ovrDe(p: PlayerEntity): number {

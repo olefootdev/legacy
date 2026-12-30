@@ -15,7 +15,8 @@
  * 📧 Contact: contact@olefoot.ai
  */
 
-import { ENVELOPE_DO_ICARO, PREMIO, depoisDaPartida, escolher, historiaVazia, limparMinutos, limparNome } from '@/historia/historia';
+import { ENVELOPE_DO_ICARO, PREMIO, depoisDaPartida, escolher, historiaVazia, limparMinutos, limparNome, quantosVencidos, venceuCapitulo } from '@/historia/historia';
+import { cardDe, comCapitulos, escalarCard, montarCard } from '@/historia/card';
 import { comRespeito } from '@/respeito/conferir';
 import { DO_SERVIDOR } from '@/respeito/medalhas';
 import { comMedalhas, hidratarRespeito, nivelDeRespeito, respeitoVazio } from '@/respeito/respeito';
@@ -580,7 +581,7 @@ function gameReducerDasFases(state: OlefootGameState, action: GameAction): Olefo
   if (fimDePartida) {
     const adversario = (action.type === 'FINALIZE_QUICK_PLAN' ? action.adversarioId : undefined) ?? state.nextFixture?.opponent?.id ?? '';
     out = comPartidaNosEventos(out, adversario, diaDeBrasilia());
-    if (action.type === 'FINALIZE_QUICK_PLAN') out = comPartidaNaHistoria(out, adversario, action, diaDeBrasilia());
+    if (action.type === 'FINALIZE_QUICK_PLAN') out = comPartidaNaHistoria(out, adversario, action, diaDeBrasilia(), state);
   }
   if (action.type === 'CLAIM_CHALLENGE_REWARD' && next !== state) out = comXpDoPasse(out, XP.desafio);
   // Fase 3: estrutura melhorada conta na meta de projeto.
@@ -592,17 +593,34 @@ function gameReducerDasFases(state: OlefootGameState, action: GameAction): Olefo
   return out;
 }
 
-/** História: lê o resultado que o jogo já gravou e paga o prêmio do capítulo na primeira vitória. */
-export function comPartidaNaHistoria(state: OlefootGameState, adversario: string, a: Extract<GameAction, { type: 'FINALIZE_QUICK_PLAN' }>, dia: string): OlefootGameState {
+/** Fadiga do elenco por `f`, nos dois lugares em que ela mora. */
+function comFadiga(state: OlefootGameState, f: (id: string, agora: number) => number): OlefootGameState {
+  const players = Object.fromEntries(Object.entries(state.players).map(([id, p]) => [id, { ...p, fatigue: f(id, p.fatigue ?? 0) }]));
+  const playerHealth = Object.fromEntries(Object.entries(state.playerHealth ?? {}).map(([id, h]) => [id, { ...h, fatigue: f(id, h.fatigue) }]));
+  return { ...state, players, playerHealth };
+}
+
+/**
+ * História: lê o resultado que o jogo já gravou e paga o prêmio do capítulo na primeira vitória.
+ * Capítulo ainda aberto não cansa ninguém (perder não pode deixar a próxima tentativa mais difícil); a primeira vitória descansa o time.
+ */
+export function comPartidaNaHistoria(state: OlefootGameState, adversario: string, a: Extract<GameAction, { type: 'FINALIZE_QUICK_PLAN' }>, dia: string, antes: OlefootGameState): OlefootGameState {
   const historia = depoisDaPartida(state.historia, adversario, {
     gf: a.homeScore, gc: a.awayScore, venceu: state.form[state.form.length - 1] === 'W',
     posse: a.agg.possessionHome, perdia: a.agg.wasLosing, formacao: a.formation, pen: !!a.shootoutWin,
   }, dia);
   if (!historia) return state;
   const { cap, primeira } = historia.ultimo!;
-  if (!primeira) return { ...state, historia };
+  if (!primeira) {
+    if (venceuCapitulo(state.historia, cap)) return { ...state, historia };
+    const era = buildFatigueByIdMap(antes.players, antes.playerHealth);
+    return { ...comFadiga(state, (id, agora) => Math.min(agora, era[id] ?? agora)), historia };
+  }
   const exp = PREMIO[cap - 1]!;
-  return { ...state, historia, finance: withExpHistory(grantEarnedExp(state.finance, exp), exp, L(`História: capítulo ${cap}`, `Story: chapter ${cap}`)) };
+  const inteiro = comFadiga(state, () => 0);
+  const card = cardDe(inteiro.players);
+  const players = card ? { ...inteiro.players, [card.id]: comCapitulos(card, quantosVencidos(historia)) } : inteiro.players;
+  return { ...inteiro, players, historia, finance: withExpHistory(grantEarnedExp(state.finance, exp), exp, L(`História: capítulo ${cap}`, `Story: chapter ${cap}`)) };
 }
 
 /** Fase 4: soma XP no passe da temporada atual (o passe recomeça a cada temporada). */
@@ -3299,6 +3317,14 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
     case 'HISTORIA_NOME': {
       const nome9 = limparNome(action.nome).trim();
       return nome9 && nome9 !== state.historia?.nome9 ? { ...state, historia: { ...(state.historia ?? historiaVazia()), nome9 } } : state;
+    }
+    case 'HISTORIA_CARD': {
+      const atual = cardDe(state.players);
+      if (!atual && state.players[action.id]) return state;
+      const card = montarCard(action, atual, nextKitNumber(state.players), quantosVencidos(state.historia), new Date().toISOString());
+      if (!card) return state;
+      const players = { ...state.players, [card.id]: card };
+      return { ...state, players, ...(atual ? {} : { lineup: escalarCard(state.lineup, players, card) }) };
     }
     case 'HISTORIA_SEGUROU': {
       const segura = limparMinutos(action.minutos);

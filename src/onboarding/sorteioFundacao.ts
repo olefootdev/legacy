@@ -48,6 +48,10 @@ export interface ElencoDaFundacao {
   pacote: string[];
 }
 
+/** Não se vende nem se empresta: a Edição Fundação, o jogador criado e o card da história (o servidor também recusa). */
+export const naoSaiDoClube = (p: Pick<PlayerEntity, 'id' | 'edicaoFundacao' | 'criadoPorFoto' | 'cardDaHistoria'>): boolean =>
+  ehEdicaoFundacao(p) || !!p.criadoPorFoto || !!p.cardDaHistoria;
+
 export function ehEdicaoFundacao(p: Pick<PlayerEntity, 'id'> & { edicaoFundacao?: boolean }): boolean {
   return p.edicaoFundacao === true || p.id.startsWith('fundacao-');
 }

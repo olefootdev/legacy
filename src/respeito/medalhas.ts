@@ -137,7 +137,7 @@ export function medalhasMerecidas(s: Partial<OlefootGameState>): string[] {
   se((s.elencoVivo?.aposentados ?? []).length > 0, 'pendurou-as-chuteiras');
   const titulares = Object.values(s.lineup ?? {});
   se(titulares.length >= 11 && titulares.every((id) => base.has(id)), 'cria-da-casa');
-  se(Object.values(s.players ?? {}).some((p) => !!p.criadoPorFoto), 'meu-craque');
+  se(Object.values(s.players ?? {}).some((p) => !!p.criadoPorFoto || !!p.cardDaHistoria), 'meu-craque');
 
   se(nivelDoPasse(s.eventos?.passe?.xp ?? 0) >= NIVEIS_DO_PASSE, 'selo-da-temporada');
   se(s.eventos?.festival?.id === 'festival-de-verao-2026' && s.eventos.festival.vitorias >= 30, 'festival-de-verao');

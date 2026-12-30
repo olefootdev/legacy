@@ -35,30 +35,59 @@ As 10 da família `historia` agora se ganham: uma por capítulo, Meu 9 (escrever
 `npm run estudo:historia` (`N=1000` para fechar números). Vitória, com pênaltis meio a meio:
 
 ```
-50 cartas do catálogo · 1000 partidas por confronto, 5 clubes sorteados · % de vitória (pênaltis meio a meio)
+50 cartas do catálogo · 300 partidas por confronto, 5 clubes sorteados · % de vitória (pênaltis meio a meio)
 Clube                   média   OVR     TER     COR     EST     FAI     CEN     VEL     ICA
-Grátis, sem craque         30    40     38%     34%     18%     20%     17%     12%      9%
-Grátis, 1 craque           35    44     51%     53%     30%     36%     32%     24%     16%
-Preparado (+6)             40    45     60%     67%     38%     47%     41%     32%     22%
-Montado (+14)              51    52     73%     85%     60%     70%     64%     57%     41%
-Forte (+24)                61    63     81%     92%     72%     88%     82%     77%     61%
-Chefe (média/OVR)                     32/40   43/45   43/45   51/53   55/57   59/61   64/66
-Gols por jogo, clube preparado      1.7-1.2 2.2-1.3 1.3-1.8 1.8-1.9 1.6-2.0 1.5-2.3 1.1-2.6
+Grátis, sem craque         30    40     53%     43%     18%     19%     17%     13%      9%
+Grátis, 1 craque           35    44     67%     65%     31%     34%     31%     25%     16%
+Preparado (+6)             40    45     74%     76%     41%     48%     37%     31%     23%
+Montado (+14)              51    52     80%     88%     63%     73%     61%     55%     35%
+Forte (+24)                61    63     85%     96%     69%     88%     82%     77%     60%
+Chefe (média/OVR)                     24/40   39/42   43/45   51/53   55/57   59/61   64/66
+Gols por jogo, clube preparado      2.1-0.9 2.5-1.1 1.4-1.8 1.7-1.9 1.5-2.1 1.4-2.3 1.1-2.6
 ```
+
+Conta nova de verdade (sorteio da fundação, 20 contas, 400 partidas por capítulo, margem ±5 pontos), time descansado:
+
+```
+                 TER  COR  EST  FAI  CEN  VEL  ICA
+sem card         60%  56%  27%  32%  28%  24%  11%
+com o card       66%  61%  33%  34%  33%  27%  17%
+```
+
+Em 30/12 a Cida caiu de 32 para 22 e o Mola de 42 para 38: o primeiro jogo de quem chega não pode ser cara ou coroa.
+
+### Cansaço
+
+- Capítulo que ainda não foi vencido **não cansa** o time: perder não deixa a próxima tentativa mais difícil.
+- A **primeira vitória** de cada capítulo descansa o elenco inteiro (7 vezes na vida, sem como repetir).
+- Jogar de novo um capítulo vencido cansa como qualquer partida.
+- Titulares com 40% ou mais de cansaço: a ficha do chefe e a tela de derrota avisam e levam ao descanso no treino.
 
 O clube do teste usa cartas Basic e Rare do catálogo; "craque" é o jogador criado, com 82 ou mais em tudo.
 
 Mexeu em `src/historia/chefes.ts` ou no motor: rode de novo. A formação pesa muito: no motor de hoje,
 4-4-2 e 4-2-3-1 rendem bem menos que 4-3-3 e 5-3-2 com os mesmos jogadores.
 
+## O card do craque
+
+`src/historia/card.ts` (regra, pura), `CardDoCraque.tsx` (desenho e tela de montar), `cardPraMandar.ts` (PNG feito no aparelho).
+
+- Montado no capítulo 1, depois do nome a giz, ou no mapa da história. Dá para pular e fazer depois.
+- 16 rostos desenhados e inventados, apelido (filtro do Muro contra palavrão; sobrenome vale) e posição. **Sem foto, de graça.**
+- Um por conta (`cardDaHistoria` no jogador, id `card_…`). Mudar rosto, apelido ou posição mexe no mesmo jogador, e ir e voltar de posição não dá força.
+- Nasce com a mesma força do jogador criado (~60) e entra no lugar do titular mais fraco da posição, se for melhor que ele.
+- Cada capítulo vencido soma 2 pontos nos atributos, uma vez só. Fica dourado no sétimo.
+- Contrato sem fim; não se vende nem se empresta (o servidor recusa também). Vale a medalha "Meu craque".
+- No campo 3D ele usa o corpo padrão: o rosto desenhado aparece no card, no elenco e nas fichas. Rosto próprio em 3D continua em `/criar-jogador`.
+
 ## Arquivos
 
 - `src/historia/historia.ts`: estado e regras (puro). `chefes.ts`: os 7 times. `capitulos.ts`: os textos.
 - `src/historia/Palco.tsx`: as animações (abertura, chefe, traço, capa, nome). Toque pula; com menos movimento, quadro parado.
 - `src/pages/Historia.tsx`: mapa, capítulo, ficha do chefe e resultado. `HistoriaCard.tsx`: o banner do Modo Carreira na Home, logo abaixo do nome do manager; a aba Carreira do menu fica em `Layout.tsx`.
-- Arte: `public/historia-arte/` (`cena-1..7`, `chefe-1..7`), **fora do git**. Na publicação vem da pasta `historia/`
+- Arte: `public/historia-arte/` (`cena-1..7`, `chefe-1..7`, `rosto-01..16`, `cara-01..16`), **fora do git**. Na publicação vem da pasta `historia/`
   do `olefoot-arte`. Sem ela, a história roda com fundo liso.
-- `npm run test:historia`: 33 verificações.
+- `npm run test:historia`: 45 verificações.
 
 ## O Muro (`/muro`) e o desafio por link (`/segura`)
 

@@ -314,6 +314,11 @@ export function ehEdicaoFundacao(p: { id?: unknown; edicaoFundacao?: unknown } |
   return !!p && ((typeof p.id === 'string' && p.id.startsWith('fundacao-')) || p.edicaoFundacao === true);
 }
 
+/** Fica no clube: a Edição Fundação, o jogador criado com as fotos e o card da história (um por conta, é a pessoa). */
+export function naoSaiDoClube(p: { id?: unknown; edicaoFundacao?: unknown; criadoPorFoto?: unknown; cardDaHistoria?: unknown } | null | undefined): boolean {
+  return ehEdicaoFundacao(p) || !!p?.criadoPorFoto || !!p?.cardDaHistoria || (typeof p?.id === 'string' && /^(foto|card)_/.test(p.id));
+}
+
 /** POST /api/squad-market/list { playerId, priceOlefoot } — anuncia UM jogador. */
 squadMarketRoutes.post('/api/squad-market/list', async (c) => {
   const sb = getSupabaseAdmin();
@@ -331,8 +336,8 @@ squadMarketRoutes.post('/api/squad-market/list', async (c) => {
   const squad = await lerSquad(me);
   const player = squad.players.find((p) => p?.id === playerId);
   if (!player) return c.json({ ok: false, error: 'Este jogador não está no teu plantel.' }, 404);
-  if (ehEdicaoFundacao(player)) {
-    return c.json({ ok: false, error: 'Edição Fundação não sai do clube: não se vende nem se empresta.' }, 409);
+  if (naoSaiDoClube(player)) {
+    return c.json({ ok: false, error: 'Este jogador não sai do clube: não se vende nem se empresta.' }, 409);
   }
   if (player.contractExpired) return c.json({ ok: false, error: 'Contrato esgotado — renova antes de vender.' }, 409);
   if ((await idsAlugadosPorMim(me)).has(playerId)) {
@@ -382,7 +387,7 @@ squadMarketRoutes.post('/api/squad-market/list-team', async (c) => {
   }
 
   // A Edição Fundação fica com o clube: não conta no time anunciado.
-  const vendaveis = squad.players.filter((p) => !ehEdicaoFundacao(p));
+  const vendaveis = squad.players.filter((p) => !naoSaiDoClube(p));
   const refTotal = vendaveis.reduce((s, p) => s + (broCentsParaOlefoot(p.marketValueBroCents) ?? 0), 0);
   const { data, error } = await sb
     .from('squad_listings')
@@ -479,7 +484,7 @@ squadMarketRoutes.post('/api/squad-market/buy', async (c) => {
     // Jogador que o vendedor ALUGOU de terceiro não é dele — fica com ele.
     // A Edição Fundação também fica: é do clube pra sempre.
     const alugadosDoVendedor = await idsAlugadosPorMim(sellerId);
-    const ficam = (p: SquadPlayer) => alugadosDoVendedor.has(p.id) || ehEdicaoFundacao(p);
+    const ficam = (p: SquadPlayer) => alugadosDoVendedor.has(p.id) || naoSaiDoClube(p);
     const proprios = sellerSquad.players.filter((p) => !ficam(p));
     if (proprios.length === 0) return desfazer('O plantel do vendedor está vazio — dinheiro devolvido.', 409);
     entregues = proprios.map((p) => ({ ...p, listedOnMarket: false }));
@@ -550,8 +555,8 @@ squadMarketRoutes.post('/api/squad-market/list-loan', async (c) => {
   const squad = await lerSquad(me);
   const player = squad.players.find((p) => p?.id === playerId);
   if (!player) return c.json({ ok: false, error: 'Este jogador não está no teu plantel.' }, 404);
-  if (ehEdicaoFundacao(player)) {
-    return c.json({ ok: false, error: 'Edição Fundação não sai do clube: não se vende nem se empresta.' }, 409);
+  if (naoSaiDoClube(player)) {
+    return c.json({ ok: false, error: 'Este jogador não sai do clube: não se vende nem se empresta.' }, 409);
   }
   if (player.contractExpired) return c.json({ ok: false, error: 'Contrato esgotado — renova antes de emprestar.' }, 409);
   if ((await idsAlugadosPorMim(me)).has(playerId)) {

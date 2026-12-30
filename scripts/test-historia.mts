@@ -6,6 +6,10 @@ import { gameReducer } from '../src/game/reducer';
 import type { OlefootGameState } from '../src/game/types';
 import { createPlayer } from '../src/entities/player';
 import { CAPITULOS, FINAIS } from '../src/historia/capitulos';
+import { apelidoValido, cardDe, comCapitulos } from '../src/historia/card';
+import { protegido } from '../src/elenco/elencoVivo';
+import { naoSaiDoClube as naoSaiNoServidor } from '../server/src/routes/squadMarket';
+import { naoSaiDoClube } from '../src/onboarding/sorteioFundacao';
 import { TIMES, adversarioDoCapitulo, capituloDoAdversario, elencoDoChefe } from '../src/historia/chefes';
 import { ESCOLHAS, PREMIO, ajusteDoChefe, hidratarHistoria, juntarHistoria, limparNome, venceuCapitulo } from '../src/historia/historia';
 import { medalhaPorId } from '../src/respeito/medalhas';
@@ -77,6 +81,33 @@ check('vitória nos pênaltis fica marcada e volta do save', semMissao.historia!
 check('sem as missões, 9 de Respeito não sai', tem(semMissao, 'dono-da-cidade') && !tem(semMissao, '9-de-respeito'));
 f = gameReducer(f, { type: 'HISTORIA_ESCOLHER', onde: 'final', opcao: 'menino' });
 check('o final fica guardado', f.historia!.escolhas.final === 'menino');
+
+console.log('\n══ cansaço');
+const cansados = (s: OlefootGameState, f: number) => ({ ...s, players: Object.fromEntries(Object.entries(s.players).map(([id, p]) => [id, { ...p, fatigue: f }])), playerHealth: {} }) as OlefootGameState;
+const fad = (s: OlefootGameState) => [...Object.keys(s.players).map((id) => s.players[id]!.fatigue), ...Object.values(s.playerHealth ?? {}).map((x) => x.fatigue)];
+const XI11 = { homeOnPitch: Array.from({ length: 11 }, (_, i) => `p${i}`) };
+const perdeu = jogo(cansados(base(), 30), 1, 0, 2, XI11);
+check('perder o capítulo aberto não cansa', Math.max(...fad(perdeu)) <= 30, fad(perdeu));
+const ganhou = jogo(cansados(base(), 70), 1, 1, 0, XI11);
+check('a primeira vitória descansa o time inteiro', fad(ganhou).every((x) => x === 0), fad(ganhou));
+check('jogar de novo um capítulo vencido cansa', Math.max(...fad(jogo(ganhou, 1, 3, 0, XI11))) === 20, fad(jogo(ganhou, 1, 3, 0, XI11)));
+
+console.log('\n══ card');
+const pedido = { type: 'HISTORIA_CARD', id: 'card_abc123xyz', rosto: 3, apelido: '  Faísca ', pos: 'ATA' } as const;
+const comAta = { ...base(), lineup: { ...base().lineup, ata: 'p9' } } as OlefootGameState;
+const k1 = gameReducer(comAta, pedido);
+const cd = cardDe(k1.players)!;
+check('nasce com ~60, sem contrato que vença, no lugar do titular mais fraco', !!cd && cd.name === 'Faísca' && cd.contractIsLifetime === true && Math.abs(cd.mintOverall! - 62) <= 4 && k1.lineup.ata === cd.id, cd?.mintOverall);
+check('um por conta: mudar mexe no mesmo jogador', (() => { const k2 = gameReducer(k1, { ...pedido, id: 'card_outro999', rosto: 5, apelido: 'Beto', pos: 'ZAG' }); const c = cardDe(k2.players)!; return Object.keys(k2.players).length === 12 && c.id === cd.id && c.name === 'Beto' && c.pos === 'ZAG' && c.cardDaHistoria!.rosto === 5 && c.portraitUrl === '/historia-arte/rosto-05.webp'; })());
+check('ir e voltar de posição não dá força', JSON.stringify(cardDe(gameReducer(gameReducer(k1, { ...pedido, pos: 'GOL' }), pedido).players)!.attrs) === JSON.stringify(cd.attrs));
+const pior = [{ rosto: 0 }, { rosto: 17 }, { rosto: 2.5 }, { apelido: 'x' }, { apelido: 'c4r4lh0' }, { apelido: 'a.com' }, { pos: 'REI' }, { id: 'genesis-1' }];
+check('pedido inventado não entra', pior.every((x) => gameReducer(base(), { ...pedido, ...x } as never).players === undefined || !cardDe(gameReducer(base(), { ...pedido, ...x } as never).players)));
+check('apelido: acento e nome composto valem, palavrão não', apelidoValido('Zé Carlos Lima') === 'Zé Carlos Lima' && apelidoValido('Vó Lu') === 'Vó Lu' && apelidoValido('puta') === null);
+const forte = jogo(jogo(k1, 1, 1, 0), 1, 2, 0);
+check('capítulo vencido dá força uma vez só', cardDe(forte.players)!.cardDaHistoria!.capitulos === 1 && cardDe(jogo(k1, 1, 1, 0).players)!.attrs.passe === cd.attrs.passe + 2 && comCapitulos(cardDe(forte.players)!, 1) === cardDe(forte.players));
+check('montar depois conta o que já venceu', cardDe(gameReducer(forte, { ...pedido }).players)!.cardDaHistoria!.capitulos === 1 && cardDe(gameReducer(jogo(base(), 1, 1, 0), pedido).players)!.cardDaHistoria!.capitulos === 1);
+check('não se vende, não se aposenta, vale a medalha', naoSaiDoClube(cd) && naoSaiNoServidor(cd) && naoSaiNoServidor({ id: 'foto_abc123' }) && !naoSaiNoServidor({ id: 'genesis-1' }) && protegido(cd) && tem(k1, 'meu-craque'));
+check('o card volta do save', JSON.stringify(cardDe(rehydrateGameState(JSON.parse(JSON.stringify(k1))).players)!.cardDaHistoria) === JSON.stringify(cd.cardDaHistoria));
 
 console.log('\n══ save');
 const volta = rehydrateGameState(JSON.parse(JSON.stringify(f)));

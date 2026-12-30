@@ -34,7 +34,7 @@ export const CAPITULOS: readonly Capitulo[] = [
     frase: L('Tio, se faltar um, eu entro.', 'Mister, if you’re one short, I’ll play.'),
     cena: [L('Chove desde cedo. No vestiário, um menino segura uma chuteira emprestada, dois números maior.', 'It has rained since dawn. In the dressing room a boy holds a borrowed pair of boots, two sizes too big.'), L('Quase todo mundo perde aqui pelo menos uma vez. É assim mesmo.', 'Almost everyone loses here at least once. That’s how it is.')],
     pergunta: L('O seu craque sente a coxa e pede para jogar mesmo assim.', 'Your star feels a tight thigh and asks to play anyway.'), quando: L('Isso volta no capítulo 4.', 'This comes back in chapter 4.'),
-    opcoes: [{ id: 'poupar', rotulo: L('Poupar', 'Rest them'), depois: L('Ele fica bravo hoje. Vai chegar inteiro ao Viaduto.', 'Angry today. Fresh for the Overpass.') }, { id: 'arriscar', rotulo: L('Arriscar', 'Risk it'), depois: L('O Capitão sente o golpe hoje. O Viaduto vai cobrar.', 'The Captain feels it today. The Overpass will make you pay.') }],
+    opcoes: [{ id: 'poupar', rotulo: L('Poupar', 'Rest them'), depois: L('Fica com raiva hoje. Vai ter perna no Viaduto.', 'Angry today. Fresh for the Overpass.') }, { id: 'arriscar', rotulo: L('Arriscar', 'Risk it'), depois: L('O Capitão sente o golpe hoje. O Viaduto vai cobrar.', 'The Captain feels it today. The Overpass will make you pay.') }],
     sinais: [L('Ganha no corpo', 'Wins with strength'), L('Fecha a área com três zagueiros', 'Packs the box with three centre-backs'), L('Tem dificuldade com quem dribla', 'Struggles against dribblers')],
     missao: L('Vencer de virada', 'Win after going behind'), estudo: L('No corpo ele ganha. Descanse o time antes e use quem dribla.', 'He wins on strength. Rest the team first and use your dribblers.'),
     perdeu: L('Ele senta do seu lado na chuva. "Você não saiu. É só isso que eu olho."', 'He sits next to you in the rain. "You didn’t walk off. That’s all I look at."'),
@@ -80,6 +80,13 @@ export const CAPITULOS: readonly Capitulo[] = [
     perdeu: L('A cidade não vai embora. Senta no chão e espera você tentar de novo.', 'The city doesn’t leave. It sits on the ground and waits for you to try again.'),
     venceu: L('Ícaro sai pela porta dos fundos. O portão da frente ficou aberto.', 'Ícaro leaves by the back door. The front gate was left open.') },
 ];
+
+/** Quem montou o card lê o apelido dele onde o texto diz "o seu craque". */
+export const perguntaCom = (c: Capitulo, craque: string | undefined): string => (!craque ? c.pergunta
+  : c.n === 1 ? L(`Cida aponta para ${craque}: "Já chegou sabendo ou vai aprender?"`, `Cida points at ${craque}: "Ready already, or will they learn?"`)
+    : c.n === 3 ? L(`${craque} sente a coxa e pede para jogar mesmo assim.`, `${craque} feels a tight thigh and asks to play anyway.`) : c.pergunta);
+export const finaisCom = (craque: string | undefined): readonly Opcao[] => (!craque ? FINAIS : FINAIS.map((o) => (o.id !== 'craque' ? o
+  : { ...o, rotulo: craque, depois: L(`${craque} veste a 9, olha para a arquibancada e aponta para o nome nas costas. Não para si.`, `${craque} puts on the 9, looks at the crowd and points to the name on the back. Not to themselves.`) })));
 
 export const FINAIS: readonly Opcao[] = [
   { id: 'craque', rotulo: L('O seu craque', 'Your star'), depois: L('Ele veste a 9, olha para a arquibancada e aponta para o nome nas costas. Não para si.', 'They put on the 9, look at the crowd and point to the name on the back. Not at themselves.') },

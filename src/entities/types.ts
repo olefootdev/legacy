@@ -178,6 +178,8 @@ export interface PlayerEntity {
     /** Perfil lendário sorteado (src/criarJogador/lendas.ts): nasceu no formato dele e evolui rumo ao pico. */
     lenda?: { id: string; troca: number; em: string };
   };
+  /** O card ilustrado da história (src/historia/card.ts): um por conta, não se vende. `capitulos` = vitórias que já viraram força. */
+  cardDaHistoria?: { rosto: number; em: string; capitulos: number };
   /**
    * Conhecimento de posição acumulado via sessões de treino com agentes de lenda.
    * Contém pesos de ação por zona + traits comportamentais.

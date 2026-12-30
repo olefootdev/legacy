@@ -21,8 +21,8 @@ const POSICOES: Record<string, string[]> = {
 };
 
 export const TIMES: readonly TimeDoChefe[] = [
-  { nome: 'Terrão da Cida', sigla: 'TER', base: 32, formacao: '5-3-2', jeito: { marcacao: -4, tatico: 3, finalizacao: -13, velocidade: -6 }, elenco: ['Tranca', 'Tijolo', 'Betinho Muro', 'Cimento', 'Vassoura', 'Poeira', 'Chinelo', 'Enxada', 'Marmita', 'Pipa', 'Terrinha'] },
-  { nome: 'Corre do Morro', sigla: 'COR', base: 42, formacao: '4-3-3', jeito: { velocidade: 10, finalizacao: 2, passe: -5, marcacao: -3 }, elenco: ['Laje', 'Beco', 'Degrau', 'Viela', 'Rampa', 'Capacete', 'Baú', 'Entrega', 'Buzina', 'Acelera', 'Faixa Dois'] },
+  { nome: 'Terrão da Cida', sigla: 'TER', base: 22, formacao: '5-3-2', jeito: { marcacao: -4, tatico: 3, finalizacao: -13, velocidade: -6 }, elenco: ['Tranca', 'Tijolo', 'Betinho Muro', 'Cimento', 'Vassoura', 'Poeira', 'Chinelo', 'Enxada', 'Marmita', 'Pipa', 'Terrinha'] },
+  { nome: 'Corre do Morro', sigla: 'COR', base: 38, formacao: '4-3-3', jeito: { velocidade: 10, finalizacao: 2, passe: -5, marcacao: -3 }, elenco: ['Laje', 'Beco', 'Degrau', 'Viela', 'Rampa', 'Capacete', 'Baú', 'Entrega', 'Buzina', 'Acelera', 'Faixa Dois'] },
   { nome: 'Estiva do Porto', sigla: 'EST', base: 43, formacao: '5-3-2', jeito: { fisico: 11, marcacao: -5, mentalidade: 4, drible: -9, passe: -5, velocidade: -6 }, elenco: ['Farol', 'Âncora', 'Guindaste', 'Cais', 'Doca', 'Contêiner', 'Amarra', 'Rebocador', 'Neblina', 'Maresia', 'Quilha'] },
   { nome: 'Faísca do Viaduto', sigla: 'FAI', base: 50, formacao: '4-3-3', jeito: { velocidade: 6, fisico: 5, drible: 4, tatico: -6, mentalidade: -3 }, elenco: ['Neon', 'Pilastra', 'Concreto', 'Lateral Leste', 'Lateral Oeste', 'Gasolina', 'Subwoofer', 'Meia-Noite', 'Curto', 'Circuito', 'Fagulha'] },
   { nome: 'Centro Analítico', sigla: 'CEN', base: 54, formacao: '4-3-3', jeito: { tatico: 10, passe: 6, marcacao: 0, mentalidade: 4, fisico: -4, velocidade: -2 }, elenco: ['Arquivo', 'Tese', 'Rodapé', 'Coluna', 'Margem', 'Índice', 'Vírgula', 'Hipótese', 'Rascunho', 'Prova', 'Conclusão'] },
