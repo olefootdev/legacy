@@ -123,6 +123,8 @@
     "test:criar-jogador": "tsx scripts/test-criar-jogador.mts",
     "test:manager-fases": "tsx scripts/test-manager-fases.mts",
     "test:respeito": "tsx scripts/test-respeito.mts",
+    "test:muro": "tsx scripts/test-muro.mts",
+    "gerar:og": "node scripts/gerar-og.cjs",
     "estudo:historia": "tsx scripts/estudo-historia.mts",
     "test:historia": "tsx scripts/test-historia.mts",
     "estudo:respeito": "tsx scripts/estudo-respeito.mts",

@@ -25,6 +25,7 @@ import { pushInternoRoutes, pushRoutes } from './routes/push.js';
 import { legacyLeagueRoutes } from './routes/legacyLeague.js';
 import { ligaGlobalPresencaRoutes } from './routes/ligaGlobalPresenca.js';
 import { arenaRoutes } from './routes/arena.js';
+import { muroRoutes } from './routes/muro.js';
 import { salaRoutes } from './routes/sala.js';
 import { playerProfilesRoutes } from './routes/playerProfiles.js';
 import { academyRoutes } from './routes/academy.js';
@@ -176,6 +177,7 @@ app.route('/', filmesRoutes); // PARTIDA VIVA Fase 7 — o filme pro adversário
 app.route('/', ligaGlobalPresencaRoutes); // LIGA GLOBAL — presença, pausa e reativação (Olefoot engajado)
 app.route('/', legacyLeagueRoutes); // LEGACY LEAGUE — a liga da Partida Viva
 app.route('/', pushRoutes); // AVISOS NO CELULAR (Web Push, Fase 1)
+app.route('/', muroRoutes); // O MURO — nomes públicos: publicar, denunciar, apagar
 app.route('/', arenaRoutes); // Motor de Posses Fase 4 — o filme como arena (assumir o lance)
 app.route('/', solanaWalletRoutes);
 app.route('/', earningsRoutes);    // regras de Vault, Produção e Stake (públicas)

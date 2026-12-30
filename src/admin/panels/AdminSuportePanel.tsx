@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CreditCard, LockKeyhole, RotateCcw, Unlock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { destravarPin, lerCardSales, lerSuportePin, type CardSaleAdmin, type SuportePin } from '@/admin/adminExpansaoClient';
+import { decidirNomeDoMuro, destravarPin, lerMuroAdmin, type MuroAdmin, lerCardSales, lerSuportePin, type CardSaleAdmin, type SuportePin } from '@/admin/adminExpansaoClient';
 import { dolarCents, fmtData } from '@/admin/fmt';
 
 /** Centavos de BRO → "1.234,56 BRO" (mesma escala de centavos do BRL). */
@@ -19,6 +19,39 @@ const bro = (cents: string) => {
   const v = BigInt(String(cents || '0').split('.')[0] || '0');
   return `${(v / 100n).toLocaleString('pt-BR')},${(v % 100n).toString().padStart(2, '0')}`;
 };
+
+/** O Muro público (docs/HISTORIA.md): nomes denunciados e a conta de quem abriu, escreveu e mandou. */
+function MuroNoSuporte() {
+  const [d, setD] = useState<MuroAdmin | null>(null);
+  const [erro, setErro] = useState('');
+  const carregar = useCallback(() => { lerMuroAdmin().then(setD, (e) => setErro(e instanceof Error ? e.message : 'Falha ao ler o muro.')); }, []);
+  useEffect(carregar, [carregar]);
+  const agir = (id: string, acao: 'manter' | 'apagar') => { setErro(''); decidirNomeDoMuro(id, acao).then(carregar, (e) => setErro(e instanceof Error ? e.message : 'Falha.')); };
+  const soma = (o: string) => (d?.contas ?? []).filter((c) => c.o === o).reduce((a, c) => a + Number(c.n), 0);
+  const abriu = soma('muro_abriu');
+  return (
+    <section className="space-y-3 border border-linha bg-concreto p-4">
+      <h3 className="font-impact text-[18px] uppercase text-papel">O Muro</h3>
+      {erro ? <p className="text-[14px] text-baixa" role="alert">{erro}</p> : null}
+      {d ? (
+        <>
+          <p className="text-[14px] text-suave">{abriu} abriram, {soma('muro_escreveu')} escreveram{abriu ? ` (${Math.round((soma('muro_escreveu') / abriu) * 100)}%; a meta é 60%)` : ''}, {soma('muro_mandou')} mandaram, {soma('muro_publicou')} publicaram. Desafio: {soma('segura_abriu')} abriram, {soma('segura_jogou')} jogaram, {soma('segura_mandou')} mandaram.</p>
+          {d.nomes.length === 0 ? <p className="text-[14px] text-mudo">Nenhum nome denunciado.</p> : (
+            <ul className="divide-y divide-linha">
+              {d.nomes.map((n) => (
+                <li key={n.id} className="flex flex-wrap items-center gap-3 py-2 text-[14px] text-papel">
+                  <span className="min-w-0 flex-1"><b>{n.nome}</b> · {n.denuncias} denúncia(s) · {n.estado === 'revisao' ? 'fora do ar' : 'no ar'}</span>
+                  <button type="button" className="min-h-[40px] border border-linha px-3" onClick={() => agir(n.id, 'manter')}>Manter no muro</button>
+                  <button type="button" className="min-h-[40px] border border-baixa px-3 text-baixa" onClick={() => agir(n.id, 'apagar')}>Apagar</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}
 
 export function AdminSuportePanel() {
   const [pin, setPin] = useState<SuportePin | null>(null);

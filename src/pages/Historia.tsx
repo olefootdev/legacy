@@ -54,7 +54,8 @@ function NomeAGiz({ inicial }: { inicial: string }) {
       <input
         id="nome9" value={nome} onChange={(e) => setNome(limparNome(e.target.value))} maxLength={LETRAS_DO_NOME} autoComplete="off" enterKeyHint="done"
         placeholder={L('Seu Nelson, Vó Lurdes, Tia Rê', 'Grandpa Joe, Aunt Rose')}
-        className="min-h-[60px] w-full border-b-4 border-cal bg-transparent font-spray text-[clamp(26px,8vw,40px)] uppercase text-cal outline-none placeholder:text-[17px] placeholder:text-mudo focus-visible:border-rua"
+        style={{ fontSize: 'clamp(26px, 8vw, 40px)' }}
+        className="min-h-[60px] w-full border-b-4 border-cal bg-transparent font-spray uppercase text-cal outline-none placeholder:text-[17px] placeholder:text-mudo focus-visible:border-rua"
       />
       <p className="font-prova text-[12px] text-mudo">{L('Fica só no seu jogo. Ninguém mais vê.', 'It stays in your game. Nobody else sees it.')}</p>
       <BotaoRua type="submit" disabled={!nome.trim()}>{L('Escrever na parede', 'Write it on the wall')}</BotaoRua>
@@ -95,6 +96,10 @@ function Mapa({ h, abrir }: { h: HistoriaState | undefined; abrir: (n: number) =
           );
         })}
       </ol>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <BotaoRua variante="contorno" to="/muro" className="w-full">{L('O Muro: mandar o meu 9', 'The Wall: send my 9')}</BotaoRua>
+        <BotaoRua variante="contorno" to="/segura" className="w-full">{h?.segura != null ? L(`Segura a bronca: ${h.segura} de 20 min`, `Hold the line: ${h.segura} of 20 min`) : L('Segura a bronca', 'Hold the line')}</BotaoRua>
+      </div>
     </>
   );
 }

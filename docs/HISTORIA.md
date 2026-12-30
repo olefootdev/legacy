@@ -58,6 +58,27 @@ Mexeu em `src/historia/chefes.ts` ou no motor: rode de novo. A formação pesa m
   do `olefoot-arte`. Sem ela, a história roda com fundo liso.
 - `npm run test:historia`: 32 verificações.
 
+## O Muro (`/muro`) e o desafio por link (`/segura`)
+
+Os dois abrem sem conta. O que a pessoa fez fica no aparelho (`nove-muro`) e entra no clube quando ele nasce (`LevaDoMuro.tsx`).
+
+- **O Muro:** escreve um nome, recebe o cartão (PNG feito no aparelho), manda. O nome não vai no link nem no servidor.
+- **Muro público:** só se a pessoa pedir. Só primeiro nome ou apelido, pelo filtro de `server/src/lib/muro.ts` (o aparelho
+  avisa, o servidor manda). O banco guarda o nome e o hash de uma chave; a chave fica no aparelho e só ela apaga. Três
+  denúncias de pessoas diferentes tiram o nome do ar até o admin decidir (Admin → Sistema → Suporte). O filtro não
+  adivinha tudo: a denúncia existe para isso.
+- **Segura a bronca:** 70 minutos, 1×0, o Terrão contra o Corre do Morro. Três escolhas de como segurar e os lances
+  decisivos. O placar é do motor (`from_minute`). O link leva a partida (`?j=`) e os minutos: todos jogam a mesma. Vai sem
+  a sessão de propósito, para o DNA do clube não mudar a partida. Não paga EXP nem medalha; guarda só o recorde.
+- **As 24 partidas** (`seguraSementes.ts`) foram escolhidas entre 330 por `scripts/escolher-sementes.mts`: as que dependem
+  da decisão. Fechar, segurar a bola e contra-atacar seguram até o fim em 50%, 46% e 46%. **Mudou o motor, refaça.**
+- **Preview no WhatsApp:** o build grava uma cópia do `index.html` por link (`scripts/preview-dos-links.ts`), com a imagem
+  de `public/og` (`npm run gerar:og`). Não depende do servidor estar acordado.
+- **Contagem:** `muro_contas` soma por dia quantos abriram, escreveram e mandaram. Só número.
+- **Para o muro público abrir:** migração `20261230120000_muro_nomes.sql` e deploy do `server/`. Sem isso, o cartão e o
+  desafio funcionam; só a parte pública não aparece.
+- `npm run test:muro`: 30 verificações.
+
 ## Ainda não existe
 
-Muro público e desafio por link; Doutora lendo os hábitos de quem joga (hoje ela só joga pelos atributos); plano salvo do Ícaro.
+Doutora lendo os hábitos de quem joga (hoje ela só joga pelos atributos); plano salvo do Ícaro.

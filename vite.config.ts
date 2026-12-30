@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import { comPreview, paginasDeLink } from './scripts/preview-dos-links';
 
 /** Raiz do projeto (vite.config na raiz) — evita `loadEnv(mode, '.')` quando o cwd não é a raiz. */
 const rootDir = path.resolve(__dirname);
@@ -57,11 +58,32 @@ function soOQuePodePublicar() {
   };
 }
 
+/** Uma cópia do index.html por link que se manda, com o título e a imagem dele (scripts/preview-dos-links.ts). */
+function previewDosLinks() {
+  let saida = '';
+  return {
+    name: 'preview-dos-links',
+    apply: 'build' as const,
+    configResolved(c: { root: string; build: { outDir: string } }) { saida = path.resolve(c.root, c.build.outDir); },
+    closeBundle() {
+      const index = path.join(saida, 'index.html');
+      if (!fs.existsSync(index)) return;
+      const html = fs.readFileSync(index, 'utf8');
+      for (const p of paginasDeLink()) {
+        if (!fs.existsSync(path.join(saida, 'og', `${p.imagem}.jpg`))) throw new Error(`falta public/og/${p.imagem}.jpg (npm run gerar:og)`);
+        const f = path.join(saida, `${p.arquivo}.html`);
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, comPreview(html, p));
+      }
+    },
+  };
+}
+
 export default defineConfig(() => {
   preloadSemVite(path.join(rootDir, '.env'), false);
   preloadSemVite(path.join(rootDir, '.env.local'), true);
   return {
-    plugins: [cloudflare(), react(), tailwindcss(), soOQuePodePublicar()],
+    plugins: [cloudflare(), react(), tailwindcss(), soOQuePodePublicar(), previewDosLinks()],
     root: rootDir,
     envDir: rootDir,
     resolve: {

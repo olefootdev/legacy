@@ -27,6 +27,7 @@ import { subscribeGlobalLeagueChanges } from './supabase/globalLeagueRealtime';
 import { GenesisCatalogPortraitsHydrate } from './game/GenesisCatalogPortraitsHydrate';
 import { GenesisTestSquadsHydrate } from './game/GenesisTestSquadsHydrate';
 import { AnnouncementsHydrate } from './game/AnnouncementsHydrate';
+import { LevaDoMuro } from './historia/LevaDoMuro';
 import { CerimoniaDaMedalha } from './respeito/CerimoniaDaMedalha';
 import { OnboardingCeremony } from './onboarding/OnboardingCeremony';
 import { FundacaoGate } from './onboarding/FundacaoGate';
@@ -98,6 +99,8 @@ function SessionGuard() {
       path.startsWith('/invite/') ||
       path.startsWith('/convite-expansao/') ||
       path.startsWith('/playervip') ||
+      // O Muro e o desafio por link abrem para quem nunca teve conta.
+      path === '/muro' || path.startsWith('/segura') ||
       // Prévias de desenvolvimento (rotas que só existem em DEV).
       (import.meta.env.DEV && path.startsWith('/dev/'))
     )
@@ -256,6 +259,8 @@ function EnderecoAntigo({ para }: { para: string }) {
 }
 const ResetPassword = lazy(() => import('./pages/ResetPassword').then((m) => ({ default: m.ResetPassword })));
 const AdminLogin = lazy(() => import('./pages/AdminLogin').then((m) => ({ default: m.AdminLogin })));
+const Muro = lazy(() => import('./pages/Muro'));
+const Segura = lazy(() => import('./pages/Segura'));
 const ReferralLanding = lazy(() => import('./pages/ReferralLanding').then((m) => ({ default: m.ReferralLanding })));
 const ConviteExpansao = lazy(() => import('./pages/ConviteExpansao'));
 
@@ -346,6 +351,7 @@ function GameShell() {
         <Outlet />
       </Suspense>
       <CerimoniaDaMedalha />
+      <LevaDoMuro />
     </Layout>
   );
 }
@@ -689,6 +695,10 @@ as a nice MVP. Let's Play Together! ⚽
               </Suspense>
             }
           />
+          {/* 9 DE RESPEITO — o Muro e o desafio por link: funcionam sem conta (docs/HISTORIA.md). */}
+          <Route path="/muro" element={<Suspense fallback={<RouteFallback />}><Muro /></Suspense>} />
+          <Route path="/segura" element={<Suspense fallback={<RouteFallback />}><Segura /></Suspense>} />
+          <Route path="/segura/:minutos" element={<Suspense fallback={<RouteFallback />}><Segura /></Suspense>} />
           <Route element={<RequireRegistration />}>
             {/* O painel de expansão entrou na carteira (NETWORK). O convite que
                 já circula e a OLEWALLET ainda apontam pra cá. */}

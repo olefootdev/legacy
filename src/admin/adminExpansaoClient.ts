@@ -246,6 +246,13 @@ export interface SuportePin {
   comPin: { username: string | null; criadoEm: string; trocadoEm: string | null }[];
 }
 
+export interface MuroAdmin {
+  nomes: { id: string; nome: string; denuncias: number; estado: 'visivel' | 'revisao' | 'mantido' }[];
+  contas: { dia: string; o: string; n: number }[];
+}
+export const lerMuroAdmin = () => pegar<MuroAdmin>('/muro');
+export const decidirNomeDoMuro = (id: string, acao: 'manter' | 'apagar') => postar<{ ok: boolean }>(`/muro/${encodeURIComponent(id)}/${acao}`);
+
 export const lerSuportePin = () => pegar<SuportePin>('/suporte/pin');
 
 export const destravarPin = (username: string) =>

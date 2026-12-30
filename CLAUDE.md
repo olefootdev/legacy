@@ -28,6 +28,8 @@ npm run test:respeito       # Respeito (docs/RESPEITO.md): 47 medalhas, 9 nívei
 npm run estudo:respeito     # quanto cada coisa paga de EXP hoje e em quantos dias cada nível chega
 npm run test:historia       # Modo história (docs/HISTORIA.md): ordem dos capítulos, prêmio único, escolhas, missões, medalhas, save
 npm run estudo:historia     # % de vitória contra cada chefe por tipo de clube (N=1000 fecha os números)
+npm run test:muro           # O Muro e o desafio por link (docs/HISTORIA.md): filtro do nome público, publicar/denunciar/apagar, preview do WhatsApp por link, Segura a bronca (mesma partida pra todos, decisão muda o fim)
+npm run gerar:og            # refaz as imagens de preview dos links (public/og); GRAVAR=1 npx tsx scripts/escolher-sementes.mts refaz as partidas do desafio
 npm run test:criar-partida  # Criar Partida (docs/CRIAR-PARTIDA.md): duelo ao vivo — motor pvp (gol de fora decidido por quem ataca), espelho do convidado, sala (escolhas, fim, W.O. só no apito)
 npm run test:motor-posses   # Fase 1: bateria de 1.000 partidas com os intervalos travados (motor de posses)
 npm run test:prova-de-causa # Fase 3: causa nula é nula, marcar tira o alvo do jogo, determinística

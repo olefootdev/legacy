@@ -153,7 +153,7 @@ export interface FetchQuickPlanInput {
 }
 
 /** Corpo do POST pro motor (quick-plan e análise de identidade usam o mesmo). */
-function corpoDoMotor(input: FetchQuickPlanInput): Record<string, unknown> {
+export function corpoDoMotor(input: FetchQuickPlanInput): Record<string, unknown> {
   return {
     seed: input.seed,
     home_short: input.homeShort,
@@ -325,13 +325,14 @@ async function pedirComMotorAcordado(fazer: () => Promise<Response>): Promise<Re
   }
 }
 
-export async function fetchQuickPlan(input: FetchQuickPlanInput): Promise<MatchPlan | null> {
+/** `semConta`: o desafio por link é a mesma partida para todos, então vai sem a sessão (sem DNA do clube, sem custódia). */
+export async function fetchQuickPlan(input: FetchQuickPlanInput, semConta = false): Promise<MatchPlan | null> {
   try {
     // Com sessão, o servidor guarda a custódia do plano (SMART-PROFILE 2B).
     const corpo = JSON.stringify(corpoDoMotor(input));
     const res = await pedirComMotorAcordado(async () => fetch(`${API_BASE}/api/match/quick-plan`, {
       method: 'POST',
-      headers: await cabecalhos(),
+      headers: semConta ? { 'Content-Type': 'application/json', ...CABECALHO_IDIOMA } : await cabecalhos(),
       body: corpo,
     }));
     if (!res.ok) {

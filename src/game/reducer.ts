@@ -15,7 +15,7 @@
  * 📧 Contact: contact@olefoot.ai
  */
 
-import { ENVELOPE_DO_ICARO, PREMIO, depoisDaPartida, escolher, historiaVazia, limparNome } from '@/historia/historia';
+import { ENVELOPE_DO_ICARO, PREMIO, depoisDaPartida, escolher, historiaVazia, limparMinutos, limparNome } from '@/historia/historia';
 import { comRespeito } from '@/respeito/conferir';
 import { DO_SERVIDOR } from '@/respeito/medalhas';
 import { comMedalhas, hidratarRespeito, nivelDeRespeito, respeitoVazio } from '@/respeito/respeito';
@@ -3299,6 +3299,10 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
     case 'HISTORIA_NOME': {
       const nome9 = limparNome(action.nome).trim();
       return nome9 && nome9 !== state.historia?.nome9 ? { ...state, historia: { ...(state.historia ?? historiaVazia()), nome9 } } : state;
+    }
+    case 'HISTORIA_SEGUROU': {
+      const segura = limparMinutos(action.minutos);
+      return segura > (state.historia?.segura ?? -1) ? { ...state, historia: { ...(state.historia ?? historiaVazia()), segura } } : state;
     }
     case 'HISTORIA_ESCOLHER': {
       const historia = escolher(state.historia, action.onde, action.opcao);

@@ -23,6 +23,8 @@ export interface HistoriaState {
   missoes: string[];
   escolhas: Record<string, string>;
   tentativas: Record<string, number>;
+  /** Segura a bronca (/segura): o recorde em minutos, de 0 a 20. */
+  segura?: number;
   /** Resultado que a tela da história ainda não contou. */
   ultimo?: UltimoJogo;
 }
@@ -37,6 +39,8 @@ export const capituloAtual = (h: HistoriaState | undefined) => Math.min(TOTAL, q
 export function limparNome(v: unknown): string {
   return typeof v === 'string' ? v.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trimStart().slice(0, LETRAS_DO_NOME) : '';
 }
+
+export const limparMinutos = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(20, Math.floor(v))) : -1);
 
 /** Quantos pontos de força as escolhas tiram ou põem no chefe. */
 export function ajusteDoChefe(h: HistoriaState | undefined, cap: number): number {
@@ -110,6 +114,7 @@ export function hidratarHistoria(raw: unknown): HistoriaState | undefined {
   out.missoes = Array.isArray(r.missoes) ? [...new Set(r.missoes.filter((m): m is string => typeof m === 'string' && !!out.vencidos[m]))] : [];
   for (const [k, v] of Object.entries(rec(r.escolhas))) if (typeof v === 'string' && ESCOLHAS[k]?.includes(v)) out.escolhas[k] = v;
   for (const c of CAPS) if (num(rec(r.tentativas)[c])) out.tentativas[c] = num(rec(r.tentativas)[c]);
+  if (limparMinutos(r.segura) >= 0) out.segura = limparMinutos(r.segura);
   const u = rec(r.ultimo);
   if (CAPS.includes(String(u.cap))) out.ultimo = { cap: Number(u.cap), venceu: u.venceu === true, gf: num(u.gf), gc: num(u.gc), primeira: u.primeira === true, missao: u.missao === true };
   return out;
@@ -126,6 +131,7 @@ export function juntarHistoria(local: HistoriaState | undefined, nuvem: Historia
     nome9: local.nome9 ?? nuvem.nome9, vencidos, tentativas,
     missoes: [...new Set([...nuvem.missoes, ...local.missoes])],
     escolhas: { ...nuvem.escolhas, ...local.escolhas },
+    ...(local.segura != null || nuvem.segura != null ? { segura: Math.max(local.segura ?? 0, nuvem.segura ?? 0) } : {}),
     ultimo: local.ultimo,
   };
 }

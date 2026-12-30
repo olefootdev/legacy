@@ -968,6 +968,7 @@ export type GameAction =
   | { type: 'MARCAR_MARCO_VISTO'; id: string }
   /** História: o nome a giz (capítulo 1), uma escolha, e o resultado que a tela já contou. */
   | { type: 'HISTORIA_NOME'; nome: string }
+  | { type: 'HISTORIA_SEGUROU'; minutos: number }
   | { type: 'HISTORIA_ESCOLHER'; onde: string; opcao: string }
   | { type: 'HISTORIA_CONTADA' }
   /** História: tira o chefe do próximo jogo (a Partida Rápida volta a achar adversário). */
