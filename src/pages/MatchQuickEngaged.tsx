@@ -204,6 +204,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
     id: `sala-${sala.codigo}`, name: sala.rival.nome, shortName: sala.rival.short, strength: sala.rival.strength,
   } as NonNullable<typeof nextFixture>['opponent'] : null), [sala]);
   const opponent = opponentDaSala ?? nextFixture?.opponent;
+  const daHistoria = !!opponent?.id?.startsWith('historia-c');
   const hasOpponent = !!opponent && opponent.id !== 'placeholder-opponent' && opponent.id !== 'no-opponent-available';
 
   /**
@@ -889,6 +890,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
       formation: formationRef.current,
       shootoutKicks: r.shootout?.homeKicks,
       lateHeroIds: r.lateHeroIds,
+      adversarioId: opponent?.id,
     });
     // Missões (diárias/semanais): a partida Legacy conta como a partida rápida contava.
     trackMissionEvent('fast_match_completed');
@@ -1550,8 +1552,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
 
             <div className="mt-1 flex flex-col gap-3 pb-4">
               {!isLigaOleMatchRef.current && (
-                <BotaoRua onClick={() => navigate(0)} className="w-full">
-                  {L('Jogar de novo', 'Play again')} <span aria-hidden>→</span>
+                <BotaoRua onClick={() => { if (daHistoria) navigate('/historia'); else navigate(0); }} className="w-full">
+                  {daHistoria ? L('Continuar a história', 'Continue the story') : L('Jogar de novo', 'Play again')} <span aria-hidden>→</span>
                 </BotaoRua>
               )}
               <button

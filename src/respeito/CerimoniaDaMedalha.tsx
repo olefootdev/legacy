@@ -54,7 +54,9 @@ export function CerimoniaDaMedalha() {
   const calmo = useReducedMotion() ?? false;
   const caixa = useRef<HTMLDivElement>(null);
   const ids = medalhasPorMostrar(respeito);
-  const aberta = pronto && ids.length > 0 && !pathname.startsWith('/match');
+  // Na história, o traço do 9 e a capa vêm antes da medalha.
+  const contando = useGameStore((s) => !!s.historia?.ultimo) && pathname === '/historia';
+  const aberta = pronto && ids.length > 0 && !pathname.startsWith('/match') && !contando;
   const chave = aberta ? (ids.length > 2 ? 'todas' : ids[0]!) : '';
 
   useEffect(() => {

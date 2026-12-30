@@ -51,6 +51,8 @@ jobs:
           rm -rf public/partida3d/comprado && cp -r _arte/comprado public/partida3d/comprado
           # medalhas do 9 de Respeito (docs/RESPEITO.md); sem a pasta, o álbum mostra o número no metal
           if [ -d _arte/respeito ]; then rm -rf public/respeito && cp -r _arte/respeito public/respeito; else echo "::warning::sem respeito/ no olefoot-arte: medalhas sem ilustração"; fi
+          # cenas e chefes do modo história (docs/HISTORIA.md); sem a pasta, a história roda sem ilustração
+          if [ -d _arte/historia ]; then rm -rf public/historia-arte && cp -r _arte/historia public/historia-arte; else echo "::warning::sem historia/ no olefoot-arte: história sem ilustração"; fi
           rm -rf _arte
           ls public/partida3d/comprado
       # npm ci recusa o lock (dependência opcional fora de sincronia); install tolera

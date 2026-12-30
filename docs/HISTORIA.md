@@ -1,0 +1,51 @@
+# Modo história: 9 de Respeito
+
+Sete capítulos em `/historia`. Cada campo tem um dono; cada vitória pinta um traço do 9.
+O plano completo está em `docs/reset-2027/PLANO.md`. Aqui está o que o código faz.
+
+## Regras
+
+- **O placar é só do motor.** O chefe é um adversário comum da Partida Rápida, com id `historia-c1` a `historia-c7`.
+  A história lê o resultado depois (`comPartidaNaHistoria`, no reducer). Pênaltis valem.
+- **Um capítulo abre o outro.** O prêmio (20, 30, 40, 50, 60, 80 e 100 mil EXP) é pago uma vez, na primeira vitória.
+- **Força fixa.** O chefe não acompanha o time de quem joga: treinar, escalar e contratar fazem diferença.
+- **Escolhas** são uma vez só e mexem no chefe em no máximo 3 pontos (`ajusteDoChefe`).
+- **Missão extra**: uma por capítulo. Pode ser feita voltando ao capítulo vencido.
+- **O nome a giz** fica no save da pessoa. Não aparece na capa que ela manda nem para outro jogador.
+- **Nada à venda** muda capítulo, missão ou medalha. O link da capa não usa código de indicação.
+- **Nunca zera na virada.** Viaja no `onboarding_flags` (sem migration) e junta os aparelhos.
+
+| Escolha | Peso no chefe |
+|---|---|
+| 2 · aceitar o envelope do Ícaro (+30 mil na carteira) | Ícaro +2 |
+| 3 · arriscar o craque | Capitão −2, Gêmeos +2 |
+| 4 · chamar a Tita | Doutora +1, Ícaro −1 |
+| 5 · ler o caderno | Doutora −2, Ícaro +2 |
+| 6 · contar quem é o Ícaro | Seu Nove +1, Ícaro −2 |
+
+## Medalhas
+
+As 10 da família `historia` agora se ganham: uma por capítulo, Meu 9 (escrever o nome), Capa da Resenha
+(as 7 vitórias) e 9 de Respeito (7 capítulos e 7 missões). A ordem depois da vitória é traço, capa, texto e medalha.
+
+## Dificuldade
+
+`npm run estudo:historia` (`N=1000` para fechar números). Vitória, com pênaltis meio a meio:
+
+(em medição)
+
+Mexeu em `src/historia/chefes.ts` ou no motor: rode de novo. A formação pesa muito: no motor de hoje,
+4-4-2 e 4-2-3-1 rendem bem menos que 4-3-3 e 5-3-2 com os mesmos jogadores.
+
+## Arquivos
+
+- `src/historia/historia.ts`: estado e regras (puro). `chefes.ts`: os 7 times. `capitulos.ts`: os textos.
+- `src/historia/Palco.tsx`: as animações (abertura, chefe, traço, capa, nome). Toque pula; com menos movimento, quadro parado.
+- `src/pages/Historia.tsx`: mapa, capítulo, ficha do chefe e resultado. `HistoriaCard.tsx`: a entrada na Home.
+- Arte: `public/historia-arte/` (`cena-1..7`, `chefe-1..7`), **fora do git**. Na publicação vem da pasta `historia/`
+  do `olefoot-arte`. Sem ela, a história roda com fundo liso.
+- `npm run test:historia`: 32 verificações.
+
+## Ainda não existe
+
+Muro público e desafio por link; Doutora lendo os hábitos de quem joga (hoje ela só joga pelos atributos); plano salvo do Ícaro.

@@ -10,6 +10,7 @@ import { computeCareerTier } from '@/systems/careerTiers';
 import { semanaCompleta } from '@/carreira/carreira';
 import { NIVEIS_DO_PASSE, nivelDoPasse } from '@/eventos/eventos';
 import { L } from '@/i18n/L';
+import { TOTAL, hidratarHistoria, quantosVencidos, venceuCapitulo } from '@/historia/historia';
 
 export type DegrauDaMedalha = 'chao' | 'corre' | 'respeito' | 'lenda';
 export type FamiliaDaMedalha = 'historia' | 'carreira' | 'conquistas' | 'campo' | 'titulos' | 'elenco' | 'eventos' | 'comunidade';
@@ -28,16 +29,16 @@ export function nomeDoDegrau(d: DegrauDaMedalha): string {
 }
 
 export const MEDALHAS: readonly Medalha[] = [
-  { id: 'dono-do-terrao', familia: 'historia', degrau: 'chao', num: '1', nome: L('Dono do Terrão', 'King of the Dirt Pitch'), como: L('Vencer o capítulo 1', 'Win chapter 1'), emBreve: true },
-  { id: 'dono-do-morro', familia: 'historia', degrau: 'chao', num: '2', nome: L('Dono do Morro', 'King of the Hill'), como: L('Vencer o capítulo 2', 'Win chapter 2'), emBreve: true },
-  { id: 'dono-do-porto', familia: 'historia', degrau: 'corre', num: '3', nome: L('Dono do Porto', 'King of the Docks'), como: L('Vencer o capítulo 3', 'Win chapter 3'), emBreve: true },
-  { id: 'dono-do-viaduto', familia: 'historia', degrau: 'corre', num: '4', nome: L('Dono do Viaduto', 'King of the Overpass'), como: L('Vencer o capítulo 4', 'Win chapter 4'), emBreve: true },
-  { id: 'dono-do-centro', familia: 'historia', degrau: 'respeito', num: '5', nome: L('Dono do Centro', 'King of Downtown'), como: L('Vencer o capítulo 5', 'Win chapter 5'), emBreve: true },
-  { id: 'dono-do-estadio-velho', familia: 'historia', degrau: 'respeito', num: '6', nome: L('Dono do Estádio Velho', 'King of the Old Stadium'), como: L('Vencer o capítulo 6', 'Win chapter 6'), emBreve: true },
-  { id: 'dono-da-cidade', familia: 'historia', degrau: 'respeito', num: '7', nome: L('Dono da Cidade', 'King of the City'), como: L('Vencer o capítulo 7', 'Win chapter 7'), emBreve: true },
-  { id: 'meu-9', familia: 'historia', degrau: 'chao', num: 'EU', nome: L('Meu 9', 'My 9'), como: L('Pôr um nome no Muro', 'Put a name on the Wall'), emBreve: true },
-  { id: 'capa-da-resenha', familia: 'historia', degrau: 'corre', num: 'CAPA', nome: L('Capa da Resenha', 'Front Page'), como: L('Juntar as 7 capas', 'Collect all 7 covers'), emBreve: true },
-  { id: '9-de-respeito', familia: 'historia', degrau: 'lenda', num: '9', nome: L('9 de Respeito', '9 of Respect'), como: L('Todos os capítulos e todas as missões', 'Every chapter and every mission'), emBreve: true },
+  { id: 'dono-do-terrao', familia: 'historia', degrau: 'chao', num: '1', nome: L('Dono do Terrão', 'King of the Dirt Pitch'), como: L('Vencer o capítulo 1', 'Win chapter 1') },
+  { id: 'dono-do-morro', familia: 'historia', degrau: 'chao', num: '2', nome: L('Dono do Morro', 'King of the Hill'), como: L('Vencer o capítulo 2', 'Win chapter 2') },
+  { id: 'dono-do-porto', familia: 'historia', degrau: 'corre', num: '3', nome: L('Dono do Porto', 'King of the Docks'), como: L('Vencer o capítulo 3', 'Win chapter 3') },
+  { id: 'dono-do-viaduto', familia: 'historia', degrau: 'corre', num: '4', nome: L('Dono do Viaduto', 'King of the Overpass'), como: L('Vencer o capítulo 4', 'Win chapter 4') },
+  { id: 'dono-do-centro', familia: 'historia', degrau: 'respeito', num: '5', nome: L('Dono do Centro', 'King of Downtown'), como: L('Vencer o capítulo 5', 'Win chapter 5') },
+  { id: 'dono-do-estadio-velho', familia: 'historia', degrau: 'respeito', num: '6', nome: L('Dono do Estádio Velho', 'King of the Old Stadium'), como: L('Vencer o capítulo 6', 'Win chapter 6') },
+  { id: 'dono-da-cidade', familia: 'historia', degrau: 'respeito', num: '7', nome: L('Dono da Cidade', 'King of the City'), como: L('Vencer o capítulo 7', 'Win chapter 7') },
+  { id: 'meu-9', familia: 'historia', degrau: 'chao', num: 'EU', nome: L('Meu 9', 'My 9'), como: L('Pôr um nome no Muro', 'Put a name on the Wall') },
+  { id: 'capa-da-resenha', familia: 'historia', degrau: 'corre', num: 'CAPA', nome: L('Capa da Resenha', 'Front Page'), como: L('Juntar as 7 capas', 'Collect all 7 covers') },
+  { id: '9-de-respeito', familia: 'historia', degrau: 'lenda', num: '9', nome: L('9 de Respeito', '9 of Respect'), como: L('Todos os capítulos e todas as missões', 'Every chapter and every mission') },
   { id: 'fraldinha', familia: 'carreira', degrau: 'chao', num: '1', nome: L('Fraldinha', 'Rookie'), como: L('Fundar o clube', 'Found the club') },
   { id: 'juvenil', familia: 'carreira', degrau: 'chao', num: '100K', nome: L('Juvenil', 'Youth'), como: L('100 mil EXP na carreira', '100k career EXP') },
   { id: 'amador', familia: 'carreira', degrau: 'chao', num: '500K', nome: L('Amador', 'Amateur'), como: L('500 mil EXP na carreira', '500k career EXP') },
@@ -84,12 +85,13 @@ export const arteDaMedalha = (id: string): string => `/respeito/m-${id}.webp`;
 /** Prêmios que só o servidor sabe; o aparelho avisa pelo `REGISTRAR_MEDALHAS_DO_SERVIDOR`. */
 export const DO_SERVIDOR: ReadonlySet<string> = new Set(['manager-do-mes', 'best-manager-of-the-year', 'topo-da-escada']);
 
+const DOS_CAPITULOS = ['dono-do-terrao', 'dono-do-morro', 'dono-do-porto', 'dono-do-viaduto', 'dono-do-centro', 'dono-do-estadio-velho', 'dono-da-cidade'];
 const CARGOS = ['fraldinha', 'juvenil', 'amador', 'profissional', 'campeao', 'internacional', 'raro', 'lenda'];
 
 /** Os campos do save que as regras leem: se nenhum mudou, não há o que conferir. */
 export const CAMPOS_DAS_MEDALHAS = [
   'finance', 'missoesResgatadas', 'eventos', 'conselho', 'results', 'quickBestWin', 'playerScars',
-  'ligaOleTitles', 'legendsCupTitles', 'elencoVivo', 'lineup', 'players',
+  'ligaOleTitles', 'legendsCupTitles', 'elencoVivo', 'lineup', 'players', 'historia',
 ] as const satisfies readonly (keyof OlefootGameState)[];
 
 /** Tudo que este save já merece. Aceita save antigo e incompleto. */
@@ -102,6 +104,13 @@ export function medalhasMerecidas(s: Partial<OlefootGameState>): string[] {
     const cargo = computeCareerTier(s.finance?.expLifetimeEarned ?? 0).id;
     out.push(...CARGOS.slice(0, cargo));
   }
+
+  // História (docs/HISTORIA.md): as 7 capas chegam com as 7 vitórias.
+  const h = hidratarHistoria(s.historia);
+  DOS_CAPITULOS.forEach((id, i) => se(venceuCapitulo(h, i + 1), id));
+  se(!!h?.nome9, 'meu-9');
+  se(quantosVencidos(h) === TOTAL, 'capa-da-resenha');
+  se(quantosVencidos(h) === TOTAL && h!.missoes.length === TOTAL, '9-de-respeito');
 
   se(semanaCompleta(s.missoesResgatadas ?? []), 'primeira-semana');
   se((s.eventos?.classico?.v ?? 0) >= 5, 'rei-do-classico');

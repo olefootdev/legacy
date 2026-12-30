@@ -389,6 +389,8 @@ export interface OlefootGameState {
   marcosVistos?: string[];
   /** Respeito: nível permanente e medalhas (docs/RESPEITO.md). Nunca zera na virada. */
   respeito?: import('@/respeito/respeito').RespeitoState;
+  /** Modo história (docs/HISTORIA.md). Nunca zera na virada. */
+  historia?: import('@/historia/historia').HistoriaState;
   /** Streak de vitórias consecutivas no modo Quick Match. */
   quickMatchStreak?: QuickMatchStreak;
   /** Liga Ole — mata-mata de 32 times reais que o manager dispute até o título.
@@ -679,6 +681,8 @@ export type GameAction =
       shootoutKicks?: { kickerId: string; scored: boolean }[];
       /** FABLE/Cicatrizes — autores de gol da casa aos 85'+ no tempo normal. */
       lateHeroIds?: string[];
+      /** Quem estava do outro lado de verdade (na sala, `nextFixture` é de outro jogo). */
+      adversarioId?: string;
     }
   /** FABLE — Decreto da Semana: registra o voto do manager pra semana ISO atual. */
   | { type: 'VOTE_WEEKLY_DECREE'; option: import('@/systems/weeklyDecree').DecreeOption }
@@ -962,6 +966,12 @@ export type GameAction =
   | { type: 'VIRAR_TEMPORADA_DO_ELENCO'; temporada: string }
   | { type: 'ABRIR_TEMPORADA_DO_CONSELHO'; temporada: string }
   | { type: 'MARCAR_MARCO_VISTO'; id: string }
+  /** História: o nome a giz (capítulo 1), uma escolha, e o resultado que a tela já contou. */
+  | { type: 'HISTORIA_NOME'; nome: string }
+  | { type: 'HISTORIA_ESCOLHER'; onde: string; opcao: string }
+  | { type: 'HISTORIA_CONTADA' }
+  /** História: tira o chefe do próximo jogo (a Partida Rápida volta a achar adversário). */
+  | { type: 'HISTORIA_SAIR' }
   /** Respeito: a cerimônia destas medalhas (e do nível atual) já passou. */
   | { type: 'MARCAR_MEDALHAS_VISTAS'; ids: string[] }
   /** Respeito: prêmios que só o servidor conhece (Manager do Mês, do Ano, topo da escada). */

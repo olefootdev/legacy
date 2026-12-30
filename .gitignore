@@ -118,3 +118,6 @@ public/mp/wasm/
 
 # Arte das medalhas do 9 de Respeito: mora no repositório PRIVADO olefoot-arte (docs/RESPEITO.md)
 public/respeito/
+
+# Arte do modo história (docs/HISTORIA.md): também mora no olefoot-arte (pasta historia/)
+public/historia-arte/

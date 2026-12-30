@@ -1,0 +1,92 @@
+/** MODO HISTÓRIA (docs/HISTORIA.md): ordem, prêmio único, escolhas, missões, medalhas, save. `npm run test:historia` */
+import { existsSync, readFileSync } from 'node:fs';
+import { createInitialGameState } from '../src/game/initialState';
+import { rehydrateGameState } from '../src/game/persistence';
+import { gameReducer } from '../src/game/reducer';
+import type { OlefootGameState } from '../src/game/types';
+import { createPlayer } from '../src/entities/player';
+import { CAPITULOS, FINAIS } from '../src/historia/capitulos';
+import { TIMES, adversarioDoCapitulo, capituloDoAdversario, elencoDoChefe } from '../src/historia/chefes';
+import { ESCOLHAS, PREMIO, ajusteDoChefe, hidratarHistoria, juntarHistoria, limparNome, venceuCapitulo } from '../src/historia/historia';
+import { medalhaPorId } from '../src/respeito/medalhas';
+
+let ok = 0, ruim = 0;
+const check = (n: string, c: boolean, d: unknown = '') => { if (c) { ok++; console.log('  ✅', n); } else { ruim++; console.log('  ❌', n, d); } };
+const attrs = Object.fromEntries(['passe', 'marcacao', 'velocidade', 'drible', 'finalizacao', 'fisico', 'tatico', 'mentalidade', 'confianca', 'fairPlay'].map((k) => [k, 50]));
+const base = (): OlefootGameState => {
+  const s = createInitialGameState();
+  const players = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`p${i}`, createPlayer({ id: `p${i}`, num: i + 1, name: `P${i}`, pos: 'MC', attrs: attrs as never })]));
+  return { ...s, players, lineup: Object.fromEntries(Object.keys(players).map((p, i) => [`s${i}`, p])) };
+};
+const jogo = (s: OlefootGameState, cap: number, h: number, a: number, extra: Record<string, unknown> = {}) => {
+  const opponent = adversarioDoCapitulo(cap);
+  const m = gameReducer(s, { type: 'ADMIN_PATCH_NEXT_FIXTURE', partial: { opponent, awayName: opponent.name } });
+  return gameReducer(m, { type: 'FINALIZE_QUICK_PLAN', homeScore: h, awayScore: a, reading: { good: 0, total: 0 }, homeStats: {}, homeOnPitch: [], agg: { shots: 5, possessionHome: 50, wasLosing: false }, formation: '4-3-3', adversarioId: opponent.id, ...extra } as never);
+};
+const tem = (s: OlefootGameState, id: string) => !!s.respeito?.medalhas[id];
+const pago = (s: OlefootGameState) => (s.finance.expHistory ?? []).filter((e) => /^(História: capítulo|Story: chapter) 1$/.test(e.source)).reduce((x, e) => x + e.amount, 0);
+
+console.log('\n══ catálogo');
+check('7 capítulos, 7 times, 7 prêmios', CAPITULOS.length === 7 && TIMES.length === 7 && PREMIO.length === 7);
+check('o texto e a regra têm as mesmas escolhas', CAPITULOS.every((c) => c.opcoes.map((o) => o.id).join() === ESCOLHAS[c.n]!.join()) && FINAIS.map((o) => o.id).join() === ESCOLHAS.final!.join());
+check('cada capítulo tem medalha que se ganha', CAPITULOS.every((c) => medalhaPorId(c.medalha) && !medalhaPorId(c.medalha)!.emBreve));
+check('11 jogadores por chefe, ids próprios e iguais sempre', TIMES.every((_, i) => { const e = elencoDoChefe(i + 1); return e.length === 11 && new Set(e.map((p) => p.id)).size === 11 && JSON.stringify(e) === JSON.stringify(elencoDoChefe(i + 1)); }));
+check('id do chefe vai e volta; outros não', capituloDoAdversario('historia-c3') === 3 && capituloDoAdversario('classico-2027-01-03') === null && capituloDoAdversario('historia-c8') === null);
+check('a arte não entra no repositório público', readFileSync('.gitignore', 'utf8').includes('public/historia-arte/'));
+check('arte presente, ou fora do git', !existsSync('public/historia-arte') || CAPITULOS.every((c) => existsSync(`public/historia-arte/cena-${c.n}.webp`) && existsSync(`public/historia-arte/chefe-${c.n}.webp`)));
+
+console.log('\n══ jogar');
+let s = jogo(base(), 2, 5, 0);
+check('capítulo fechado não conta', !s.historia?.ultimo && !tem(s, 'dono-do-morro'));
+s = jogo(base(), 1, 0, 1);
+check('derrota conta tentativa e não vence', s.historia!.tentativas[1] === 1 && !venceuCapitulo(s.historia, 1) && s.historia!.ultimo!.venceu === false);
+s = jogo(s, 1, 2, 1);
+check('vitória: capítulo, medalha e 20.000 EXP', venceuCapitulo(s.historia, 1) && tem(s, 'dono-do-terrao') && pago(s) === 20_000, pago(s));
+check('sofreu gol: missão fica aberta', s.historia!.missoes.length === 0);
+s = jogo(s, 1, 1, 0);
+check('vencer de novo não paga de novo, mas fecha a missão', pago(s) === 20_000 && s.historia!.missoes.join() === '1' && s.historia!.ultimo!.primeira === false);
+const pen = jogo(base(), 1, 1, 1, { shootoutWin: 'home' });
+check('empate vencido nos pênaltis vale', venceuCapitulo(pen.historia, 1));
+check('perder nos pênaltis não vale', !venceuCapitulo(jogo(base(), 1, 1, 1, { shootoutWin: 'away' }).historia, 1));
+check('outra partida com o chefe na agenda não conta (sala)', jogo(base(), 1, 3, 0, { adversarioId: 'sala-ABC' }).historia === undefined);
+const saiu = gameReducer(s, { type: 'HISTORIA_SAIR' });
+check('sair da história libera a Partida Rápida', saiu.nextFixture.opponent.id === 'placeholder-opponent', saiu.nextFixture.opponent.id);
+check('contar o resultado limpa o aviso', gameReducer(s, { type: 'HISTORIA_CONTADA' }).historia!.ultimo === undefined);
+
+console.log('\n══ nome e escolhas');
+s = gameReducer(s, { type: 'HISTORIA_NOME', nome: '  Vó Lurdes <b>http://x' });
+check('nome limpo, medalha Meu 9', !/[<>:/]/.test(s.historia!.nome9!) && s.historia!.nome9!.length <= 18 && tem(s, 'meu-9'), s.historia!.nome9);
+check('acento fica, vazio não vale', limparNome('José Antônio') === 'José Antônio' && gameReducer(s, { type: 'HISTORIA_NOME', nome: '  ' }) === s);
+const vida = s.finance.expLifetimeEarned;
+let e = gameReducer(s, { type: 'HISTORIA_ESCOLHER', onde: '2', opcao: 'aceitar' });
+check('envelope: 30.000 na carteira, zero na carreira', e.finance.ole - s.finance.ole === 30_000 && e.finance.expLifetimeEarned === vida);
+check('escolha é uma vez só', gameReducer(e, { type: 'HISTORIA_ESCOLHER', onde: '2', opcao: 'aceitar' }) === e && gameReducer(e, { type: 'HISTORIA_ESCOLHER', onde: '2', opcao: 'recusar' }) === e);
+check('capítulo fechado e resposta inventada não valem', gameReducer(s, { type: 'HISTORIA_ESCOLHER', onde: '5', opcao: 'ler' }) === s && gameReducer(s, { type: 'HISTORIA_ESCOLHER', onde: '2', opcao: 'x' }) === s);
+check('o dinheiro do Ícaro pesa no capítulo 7', ajusteDoChefe(e.historia, 7) === 2 && ajusteDoChefe(s.historia, 7) === 0);
+const todas = (r: number) => { const h = { vencidos: {}, missoes: [], tentativas: {}, escolhas: Object.fromEntries(Object.entries(ESCOLHAS).map(([k, v]) => [k, v[r]!])) }; return CAPITULOS.map((c) => ajusteDoChefe(h, c.n)); };
+check('escolha nenhuma mexe mais que 3 pontos', [...todas(0), ...todas(1)].every((x) => Math.abs(x) <= 3), [todas(0), todas(1)]);
+
+console.log('\n══ até o fim');
+const como: [number, number, Record<string, unknown>][] = [[1, 0, {}], [2, 1, {}], [2, 1, { agg: { shots: 5, possessionHome: 50, wasLosing: true } }], [3, 0, {}], [1, 0, { formation: '4-4-2' }], [1, 0, { agg: { shots: 5, possessionHome: 60, wasLosing: false } }], [2, 0, {}]];
+let f = base();
+como.forEach(([a, b, x], i) => { f = jogo(f, i + 1, a, b, x); });
+check('7 vitórias e 7 missões', Object.keys(f.historia!.vencidos).length === 7 && f.historia!.missoes.length === 7, f.historia);
+check('falta o nome: 9 de Respeito já sai, Meu 9 não', tem(f, '9-de-respeito') && tem(f, 'capa-da-resenha') && !tem(f, 'meu-9'));
+const semMissao = [1, 2, 3, 4, 5, 6, 7].reduce((x, n) => jogo(x, n, 1, 1, { shootoutWin: 'home' }), base());
+check('sem as missões, 9 de Respeito não sai', tem(semMissao, 'dono-da-cidade') && !tem(semMissao, '9-de-respeito'));
+f = gameReducer(f, { type: 'HISTORIA_ESCOLHER', onde: 'final', opcao: 'menino' });
+check('o final fica guardado', f.historia!.escolhas.final === 'menino');
+
+console.log('\n══ save');
+const volta = rehydrateGameState(JSON.parse(JSON.stringify(f)));
+check('recarregar não perde nada', JSON.stringify(volta.historia) === JSON.stringify(hidratarHistoria(f.historia)) && Object.keys(volta.historia!.vencidos).length === 7);
+const velha = rehydrateGameState(JSON.parse(JSON.stringify({ ...f, temporada: 'antiga' })));
+check('virar a temporada não apaga a história', Object.keys(velha.historia!.vencidos).length === 7 && tem(velha, '9-de-respeito'));
+check('save quebrado ou furado não derruba nem pula capítulo', hidratarHistoria('x') === undefined && Object.keys(hidratarHistoria({ vencidos: { 1: { dia: 'a' }, 3: { dia: 'b' } }, missoes: 7, escolhas: null })!.vencidos).join() === '1');
+const a1 = hidratarHistoria({ nome9: 'Vó', vencidos: { 1: { dia: '2027-01-01' }, 2: { dia: '2027-01-03' } }, missoes: ['1'], escolhas: { 2: 'recusar' } });
+const b1 = hidratarHistoria({ vencidos: { 1: { dia: '2027-01-02' } }, missoes: [], escolhas: { 1: 'joga', 2: 'aceitar' }, tentativas: { 1: 4 } });
+const j1 = juntarHistoria(b1, a1)!;
+check('dois aparelhos: soma tudo', Object.keys(j1.vencidos).length === 2 && j1.vencidos[1]!.dia === '2027-01-01' && j1.nome9 === 'Vó' && j1.missoes.length === 1 && j1.tentativas[1] === 4 && j1.escolhas[1] === 'joga');
+
+console.log(`\n${ok} ok, ${ruim} com problema\n`);
+process.exit(ruim ? 1 : 0);

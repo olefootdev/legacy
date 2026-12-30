@@ -11,6 +11,7 @@ import { PrimeiraSemanaCard } from '@/carreira/PrimeiraSemanaCard';
 import { MedalhasDoServidor } from '@/respeito/MedalhasDoServidor';
 import { MarcoCard } from '@/social/MarcoCard';
 import { EventosCard } from '@/eventos/EventosCard';
+import { HistoriaCard } from '@/historia/HistoriaCard';
 import { ElencoVivoCard } from '@/elenco/ElencoVivoCard';
 import { CerimoniaDePremios } from '@/carreira/CerimoniaDePremios';
 import { shouldRefreshChallenges } from '@/match/quickStreakChallenges';
@@ -338,6 +339,7 @@ export function Home() {
           <FaixaRespeito scoreTotal={scoreTotal} scoreToday={scoreToday} rank={myRank} pulse={pulse} />
         </div>
 
+        <HistoriaCard />
         <ConviteFundacao />
 
         {/* Fase 1: a primeira semana guiada (some quando fecha) e a cerimônia de prêmios. */}

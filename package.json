@@ -123,6 +123,8 @@
     "test:criar-jogador": "tsx scripts/test-criar-jogador.mts",
     "test:manager-fases": "tsx scripts/test-manager-fases.mts",
     "test:respeito": "tsx scripts/test-respeito.mts",
+    "estudo:historia": "tsx scripts/estudo-historia.mts",
+    "test:historia": "tsx scripts/test-historia.mts",
     "estudo:respeito": "tsx scripts/estudo-respeito.mts",
     "test:contatos": "tsx scripts/test-contatos.mts",
     "bateria:corpo": "tsx scripts/bateria.mts",

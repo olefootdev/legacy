@@ -1,3 +1,4 @@
+import { hidratarHistoria, juntarHistoria } from '@/historia/historia';
 import { respeitoConferido } from '@/respeito/conferir';
 import { hidratarRespeito, juntarRespeito } from '@/respeito/respeito';
 import { diaDeBrasilia } from './dailyChallenges';
@@ -271,6 +272,7 @@ export function applyHydratedGameState(remote: ManagerGameStateSnapshot): void {
       camisa: camisaMaisRecente(local.club?.camisa, remote.onboardingFlags?.clubCamisa ? normalizarCamisa(remote.onboardingFlags.clubCamisa) : null),
     },
   };
+  state = { ...state, historia: juntarHistoria(local.historia, hidratarHistoria(remote.onboardingFlags?.historia)) };
   // Respeito: junta os dois lados e confere de novo com o save já mesclado.
   state = { ...state, respeito: respeitoConferido({ ...state, respeito: juntarRespeito(local.respeito, remote.onboardingFlags?.respeito ? hidratarRespeito(remote.onboardingFlags.respeito) : undefined) }, diaDeBrasilia(), TEMPORADA_ATUAL) };
   saveGameState(state);
@@ -529,8 +531,8 @@ export function dispatchGame(action: GameAction): void {
   // O frontend só lê (hidratação + realtime) e registra o próprio time via
   // registerGlobalTeamIdentity — nunca reescreve o snapshot da liga.
 
-  // Medalha ou ponto de Respeito novo sempre sobe pra nuvem, venha de que ação vier.
-  if (GAME_STATE_PERSIST_ACTIONS.has(action.type) || prev.respeito !== state.respeito) {
+  // Medalha, ponto de Respeito ou passo da história novo sempre sobe pra nuvem, venha de que ação vier.
+  if (GAME_STATE_PERSIST_ACTIONS.has(action.type) || prev.respeito !== state.respeito || prev.historia !== state.historia) {
     scheduleGameStatePersist();
   }
 

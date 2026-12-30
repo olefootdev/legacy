@@ -391,7 +391,7 @@ if (roda('4')) {
   check('nível do passe resgata uma vez', r1.finance.ole === ole0 + tg[0]!.exp && r2.finance.ole === r1.finance.ole);
   check('resgatar desafio diário dá XP no passe', readFileSync('src/game/reducer.ts', 'utf8').includes("action.type === 'CLAIM_CHALLENGE_REWARD' && next !== state) out = comXpDoPasse(out, XP.desafio)"));
   check('eventos sobrevivem ao save e à nuvem', hidratarEventos(JSON.parse(JSON.stringify(sc.eventos)))?.copa.titulos === 1 && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('eventos: s.eventos'));
-  check('a partida especial usa o rival de verdade (adversário escolhido + partida rápida)', readFileSync('src/pages/PasseEEventos.tsx', 'utf8').includes("type: 'ADMIN_PATCH_NEXT_FIXTURE'") && readFileSync('src/game/reducer.ts', 'utf8').includes('comPartidaNosEventos(out, state.nextFixture?.opponent?.id'));
+  check('a partida especial usa o rival de verdade (adversário escolhido + partida rápida)', readFileSync('src/pages/PasseEEventos.tsx', 'utf8').includes("type: 'ADMIN_PATCH_NEXT_FIXTURE'") && readFileSync('src/game/reducer.ts', 'utf8').includes('action.adversarioId : undefined) ?? state.nextFixture?.opponent?.id') && readFileSync('src/game/reducer.ts', 'utf8').includes('comPartidaNosEventos(out, adversario,'));
   check('página /eventos na rota e cartão na Home; copa na sala de troféus', readFileSync('src/App.tsx', 'utf8').includes('path="/eventos"') && readFileSync('src/pages/Home.tsx', 'utf8').includes('<EventosCard />') && readFileSync('src/pages/Ligas.tsx', 'utf8').includes('Copa de fim de semana'));
 }
 

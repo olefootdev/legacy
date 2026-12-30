@@ -15,6 +15,7 @@
  * 📧 Contact: contact@olefoot.ai
  */
 
+import { ENVELOPE_DO_ICARO, PREMIO, depoisDaPartida, escolher, historiaVazia, limparNome } from '@/historia/historia';
 import { comRespeito } from '@/respeito/conferir';
 import { DO_SERVIDOR } from '@/respeito/medalhas';
 import { comMedalhas, hidratarRespeito, nivelDeRespeito, respeitoVazio } from '@/respeito/respeito';
@@ -576,7 +577,11 @@ function gameReducerDasFases(state: OlefootGameState, action: GameAction): Olefo
   // Fase 3: a partida conta pro conselho (vitórias, jogos da base, torcedores, semana do caixa).
   if (fimDePartida && out.conselho) out = comPartidaNoConselho(out, state.lineup);
   // Fase 4: passe, clássico, copa de fim de semana e evento da temporada.
-  if (fimDePartida) out = comPartidaNosEventos(out, state.nextFixture?.opponent?.id ?? '', diaDeBrasilia());
+  if (fimDePartida) {
+    const adversario = (action.type === 'FINALIZE_QUICK_PLAN' ? action.adversarioId : undefined) ?? state.nextFixture?.opponent?.id ?? '';
+    out = comPartidaNosEventos(out, adversario, diaDeBrasilia());
+    if (action.type === 'FINALIZE_QUICK_PLAN') out = comPartidaNaHistoria(out, adversario, action, diaDeBrasilia());
+  }
   if (action.type === 'CLAIM_CHALLENGE_REWARD' && next !== state) out = comXpDoPasse(out, XP.desafio);
   // Fase 3: estrutura melhorada conta na meta de projeto.
   if (out.conselho && out.structures !== state.structures) {
@@ -585,6 +590,19 @@ function gameReducerDasFases(state: OlefootGameState, action: GameAction): Olefo
     if (subiu > 0) out = { ...out, conselho: { ...out.conselho, contadores: { ...out.conselho.contadores, estruturas: out.conselho.contadores.estruturas + subiu } } };
   }
   return out;
+}
+
+/** História: lê o resultado que o jogo já gravou e paga o prêmio do capítulo na primeira vitória. */
+export function comPartidaNaHistoria(state: OlefootGameState, adversario: string, a: Extract<GameAction, { type: 'FINALIZE_QUICK_PLAN' }>, dia: string): OlefootGameState {
+  const historia = depoisDaPartida(state.historia, adversario, {
+    gf: a.homeScore, gc: a.awayScore, venceu: state.form[state.form.length - 1] === 'W',
+    posse: a.agg.possessionHome, perdia: a.agg.wasLosing, formacao: a.formation,
+  }, dia);
+  if (!historia) return state;
+  const { cap, primeira } = historia.ultimo!;
+  if (!primeira) return { ...state, historia };
+  const exp = PREMIO[cap - 1]!;
+  return { ...state, historia, finance: withExpHistory(grantEarnedExp(state.finance, exp), exp, L(`História: capítulo ${cap}`, `Story: chapter ${cap}`)) };
 }
 
 /** Fase 4: soma XP no passe da temporada atual (o passe recomeça a cada temporada). */
@@ -3278,6 +3296,22 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
       if (typeof action.id !== 'string' || (state.marcosVistos ?? []).includes(action.id)) return state;
       return { ...state, marcosVistos: [...(state.marcosVistos ?? []), action.id].slice(-200) };
     }
+    case 'HISTORIA_NOME': {
+      const nome9 = limparNome(action.nome).trim();
+      return nome9 && nome9 !== state.historia?.nome9 ? { ...state, historia: { ...(state.historia ?? historiaVazia()), nome9 } } : state;
+    }
+    case 'HISTORIA_ESCOLHER': {
+      const historia = escolher(state.historia, action.onde, action.opcao);
+      if (!historia) return state;
+      // O envelope é presente: entra na carteira, não conta como carreira.
+      if (action.onde !== '2' || action.opcao !== 'aceitar') return { ...state, historia };
+      return { ...state, historia, finance: withExpHistory(grantGiftExp(state.finance, ENVELOPE_DO_ICARO), ENVELOPE_DO_ICARO, L('História: o envelope do Ícaro', 'Story: Ícaro’s envelope')) };
+    }
+    case 'HISTORIA_CONTADA':
+      return state.historia?.ultimo ? { ...state, historia: { ...state.historia, ultimo: undefined } } : state;
+    case 'HISTORIA_SAIR':
+      return state.nextFixture?.opponent?.id?.startsWith('historia-c')
+        ? { ...state, nextFixture: normalizeFixture({ ...state.nextFixture, opponent: undefined, awayName: undefined }) } : state;
     case 'MARCAR_MEDALHAS_VISTAS': {
       const r = hidratarRespeito(state.respeito);
       return { ...state, respeito: { ...r, vistas: [...new Set([...r.vistas, ...action.ids.filter((id) => r.medalhas[id])])], nivelVisto: Math.max(r.nivelVisto, nivelDeRespeito(r).nivel) } };

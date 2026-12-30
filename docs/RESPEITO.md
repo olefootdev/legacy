@@ -18,7 +18,7 @@
 
 - **9 níveis** (`NIVEIS`): 0, 100, 350, 900, 2.000, 4.000, 7.500, 13.000 e 21.000. Cada nível do 2 ao 8 pinta um traço do 9.
 - **Rotina**: vitória na Liga Olé ou Legends Cup 25, outra vitória 10, treino concluído 8, empate 4, derrota 2. Teto de 120 por dia.
-- **47 medalhas**: Chão 40, Corre 150, Respeito 500, Lenda 1.500 pontos, uma vez cada. 30 já podem ser ganhas; 17 estão "em breve".
+- **47 medalhas**: Chão 40, Corre 150, Respeito 500, Lenda 1.500 pontos, uma vez cada. 40 já podem ser ganhas (as 10 da história em `docs/HISTORIA.md`); 7 estão "em breve".
 - **Quem já joga recebe na hora** o que o save ainda prova, inclusive antes de a virada zerar os títulos.
 - **Dois aparelhos**: medalha nunca some; vale a data mais antiga.
 - **Telas**: álbum em `/manager/medalhas`, cartão no Manager e cerimônia fora da partida.
