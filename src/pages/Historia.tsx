@@ -1,4 +1,6 @@
 /** /historia — o modo história "9 de Respeito" (docs/HISTORIA.md). */
+import { deitarTela } from '@/partidaViva/orientacao';
+import { ligarSom } from '@/partidaViva/som';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -21,7 +23,7 @@ const some = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.st
 function Quadro({ src, className, children }: { src: string; className?: string; children?: React.ReactNode }) {
   return (
     <div className={cn('relative overflow-hidden bg-concreto', className)}>
-      <img src={arte(src)} alt="" onError={some} className="absolute inset-0 h-full w-full object-cover" />
+      <img src={arte(src)} alt="" onError={some} style={{ height: '100%' }} className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-asfalto-27 via-asfalto-27/30 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-4">{children}</div>
     </div>
@@ -82,12 +84,12 @@ function Mapa({ h, abrir }: { h: HistoriaState | undefined; abrir: (n: number) =
           return (
             <li key={c.n}>
               <button type="button" disabled={!aberto} onClick={() => abrir(c.n)} className={cn('relative flex min-h-[112px] w-full items-end overflow-hidden border-2 p-4 text-left', aberto ? (v ? 'border-linha' : 'border-rua') : 'border-dashed border-linha')}>
-                {aberto ? <><img src={arte(`cena-${c.n}`)} alt="" loading="lazy" onError={some} className="absolute inset-0 h-full w-full object-cover" /><span className="absolute inset-0 bg-gradient-to-r from-asfalto-27 via-asfalto-27/70 to-transparent" /></> : null}
+                {aberto ? <><img src={arte(`cena-${c.n}`)} alt="" loading="lazy" onError={some} style={{ height: '100%' }} className="absolute inset-0 h-full w-full object-cover" /><span className="absolute inset-0 bg-gradient-to-r from-asfalto-27 via-asfalto-27/70 to-transparent" /></> : null}
                 <span className="relative flex min-w-0 flex-1 flex-col gap-1">
                   <span className={cn('font-impact text-[14px] uppercase', aberto ? 'text-rua' : 'text-mudo')}>{L(`Capítulo ${c.n}`, `Chapter ${c.n}`)}</span>
                   <span className={cn('font-voz text-[36px] leading-none', aberto ? 'text-papel' : 'text-fio')}>{c.nome}</span>
                   <span className={cn('font-prova text-[12px]', aberto ? 'text-papel' : 'text-mudo')}>
-                    {v ? L(`Vencido por ${v.gf} a ${v.gc}${h!.missoes.includes(String(c.n)) ? ' · missão feita' : ' · missão aberta'}`, `Won ${v.gf}-${v.gc}${h!.missoes.includes(String(c.n)) ? ' · mission done' : ' · mission open'}`)
+                    {v ? L(`Vencido por ${v.gf} a ${v.gc}${v.pen ? ' nos pênaltis' : ''}${h!.missoes.includes(String(c.n)) ? ' · missão feita' : ' · missão aberta'}`, `Won ${v.gf}-${v.gc}${v.pen ? ' on penalties' : ''}${h!.missoes.includes(String(c.n)) ? ' · mission done' : ' · mission open'}`)
                       : aberto ? `${c.lugar} · ${c.chefe}` : L(`Vença o capítulo ${c.n - 1} para abrir`, `Win chapter ${c.n - 1} to open`)}
                   </span>
                 </span>
@@ -119,10 +121,13 @@ function TelaDoCapitulo({ c, h, voltar }: { c: Capitulo; h: HistoriaState | unde
 
   useEffect(() => { window.scrollTo(0, 0); }, [ficha]);
 
-  const jogar = () => {
+  // Em campo (3D) por padrão; o painel é a mesma partida, só sem o campo.
+  const jogar = (onde: '/match/ao-vivo' | '/match/quick') => {
     const opponent = adversarioDoCapitulo(c.n, ajusteDoChefe(h, c.n));
     dispatch({ type: 'ADMIN_PATCH_NEXT_FIXTURE', partial: { opponent, awayName: opponent.name } });
-    navigate('/match/quick');
+    // O navegador só libera som e tela deitada dentro do toque.
+    if (onde === '/match/ao-vivo') { void deitarTela(); ligarSom(); }
+    navigate(onde);
   };
 
   if (cena && medalha) return null;
@@ -189,11 +194,16 @@ function TelaDoCapitulo({ c, h, voltar }: { c: Capitulo; h: HistoriaState | unde
           </section>
         </div>
       </div>
-      {completo ? <BotaoRua className="w-full" onClick={jogar}>{L('Entrar em campo', 'Take the pitch')} →</BotaoRua>
+      {completo ? (
+        <div className="flex flex-col gap-3">
+          <BotaoRua className="w-full" onClick={() => jogar('/match/ao-vivo')}>{L('Entrar em campo', 'Take the pitch')} →</BotaoRua>
+          <BotaoRua variante="contorno" className="w-full" onClick={() => jogar('/match/quick')}>{L('Jogar só no painel', 'Play on the panel only')}</BotaoRua>
+        </div>
+      )
         : <BotaoRua className="w-full" to="/clube/elenco">{L('Faltam titulares: escale 11', 'Line-up incomplete: pick 11')} →</BotaoRua>}
       <div className="flex justify-between gap-4 font-impact text-[15px] uppercase text-suave">
-        <button type="button" className="min-h-[44px]" onClick={() => { setFicha(false); setCena('abertura'); }}>{L('Rever a cena', 'Watch the scene again')}</button>
-        <button type="button" className="min-h-[44px]" onClick={voltar}>{L('Todos os capítulos', 'All chapters')}</button>
+        <button type="button" className="min-h-[44px] uppercase" onClick={() => { setFicha(false); setCena('abertura'); }}>{L('Rever a cena', 'Watch the scene again')}</button>
+        <button type="button" className="min-h-[44px] uppercase" onClick={voltar}>{L('Todos os capítulos', 'All chapters')}</button>
       </div>
     </>
   );
@@ -210,7 +220,7 @@ function Resultado({ u, h, fechar }: { u: UltimoJogo; h: HistoriaState; fechar: 
   const mandar = async () => {
     setMandando(true);
     try {
-      const url = imagem ?? await desenharCapa(c, clube, `${u.gf}×${u.gc}`);
+      const url = imagem ?? await desenharCapa(c, clube, `${u.gf}×${u.gc}${u.pen ? L(' (PÊN.)', ' (PEN.)') : ''}`);
       setImagem(url);
       await shareImageWithText({ imageUrl: url, text: textoDaCapa(c, clube), fileName: `olefoot-capitulo-${c.n}.png` });
     } finally { setMandando(false); }
@@ -219,7 +229,7 @@ function Resultado({ u, h, fechar }: { u: UltimoJogo; h: HistoriaState; fechar: 
   return (
     <>
       <Quadro src={`cena-${c.n}`} className="aspect-[4/3] sm:aspect-[16/8]">
-        <span className="font-impact text-[15px] uppercase text-rua">{L(`Capítulo ${c.n} · ${u.gf} a ${u.gc}`, `Chapter ${c.n} · ${u.gf}-${u.gc}`)}</span>
+        <span className="font-impact text-[15px] uppercase text-rua">{L(`Capítulo ${c.n} · ${u.gf} a ${u.gc}${u.pen ? ', nos pênaltis' : ''}`, `Chapter ${c.n} · ${u.gf}-${u.gc}${u.pen ? ' on penalties' : ''}`)}</span>
         <h1 className="font-voz text-[clamp(38px,11vw,72px)] leading-none text-papel">{u.venceu ? (u.cap === 7 ? L('A 9 tem dono', 'The 9 has an owner') : L(`${c.lugar} é seu`, `${c.lugar} is yours`)) : L('Ainda não', 'Not yet')}</h1>
       </Quadro>
       <p className="text-[18px] leading-relaxed text-papel">{u.venceu ? c.venceu : c.perdeu}</p>

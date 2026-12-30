@@ -14,8 +14,8 @@ export const ESCOLHAS: Readonly<Record<string, readonly string[]>> = {
   1: ['joga', 'espera'], 2: ['aceitar', 'recusar'], 3: ['poupar', 'arriscar'], 4: ['vem', 'fica'],
   5: ['ler', 'devolver'], 6: ['contar', 'esconder'], 7: ['apertar', 'passar'], final: ['craque', 'menino', 'parede'],
 };
-export interface VitoriaDoCapitulo { dia: string; gf: number; gc: number; formacao?: string; }
-export interface UltimoJogo { cap: number; venceu: boolean; gf: number; gc: number; primeira: boolean; missao: boolean; }
+export interface VitoriaDoCapitulo { dia: string; gf: number; gc: number; formacao?: string; /** Decidido nos pênaltis. */ pen?: boolean; }
+export interface UltimoJogo { cap: number; venceu: boolean; gf: number; gc: number; primeira: boolean; missao: boolean; pen?: boolean; }
 export interface HistoriaState {
   /** Quem ensinou a pessoa a amar o jogo. Fica no save dela; só sai se ela compartilhar. */
   nome9?: string;
@@ -54,7 +54,7 @@ export function ajusteDoChefe(h: HistoriaState | undefined, cap: number): number
   return 0;
 }
 
-export interface JogoDaHistoria { gf: number; gc: number; venceu: boolean; posse: number; perdia: boolean; formacao?: string; }
+export interface JogoDaHistoria { gf: number; gc: number; venceu: boolean; posse: number; perdia: boolean; formacao?: string; pen?: boolean; }
 
 function cumpriuMissao(cap: number, j: JogoDaHistoria, h: HistoriaState): boolean {
   if (!j.venceu) return false;
@@ -80,9 +80,9 @@ export function depoisDaPartida(h: HistoriaState | undefined, adversario: string
   return {
     ...base,
     tentativas: { ...base.tentativas, [cap]: (base.tentativas[cap] ?? 0) + 1 },
-    vencidos: primeira ? { ...base.vencidos, [cap]: { dia, gf: j.gf, gc: j.gc, formacao: j.formacao } } : base.vencidos,
+    vencidos: primeira ? { ...base.vencidos, [cap]: { dia, gf: j.gf, gc: j.gc, formacao: j.formacao, ...(j.pen ? { pen: true } : {}) } } : base.vencidos,
     missoes: missao ? [...base.missoes, String(cap)] : base.missoes,
-    ultimo: { cap, venceu: j.venceu, gf: j.gf, gc: j.gc, primeira, missao },
+    ultimo: { cap, venceu: j.venceu, gf: j.gf, gc: j.gc, primeira, missao, ...(j.pen ? { pen: true } : {}) },
   };
 }
 
@@ -109,14 +109,14 @@ export function hidratarHistoria(raw: unknown): HistoriaState | undefined {
   for (const c of CAPS) {
     const v = rec(venc[c]);
     if (typeof v.dia !== 'string') break;
-    out.vencidos[c] = { dia: v.dia, gf: num(v.gf), gc: num(v.gc), formacao: typeof v.formacao === 'string' ? v.formacao : undefined };
+    out.vencidos[c] = { dia: v.dia, gf: num(v.gf), gc: num(v.gc), formacao: typeof v.formacao === 'string' ? v.formacao : undefined, ...(v.pen === true ? { pen: true } : {}) };
   }
   out.missoes = Array.isArray(r.missoes) ? [...new Set(r.missoes.filter((m): m is string => typeof m === 'string' && !!out.vencidos[m]))] : [];
   for (const [k, v] of Object.entries(rec(r.escolhas))) if (typeof v === 'string' && ESCOLHAS[k]?.includes(v)) out.escolhas[k] = v;
   for (const c of CAPS) if (num(rec(r.tentativas)[c])) out.tentativas[c] = num(rec(r.tentativas)[c]);
   if (limparMinutos(r.segura) >= 0) out.segura = limparMinutos(r.segura);
   const u = rec(r.ultimo);
-  if (CAPS.includes(String(u.cap))) out.ultimo = { cap: Number(u.cap), venceu: u.venceu === true, gf: num(u.gf), gc: num(u.gc), primeira: u.primeira === true, missao: u.missao === true };
+  if (CAPS.includes(String(u.cap))) out.ultimo = { cap: Number(u.cap), venceu: u.venceu === true, gf: num(u.gf), gc: num(u.gc), primeira: u.primeira === true, missao: u.missao === true, ...(u.pen === true ? { pen: true } : {}) };
   return out;
 }
 

@@ -33,7 +33,13 @@ export async function desenharCapa(c: Capitulo, clube: string, placar: string): 
   } else g.fillRect(60, y, 960, alto);
   g.fillStyle = '#F2E61E'; g.fillRect(60, 1160, 960, 130);
   g.fillStyle = '#0D0D0C';
-  fonte(56); g.fillText(`${clube.toUpperCase().slice(0, 16)}  ${placar}`, 90, 1190);
+  // Nome comprido perde a última palavra, nunca meia palavra.
+  let nome = clube.toUpperCase().trim();
+  while (nome.length > 22 && nome.includes(' ')) nome = nome.replace(/ \S+$/, '').replace(/ (DE|DO|DA|DOS|DAS|E)$/, '');
+  const pe = `${nome.slice(0, 22)}  ${placar}`;
+  let px = 56; fonte(px);
+  while (g.measureText(pe).width > 680 && px > 34) fonte(px -= 2);
+  g.fillText(pe, 90, 1190 + (56 - px) / 2);
   fonte(30); g.textAlign = 'right'; g.fillText('GAME.OLEFOOT.AI', 990, 1212); g.textAlign = 'left';
   return cv.toDataURL('image/png');
 }

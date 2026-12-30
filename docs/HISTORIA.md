@@ -6,6 +6,8 @@ O plano completo está em `docs/reset-2027/PLANO.md`. Aqui está o que o código
 ## Regras
 
 - **O placar é só do motor.** O chefe é um adversário comum da Partida Rápida, com id `historia-c1` a `historia-c7`.
+- **Duas portas, a mesma partida:** "Entrar em campo" abre em 3D (`/match/ao-vivo`); "Jogar só no painel" abre `/match/quick`.
+- **Decidido nos pênaltis:** a vitória guarda `pen: true`, e o resultado, a lista e a capa dizem isso.
   A história lê o resultado depois (`comPartidaNaHistoria`, no reducer). Pênaltis valem.
 - **Um capítulo abre o outro.** O prêmio (20, 30, 40, 50, 60, 80 e 100 mil EXP) é pago uma vez, na primeira vitória.
 - **Força fixa.** O chefe não acompanha o time de quem joga: treinar, escalar e contratar fazem diferença.
@@ -56,7 +58,7 @@ Mexeu em `src/historia/chefes.ts` ou no motor: rode de novo. A formação pesa m
 - `src/pages/Historia.tsx`: mapa, capítulo, ficha do chefe e resultado. `HistoriaCard.tsx`: a entrada na Home.
 - Arte: `public/historia-arte/` (`cena-1..7`, `chefe-1..7`), **fora do git**. Na publicação vem da pasta `historia/`
   do `olefoot-arte`. Sem ela, a história roda com fundo liso.
-- `npm run test:historia`: 32 verificações.
+- `npm run test:historia`: 33 verificações.
 
 ## O Muro (`/muro`) e o desafio por link (`/segura`)
 

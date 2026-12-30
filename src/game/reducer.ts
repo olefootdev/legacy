@@ -596,7 +596,7 @@ function gameReducerDasFases(state: OlefootGameState, action: GameAction): Olefo
 export function comPartidaNaHistoria(state: OlefootGameState, adversario: string, a: Extract<GameAction, { type: 'FINALIZE_QUICK_PLAN' }>, dia: string): OlefootGameState {
   const historia = depoisDaPartida(state.historia, adversario, {
     gf: a.homeScore, gc: a.awayScore, venceu: state.form[state.form.length - 1] === 'W',
-    posse: a.agg.possessionHome, perdia: a.agg.wasLosing, formacao: a.formation,
+    posse: a.agg.possessionHome, perdia: a.agg.wasLosing, formacao: a.formation, pen: !!a.shootoutWin,
   }, dia);
   if (!historia) return state;
   const { cap, primeira } = historia.ultimo!;

@@ -73,6 +73,7 @@ como.forEach(([a, b, x], i) => { f = jogo(f, i + 1, a, b, x); });
 check('7 vitórias e 7 missões', Object.keys(f.historia!.vencidos).length === 7 && f.historia!.missoes.length === 7, f.historia);
 check('falta o nome: 9 de Respeito já sai, Meu 9 não', tem(f, '9-de-respeito') && tem(f, 'capa-da-resenha') && !tem(f, 'meu-9'));
 const semMissao = [1, 2, 3, 4, 5, 6, 7].reduce((x, n) => jogo(x, n, 1, 1, { shootoutWin: 'home' }), base());
+check('vitória nos pênaltis fica marcada e volta do save', semMissao.historia!.vencidos[7]!.pen === true && semMissao.historia!.ultimo!.pen === true && hidratarHistoria(semMissao.historia)!.vencidos[7]!.pen === true && !f.historia!.vencidos[7]!.pen);
 check('sem as missões, 9 de Respeito não sai', tem(semMissao, 'dono-da-cidade') && !tem(semMissao, '9-de-respeito'));
 f = gameReducer(f, { type: 'HISTORIA_ESCOLHER', onde: 'final', opcao: 'menino' });
 check('o final fica guardado', f.historia!.escolhas.final === 'menino');
