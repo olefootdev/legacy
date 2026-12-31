@@ -4,14 +4,15 @@ import { Heart, Share2 } from 'lucide-react';
 import { L } from '@/i18n/L';
 
 interface LegendActionsProps {
-  slug: string;
+  /** Endereço da página que vai no link enviado. */
+  caminho: string;
   name: string;
   liked: boolean;
   onToggleLike: () => void;
 }
 
 export function LegendActions({
-  slug,
+  caminho,
   name,
   liked,
   onToggleLike,
@@ -19,7 +20,7 @@ export function LegendActions({
   const [shareFlash, setShareFlash] = useState(false);
 
   const handleShare = async () => {
-    const url = `${window.location.origin}/legend/${slug}`;
+    const url = `${window.location.origin}${caminho}`;
     const text = L(`Conheça ${name} no Olefoot.`, `Meet ${name} on Olefoot.`);
     try {
       if ((navigator as any).share) {

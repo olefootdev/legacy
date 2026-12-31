@@ -314,9 +314,10 @@ export function ehEdicaoFundacao(p: { id?: unknown; edicaoFundacao?: unknown } |
   return !!p && ((typeof p.id === 'string' && p.id.startsWith('fundacao-')) || p.edicaoFundacao === true);
 }
 
-/** Fica no clube: a Edição Fundação, o jogador criado com as fotos e o card da história (um por conta, é a pessoa). */
+/** Fica no clube: a Edição Fundação, o jogador criado com as fotos e o card da história (um por conta, é a pessoa).
+ *  E o Palhinha, eterno em Lendas: saiu do mercado (lista do site: src/data/eternas.ts). */
 export function naoSaiDoClube(p: { id?: unknown; edicaoFundacao?: unknown; criadoPorFoto?: unknown; cardDaHistoria?: unknown } | null | undefined): boolean {
-  return ehEdicaoFundacao(p) || !!p?.criadoPorFoto || !!p?.cardDaHistoria || (typeof p?.id === 'string' && /^(foto|card)_/.test(p.id));
+  return ehEdicaoFundacao(p) || !!p?.criadoPorFoto || !!p?.cardDaHistoria || (typeof p?.id === 'string' && /^(foto|card)_|^legacy-palhinha-/.test(p.id));
 }
 
 /** POST /api/squad-market/list { playerId, priceOlefoot } — anuncia UM jogador. */

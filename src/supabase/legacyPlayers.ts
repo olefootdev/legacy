@@ -1,3 +1,4 @@
+import { ehLendaEterna } from '@/data/eternas';
 import { getSupabase } from '@/supabase/client';
 import { createPlayer, overallFromAttributes } from '@/entities/player';
 import { withSpecialistDefaults } from '@/entities/specialistAttrs';
@@ -182,7 +183,19 @@ export async function fetchListedLegacyPlayerRows(): Promise<LegacyPlayerRow[]> 
     console.warn('[legacyPlayers] fetch listed:', error.message);
     return [];
   }
-  return (data ?? []) as LegacyPlayerRow[];
+  return ((data ?? []) as LegacyPlayerRow[]).filter((r) => !ehLendaEterna(r.id));
+}
+
+/** As cartas de umas coleções, à venda ou eternas: é com elas que a Copa das Lendas monta o adversário. */
+export async function fetchLegacyRowsDasColecoes(colecoes: readonly string[]): Promise<LegacyPlayerRow[]> {
+  const sb = getSupabase();
+  if (!sb || colecoes.length === 0) return [];
+  const { data, error } = await sb.from('legacy_players').select('*').in('collection_id', [...colecoes]).order('name', { ascending: true });
+  if (error) {
+    console.warn('[legacyPlayers] fetch coleções:', error.message);
+    return [];
+  }
+  return ((data ?? []) as LegacyPlayerRow[]).filter((r) => r.listed_on_market || ehLendaEterna(r.id));
 }
 
 /**

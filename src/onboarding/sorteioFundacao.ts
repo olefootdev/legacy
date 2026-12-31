@@ -9,6 +9,7 @@
  *     (não colide com card comprado), contrato vitalício, não se vende nem se
  *     empresta (o servidor recusa — `ehEdicaoFundacao`).
  */
+import { ehLendaEterna } from '@/data/eternas';
 import { buildDefaultLineup } from '@/entities/lineup';
 import type { PlayerEntity } from '@/entities/types';
 import { fetchGenesisMarketPlayerRowsOrdered, mergeGenesisRowWithSavedPlayer } from '@/supabase/genesisMarket';
@@ -48,9 +49,9 @@ export interface ElencoDaFundacao {
   pacote: string[];
 }
 
-/** Não se vende nem se empresta: a Edição Fundação, o jogador criado e o card da história (o servidor também recusa). */
+/** Não se vende nem se empresta: a Edição Fundação, o jogador criado, o card da história e a lenda eterna (o servidor também recusa). */
 export const naoSaiDoClube = (p: Pick<PlayerEntity, 'id' | 'edicaoFundacao' | 'criadoPorFoto' | 'cardDaHistoria'>): boolean =>
-  ehEdicaoFundacao(p) || !!p.criadoPorFoto || !!p.cardDaHistoria;
+  ehEdicaoFundacao(p) || !!p.criadoPorFoto || !!p.cardDaHistoria || ehLendaEterna(p.id);
 
 export function ehEdicaoFundacao(p: Pick<PlayerEntity, 'id'> & { edicaoFundacao?: boolean }): boolean {
   return p.edicaoFundacao === true || p.id.startsWith('fundacao-');

@@ -1,5 +1,5 @@
 /**
- * A página de uma lenda: foto, nome, a frase dela e a porta pra carta. Carreira,
+ * A página de uma lenda: foto, nome, a frase dela e a porta pra carta (quem já partiu não tem porta). Carreira,
  * atributos, o que dizem dela e os recados ficam em dobras (31/12).
  * Dados em src/data/legends.ts, indexados por slug. Rota: /legend/{slug}.
  */
@@ -14,8 +14,9 @@ import { LegendMessages } from '@/components/legend/LegendMessages';
 import { LegendSearchModal } from '@/components/legend/LegendSearchModal';
 import { L } from '@/i18n/L';
 
-export function Legend() {
-  const { id } = useParams<{ id: string }>();
+export function Legend({ slug }: { slug?: string } = {}) {
+  const rota = useParams<{ id: string }>();
+  const id = slug ?? rota.id;
   const legend = useMemo(() => findLegend(id), [id]);
   const social = useLegendSocial(legend.slug);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -46,13 +47,22 @@ export function Legend() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
-          <blockquote className="font-voz text-[clamp(26px,7.4vw,36px)] leading-[1.05]">“{legend.quote}”</blockquote>
+          {legend.eterno ? (
+            <p className="flex flex-col gap-1.5">
+              <span className="font-impact text-[22px] uppercase leading-none">{L('Eterno', 'Forever')}</span>
+              <span className="font-impact text-[clamp(38px,11vw,54px)] leading-none tabular-nums">{legend.eterno.nasceu} – {legend.eterno.partiu}</span>
+            </p>
+          ) : null}
+          <blockquote className="font-voz text-[clamp(26px,7.4vw,36px)] leading-[1.05]">{legend.eterno ? legend.quote : `“${legend.quote}”`}</blockquote>
           <p className="text-[15px] font-bold leading-snug">{legend.signature}</p>
         </div>
       </section>
 
-      <BotaoRua to="/mercado/transfer" className="min-h-[58px] w-full text-[24px]">{L('Comprar lenda', 'Buy a legend')} <span aria-hidden>→</span></BotaoRua>
-      <LegendActions slug={legend.slug} name={legend.name} liked={social.liked} onToggleLike={social.toggleLike} />
+      {/* Quem já partiu fica em Lendas e sai do mercado: a página é homenagem. */}
+      {legend.eterno ? null : (
+        <BotaoRua to="/mercado/transfer" className="min-h-[58px] w-full text-[24px]">{L('Comprar lenda', 'Buy a legend')} <span aria-hidden>→</span></BotaoRua>
+      )}
+      <LegendActions caminho={legend.eterno ? `/playervip/${legend.slug}` : `/legend/${legend.slug}`} name={legend.name} liked={social.liked} onToggleLike={social.toggleLike} />
 
       <div className="flex min-w-0 flex-col">
         <Dobra titulo={L('Carreira', 'Career')} valor={legend.trajectory.length}>

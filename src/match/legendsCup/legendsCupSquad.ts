@@ -13,7 +13,7 @@
 import type { PlayerEntity, OpponentStub } from '@/entities/types';
 import { overallFromAttributes } from '@/entities/player';
 import {
-  fetchListedLegacyPlayerRows,
+  fetchLegacyRowsDasColecoes,
   legacyRowToPlayerEntity,
   type LegacyPlayerRow,
 } from '@/supabase/legacyPlayers';
@@ -43,7 +43,7 @@ const TARGET_SHAPE: Array<{ pos: string; count: number }> = [
 ];
 
 /**
- * O melhor card (maior OVR) de cada coleção presente no mercado.
+ * O melhor card (maior OVR) de cada coleção (à venda ou eterna).
  *
  * O OVR não vem cru da row — é `legacyRowToPlayerEntity` quem o calcula, já
  * ponderado POR POSIÇÃO. Comparar por outro caminho traria de volta o bug em
@@ -84,7 +84,7 @@ export async function buildLegendsCupOpponent(
   const rnd = rngFor(`${seed}:${round}`);
 
   const [legacyRows, genesisRows] = await Promise.all([
-    collections ? fetchListedLegacyPlayerRows() : Promise.resolve([] as LegacyPlayerRow[]),
+    collections ? fetchLegacyRowsDasColecoes([LEGENDS_CUP_KEEPER, ...collections]) : Promise.resolve([] as LegacyPlayerRow[]),
     fetchGenesisMarketPlayerRowsOrdered(),
   ]);
 

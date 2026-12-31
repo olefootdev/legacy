@@ -19,6 +19,7 @@
  * só roda com a flag desligada.
  */
 
+import { ehLendaEterna } from '@/data/eternas';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EsperaDoEstadio } from '@/components/match/EsperaDoEstadio';
 import { Link, useNavigate } from 'react-router-dom';
@@ -279,7 +280,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   const facedLegendsRef = useRef<Array<{ id: string; name: string; portraitUrl?: string; ovr: number }> | null>(null);
   if (facedLegendsRef.current === null && hasOpponent) {
     facedLegendsRef.current = (opponent?.genesisAwayPlayers ?? [])
-      .filter((p) => String(p.id).startsWith('legacy-'))
+      .filter((p) => String(p.id).startsWith('legacy-') && !ehLendaEterna(String(p.id))) // eterna não se vende
       .map((p) => ({
         id: String(p.id),
         name: p.name,

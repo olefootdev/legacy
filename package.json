@@ -126,6 +126,7 @@
     "test:muro": "tsx scripts/test-muro.mts",
     "gerar:og": "node scripts/gerar-og.cjs",
     "estudo:historia": "tsx scripts/estudo-historia.mts",
+    "test:lendas-eternas": "tsx scripts/test-lendas-eternas.mts",
     "test:lancamento": "tsx scripts/test-lancamento.mts",
     "test:missoes-do-dia": "tsx scripts/test-missoes-do-dia.mts",
     "test:historia": "tsx scripts/test-historia.mts",

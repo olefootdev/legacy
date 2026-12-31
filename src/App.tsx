@@ -687,6 +687,8 @@ as a nice MVP. Let's Play Together! ⚽
             }
           />
           {/* PLAYERVIP LANDING — vitrine pública por handle (link de convite viral). */}
+          {/* O link público do Palhinha é a homenagem dele: abre sem conta e não vende nada. */}
+          <Route path="/playervip/palhinha" element={<Suspense fallback={<RouteFallback />}><div className="rua-grao min-h-dvh bg-asfalto-27 pt-3.5"><Legend slug="palhinha" /></div></Suspense>} />
           <Route
             path="/playervip/:handle"
             element={

@@ -47,6 +47,8 @@ export interface LegendData {
   fullName: string;
   /** Eyebrow do hero ("O Rei do Futebol"). */
   epithet: string;
+  /** Quem já partiu: anos de vida. A página vira homenagem e não vende nada. */
+  eterno?: { nasceu: number; partiu: number };
   /** Era textual ("1956 – 1977"). */
   era: string;
   /** Nacionalidade ("Brasil"). */
@@ -86,6 +88,7 @@ export const LEGENDS_BY_SLUG: Record<string, LegendData> = {
     slug: 'palhinha',
     name: 'PALHINHA',
     fullName: 'Jorge Ferreira da Silva',
+    eterno: { nasceu: 1967, partiu: 2026 },
     epithet: L('O falso 9 que ninguém sabia marcar', 'The false 9 nobody could mark'),
     era: '1992 – 1997',
     nationality: L('Brasil', 'Brazil'),
@@ -112,11 +115,10 @@ export const LEGENDS_BY_SLUG: Record<string, LegendData> = {
       { value: '3×', label: 'Libertadores' },
       { value: '95', label: L('OVR no auge', 'Peak OVR') },
     ],
-    storeHighlightId: 'legacy-palhinha',
     og: {
-      title: L('PALHINHA · Bicampeão do Mundo — Olefoot Legends', 'PALHINHA · Two-time World Champion — Olefoot Legends'),
+      title: L('PALHINHA · Eterno — Olefoot Legends', 'PALHINHA · Forever — Olefoot Legends'),
       description:
-        L('Treina com Palhinha no Olefoot. Jorge Ferreira da Silva — bicampeão do mundo (92·93), tricampeão da Libertadores, OVR 95 no museu vivo.', 'Train with Palhinha on Olefoot. Jorge Ferreira da Silva — two-time world champion (92·93), three-time Libertadores winner, OVR 95 in the living museum.'),
+        L('Jorge Ferreira da Silva, 1967 – 2026. Bicampeão do mundo, tricampeão da Libertadores e eterno em Olefoot Legends.', 'Jorge Ferreira da Silva, 1967 – 2026. Two-time world champion, three-time Libertadores winner and forever in Olefoot Legends.'),
     },
   },
 
