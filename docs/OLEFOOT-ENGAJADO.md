@@ -243,6 +243,15 @@ e conquistas: o EXP, o elenco, o clube e as contas ficam.
 - Prêmios de campeão e do mata-mata da Liga Global ainda não resgatados **continuam valendo** (é EXP devido).
 - Pra uma próxima virada: trocar `TEMPORADA_ATUAL` e rodar um SQL do mesmo molde. `npm run test:temporada`.
 
+### Virada de 2027 e jogo fechado até 03/01/2027, 10:10 (Brasília)
+
+- `TEMPORADA_ATUAL = '2027-01-03'`. Zeram pontos, ligas, títulos e recordes; ficam EXP, BRO, elenco, compras, Respeito e medalhas.
+- **Porta em três lugares**, todas abrem pela hora: site (`src/lancamento/`), servidor (`server/src/lib/lancamento.ts`) e banco
+  (`lancamento.portao`, roda antes de cada pedido da API). Só pedidos do site do jogo são barrados; carteira e REVELA seguem no ar.
+- **SQL**: `supabase/manual-patches/20261231_fechar_ate_3_de_janeiro.sql`. Copia tudo para `arquivo.t1_*`, pausa a Liga Global, zera e agenda
+  a abertura (`olefoot-abrir`), que zera as ligas de novo e religa o relógio. Contas liberadas: tabela `lancamento.liberados`, nunca no código.
+- `npm run test:lancamento`. Ver a tela em dev: `?portao=1`.
+
 ## 9. Revisão antes de abrir (11/12)
 
 - **Placar conferido:** a sombra da custódia guarda o placar (`evolucao_sombra.placar`, migração

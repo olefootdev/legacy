@@ -48,6 +48,7 @@ import { legendImportRoutes } from './routes/legendImport.js';
 import { solanaWalletRoutes } from './routes/solanaWallet.js';
 import { vaultRoutes, vaultAdminRoutes } from './routes/vault.js';
 import { cspReportRoutes } from './routes/cspReport.js';
+import { portaoDoLancamento } from './lib/lancamento.js';
 import { getSupabaseAdmin } from './lib/supabaseAdmin.js';
 import { presaleRoutes } from './routes/presale.js';
 import { earningsRoutes } from './routes/earnings.js';
@@ -156,6 +157,7 @@ app.post('/api/interno/agenda', async (c) => {
 app.route('/', pushInternoRoutes);
 
 app.use('*', csrfGuard);
+app.use('/api/*', portaoDoLancamento()); // fechado até 03/01/2027 10:10 (lib/lancamento.ts)
 
 app.route('/', healthRoutes);
 app.route('/', quoteRoutes);

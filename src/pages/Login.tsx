@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { MarcaRua, SeletorDeIdioma } from '@/components/ui';
 import { Arte, arteDaPagina } from '@/components/ui/Porta';
 import { useGameDispatch, getGameState } from '@/game/store';
+import { trazerPerfilDaConta } from '@/supabase/trazerPerfil';
 import { signInWithEmail, fetchOnboardingProfile, sendPasswordResetEmail, saveOnboardingProfile } from '@/supabase/auth';
 import { siglaLivre } from '@/supabase/managerUsername';
 import type { FormationSchemeId } from '@/match-engine/types';
@@ -94,57 +95,11 @@ export function Login() {
         setError(errorMsg);
         return;
       }
-      // Hidrata managerProfile do Supabase pro Zustand local.
-      const remote = await fetchOnboardingProfile();
-      if (!remote || !remote.onboarding) {
+      if (!(await trazerPerfilDaConta())) {
         // Usuário migrado: auth OK mas sem profile. Mini-cadastro inline.
         setError(null);
         setMode('complete');
         return;
-      }
-      const o = remote.onboarding;
-      dispatch({
-        type: 'SET_USER_SETTINGS',
-        partial: {
-          managerProfile: o.managerProfile,
-          favoriteRealTeam: o.favoriteRealTeam ?? null,
-        },
-      });
-      if (remote.clubName && remote.clubShort) {
-        dispatch({
-          type: 'ADMIN_PATCH_CLUB',
-          partial: { name: remote.clubName, shortName: remote.clubShort },
-        });
-      }
-      const tacticalDefaults = FORMATION_TACTICAL_DEFAULTS[o.formationScheme];
-      dispatch({
-        type: 'SET_MANAGER_SLIDERS',
-        partial: {
-          formationScheme: o.formationScheme,
-          tacticalMentality: tacticalDefaults.tacticalMentality,
-          defensiveLine: tacticalDefaults.defensiveLine,
-          tempo: tacticalDefaults.tempo,
-          tacticalStyle: tacticalDefaults.style,
-        },
-      });
-      // Sincroniza código de indicação autoritativo do servidor.
-      try {
-        const serverCode = await fetchMyReferralCode();
-        if (serverCode) {
-          dispatch({ type: 'WALLET_SYNC_REFERRAL_CODE', code: serverCode });
-        }
-      } catch (e) {
-        console.warn('[Login] referral code sync skipped', e);
-      }
-      // Sincroniza lifetime EXP local com o servidor. Trigger no banco detecta
-      // delta e credita 5% de comissão pro referrer (se houver).
-      try {
-        const lifetimeLocal = Number(
-          (getGameState().finance as { expLifetimeEarned?: number }).expLifetimeEarned ?? 0,
-        );
-        if (lifetimeLocal > 0) await syncMyExpLifetime(lifetimeLocal);
-      } catch (e) {
-        console.warn('[Login] exp lifetime sync skipped', e);
       }
       // Full reload para que os hydrators re-montem com sessão válida.
       // Sem isso, os hydrators já rodaram (e falharam) antes do login.

@@ -26,6 +26,7 @@ npm run test:smart-profile
 npm run test:uma-verdade    # Fase 0: 0 gols no aparelho + 200 partidas placar == custódia
 npm run test:respeito       # Respeito (docs/RESPEITO.md): 47 medalhas, 9 níveis, nada comprado conta, sobrevive à virada
 npm run estudo:respeito     # quanto cada coisa paga de EXP hoje e em quantos dias cada nível chega
+npm run test:lancamento       # jogo fechado até 03/01/2027 10:10 BRT: porta do site, do servidor e do banco (docs/OLEFOOT-ENGAJADO.md §8)
 npm run test:missoes-do-dia  # missões do dia contam em qualquer partida (telas: docs/SIMPLIFICACAO-2027.md)
 npm run test:historia       # Modo história (docs/HISTORIA.md): ordem dos capítulos, prêmio único, escolhas, missões, medalhas, cansaço, card do craque, save
 npm run estudo:historia     # % de vitória contra cada chefe por tipo de clube (N=1000 fecha os números)

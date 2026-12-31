@@ -1,3 +1,4 @@
+import { PortaoDoLancamento } from '@/lancamento/PortaoDoLancamento';
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { L } from '@/i18n/L';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -530,6 +531,7 @@ as a nice MVP. Let's Play Together! ⚽
 
   return (
     <ErrorBoundary FallbackComponent={RootErrorFallback}>
+      <PortaoDoLancamento>
       <GameProvider>
         <Router>
         <SessionGuard />
@@ -1013,6 +1015,7 @@ as a nice MVP. Let's Play Together! ⚽
         </Routes>
         </Router>
       </GameProvider>
+      </PortaoDoLancamento>
     </ErrorBoundary>
   );
 }

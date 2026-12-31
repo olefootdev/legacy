@@ -131,6 +131,13 @@ export const EVENTOS: Record<string, EventoDaTemporada> = {
     inicio: '2026-12-20', fim: '2027-01-31',
     marcos: [{ vitorias: 5, exp: 20_000 }, { vitorias: 15, exp: 50_000 }, { vitorias: 30, exp: 100_000 }],
   },
+  '2027-01-03': {
+    id: 'festival-de-verao-2027',
+    nome: L('Festival de Verão', 'Summer Festival'),
+    descricao: L('Vitórias até 31/01 contam pros marcos do festival.', 'Wins until Jan 31 count toward the festival milestones.'),
+    inicio: '2027-01-03', fim: '2027-01-31',
+    marcos: [{ vitorias: 5, exp: 20_000 }, { vitorias: 15, exp: 50_000 }, { vitorias: 30, exp: 100_000 }],
+  },
 };
 
 export const eventoDe = (temporada: string): EventoDaTemporada | undefined => EVENTOS[temporada];

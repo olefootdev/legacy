@@ -13,6 +13,9 @@
  * aparelho (localStorage) e pro do servidor (`manager_game_state`): a marca
  * do servidor mora em `onboarding_flags.temporada` (jsonb, sem migration).
  *
+ * Virada de 2027 (31/12): "Resetar todos os pontos", com a abertura em 03/01/2027.
+ * Respeito e medalhas atravessam a virada (docs/RESPEITO.md).
+ *
  * Pra zerar de novo no futuro: troque `TEMPORADA_ATUAL` e rode o SQL do servidor
  * (docs/OLEFOOT-ENGAJADO.md §8).
  */
@@ -21,7 +24,7 @@ import { respeitoConferido } from '@/respeito/conferir';
 import { diaDeBrasilia } from './dailyChallenges';
 import { comTemporada, resumoDaTemporada } from '@/carreira/carreira';
 
-export const TEMPORADA_ATUAL = '2026-12-10';
+export const TEMPORADA_ATUAL = '2027-01-03';
 
 /** Campos de pontos e conquistas: recomeçam do zero na virada. */
 export const CAMPOS_DA_TEMPORADA = [

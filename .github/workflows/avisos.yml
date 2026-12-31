@@ -18,4 +18,6 @@ jobs:
           SEGREDO: ${{ secrets.OLEFOOT_CRON_SEGREDO }}
         run: |
           if [ -z "$URL" ] || [ -z "$SEGREDO" ]; then echo "sem segredos: nada a fazer"; exit 0; fi
+          # Jogo fechado até 03/01/2027 10:10 de Brasília: ninguém recebe "venha jogar" antes.
+          if [ "$(date -u +%s)" -lt "$(date -u -d '2027-01-03T13:10:00Z' +%s)" ]; then echo "fechado até 3 de janeiro"; exit 0; fi
           curl -fsS --retry 4 --retry-delay 20 --max-time 90 -X POST "$URL/api/interno/avisos" -H "x-olefoot-segredo: $SEGREDO"
