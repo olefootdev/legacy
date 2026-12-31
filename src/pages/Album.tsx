@@ -29,7 +29,7 @@ export default function Album() {
   const novos = cardsFechados(h);
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-3.5 pb-8">
-      <TopoPagina titulo={L('Álbum', 'Album')} linha={L('Venceu o chefe, ganhou o card.', 'Beat the boss, win the card.')} arte="craque" voltar="/manager" className="min-h-[190px]" aside={<span className="bg-ouro-27 px-3 py-2 font-impact text-[18px] leading-none text-asfalto-27">{tem}/{CARDS.length}</span>} />
+      <TopoPagina titulo={L('Álbum', 'Album')} linha={L('Seus colecionáveis. Venceu o chefe, ganhou o card.', 'Your collectibles. Beat the boss, win the card.')} arte="craque" voltar="/manager" className="min-h-[190px]" aside={<span className="bg-ouro-27 px-3 py-2 font-impact text-[18px] leading-none text-asfalto-27">{tem}/{CARDS.length}</span>} />
       {novos.length ? <BotaoRua className="w-full" onClick={() => setAberto(novos[0]!)}>{novos.length === 1 ? L('Virar card novo', 'Flip new card') : L(`Virar ${novos.length} cards novos`, `Flip ${novos.length} new cards`)}</BotaoRua>
         : tem < CARDS.length ? <BotaoRua className="w-full" to={`/historia?capitulo=${capituloAtual(h)}`}>{tem ? L('Ganhar o próximo', 'Win the next one') : L('Ganhar o primeiro', 'Win the first one')} →</BotaoRua> : null}
       <ul className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4">

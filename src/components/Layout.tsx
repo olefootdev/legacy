@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRightLeft, Flag, Home, LogOut, Shield, Trophy, User } from 'lucide-react';
+import { ArrowRightLeft, Flag, GalleryHorizontalEnd, Home, LogOut, Shield, Trophy, User } from 'lucide-react';
 import { MarcaRua } from '@/components/ui/Rua';
 import { cn } from '@/lib/utils';
 import { L } from '@/i18n/L';
@@ -9,6 +9,7 @@ import { arteDaCara, cardDe } from '@/historia/card';
 import { NotificationsDropdown } from '@/components/NotificationsDropdown';
 import { getGameState, useGameStore } from '@/game/store';
 import { quantosVencidos } from '@/historia/historia';
+import { cardsFechados } from '@/album/album';
 import { getSupabase, isSupabaseConfigured } from '@/supabase/client';
 import { signOutGame } from '@/supabase/auth';
 import { hydrateManagerFirstNameFromSupabase } from '@/supabase/profileDisplayName';
@@ -34,7 +35,7 @@ function rotaAtiva(pathname: string, path: string): boolean {
   const dentro = (rotas: string[]) => rotas.some((r) => pathname === r || pathname.startsWith(r + '/'));
   if (path === '/ligas') return dentro(ROTAS_DAS_LIGAS);
   if (path === '/mercado') return dentro(['/legend']);
-  return path === '/manager' && dentro(['/wallet', '/ajuda', '/eventos', '/album']);
+  return path === '/manager' && dentro(['/wallet', '/ajuda', '/eventos']);
 }
 
 function SeloNav({ texto, ativo, calmo }: { texto: string; ativo: boolean; /** Progresso, não pendência. */ calmo?: boolean }) {
@@ -52,13 +53,14 @@ function SeloNav({ texto, ativo, calmo }: { texto: string; ativo: boolean; /** P
 
 type NavItem = { icon: typeof Home; label: string; path: string };
 
-/** Menu do computador (31/12): seis portas. Carteira, ajuda e ajustes moram no PERFIL; lendas, no MERCADO. */
+/** Menu do computador (31/12): sete portas. Carteira, ajuda e ajustes moram no PERFIL; lendas, no MERCADO. */
 const mainNavItems: NavItem[] = [
   { icon: Home, label: L('INÍCIO', 'HOME'), path: '/' },
   { icon: Flag, label: L('CARREIRA', 'CAREER'), path: '/historia' },
   { icon: Shield, label: L('CLUBE', 'CLUB'), path: '/clube' },
   { icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
   { icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
+  { icon: GalleryHorizontalEnd, label: L('COLECIONÁVEIS', 'COLLECTIBLES'), path: '/album' },
   { icon: User, label: L('PERFIL', 'PROFILE'), path: '/manager' },
 ];
 
@@ -209,8 +211,10 @@ export function Layout({ children }: { children: ReactNode }) {
   const isHome = location.pathname === '/';
   const semColunaDireita = isHome || isQuickMatchRoute || isImmersiveMatchRoute;
   const capitulosVencidos = useGameStore((s) => quantosVencidos(s.historia));
+  const cardsNovos = useGameStore((s) => cardsFechados(s.historia).length);
   const seloDe = (path: string): string | null => {
     if (path === '/historia') return `${capitulosVencidos}/7`;
+    if (path === '/album' && cardsNovos > 0) return String(cardsNovos);
     if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
     if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
     if (path === '/mercado' && dropNovo) return L('NOVO', 'NEW');
@@ -268,7 +272,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   if (selo) track('cabine_acao', { pagina: 'menu', acao: `selo:${item.path}`, selo });
                 }}
                 className={cn(
-                  'group flex min-h-[54px] items-center gap-4 px-4 transition-colors focus-visible:outline-2 focus-visible:outline-rua',
+                  'group flex min-h-[54px] items-center gap-3 px-4 transition-colors focus-visible:outline-2 focus-visible:outline-rua',
                   isActive ? 'bg-rua text-asfalto-27' : 'text-suave hover:text-papel',
                 )}
               >

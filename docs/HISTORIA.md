@@ -116,7 +116,7 @@ Doutora lendo os hábitos de quem joga (hoje ela só joga pelos atributos); plan
 
 ## O Álbum (31/12)
 
-`/album`, com porta no Perfil e na Carreira. São os cards holográficos 3D dos sete chefes, separados do mercado.
+`/album`, com porta no menu do computador (COLECIONÁVEIS), no Perfil e na Carreira. São os cards holográficos 3D dos sete chefes, separados do mercado.
 
 - **Regra** (`src/album/album.ts`): venceu o chefe = card de **Prata**; cumpriu a missão extra dele = **Ouro**. Nasce de costas e a pessoa vira (`ALBUM_VIRAR`, guardado em `historia.cards`). Subiu para Ouro, volta de costas.
 - É lembrança: sem preço, fora do mercado, não muda força, EXP nem medalha. Não tem numeração limitada; "2 de 7" é o lugar na coleção. Edição limitada de verdade precisa de contagem no banco.
