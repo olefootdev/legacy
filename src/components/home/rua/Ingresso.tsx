@@ -48,7 +48,7 @@ export function Ingresso({
       aria-label={
         fixture
           ? L(`Próximo jogo: ${clubName} contra ${fixture.opponentName}`, `Next match: ${clubName} vs ${fixture.opponentName}`)
-          : 'Legacy Classic'
+          : L('Partida rápida', 'Quick match')
       }
       className="flex min-w-0 flex-col sm:flex-row"
     >
@@ -66,7 +66,7 @@ export function Ingresso({
 
         <div className="relative flex min-w-0 items-center justify-between gap-3 font-prova text-[11.5px] font-bold uppercase tracking-[0.2em]">
           <span className="min-w-0 truncate">
-            {fixture ? L('Olefoot · Liga Global', 'Olefoot · Global League') : 'Olefoot · Legacy Classic'}
+            {fixture ? L('Olefoot · Liga Global', 'Olefoot · Global League') : `Olefoot · ${L('Partida rápida', 'Quick match')}`}
           </span>
           {fixture &&
             (live ? (

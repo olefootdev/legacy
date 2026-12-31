@@ -850,3 +850,12 @@ html[data-graphic-quality='low'] .sports-panel::after {
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* ── LETRA LEGÍVEL (31/12) ───────────────────────────────────────────────
+   O jogo tinha 3 mil rótulos entre 8 e 12 px, muitos com letra espaçada. Nas
+   páginas (`.pagina-legivel`, posta pelo Layout fora da partida) o piso vira
+   13 px; o espaçamento cai junto, então o texto ocupa quase a mesma largura.
+   Texto novo não depende disto: já nasce com 14 px ou mais. */
+.pagina-legivel :is([class*="text-[8px]"], [class*="text-[8.5px]"], [class*="text-[9px]"], [class*="text-[9.5px]"], [class*="text-[10px]"], [class*="text-[10.5px]"]) { font-size: 12.5px; }
+.pagina-legivel :is([class*="text-[11px]"], [class*="text-[11.5px]"], [class*="text-[12px]"], [class*="text-[12.5px]"], .text-xs) { font-size: 13.5px; line-height: 1.4; }
+.pagina-legivel :is([class*="tracking-[0.1"], [class*="tracking-[0.2"], [class*="tracking-[0.3"], .tracking-widest, .tracking-wider) { letter-spacing: 0.02em; }

@@ -1,34 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-  Home,
-  Users,
-  ArrowRightLeft,
-  Wallet,
-  Target,
-  Trophy,
-  Crown,
-  User,
-  Settings,
-  Bell,
-  GraduationCap,
-  Play,
-  Menu,
-  X,
-  Calendar,
-  ShoppingBag,
-  LogOut,
-  Flag,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { ArrowRightLeft, Flag, Home, LogOut, Shield, Trophy, User } from 'lucide-react';
 import { MarcaRua } from '@/components/ui/Rua';
 import { cn } from '@/lib/utils';
-import { L, LOCALE } from '@/i18n/L';
-import { HeaderOtzStrip } from '@/components/HeaderOtzStrip';
-import { TrainerAvatarHeaderControl } from '@/components/TrainerAvatarHeaderControl';
+import { L } from '@/i18n/L';
+import { ouvirJogar } from '@/components/abrirJogar';
+import { arteDaCara, cardDe } from '@/historia/card';
 import { NotificationsDropdown } from '@/components/NotificationsDropdown';
 import { getGameState, useGameStore } from '@/game/store';
-import { formatExp } from '@/systems/economy';
 import { quantosVencidos } from '@/historia/historia';
 import { getSupabase, isSupabaseConfigured } from '@/supabase/client';
 import { signOutGame } from '@/supabase/auth';
@@ -38,9 +17,8 @@ import { restoreWalletIfEmpty, startWalletAutoBackup } from '@/wallet/walletDura
 import { LegacyOlefootWelcomeToast } from '@/components/LegacyOlefootWelcomeToast';
 import { CoachActionApproval } from '@/components/CoachActionApproval';
 import { ManagerScoreToast } from '@/components/ManagerScoreToast';
-import { useTotalManagers } from '@/hooks/useTotalManagers';
 import { MatchModeBottomSheet } from '@/components/MatchModeBottomSheet';
-import { OleSmartHubPanel, OleSmartHubDrawer, OleSmartHubTrigger } from '@/components/OleSmartHub';
+import { OleSmartHubDrawer } from '@/components/OleSmartHub';
 import { Cabine, CabineProvider } from '@/components/cabine/Cabine';
 import { CoachDeitado } from '@/components/cabine/CoachDeitado';
 import { useLegacyLeague } from '@/legacyLeague/useLegacyLeague';
@@ -49,12 +27,14 @@ import { useLegendDrops } from '@/components/home/rua/useLegendDrops';
 import { track } from '@/analytics/track';
 import { usePendencias } from '@/hooks/usePendencias';
 
-/** Selo de pendência ao lado da porta do menu (F0 dos 3 menus): o menu diz onde tem coisa te esperando. */
 /** Item do menu aceso? LIGAS (10/12) junta as páginas de todas as competições. */
 const ROTAS_DAS_LIGAS = ['/competicao', '/liga-global', '/liga-ole', '/legends-cup', '/legacy-league', '/match/global', '/rewards'];
 function rotaAtiva(pathname: string, path: string): boolean {
   if (pathname === path || pathname.startsWith(path + '/')) return true;
-  return path === '/ligas' && ROTAS_DAS_LIGAS.some((r) => pathname === r || pathname.startsWith(r + '/'));
+  const dentro = (rotas: string[]) => rotas.some((r) => pathname === r || pathname.startsWith(r + '/'));
+  if (path === '/ligas') return dentro(ROTAS_DAS_LIGAS);
+  if (path === '/mercado') return dentro(['/legend']);
+  return path === '/manager' && dentro(['/wallet', '/ajuda', '/eventos']);
 }
 
 function SeloNav({ texto, ativo, calmo }: { texto: string; ativo: boolean; /** Progresso, não pendência. */ calmo?: boolean }) {
@@ -70,30 +50,16 @@ function SeloNav({ texto, ativo, calmo }: { texto: string; ativo: boolean; /** P
   );
 }
 
-type NavItem = {
-  icon: typeof Home;
-  label: string;
-  path: string;
-  /** Item editorial — usa Moret italic neon-yellow + ícone amarelo
-   *  permanente (sem depender do estado active). */
-  accent?: boolean;
-};
+type NavItem = { icon: typeof Home; label: string; path: string };
 
+/** Menu do computador (31/12): seis portas. Carteira, ajuda e ajustes moram no PERFIL; lendas, no MERCADO. */
 const mainNavItems: NavItem[] = [
-  { icon: Home, label: 'HOME', path: '/' },
+  { icon: Home, label: L('INÍCIO', 'HOME'), path: '/' },
   { icon: Flag, label: L('CARREIRA', 'CAREER'), path: '/historia' },
-  { icon: Users, label: L('CLUBE', 'CLUB'), path: '/clube' },
+  { icon: Shield, label: L('CLUBE', 'CLUB'), path: '/clube' },
   { icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
-  { icon: Crown, label: 'LEGENDS', path: '/legend' },
   { icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
-  { icon: User, label: 'MANAGER', path: '/manager' },
-  // A WALLET é a porta única do dinheiro: SPOT, DEX e NETWORK moram dentro dela.
-  //
-  // Havia um item DEX aqui, que saía do jogo pra OLEWALLET. O fundador percorreu
-  // e cortou: "jogo → DEX → abrir carteira, chega em carteira e a DEX não está
-  // lá. A jornada está completamente confusa". Dois itens de menu pro mesmo
-  // assunto é um caminho a mais pra se perder.
-  { icon: Wallet, label: 'WALLET', path: '/wallet' },
+  { icon: User, label: L('PERFIL', 'PROFILE'), path: '/manager' },
 ];
 
 /** Bottom nav (mobile <lg) — 5 slots fixos.
@@ -116,22 +82,16 @@ type BottomNavItem = BottomNavLink | BottomNavAction;
 
 const bottomNavItems: BottomNavItem[] = [
   { kind: 'link', icon: Home, label: L('INÍCIO', 'HOME'), path: '/' },
-  { kind: 'link', icon: Users, label: L('CLUBE', 'CLUB'), path: '/clube' },
+  { kind: 'link', icon: Shield, label: L('CLUBE', 'CLUB'), path: '/clube' },
   { kind: 'action', label: L('JOGAR', 'PLAY'), actionId: 'open-match-modes' },
-  { kind: 'link', icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
   { kind: 'link', icon: Trophy, label: L('LIGAS', 'LEAGUES'), path: '/ligas' },
-];
-
-/** Item secundário — mora no rodapé do menu lateral, perto do SAIR.
- *  Renderizado em Inter regular (não vira item principal "perdido"). */
-const secondaryNavItems: NavItem[] = [
-  { icon: GraduationCap, label: L('Como jogar', 'How to play'), path: '/ajuda' },
+  { kind: 'link', icon: ArrowRightLeft, label: L('MERCADO', 'MARKET'), path: '/mercado' },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [matchModeSheetOpen, setMatchModeSheetOpen] = useState(false);
+  useEffect(() => ouvirJogar(() => setMatchModeSheetOpen(true)), []);
   const [hubOpen, setHubOpen] = useState(false);
   // Relógio dos selos e da cabine (dia de jogo, contagem até o kickoff).
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -147,8 +107,6 @@ export function Layout({ children }: { children: ReactNode }) {
   // Fase 3: abrir o app marca presença na Liga Global (o servidor decide pausa e reativação).
   useMarcarPresenca();
   const ligaInativaHoje = typeof liga === 'object' && liga !== null && !liga.hoje.ativo;
-  const oleBalance = useGameStore((s) => s.finance.ole);
-  const totalManagers = useTotalManagers();
   const localManagerFirst = useGameStore((s) => s.userSettings?.managerProfile?.firstName?.trim() ?? '');
   const [remoteManagerFirst, setRemoteManagerFirst] = useState<string | null>(null);
 
@@ -191,9 +149,8 @@ export function Layout({ children }: { children: ReactNode }) {
     };
   }, [localManagerFirst]);
 
-  // Close mobile menu (e a gaveta da Smart Hub) when route changes
+  // Trocou de página: fecha a gaveta da Smart Hub
   useEffect(() => {
-    setIsMobileMenuOpen(false);
     setHubOpen(false);
   }, [location.pathname]);
 
@@ -234,8 +191,10 @@ export function Layout({ children }: { children: ReactNode }) {
     window.location.href = '/login';
   };
 
-  const coachGreetingName = remoteManagerFirst ?? (localManagerFirst || null);
-  const coachGreetingLine = coachGreetingName ? L(`Olá, ${coachGreetingName}`, `Hi, ${coachGreetingName}`) : L('Olá, Treinador', 'Hi, Coach');
+  const nomeDoManager = remoteManagerFirst ?? (localManagerFirst || null);
+  const clube = useGameStore((s) => s.club.name);
+  const rostoDoCard = useGameStore((s) => cardDe(s.players)?.cardDaHistoria?.rosto ?? 0);
+  const fotoDoManager = useGameStore((s) => s.userSettings?.trainerAvatarDataUrl);
   const isQuickMatchRoute = location.pathname === '/match/quick' || location.pathname === '/match/classic' || location.pathname === '/match/ao-vivo' || location.pathname.startsWith('/match/filme/') || location.pathname.startsWith('/match/sala/');
   const isPenaltyRoute =
     location.pathname === '/match/penalty' ||
@@ -248,15 +207,15 @@ export function Layout({ children }: { children: ReactNode }) {
   // Ole Smart Hub (a Smart Hub abre só na home); nas outras páginas, a Cabine.
   // Partida imersiva não tem coluna da direita: o palco tem a própria barra.
   const isHome = location.pathname === '/';
-  const semColunaDireita = isQuickMatchRoute || isImmersiveMatchRoute;
+  const semColunaDireita = isHome || isQuickMatchRoute || isImmersiveMatchRoute;
   const capitulosVencidos = useGameStore((s) => quantosVencidos(s.historia));
   const seloDe = (path: string): string | null => {
     if (path === '/historia') return `${capitulosVencidos}/7`;
     if (path === '/clube' && pendencias.clube > 0) return String(pendencias.clube);
     if (path === '/mercado' && pendencias.mercado > 0) return String(pendencias.mercado);
+    if (path === '/mercado' && dropNovo) return L('NOVO', 'NEW');
     if (path === '/ligas' && ligaInativaHoje) return '!';
     if (path === '/ligas' && pendencias.diaDeJogo) return '●';
-    if (path === '/legend' && dropNovo) return L('NOVO', 'NEW');
     return null;
   };
   const hideMobileBottomNav =
@@ -264,38 +223,6 @@ export function Layout({ children }: { children: ReactNode }) {
     location.pathname === '/match/live' ||
     isQuickMatchRoute ||
     isPenaltyRoute;
-
-  const getPageAction = (pathname: string) => {
-    switch (pathname) {
-      case '/':
-        return (
-          <Link
-            to="/match/classic"
-            className="btn-primary flex shrink-0 items-center gap-1 px-3 py-2 text-[10px] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
-          >
-            <span className="btn-primary-inner px-1 sm:px-2">
-              <Play className="h-3 w-3 shrink-0 fill-black" />
-              <span className="hidden min-[360px]:inline">CLASSIC</span>
-              <span className="min-[360px]:hidden">{L('JOGO', 'MATCH')}</span>
-            </span>
-          </Link>
-        );
-      case '/match':
-      case '/match/live':
-        return (
-          <button
-            type="button"
-            className="btn-primary flex shrink-0 items-center gap-1 px-3 py-2 text-[10px] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
-          >
-            <span className="btn-primary-inner px-1 sm:px-2">
-              <Settings className="h-3 w-3 shrink-0" /> {L('Tática', 'Tactics')}
-            </span>
-          </button>
-        );
-      default:
-        return <HeaderOtzStrip />;
-    }
-  };
 
   return (
     <CabineProvider>
@@ -330,51 +257,23 @@ export function Layout({ children }: { children: ReactNode }) {
           {mainNavItems.map((item) => {
             const isActive =
               rotaAtiva(location.pathname, item.path);
-            const isAccent = item.accent === true;
             return (
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   // F5 (3 menus): o selo puxa o clique? (seção, o que o selo dizia)
                   const selo = seloDe(item.path);
                   if (selo) track('cabine_acao', { pagina: 'menu', acao: `selo:${item.path}`, selo });
                 }}
                 className={cn(
-                  'flex items-center gap-4 px-4 py-2.5 transition-colors duration-200 group relative',
-                  isAccent
-                    ? 'text-neon-yellow'
-                    : isActive
-                      ? 'bg-neon-yellow text-black'
-                      : 'text-mudo hover:text-papel',
+                  'group flex min-h-[54px] items-center gap-4 px-4 transition-colors focus-visible:outline-2 focus-visible:outline-rua',
+                  isActive ? 'bg-rua text-asfalto-27' : 'text-suave hover:text-papel',
                 )}
               >
-                <item.icon
-                  className={cn(
-                    'w-5 h-5',
-                    isAccent
-                      ? 'text-neon-yellow'
-                      : isActive
-                        ? 'text-black'
-                        : 'group-hover:text-neon-yellow transition-colors',
-                  )}
-                  strokeWidth={2.2}
-                />
-                {isAccent ? (
-                  <span
-                    className="italic text-neon-yellow leading-none"
-                    style={{
-                      fontFamily: 'var(--font-serif-hero)',
-                      fontWeight: 700,
-                      fontSize: '24px',
-                      letterSpacing: '-0.01em',
-                    }}
-                  >
-                    {item.label.charAt(0) + item.label.slice(1).toLowerCase()}
-                  </span>
-                ) : (
-                  <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
-                )}
+                <item.icon className="h-6 w-6 shrink-0" strokeWidth={2.2} />
+                <span className="font-impact text-[22px] uppercase leading-none">{item.label}</span>
                 {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} calmo={item.path === '/historia'} />}
               </Link>
             );
@@ -389,55 +288,9 @@ export function Layout({ children }: { children: ReactNode }) {
             aria-expanded={matchModeSheetOpen}
             className="btn-primary w-full flex items-center justify-between gap-4 !px-5 !py-3.5 text-[24px] leading-none"
           >
-            <span>{L('Bora jogar', 'Let\'s play')}</span>
+            <span>{L('Jogar', 'Play')}</span>
             <span aria-hidden>→</span>
           </button>
-        </div>
-
-        {/* Bloco secundário: link "| Como jogar" em Inter regular,
-            visual de footer link (não compete com nav principal) */}
-        <div className="px-8 pt-1 pb-2">
-          {secondaryNavItems.map((item) => {
-            const isActive = rotaAtiva(location.pathname, item.path);
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={cn(
-                  'inline-flex items-center gap-2 transition-colors',
-                  isActive ? 'text-white' : 'text-white/55 hover:text-neon-yellow',
-                )}
-                style={{
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '13px',
-                  fontWeight: 500,
-                  letterSpacing: '0.01em',
-                }}
-              >
-                <span aria-hidden className="text-white/35">|</span>
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Status do jogo — Fase Beta sempre visível + número real de clubes. */}
-        <div className="mx-4 mb-3 mt-3 flex flex-col gap-2 border-2 border-dashed border-fio px-4 py-3 font-prova">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-            — {L('Status do jogo', 'Game status')}
-          </p>
-          <p
-          >
-            <span className="inline-flex items-center gap-1.5 bg-rua px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-asfalto-27">
-              ● {L('Fase Beta', 'Beta')}
-            </span>
-          </p>
-          <p className="text-[12px] uppercase tracking-[0.08em] text-suave">
-            {L('Clubes criados:', 'Clubs created:')}{' '}
-            <span className="font-impact text-[18px] tracking-normal text-ouro-27 tabular-nums">
-              {totalManagers != null ? totalManagers.toLocaleString(LOCALE) : '—'}
-            </span>
-          </p>
         </div>
 
         <div className="p-6 border-t-2 border-linha">
@@ -464,80 +317,34 @@ export function Layout({ children }: { children: ReactNode }) {
               : 'min-h-0',
         )}
       >
-        {/* Top Header — 3 zonas: [hamburger mobile] · [LOGO centro] · [ação rápida] */}
-        {/* IMPORTANTE: Logo SEMPRE visível em todas as páginas e subpáginas */}
+        {/* Topo (31/12): escudo, quem é você, avisos e o seu rosto, que abre o PERFIL. */}
         {!isPenaltyRoute && (
-        <header
-          className="sticky top-0 z-40 grid grid-cols-[1fr_auto_1fr] min-h-14 shrink-0 items-center gap-3 border-b-2 border-linha bg-nav px-4 supports-[padding:max(0px)]:pt-[max(0px,env(safe-area-inset-top,0px))] sm:min-h-16 sm:px-6"
-        >
-          {/* Esquerda — hamburger (só abaixo de lg; desktop tem sidebar) */}
-          <div className="flex justify-start">
-            <button
-              type="button"
-              className="shrink-0 grid place-items-center text-white transition-colors hover:text-neon-yellow lg:hidden"
-              onClick={() => setIsMobileMenuOpen(true)}
-              aria-label={L('Abrir menu', 'Open menu')}
-            >
-              <Menu className="h-6 w-6" strokeWidth={2.25} />
-            </button>
+        <header className="sticky top-0 z-40 flex min-h-[64px] shrink-0 items-center gap-3 border-b-2 border-linha bg-asfalto-27 px-3.5 supports-[padding:max(0px)]:pt-[max(0px,env(safe-area-inset-top,0px))] sm:px-6">
+          <Link to="/" aria-label={L('Olefoot — início', 'Olefoot — home')} className="shrink-0 focus-visible:outline-2 focus-visible:outline-rua lg:hidden">
+            <img src="/brand/olefoot-icone-yellow-01.svg" alt="" className="h-[42px] w-[42px]" />
+          </Link>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate font-voz text-[27px] leading-none text-papel">{nomeDoManager ? L(`E aí, ${nomeDoManager}`, `Yo, ${nomeDoManager}`) : L('E aí, manager', 'Yo, manager')}</span>
+            <span className="truncate font-prova text-[13px] uppercase leading-none text-mudo">{clube}</span>
           </div>
-
-          {/* Centro — Logo Olefoot SEMPRE CENTRALIZADA no topmenu */}
-          {/* Apenas ícone amarelo */}
-          <div className="justify-self-center flex items-center justify-center">
-            <Link
-              to="/"
-              className="flex items-center justify-center"
-              aria-label={L('Olefoot — início', 'Olefoot — home')}
-            >
-              <img src="/brand/olefoot-icone-yellow-01.svg" alt="Olefoot" className="h-8 w-8 sm:h-9 sm:w-9" />
-            </Link>
-          </div>
-
-          {/* Direita — 3 ícones importantes: Notificações, Wallet, Config */}
-          <div className="flex justify-end items-center gap-2 sm:gap-3">
-            {/* Notificações com dropdown inteligente */}
-            <NotificationsDropdown />
-
-            {/* Wallet */}
-            <Link
-              to="/wallet"
-              className="flex h-10 w-10 items-center justify-center border-2 border-linha bg-nav text-papel transition-colors hover:border-rua hover:text-rua"
-              aria-label="Wallet"
-            >
-              <Wallet className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.25} />
-            </Link>
-
-            {/* Config */}
-            <Link
-              to="/manager/config"
-              className="flex h-10 w-10 items-center justify-center border-2 border-linha bg-nav text-papel transition-colors hover:border-rua hover:text-rua"
-              aria-label={L('Configurações', 'Settings')}
-            >
-              <Settings className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.25} />
-            </Link>
-
-            {/* Smart Hub trigger (mobile/tablet) — a Smart Hub abre só na home */}
-            {isHome && (
-              <OleSmartHubTrigger
-                onClick={() => setHubOpen(true)}
-                hasActivity={true}
-              />
-            )}
-          </div>
+          <NotificationsDropdown />
+          <Link to="/manager" aria-label={L('Seu perfil', 'Your profile')} className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden border-2 border-rua bg-concreto text-papel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rua">
+            {fotoDoManager || rostoDoCard ? <img src={fotoDoManager || arteDaCara(rostoDoCard)} alt="" style={{ height: '100%' }} className="w-full object-cover" /> : <User className="h-6 w-6" aria-hidden />}
+          </Link>
         </header>
         )}
 
         <div
           className={cn(
             'flex w-full min-w-0 max-w-[100vw] flex-1 flex-col overflow-x-hidden',
+            !isQuickMatchRoute && !isImmersiveMatchRoute && 'pagina-legivel',
             isQuickMatchRoute &&
               'min-h-0 overflow-y-auto [-webkit-overflow-scrolling:touch] lg:overflow-visible',
             location.pathname === '/match' || location.pathname === '/match/live' || isPenaltyRoute
               ? ''
               : isQuickMatchRoute
                 ? 'lg:py-8'
-                : 'pt-6 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:pt-8 lg:pt-10 lg:pb-8',
+                : 'pt-3.5 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pt-6 lg:pb-8',
             location.pathname !== '/match' &&
               location.pathname !== '/match/live' &&
               !isPenaltyRoute &&
@@ -546,161 +353,13 @@ export function Layout({ children }: { children: ReactNode }) {
         >
           {children}
         </div>
-        {isHome ? (
-          <OleSmartHubPanel contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />
-        ) : (
-          !semColunaDireita && (
-            <Cabine pendencias={pendencias} nowMs={nowMs} onJogar={() => setMatchModeSheetOpen(true)} />
-          )
-        )}
+        {!semColunaDireita && <Cabine pendencias={pendencias} nowMs={nowMs} onJogar={() => setMatchModeSheetOpen(true)} />}
         {/* Celular deitado: o coach numa coluna à direita (fora da partida). */}
         {!semColunaDireita && <CoachDeitado contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />}
       </main>
       <CoachActionApproval />
       <ManagerScoreToast />
       <OleSmartHubDrawer open={hubOpen && isHome} onClose={() => setHubOpen(false)} contratosVencidos={pendencias.contratosEsgotados} propostas={pendencias.propostas} />
-
-      {/* Mobile / Tablet Drawer — slides in below lg */}
-      <AnimatePresence>
-        {isMobileMenuOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="fixed inset-0 bg-black/80 z-[60] lg:hidden"
-            />
-            <motion.div
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
-              className="fixed top-0 left-0 bottom-0 w-72 rua-grao bg-black border-r-2 border-linha z-[70] lg:hidden flex flex-col"
-            >
-              <div className="flex items-center justify-between p-5 border-b-2 border-linha">
-                <img
-                  src="/brand/olefoot-yellow-01.svg"
-                  alt="Olefoot"
-                  className="w-auto"
-                  style={{ height: '22px' }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-gray-400 hover:text-white p-1"
-                  aria-label={L('Fechar menu', 'Close menu')}
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-
-              <nav className="flex-1 overflow-y-auto py-4 space-y-1 px-4">
-                {mainNavItems.map((item) => {
-                  const isActive = rotaAtiva(location.pathname, item.path);
-                  const isAccent = item.accent === true;
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className={cn(
-                        'flex items-center gap-4 px-4 py-2.5 transition-colors duration-200 group relative',
-                        isAccent
-                          ? 'text-neon-yellow'
-                          : isActive
-                            ? 'bg-neon-yellow text-black'
-                            : 'text-mudo hover:text-papel',
-                      )}
-                    >
-                      <item.icon
-                        className={cn(
-                          'w-5 h-5',
-                          isAccent
-                            ? 'text-neon-yellow'
-                            : isActive
-                              ? 'text-black'
-                              : 'group-hover:text-neon-yellow transition-colors',
-                        )}
-                        strokeWidth={2.2}
-                      />
-                      {isAccent ? (
-                        <span
-                          className="italic text-neon-yellow leading-none"
-                          style={{
-                            fontFamily: 'var(--font-serif-hero)',
-                            fontWeight: 700,
-                            fontSize: '22px',
-                            letterSpacing: '-0.01em',
-                          }}
-                        >
-                          {item.label.charAt(0) + item.label.slice(1).toLowerCase()}
-                        </span>
-                      ) : (
-                        <span className="font-impact text-[19px] uppercase tracking-[0.02em] leading-none">{item.label}</span>
-                      )}
-                      {seloDe(item.path) && <SeloNav texto={seloDe(item.path)!} ativo={isActive} calmo={item.path === '/historia'} />}
-                    </Link>
-                  );
-                })}
-              </nav>
-
-              {/* Link "| Como jogar" em Inter regular */}
-              <div className="px-8 pt-1 pb-2">
-                {secondaryNavItems.map((item) => {
-                  const isActive = rotaAtiva(location.pathname, item.path);
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className={cn(
-                        'inline-flex items-center gap-2 transition-colors',
-                        isActive ? 'text-white' : 'text-white/55 hover:text-neon-yellow',
-                      )}
-                      style={{
-                        fontFamily: 'var(--font-sans)',
-                        fontSize: '13px',
-                        fontWeight: 500,
-                        letterSpacing: '0.01em',
-                      }}
-                    >
-                      <span aria-hidden className="text-white/35">|</span>
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-
-              <div className="mx-4 mb-3 mt-3 flex flex-col gap-2 border-2 border-dashed border-fio px-4 py-3 font-prova">
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Status do jogo', 'Game status')}</p>
-                <p>
-                  <span className="inline-flex items-center gap-1.5 bg-rua px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-asfalto-27">
-                    ● {L('Fase Beta', 'Beta')}
-                  </span>
-                </p>
-                <p className="text-[12px] uppercase tracking-[0.08em] text-suave">
-                  {L('Clubes criados:', 'Clubs created:')}{' '}
-                  <span className="font-impact text-[18px] tracking-normal text-ouro-27 tabular-nums">
-                    {totalManagers != null ? totalManagers.toLocaleString(LOCALE) : '—'}
-                  </span>
-                </p>
-              </div>
-
-              <div className="p-5 border-t-2 border-linha">
-                <button
-                  type="button"
-                  onClick={() => { setIsMobileMenuOpen(false); void handleSignOut(); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-mudo hover:text-papel transition-colors group"
-                >
-                  <LogOut className="w-5 h-5 group-hover:text-neon-yellow transition-colors" />
-                  <span className="font-impact text-[16px] uppercase tracking-[0.04em]">{L('Sair', 'Log out')}</span>
-                </button>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
       {/* Mobile Bottom Nav — VOLT2 (hidden at lg+): faixa chapada, rótulo curto,
           risco volt no ativo e o JOGAR como círculo elevado. Sem gradiente,
@@ -745,8 +404,8 @@ export function Layout({ children }: { children: ReactNode }) {
                 {isActive ? (
                   <span aria-hidden className="absolute left-1/2 top-[-2px] h-[3px] w-8 -translate-x-1/2 bg-neon-yellow" />
                 ) : null}
-                <Icon className="h-[21px] w-[21px] shrink-0" strokeWidth={isActive ? 2.4 : 1.9} />
-                <span className="block max-w-full truncate font-prova text-[9.5px] font-bold uppercase leading-none tracking-[0.08em]">
+                <Icon className="h-6 w-6 shrink-0" strokeWidth={isActive ? 2.4 : 1.9} />
+                <span className="block max-w-full truncate font-impact text-[14px] uppercase leading-[1.25]">
                   {item.label}
                 </span>
               </Link>

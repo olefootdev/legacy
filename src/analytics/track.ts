@@ -30,6 +30,8 @@ export type ProductEvent =
   | 'pulse_seen'
   /** Qual modo a Home escolheu pra essa abertura. (Fase 1) */
   | 'home_mode'
+  /** O manager tocou no próximo passo da Home: qual? (simplificação 31/12) */
+  | 'proximo_passo'
   /** Um momento compartilhável foi DETECTADO e mostrado. (Fase 2) */
   | 'moment_detected'
   /** O manager apertou compartilhar — e o que o Web Share respondeu. (Fase 2) */

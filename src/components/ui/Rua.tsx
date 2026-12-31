@@ -70,7 +70,7 @@ export function MarcaRua({
   );
 }
 
-/** Rótulo de seção: "— MISSÕES DO DIA" em mono espaçado, com contador opcional. */
+/** Título de seção: grande e curto (31/12: era rótulo cinza miúdo), com contador opcional. */
 export function SecaoRua({
   label,
   aside,
@@ -82,11 +82,11 @@ export function SecaoRua({
 }) {
   return (
     <div className={cn('flex min-w-0 items-baseline justify-between gap-3', className)}>
-      <h2 className="min-w-0 truncate font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-        — {label}
+      <h2 className="min-w-0 font-impact text-[22px] uppercase leading-tight text-papel">
+        {label}
       </h2>
       {aside != null && (
-        <span className="shrink-0 font-prova text-[12px] font-bold tracking-[0.14em] text-mudo">{aside}</span>
+        <span className="shrink-0 font-impact text-[18px] text-suave tabular-nums">{aside}</span>
       )}
     </div>
   );

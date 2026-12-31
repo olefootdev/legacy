@@ -28,49 +28,15 @@ export interface DailyChallengesState {
   ultimoDiaDaSequencia?: string;
 }
 
+/** Valem em QUALQUER partida (31/12): antes só a Liga Global contava, e conta nova não fechava nenhuma. */
 const CHALLENGE_TEMPLATES: Record<ChallengeType, { title: string; description: string; targetRange: [number, number]; rewardBase: number }> = {
-  win_matches: {
-    title: L('Vencedor', 'Winner'),
-    description: L('Vence {target} partidas na Liga Global', 'Win {target} Global League matches'),
-    targetRange: [3, 8],
-    rewardBase: 1500,
-  },
-  score_goals: {
-    title: L('Artilheiro', 'Top scorer'),
-    description: L('Marca {target} gols na Liga Global', 'Score {target} goals in the Global League'),
-    targetRange: [4, 12],
-    rewardBase: 1000,
-  },
-  win_streak: {
-    title: L('Imparável', 'Unstoppable'),
-    description: L('Conquista {target} vitórias consecutivas na Liga Global', 'Win {target} Global League matches in a row'),
-    targetRange: [3, 5],
-    rewardBase: 2500,
-  },
-  clean_sheet: {
-    title: L('Muralha', 'The Wall'),
-    description: L('Vence {target} partidas sem sofrer gols na Liga Global', 'Win {target} Global League matches without conceding'),
-    targetRange: [1, 3],
-    rewardBase: 2000,
-  },
-  comeback: {
-    title: L('Virada Épica', 'Epic Comeback'),
-    description: L('Vira {target} partidas na Liga Global (perdendo e depois vencendo)', 'Turn around {target} Global League matches (losing, then winning)'),
-    targetRange: [1, 2],
-    rewardBase: 3000,
-  },
-  dominant_win: {
-    title: L('Dominação', 'Domination'),
-    description: L('Vence por {target}+ gols de diferença na Liga Global', 'Win by {target}+ goals in the Global League'),
-    targetRange: [3, 5],
-    rewardBase: 2000,
-  },
-  quick_goals: {
-    title: L('Goleador do Dia', 'Scorer of the Day'),
-    description: L('Marca em {target} partidas diferentes na Liga Global hoje', 'Score in {target} different Global League matches today'),
-    targetRange: [3, 6],
-    rewardBase: 1500,
-  },
+  win_matches: { title: L('Vencedor', 'Winner'), description: L('Vitórias hoje: {target}', 'Wins today: {target}'), targetRange: [2, 3], rewardBase: 1500 },
+  score_goals: { title: L('Artilheiro', 'Top scorer'), description: L('Gols hoje: {target}', 'Goals today: {target}'), targetRange: [4, 8], rewardBase: 1000 },
+  win_streak: { title: L('Imparável', 'Unstoppable'), description: L('Vitórias seguidas: {target}', 'Wins in a row: {target}'), targetRange: [2, 3], rewardBase: 2500 },
+  clean_sheet: { title: L('Muralha', 'The Wall'), description: L('Vitórias sem levar gol: {target}', 'Wins without conceding: {target}'), targetRange: [1, 2], rewardBase: 2000 },
+  comeback: { title: L('Virada', 'Comeback'), description: L('Vitórias de virada: {target}', 'Comeback wins: {target}'), targetRange: [1, 1], rewardBase: 3000 },
+  dominant_win: { title: L('Goleada', 'Thrashing'), description: L('Vença por {target} gols', 'Win by {target} goals'), targetRange: [3, 3], rewardBase: 2000 },
+  quick_goals: { title: L('Faro de gol', 'Eye for goal'), description: L('Partidas com gol seu: {target}', 'Matches you score in: {target}'), targetRange: [2, 4], rewardBase: 1500 },
 };
 
 export function generateDailyChallenges(seed: string): DailyChallenge[] {
@@ -126,81 +92,26 @@ export function getTodaySeed(): string {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
 }
 
-export function updateChallengeProgress(
-  challenges: DailyChallenge[],
-  type: ChallengeType,
-  increment: number = 1,
-): DailyChallenge[] {
-  return challenges.map((challenge) => {
-    if (challenge.type === type && !challenge.completed) {
-      const newProgress = Math.min(challenge.progress + increment, challenge.target);
-      return {
-        ...challenge,
-        progress: newProgress,
-        completed: newProgress >= challenge.target,
-      };
+export interface PartidaDoDia { gols: number; sofridos: number; /** Esteve perdendo em algum momento. */ perdia?: boolean; /** Vitórias seguidas, contando esta. */ seguidas?: number }
+
+/** O que UMA partida faz nas missões do dia. Sequência e goleada são marca (o melhor até agora), não soma. */
+export function desafiosDepoisDaPartida(challenges: DailyChallenge[], p: PartidaDoDia): DailyChallenge[] {
+  const venceu = p.gols > p.sofridos;
+  return challenges.map((c) => {
+    if (c.completed) return c;
+    let progress = c.progress;
+    switch (c.type) {
+      case 'win_matches': progress += venceu ? 1 : 0; break;
+      case 'score_goals': progress += p.gols; break;
+      case 'clean_sheet': progress += venceu && p.sofridos === 0 ? 1 : 0; break;
+      case 'comeback': progress += venceu && p.perdia ? 1 : 0; break;
+      case 'quick_goals': progress += p.gols > 0 ? 1 : 0; break;
+      case 'dominant_win': progress = Math.max(progress, venceu ? p.gols - p.sofridos : 0); break;
+      case 'win_streak': progress = venceu ? (p.seguidas ?? progress + 1) : 0; break;
     }
-    return challenge;
+    progress = Math.min(progress, c.target);
+    return progress === c.progress ? c : { ...c, progress, completed: progress >= c.target };
   });
-}
-
-export function checkChallengeCompletion(
-  challenges: DailyChallenge[],
-  type: ChallengeType,
-  matchData: {
-    won: boolean;
-    homeScore: number;
-    awayScore: number;
-    firstGoalMinute?: number;
-    wasLosingAtHalftime?: boolean;
-  },
-): DailyChallenge[] {
-  let updated = [...challenges];
-
-  switch (type) {
-    case 'win_matches':
-      if (matchData.won) {
-        updated = updateChallengeProgress(updated, 'win_matches');
-      }
-      break;
-
-    case 'score_goals':
-      updated = updateChallengeProgress(updated, 'score_goals', matchData.homeScore);
-      break;
-
-    case 'win_streak':
-      break;
-
-    case 'clean_sheet':
-      if (matchData.won && matchData.awayScore === 0) {
-        updated = updateChallengeProgress(updated, 'clean_sheet');
-      }
-      break;
-
-    case 'comeback':
-      if (matchData.won && matchData.wasLosingAtHalftime) {
-        updated = updateChallengeProgress(updated, 'comeback');
-      }
-      break;
-
-    case 'dominant_win':
-      if (matchData.won) {
-        const diff = matchData.homeScore - matchData.awayScore;
-        const challenge = updated.find((c) => c.type === 'dominant_win' && !c.completed);
-        if (challenge && diff >= challenge.target) {
-          updated = updateChallengeProgress(updated, 'dominant_win');
-        }
-      }
-      break;
-
-    case 'quick_goals':
-      if (matchData.homeScore > 0) {
-        updated = updateChallengeProgress(updated, 'quick_goals');
-      }
-      break;
-  }
-
-  return updated;
 }
 
 /** Chave do dia no fuso de Brasília (a virada do dia do jogo, decisão de 10/12). */

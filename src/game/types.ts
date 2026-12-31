@@ -990,7 +990,7 @@ export type GameAction =
   | { type: 'CONSUME_SHOP_ITEM'; itemId: string; playerId?: string }
   | { type: 'ADMIN_SET_SHOP_CATALOG'; items: ShopCatalogItem[] }
   | { type: 'RESET_DAILY_CHALLENGES' }
-  | { type: 'UPDATE_CHALLENGE_PROGRESS'; challengeType: import('./dailyChallenges').ChallengeType; increment?: number }
+  | { type: 'DESAFIOS_PARTIDA'; gols: number; sofridos: number }
   | { type: 'CLAIM_CHALLENGE_REWARD'; challengeId: string }
   // Global League MVP Actions
   | { type: 'HYDRATE_GLOBAL_LEAGUE_MVP'; payload: import('@/match/globalLeagueMVP').GlobalLeagueMVPState }

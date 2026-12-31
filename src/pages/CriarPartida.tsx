@@ -3,7 +3,7 @@
  *
  * /match/criar          → escolher a postura e a provocação, criar a sala (vira um código + link).
  * /match/sala/:codigo   → o convite (quem chega pelo link), o vestiário (os dois "prontos"), a partida
- *                         (a mesma Legacy TV da Partida Rápida, com a sala no lugar do motor) e o placar final.
+ *                         (a mesma Partida 3D da Partida Rápida, com a sala no lugar do motor) e o placar final.
  *
  * Quem ataca decide o lance; o lance do rival segura o jogo até a escolha dele chegar. Quem não estava no
  * apito toma W.O.; quem cai depois não (vai na escolha automática). Tudo o que decide está no servidor (server/src/lib/sala.ts).
@@ -234,7 +234,7 @@ function Sala({ codigo }: { codigo: string }) {
     aplicar(r.sala);
   };
 
-  // ── Em campo: a Legacy TV com a sala no lugar do motor ──
+  // ── Em campo: a Partida 3D com a sala no lugar do motor ──
   if (emCampo && salaNoJogo) {
     return (
       <Suspense fallback={null}>

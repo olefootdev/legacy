@@ -344,7 +344,7 @@ export default function CriarJogador() {
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <div className="font-display text-4xl font-black">{nome.toUpperCase()}</div>
             {lendaAtual && <div className="rounded-full bg-lime-400/15 px-4 py-1.5 text-sm font-bold text-lime-300">{L('Joga como', 'Plays like')} {nomeDaLenda(lendaAtual, en)} · OVR 89</div>}
-            <p className="text-base">{L('Já está no seu elenco. Escale seu jogador e veja seu rosto na partida 3D (Legacy TV).', 'Already in your squad. Put your player in the lineup and see your face in the 3D match (Legacy TV).')}</p>
+            <p className="text-base">{L('Já está no seu elenco. Escale seu jogador e veja seu rosto na partida 3D.', 'Already in your squad. Put your player in the lineup and see your face in the 3D match (Partida 3D).')}</p>
             <p className="text-xs text-white/60">{L('As fotos já foram apagadas. O rosto fica só neste aparelho.', 'The photos are already deleted. The face stays only on this device.')}</p>
             <div className="mt-2 flex w-full flex-col gap-2">
               <button type="button" onClick={() => nav('/clube/elenco')} className="min-h-[56px] rounded-2xl bg-lime-400 text-lg font-black text-black">{L('Ver no elenco', 'See in squad')}</button>

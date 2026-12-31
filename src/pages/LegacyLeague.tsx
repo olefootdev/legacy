@@ -146,7 +146,7 @@ export default function LegacyLeague() {
             </span>
             <span className="mt-1 block font-prova text-[11px]">
               {e.hoje.restamQuePontuam > 0
-                ? L(`Mais ${e.hoje.restamQuePontuam} somam pontos hoje · em campo, no Legacy TV`, `${e.hoje.restamQuePontuam} more count today · on the pitch, in Legacy TV`)
+                ? L(`Mais ${e.hoje.restamQuePontuam} somam pontos hoje · em campo, no Partida 3D`, `${e.hoje.restamQuePontuam} more count today · on the pitch, in Partida 3D`)
                 : L('As de hoje já não somam pontos · jogue pela sequência', "Today's don't count anymore · play for the streak")}
             </span>
           </span>

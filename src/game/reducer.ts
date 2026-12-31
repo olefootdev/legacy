@@ -60,7 +60,9 @@ import {
   generateDailyChallenges,
   getTodaySeed,
   shouldResetDailyChallenges,
-  updateChallengeProgress,
+  desafiosDepoisDaPartida,
+  type DailyChallengesState,
+  type PartidaDoDia,
   diaDeBrasilia,
   sequenciaAoResgatar,
   sequenciaNaVirada,
@@ -563,6 +565,15 @@ function mapActionTypeToDecisionType(
   }
 }
 
+
+/** Missões do dia depois de uma partida; se o dia virou com o app aberto, renova antes de contar. */
+function desafiosDeHoje(d: DailyChallengesState | undefined, partida: PartidaDoDia): DailyChallengesState | undefined {
+  if (!d) return d;
+  const base = shouldResetDailyChallenges(d.lastResetDate)
+    ? { ...d, challenges: generateDailyChallenges(getTodaySeed()), lastResetDate: new Date().toISOString(), streak: sequenciaNaVirada(d, diaDeBrasilia()) }
+    : d;
+  return { ...base, challenges: desafiosDepoisDaPartida(base.challenges, partida) };
+}
 
 export function gameReducer(state: OlefootGameState, action: GameAction): OlefootGameState {
   // Respeito: medalhas e rotina, depois de tudo que a ação mexeu (src/respeito/conferir.ts).
@@ -1644,58 +1655,9 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         }
       }
 
-      // Update daily challenges for quick matches
-      let dailyChallenges = state.dailyChallenges;
-      if (lm.mode === 'quick' && dailyChallenges) {
-        // Check if challenges need reset
-        if (shouldResetDailyChallenges(dailyChallenges.lastResetDate)) {
-          const todaySeed = getTodaySeed();
-          dailyChallenges = {
-            challenges: generateDailyChallenges(todaySeed),
-            lastResetDate: new Date().toISOString(),
-            streak: 0,
-          };
-        }
-
-        // Find first goal minute
-        const firstGoalEvent = lm.events.find((e) => e.kind === 'goal_home');
-        const firstGoalMinute = firstGoalEvent?.minute;
-
-        // Update challenge progress based on match result
-        const matchData = {
-          won: homeWin,
-          homeScore: lm.homeScore,
-          awayScore: lm.awayScore,
-          firstGoalMinute,
-          wasLosingAtHalftime: false, // TODO: track this in match state
-        };
-
-        // Update each challenge type
-        if (homeWin) {
-          dailyChallenges.challenges = updateChallengeProgress(dailyChallenges.challenges, 'win_matches');
-        }
-        if (lm.homeScore > 0) {
-          dailyChallenges.challenges = updateChallengeProgress(dailyChallenges.challenges, 'score_goals', lm.homeScore);
-        }
-        if (homeWin && lm.awayScore === 0) {
-          dailyChallenges.challenges = updateChallengeProgress(dailyChallenges.challenges, 'clean_sheet');
-        }
-        if (homeWin && firstGoalMinute !== undefined && firstGoalMinute <= 15) {
-          dailyChallenges.challenges = updateChallengeProgress(dailyChallenges.challenges, 'quick_goals');
-        }
-        if (homeWin && lm.homeScore - lm.awayScore >= 3) {
-          const challenge = dailyChallenges.challenges.find((c) => c.type === 'dominant_win' && !c.completed);
-          if (challenge && lm.homeScore - lm.awayScore >= challenge.target) {
-            dailyChallenges.challenges = updateChallengeProgress(dailyChallenges.challenges, 'dominant_win');
-          }
-        }
-        if (quickMatchStreak && quickMatchStreak.current >= 3) {
-          const challenge = dailyChallenges.challenges.find((c) => c.type === 'win_streak' && !c.completed);
-          if (challenge && quickMatchStreak.current >= challenge.target) {
-            dailyChallenges.challenges = updateChallengeProgress(dailyChallenges.challenges, 'win_streak');
-          }
-        }
-      }
+      const dailyChallenges = lm.mode === 'quick'
+        ? desafiosDeHoje(state.dailyChallenges, { gols: lm.homeScore, sofridos: lm.awayScore, seguidas: quickMatchStreak?.current })
+        : state.dailyChallenges;
 
       const oleGainBase = expBaseDaPartida(lm.homeScore, homeWin);
       const structBonuses = structureMatchExpBonuses({
@@ -2488,6 +2450,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         playerHealth,
         managerScore,
         quickMatchStreak: credit.quickMatchStreak,
+        dailyChallenges: desafiosDeHoje(state.dailyChallenges, { gols: action.homeScore, sofridos: action.awayScore, perdia: action.agg.wasLosing, seguidas: credit.quickMatchStreak.current }),
         lastQuickEvolution: credit.evolution,
         lastQuickBonuses: credit.bonuses,
         quickBestWin,
@@ -4944,21 +4907,8 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
         },
       };
     }
-    case 'UPDATE_CHALLENGE_PROGRESS': {
-      if (!state.dailyChallenges) return state;
-      const challenges = updateChallengeProgress(
-        state.dailyChallenges.challenges,
-        action.challengeType,
-        action.increment,
-      );
-      return {
-        ...state,
-        dailyChallenges: {
-          ...state.dailyChallenges,
-          challenges,
-        },
-      };
-    }
+    case 'DESAFIOS_PARTIDA':
+      return { ...state, dailyChallenges: desafiosDeHoje(state.dailyChallenges, { gols: action.gols, sofridos: action.sofridos }) };
     case 'CLAIM_CHALLENGE_REWARD': {
       if (!state.dailyChallenges) return state;
       const challenge = state.dailyChallenges.challenges.find((c) => c.id === action.challengeId);

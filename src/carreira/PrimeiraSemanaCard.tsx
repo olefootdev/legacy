@@ -1,6 +1,6 @@
 /**
  * PRIMEIRA SEMANA GUIADA (Fase 1) — 7 dias, uma tarefa por dia, troféu no fim.
- * Aparece na Home e na Carreira até a semana fechar. O pagamento é por chave
+ * Aparece em Missões até a semana fechar (a Home mostra só a tarefa da vez). O pagamento é por chave
  * (`semana1:dN`) no save: recarregar ou trocar de aparelho não paga de novo.
  */
 import { useEffect, useMemo } from 'react';
@@ -9,12 +9,13 @@ import { useGameDispatch, useGameStore } from '@/game/store';
 import { useProgressionStore } from '@/progression/progressionStore';
 import { diaDeBrasilia } from '@/game/dailyChallenges';
 import { chaveDaSemana, estadoDaSemana, semanaCompleta, type TarefaDaSemana } from './carreira';
-import { BarraSegmentos, SecaoRua, UmaLinha } from '@/components/ui';
+import { BarraSegmentos, SecaoRua } from '@/components/ui';
 import { formatExp } from '@/systems/economy';
 import { L } from '@/i18n/L';
 import { cn } from '@/lib/utils';
 
-export function PrimeiraSemanaCard({ className }: { className?: string }) {
+/** Estado da semana + resgate. `null` quando não começou ou já fechou. */
+export function usePrimeiraSemana() {
   const dispatch = useGameDispatch();
   const inicio = useGameStore((s) => s.primeiraSemanaInicio);
   const resgatadasSalvas = useGameStore((s) => s.missoesResgatadas);
@@ -53,36 +54,29 @@ export function PrimeiraSemanaCard({ className }: { className?: string }) {
     dispatch({ type: 'CLAIM_MISSION_REWARD', chave: chaveDaSemana(t.dia), amount: t.exp, historySource: L(`Primeira semana · dia ${t.dia}`, `First week · day ${t.dia}`) });
   };
 
+  // A da vez: primeiro o prêmio pronto, depois a tarefa em aberto.
+  const daVez = tarefas.find((t) => t.estado === 'pronta') ?? tarefas.find((t) => t.estado === 'fazendo') ?? null;
+  return { feitas, daVez, resgatar };
+}
+
+export function PrimeiraSemanaCard({ className }: { className?: string }) {
+  const semana = usePrimeiraSemana();
+  if (!semana) return null;
+  const { feitas, daVez, resgatar } = semana;
   return (
     <section aria-label={L('Primeira semana', 'First week')} className={cn('flex flex-col gap-3', className)}>
-      <SecaoRua label={L('Primeira semana', 'First week')} />
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <UmaLinha className="font-voz text-[22px] leading-none text-papel">{L('Uma tarefa por dia. No fim, o troféu.', 'One task a day. A trophy at the end.')}</UmaLinha>
-        <span className="shrink-0 font-prova text-[12px] font-bold text-ouro-27">{feitas}/7</span>
-      </div>
-      <BarraSegmentos valor={feitas} max={7} />
-      <ul className="flex flex-col gap-2">
-        {tarefas.map(({ tarefa: t, estado }) => (
-          <li key={t.dia} className={cn('flex min-w-0 items-center gap-3 border-2 px-3 py-2.5', estado === 'pronta' ? 'border-ouro-27' : 'border-linha', estado === 'amanha' && 'opacity-50')}>
-            <span className="w-8 shrink-0 font-impact text-[18px] text-mudo">D{t.dia}</span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <UmaLinha className="font-impact text-[16px] uppercase leading-[1.2] text-papel">{t.titulo}</UmaLinha>
-              <UmaLinha className="font-prova text-[11.5px] text-mudo">{estado === 'amanha' ? L('Abre num dos próximos dias.', 'Opens in the coming days.') : t.como}</UmaLinha>
-            </div>
-            {estado === 'feita' ? (
-              <span className="shrink-0 font-prova text-[11.5px] font-bold uppercase text-mudo">{L('Feito', 'Done')}</span>
-            ) : estado === 'pronta' ? (
-              <button type="button" onClick={() => resgatar(t)} className="shrink-0 bg-ouro-27 px-3 py-1.5 font-impact text-[14px] uppercase text-asfalto">
-                +{formatExp(t.exp)}
-              </button>
-            ) : estado === 'fazendo' ? (
-              <Link to={t.link} className="shrink-0 font-impact text-[14px] uppercase text-rua">{L('Fazer', 'Go')} →</Link>
-            ) : (
-              <span className="shrink-0 font-prova text-[11.5px] text-mudo">+{formatExp(t.exp)}</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <SecaoRua label={L('Primeira semana', 'First week')} aside={`${feitas}/7`} />
+      <BarraSegmentos valor={feitas} max={7} segmentos={7} />
+      {daVez ? (
+        <div className="flex min-h-[72px] min-w-0 items-center gap-3 bg-concreto p-3">
+          <span className="min-w-0 flex-1 font-impact text-[21px] uppercase leading-tight text-papel">{daVez.tarefa.titulo}</span>
+          {daVez.estado === 'pronta' ? (
+            <button type="button" onClick={() => resgatar(daVez.tarefa)} className="min-h-[48px] shrink-0 bg-ouro-27 px-4 font-impact text-[18px] uppercase text-asfalto-27">+{formatExp(daVez.tarefa.exp)}</button>
+          ) : (
+            <Link to={daVez.tarefa.link} className="flex min-h-[48px] shrink-0 items-center bg-rua px-4 font-impact text-[18px] uppercase text-asfalto-27">{L('Fazer', 'Go')}</Link>
+          )}
+        </div>
+      ) : <p className="text-[15px] text-suave">{L('A próxima abre amanhã.', 'The next one opens tomorrow.')}</p>}
     </section>
   );
 }
