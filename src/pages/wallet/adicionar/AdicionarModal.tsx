@@ -66,7 +66,7 @@ export function AdicionarModal({
         <div className="relative flex items-center justify-between gap-3 px-5 pb-4 pt-5">
           <div aria-hidden className="rua-alambrado pointer-events-none absolute inset-x-0 top-0 h-16 [--alambrado:rgba(242,230,30,.16)]" />
           <div className="relative flex min-w-0 flex-col gap-1">
-            <p className="font-prova text-[11.5px] font-bold uppercase tracking-[0.22em] text-mudo">— Pix</p>
+            <p className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">Pix</p>
             <h2 className="font-voz text-[clamp(38px,11vw,48px)] leading-[0.92] text-papel">{L('Adicionar', 'Add')}</h2>
           </div>
           <button

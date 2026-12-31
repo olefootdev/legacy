@@ -1,7 +1,7 @@
 /** /segura/:minutos?j=n — "Eu segurei 14 minutos. E você?" (docs/HISTORIA.md). Joga sem conta; o placar é do motor. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { BotaoRua } from '@/components/ui';
+import { BotaoRua, TopoPagina } from '@/components/ui';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { L } from '@/i18n/L';
 import { shareImageWithText } from '@/lib/shareImage';
@@ -15,9 +15,9 @@ import type { MatchPlanEvent } from '@/match/quickPlanTypes';
 import { escolhaAutomatica, type Escolhas } from '../../server/src/lib/partida/placar';
 
 const JEITO: Record<Jeito, { nome: string; paga: string }> = {
-  defend: { nome: L('Fechar tudo', 'Shut the door'), paga: L('Protege a área e entrega a bola.', 'Protects the box, gives up the ball.') },
-  possession: { nome: L('Segurar a bola', 'Keep the ball'), paga: L('Esfria o jogo, mas um erro sai caro.', 'Slows the game, but a mistake costs.') },
-  counter: { nome: L('Sair no contra-ataque', 'Hit on the break'), paga: L('Pode matar o jogo, com menos gente atrás.', 'Can kill the game, with fewer at the back.') },
+  defend: { nome: L('Fechar tudo', 'Shut the door'), paga: L('Protege a área, entrega a bola.', 'Guards the box, gives up the ball.') },
+  possession: { nome: L('Segurar a bola', 'Keep the ball'), paga: L('Esfria o jogo. Erro sai caro.', 'Slows the game. Mistakes cost.') },
+  counter: { nome: L('Sair no contra-ataque', 'Hit on the break'), paga: L('Pode matar o jogo. Abre atrás.', 'Can kill the game. Opens the back.') },
 };
 const SEGUNDOS = 10;
 const decisivoDe = (e: MatchPlanEvent) => (/^goal_/.test(e.kind) ? montarDecisivo(e, '') : null);
@@ -36,14 +36,14 @@ function Decisao({ ev, aoEscolher }: { ev: MatchPlanEvent; aoEscolher: (k: strin
         <h2 className="font-voz text-[30px] leading-none">{m.context}</h2>
         <span className="font-impact text-[24px] tabular-nums text-rua">{Math.max(0, resta)}</span>
       </div>
-      <p className="text-[15px] text-suave">{m.intent === 'defend' ? L('Se passar, é gol. O que o seu zagueiro faz?', 'If he gets through, it’s a goal. What does your defender do?') : L('Dá para matar o jogo. O que ele faz?', 'You can kill the game. What does he do?')}</p>
+      <p className="text-[15px] text-suave">{m.intent === 'defend' ? L('Se passar, é gol.', 'If he gets through, it’s a goal.') : L('Dá para matar o jogo.', 'You can kill the game.')}</p>
       <div className="flex flex-col gap-2">
         {m.options.map((o) => {
           const d = duelo?.porOpcao[o.key];
           return (
             <button key={o.key} type="button" onClick={() => aoEscolher(o.key)} className="flex min-h-[56px] items-center justify-between gap-3 border-2 border-cal px-4 py-2 text-left hover:border-rua focus-visible:border-rua">
               <span className="font-impact text-[19px] uppercase">{o.label}</span>
-              {d ? <span className="text-right font-prova text-[12px] text-suave">{d.rotuloNosso} {d.nosso}<br />{L('contra', 'against')} {d.deles}</span> : null}
+              {d ? <span className="text-right text-[14px] text-suave">{d.rotuloNosso} {d.nosso}<br />{L('contra', 'against')} {d.deles}</span> : null}
             </button>
           );
         })}
@@ -141,7 +141,7 @@ export default function Segura() {
   };
 
   const placar = fase === 'convite' ? null : (
-    <header className="sticky top-0 z-10 -mx-5 flex w-[calc(100%+2.5rem)] max-w-none items-center justify-between gap-3 border-b-2 border-linha bg-asfalto-27 px-5 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+    <header className="sticky top-0 z-10 -mx-3.5 flex w-[calc(100%+1.75rem)] max-w-none items-center justify-between gap-3 border-b-2 border-linha bg-asfalto-27 px-5 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
       <span className="min-w-0 flex-1 font-impact text-[17px] uppercase leading-tight">{L('Terrão', 'Terrão')}</span>
       <span className="font-spray text-[48px] leading-none tabular-nums text-cal" aria-label={L(`Placar ${s.nos} a ${s.eles}`, `Score ${s.nos}-${s.eles}`)}>{s.nos} × {s.eles}</span>
       <span className="min-w-0 flex-1 text-right font-impact text-[17px] uppercase leading-tight">{L('Morro', 'Morro')}</span>
@@ -151,21 +151,20 @@ export default function Segura() {
 
   return (
     <main className="min-h-svh bg-asfalto-27 text-papel">
-      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-6 px-5 pb-16">
+      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-6 px-3.5 pb-16">
         {placar}
         {fase === 'convite' ? (
-          <section className="flex min-h-svh flex-col justify-center gap-6 py-10">
-            <span className="font-voz text-[27px] leading-none text-rua">{L('9 de Respeito', '9 of Respect')}</span>
-            <h1 className="font-voz text-[clamp(56px,17vw,88px)] leading-[0.88]">{desafio >= 0 ? L(`Seguraram ${desafio} ${desafio === 1 ? 'minuto' : 'minutos'}. E você?`, `They held on for ${desafio} ${desafio === 1 ? 'minute' : 'minutes'}. Can you?`) : L('Segura a bronca', 'Hold the line')}</h1>
-            <p className="text-[18px] leading-relaxed text-suave">{L('São 70 minutos no Terrão da Cida. O seu time ganha por 1 a 0 e o Corre do Morro vem com tudo. Se empatar, acabou.', 'It’s the 70th minute at Terrão da Cida. Your team leads 1-0 and Corre do Morro are coming hard. If they level, it’s over.')}</p>
-            <BotaoRua className="w-full" onClick={() => comecar()}>{L('Assumir o time', 'Take over')}</BotaoRua>
-            <p className="font-prova text-[12px] leading-relaxed text-suave">{doLink != null ? L('É a mesma partida que mandaram para você. Só as suas decisões mudam. Não precisa de conta.', 'It’s the very match you were sent. Only your decisions change. No account needed.') : L('Dois minutos de jogo. Não precisa de conta.', 'Two minutes to play. No account needed.')}</p>
+          <section className="flex flex-col gap-6 pt-3.5">
+            <TopoPagina titulo={L('Segura', 'Hold on')} arte="partida" voltar="/" className="min-h-[300px]" />
+            <h1 className="font-voz text-[clamp(38px,11vw,60px)] leading-[0.95]">{desafio >= 0 ? L(`Seguraram ${desafio} ${desafio === 1 ? 'minuto' : 'minutos'}. E você?`, `They held on for ${desafio} ${desafio === 1 ? 'minute' : 'minutes'}. Can you?`) : L('Você ganha por 1 a 0. Faltam 20 minutos.', 'You lead 1-0. Twenty minutes to go.')}</h1>
+            {desafio >= 0 ? <p className="text-[17px] text-suave">{L('Você ganha por 1 a 0. Faltam 20 minutos.', 'You lead 1-0. Twenty minutes to go.')}</p> : null}
+            <BotaoRua className="w-full" onClick={() => comecar()}>{L('Assumir', 'Take over')}</BotaoRua>
           </section>
         ) : null}
         {fase !== 'convite' && fase !== 'fim' ? <p className="font-spray text-[84px] leading-none tabular-nums text-rua" aria-live="off">{mmss(min)}</p> : null}
         {fase === 'jeito' ? (
           <section className="flex flex-col gap-3">
-            <h2 className="font-voz text-[32px] leading-none">{jeitos.length === 2 ? L('Últimos sete minutos. Como segura?', 'Last seven minutes. How do you hold?') : L('Como você segura agora?', 'How do you hold on now?')}</h2>
+            <h2 className="font-voz text-[32px] leading-none">{jeitos.length === 2 ? L('Últimos sete minutos.', 'Last seven minutes.') : L('Como segurar?', 'How to hold on?')}</h2>
             {(Object.keys(JEITO) as Jeito[]).map((j) => (
               <button key={j} type="button" onClick={() => escolherJeito(j)} className="flex min-h-[72px] flex-col justify-center border-2 border-cal px-4 py-3 text-left hover:border-rua focus-visible:border-rua">
                 <span className="font-impact text-[20px] uppercase">{JEITO[j].nome}{jeitos[jeitos.length - 1] === j ? L(' · agora', ' · now') : ''}</span>
@@ -174,10 +173,10 @@ export default function Segura() {
             ))}
           </section>
         ) : null}
-        {fase === 'motor' ? <p className="text-[16px] text-suave" aria-live="polite">{jeitos.length === 1 ? L('Entrando em campo. Na primeira vez pode levar um minuto.', 'Taking the pitch. The first time can take a minute.') : L('O time se ajeita…', 'The team shuffles…')}</p> : null}
+        {fase === 'motor' ? <p className="text-[16px] text-suave" aria-live="polite">{jeitos.length === 1 ? L('Entrando em campo. Pode levar um minuto.', 'Taking the pitch. It can take a minute.') : L('O time se ajeita…', 'The team shuffles…')}</p> : null}
         {fase === 'erro' ? (
           <section className="flex flex-col gap-3" role="alert">
-            <p className="text-[16px]">{L('O campo não respondeu. Sua partida está parada no mesmo minuto.', 'The pitch didn’t answer. Your match is paused at the same minute.')}</p>
+            <p className="text-[16px]">{L('Sem conexão. A partida está parada.', 'No connection. The match is paused.')}</p>
             <BotaoRua className="w-full" onClick={() => void pedirTrecho(jeitos)}>{L('Tentar de novo', 'Try again')}</BotaoRua>
           </section>
         ) : null}
@@ -186,14 +185,13 @@ export default function Segura() {
           <section className="flex flex-col gap-5">
             <h1 className="font-voz text-[clamp(52px,15vw,80px)] leading-[0.9]">{seg === FIM - INICIO ? L('Segurou até o fim', 'Held to the end') : L(`Caiu aos ${s.caiu}. Segurou ${seg} ${seg === 1 ? 'minuto' : 'minutos'}`, `Fell in the ${s.caiu}th. Held on for ${seg} ${seg === 1 ? 'minute' : 'minutes'}`)}</h1>
             {desafio >= 0 ? <p className="text-[18px] text-rua">{seg > desafio ? L(`Passou os ${desafio} de quem mandou.`, `You beat the ${desafio} you were sent.`) : seg === desafio ? L('Empatou com quem mandou.', 'Level with whoever sent it.') : L(`Quem mandou segurou ${desafio}.`, `Whoever sent it held ${desafio}.`)}</p> : null}
-            <BotaoRua className="w-full" onClick={() => void mandar()}>{L('Mandar o desafio', 'Send the challenge')}</BotaoRua>
-            <BotaoRua variante="contorno" className="w-full" onClick={() => comecar()}>{L('Tentar a mesma partida', 'Try the same match')}</BotaoRua>
-            <BotaoRua variante="contorno" className="w-full" onClick={() => comecar(true)}>{L('Jogar outra partida', 'Play another match')}</BotaoRua>
-            {temClube ? <BotaoRua variante="contorno" to="/historia" className="w-full">{L('Ir para a história', 'Go to the story')}</BotaoRua> : (
+            <BotaoRua className="w-full" onClick={() => void mandar()}>{L('Desafiar', 'Challenge')}</BotaoRua>
+            <BotaoRua variante="contorno" className="w-full" onClick={() => comecar()}>{L('Tentar de novo', 'Try again')}</BotaoRua>
+            <BotaoRua variante="contorno" className="w-full" onClick={() => comecar(true)}>{L('Outra partida', 'Another match')}</BotaoRua>
+            {temClube ? <BotaoRua variante="contorno" to="/historia" className="w-full">{L('Ver história', 'See story')}</BotaoRua> : (
               <div className="flex flex-col gap-3 border-l-[5px] border-rua bg-concreto px-4 py-4">
                 <h2 className="font-voz text-[28px] leading-none">{L('Agora com o seu time', 'Now with your own team')}</h2>
-                <p className="text-[15px] leading-snug text-suave">{L('Crie o clube e esse resultado já entra com você.', 'Create your club and this result comes with you.')}</p>
-                <BotaoRua variante="contorno" to="/register" className="w-full">{L('Criar meu clube', 'Create my club')}</BotaoRua>
+                <BotaoRua variante="contorno" to="/register" className="w-full">{L('Criar clube', 'Create club')}</BotaoRua>
               </div>
             )}
           </section>

@@ -1,12 +1,19 @@
-import { useNavigate } from 'react-router-dom';
 import type { WalletLedgerEntry, WalletLedgerType } from '@/wallet/types';
-import { SecaoVolt } from '@/components/ui';
+import { BotaoRua } from '@/components/ui';
 import { L, LOCALE } from '@/i18n/L';
 
 type ActivityStripProps = {
   ledger: WalletLedgerEntry[];
   limit?: number;
 };
+
+const DE_ONDE: Record<string, string> = {
+  quick_match: L('Partida Rápida', 'Quick Match'), match: L('Partida', 'Match'), loja: L('Loja', 'Store'),
+  mercado_legacy: L('Mercado', 'Market'), mercado_genesis: L('Mercado', 'Market'), mercado_academia: L('Mercado', 'Market'), market_maker: L('Mercado', 'Market'),
+};
+
+/** O lançamento em palavras de gente: de onde veio, ou o tipo. */
+export const nomeDoLancamento = (e: WalletLedgerEntry): string => DE_ONDE[e.source] ?? TYPE_META[e.type]?.label ?? e.type;
 
 const TYPE_META: Record<WalletLedgerType, { label: string; icon: string }> = {
   SPOT_EXP: { label: L('Movimento EXP', 'EXP movement'), icon: '◆' },
@@ -16,7 +23,7 @@ const TYPE_META: Record<WalletLedgerType, { label: string; icon: string }> = {
   TRANSFER: { label: L('Transferência', 'Transfer'), icon: '↗' },
   PURCHASE: { label: L('Compra', 'Purchase'), icon: '◉' },
   MATCH_REWARD: { label: L('Prêmio de partida', 'Match reward'), icon: '★' },
-  STRUCTURE_UPGRADE: { label: L('Upgrade estrutura', 'Facility upgrade'), icon: '⬡' },
+  STRUCTURE_UPGRADE: { label: L('Obra do clube', 'Facility upgrade'), icon: '⬡' },
   REFUND: { label: L('Reembolso', 'Refund'), icon: '↺' },
 };
 
@@ -48,31 +55,15 @@ function timeAgo(iso: string): string {
 }
 
 export function ActivityStrip({ ledger, limit = 3 }: ActivityStripProps) {
-  const navigate = useNavigate();
-
   const recent = [...ledger]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, limit);
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <SecaoVolt label={L('Atividade recente', 'Recent activity')} tone="neutro" className="min-w-0 grow" />
-        <button
-          type="button"
-          onClick={() => navigate('/wallet/extract')}
-          className="shrink-0 font-impact text-[16px] uppercase text-rua transition-colors hover:text-papel"
-        >
-          {L('Extrato →', 'Statement →')}
-        </button>
-      </div>
-
+    <section>
       <div className="divide-y-2 divide-linha">
         {recent.length === 0 ? (
-          <div className="flex flex-col items-start gap-1 border-2 border-dashed border-fio p-5">
-            <p className="font-voz text-[26px] leading-none text-papel">{L('Nada rolou ainda.', 'Nothing yet.')}</p>
-            <p className="font-prova text-[12px] text-mudo">{L('Joga uma partida e o prêmio cai aqui.', 'Play a match and the prize lands here.')}</p>
-          </div>
+          <BotaoRua to="/" variante="contorno" className="w-full">{L('Jogar e ganhar', 'Play and win')}</BotaoRua>
         ) : (
           recent.map((entry) => {
             const meta = TYPE_META[entry.type] ?? { label: entry.type, icon: '•' };
@@ -83,10 +74,10 @@ export function ActivityStrip({ ledger, limit = 3 }: ActivityStripProps) {
                   {meta.icon}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-prova text-[13px] text-papel">{meta.label}</p>
-                  <p className="font-prova text-[11px] text-mudo">
+                  <p className="truncate font-prova text-[14px] text-papel">{nomeDoLancamento(entry)}</p>
+                  <p className="font-prova text-[14px] text-mudo">
                     {timeAgo(entry.createdAt)}
-                    {entry.status !== 'confirmed' ? ` · ${entry.status}` : ''}
+                    {entry.status !== 'confirmed' ? ` · ${entry.status === 'pending' ? L('pendente', 'pending') : entry.status}` : ''}
                   </p>
                 </div>
                 <p

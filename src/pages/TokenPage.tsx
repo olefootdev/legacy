@@ -9,8 +9,7 @@
  * fundador). Honestidade É o marketing aqui.
  */
 import { useEffect, useState } from 'react';
-import { FitaRua } from '@/components/ui';
-import { Link } from 'react-router-dom';
+import { BotaoRua, Dobra, TopoPagina } from '@/components/ui';
 import { Check, Copy } from 'lucide-react';
 import { olefootMintAddress } from '@/token/olefootMint';
 import { L, emIngles } from '@/i18n/L';
@@ -44,67 +43,42 @@ export function TokenPage() {
 
   return (
     <div className="rua-grao min-h-screen w-full bg-asfalto-27 text-papel">
-      <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:py-16">
-        {/* ── HERO ─────────────────────────────────────────────────────── */}
-        <section className="flex flex-col items-start gap-8 sm:flex-row sm:items-center">
-          <img
-            src="/token/olefoot-token.svg"
-            alt={L('Logo do token OLEFOOT', 'OLEFOOT token logo')}
-            className="h-36 w-36 shrink-0 sm:h-44 sm:w-44"
-          />
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3.5 pb-12 pt-4">
+        <TopoPagina titulo="$OLEFOOT" linha={L('O token do jogo.', 'The game token.')} arte="carteira" voltar="/" />
+
+        <section className="flex items-center gap-5">
+          <img src="/token/olefoot-token.svg" alt={L('Logo do token OLEFOOT', 'OLEFOOT token logo')} className="h-24 w-24 shrink-0" />
           <div className="min-w-0">
-            <p className="font-prova text-[11.5px] font-bold uppercase tracking-[0.24em] text-ouro-27">
-              Solana · Token-2022
-            </p>
-            <h1 className="mt-1 font-impact uppercase leading-[0.85]" style={{ fontSize: 'clamp(56px, 13vw, 110px)' }}>
-              $OLEFOOT
-            </h1>
-            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-suave">
-              {emIngles() ? <>
-              The token of the football manager where your squad is a <strong className="text-papel">living asset</strong>:
-              players gain value through performance and training, and the whole market — sales, loans,
-              wages, club shares — settles in OLEFOOT.
-              </> : <>
-              O token do football manager onde o elenco é um <strong className="text-papel">ativo vivo</strong>:
-              jogadores valorizam com performance e treino, e o mercado inteiro — venda, aluguel,
-              salário, cotas de clube — liquida em OLEFOOT.
-              </>}
-            </p>
+            <p className="font-spray text-[clamp(38px,11vw,56px)] font-black leading-none text-papel">{L('$0,000125', '$0.000125')}</p>
+            <p className="mt-1 text-[16px] text-suave">{L('Preço da pré-venda', 'Presale price')}</p>
           </div>
         </section>
 
-        {/* ── OS NÚMEROS ───────────────────────────────────────────────── */}
-        <FitaRua inclinacao={-2} className="-mx-5 mt-10 py-2" />
+        <BotaoRua to="/wallet?adicionar=olefoot&pack=1000">{L('Comprar', 'Buy')}</BotaoRua>
+        <BotaoRua variante="contorno" to="/mercado/vivo">{L('Ver mercado', 'See market')}</BotaoRua>
 
-        <section className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="flex flex-col">
+        <Dobra titulo={L('Números', 'Numbers')} valor={L('5 bilhões', '5 billion')}>
           {[
-            { k: L('Supply total (fixo)', 'Total supply (fixed)'), v: L('5 bilhões', '5 billion') },
+            { k: L('Total fixo', 'Fixed total'), v: L('5 bilhões', '5 billion') },
             { k: L('Decimais', 'Decimals'), v: '9' },
-            { k: L('Taxa de transferência', 'Transfer fee'), v: '5%' },
-            { k: L('Preço da pré-venda', 'Presale price'), v: L('$0,000125', '$0.000125') },
+            { k: L('Taxa por envio', 'Transfer fee'), v: '5%' },
+            { k: L('Rede', 'Network'), v: 'Solana · Token-2022' },
           ].map((x) => (
-            <div key={x.k} className="min-w-0 bg-concreto p-4">
-              <p className="font-prova text-[10.5px] font-bold uppercase tracking-[0.18em] text-mudo">{x.k}</p>
-              <p className="mt-1 truncate font-spray text-[28px] font-black leading-none text-papel">{x.v}</p>
-            </div>
+            <p key={x.k} className="flex justify-between gap-3 text-[16px]"><span className="text-suave">{x.k}</span><b className="text-right text-papel">{x.v}</b></p>
           ))}
-        </section>
+        </Dobra>
 
-        {/* ── CONTRATO ─────────────────────────────────────────────────── */}
-        <section className="mt-4 border-[3px] border-ouro-27 bg-asfalto-27 p-4">
-          <p className="font-prova text-[10.5px] font-bold uppercase tracking-[0.18em] text-ouro-27">— {L('Endereço do contrato (mint)', 'Contract address (mint)')}</p>
+        <Dobra titulo={L('Contrato', 'Contract')}>
           {mint ? (
-            <button type="button" onClick={() => void copiar()}
-              className="mt-1 flex max-w-full items-center gap-2 font-prova text-[13px] text-papel hover:text-rua">
+            <button type="button" onClick={() => void copiar()} aria-label={L('Copiar endereço', 'Copy address')} className="flex min-h-[48px] min-w-0 max-w-full items-center gap-2 text-[16px] text-papel hover:text-rua">
               <span className="truncate">{mint}</span>
-              {copiado ? <Check className="h-4 w-4 shrink-0 text-rua" /> : <Copy className="h-4 w-4 shrink-0" />}
+              {copiado ? <Check className="h-5 w-5 shrink-0 text-rua" /> : <Copy className="h-5 w-5 shrink-0" />}
             </button>
           ) : (
-            <p className="mt-1 font-prova text-[13px] text-suave">
-              {L('em criação — será publicado aqui no dia do TGE', 'being created — published here on TGE day')}
-            </p>
+            <p className="text-[16px] text-suave">{L('O endereço sai no dia do lançamento.', 'The address comes out on launch day.')}</p>
           )}
-          <p className="mt-2 text-[11.5px] leading-relaxed text-mudo">
+          <p className="text-[15px] leading-relaxed text-suave">
             {emIngles() ? <>
             Supply minted once and <strong className="text-papel">mint authority revoked</strong> (no one
             can mint more, ever). Freeze authority <strong className="text-papel">null</strong> (no one can freeze
@@ -112,17 +86,13 @@ export function TokenPage() {
             </> : <>
             Supply cunhado de uma vez e <strong className="text-papel">mint authority revogada</strong> (ninguém
             cria mais token, nunca). Freeze authority <strong className="text-papel">nula</strong> (ninguém congela
-            a tua carteira). A taxa de 5% é do próprio Token-2022, verificável no explorer.
+            a sua carteira). A taxa de 5% é do próprio Token-2022, verificável no explorer.
             </>}
           </p>
-        </section>
+        </Dobra>
 
-        {/* ── A VERDADE SOBRE O PREÇO ──────────────────────────────────── */}
-        <section className="mt-4 border-l-[5px] border-rua bg-concreto p-4">
-          <p className="font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-rua">
-            {L('Como o valor chega', 'How value arrives')}
-          </p>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed text-papel">
+        <Dobra titulo={L('Quanto vale', 'What it is worth')}>
+          <p className="text-[15px] leading-relaxed text-suave">
             {emIngles() ? <>
             OLEFOOT already circulates inside the game and wallets <strong className="text-papel">receive the token
             from day one</strong>. The DEX liquidity pool goes live when the presale crosses
@@ -137,63 +107,20 @@ export function TokenPage() {
             que existe.
             </>}
           </p>
-        </section>
+        </Dobra>
 
-        {/* ── BALDES ───────────────────────────────────────────────────── */}
-        <section className="mt-10">
-          <h2 className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-            {L('Distribuição dos 5 bilhões', 'Distribution of the 5 billion')}
-          </h2>
-          <div className="mt-3 overflow-x-auto border border-linha">
-            <table className="w-full min-w-[640px] text-left text-[12.5px]">
-              <thead>
-                <tr className="border-b-2 border-linha font-prova text-[10px] uppercase tracking-[0.14em] text-mudo">
-                  <th className="px-3 py-2.5">{L('Alocação', 'Allocation')}</th>
-                  <th className="px-3 py-2.5">%</th>
-                  <th className="px-3 py-2.5">Tokens</th>
-                  <th className="px-3 py-2.5">{L('Liberação', 'Vesting')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {BALDES.map((b) => (
-                  <tr key={b.nome} className="border-b border-linha">
-                    <td className="px-3 py-2 font-bold text-papel">{b.nome}</td>
-                    <td className="px-3 py-2 font-prova text-rua tabular-nums">{b.pct}</td>
-                    <td className="px-3 py-2 font-prova text-papel tabular-nums">{b.tokens}</td>
-                    <td className="px-3 py-2 text-suave">{b.liberacao}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-[11px] text-mudo">
-            {L('A régua completa, com as travas de cada balde, vive no TOKENOMICS do projeto — número daqui não muda sem mudar lá.', 'The full rulebook, with each bucket\'s locks, lives in the project TOKENOMICS — numbers here only change if they change there.')}
-          </p>
-        </section>
-
-        {/* ── CTA ──────────────────────────────────────────────────────── */}
-        <section className="mt-10 flex flex-wrap items-center gap-3">
-          <Link
-            to="/wallet?adicionar=olefoot&pack=1000"
-            className="inline-flex min-h-[52px] items-center bg-rua px-6 font-impact text-[19px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-papel)]"
-          >
-            {L('Entrar na pré-venda', 'Join the presale')}
-          </Link>
-          <Link
-            to="/mercado/vivo"
-            className="inline-flex min-h-[52px] items-center border-2 border-papel px-6 font-impact text-[19px] uppercase leading-none text-papel hover:bg-papel hover:text-asfalto-27"
-          >
-            {L('Ver o mercado ao vivo', 'See the Live Market')}
-          </Link>
-          <a
-            href="https://olefoot.ai"
-            className="px-2 py-3.5 font-prova text-[12px] font-bold uppercase tracking-[0.18em] text-mudo hover:text-papel"
-          >
-            olefoot.ai →
-          </a>
-        </section>
-
-        <p className="mt-12 border-t border-linha pt-4 text-[10.5px] leading-relaxed text-fio">
+        <Dobra titulo={L('Quem recebe', 'Who gets it')}>
+          <ul className="flex flex-col">
+            {BALDES.map((b) => (
+              <li key={b.nome} className="flex flex-col gap-1 border-b-2 border-linha py-3">
+                <span className="flex items-baseline justify-between gap-3 text-[17px] text-papel"><b>{b.nome}</b><b className="shrink-0 text-rua">{b.pct}</b></span>
+                <span className="text-[14px] text-suave">{b.tokens} · {b.liberacao}</span>
+              </li>
+            ))}
+          </ul>
+        </Dobra>
+        </div>
+        <p className="text-[14px] leading-relaxed text-mudo">
           {L('OLEFOOT é um token de utilidade do ecossistema Olefoot. Nada nesta página é recomendação de investimento. A pré-venda entrega posições com liberação programada (10% no TGE, linear em 12 meses), ao preço fixo de $0,000125 por token.', 'OLEFOOT is a utility token of the Olefoot ecosystem. Nothing on this page is investment advice. The presale delivers positions with scheduled vesting (10% at TGE, linear over 12 months), at a fixed price of $0.000125 per token.')}
         </p>
       </div>

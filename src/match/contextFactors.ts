@@ -192,7 +192,7 @@ export function computeMatchContextModifiers(input: MatchContextInput): MatchCon
           : L('Liga normal', 'Regular league'),
       depletion: input.effectiveTeamStrength
         ? L(`XI -${Math.round((1 - depletion) * 100)}% (fadiga/contratos)`, `XI -${Math.round((1 - depletion) * 100)}% (fatigue/contracts)`)
-        : L('Plantel completo', 'Full squad'),
+        : L('Elenco completo', 'Full squad'),
     },
   };
 }

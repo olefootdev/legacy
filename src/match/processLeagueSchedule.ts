@@ -280,7 +280,7 @@ function applyUserMatchResolution(
     scoreHome: officialSH,
     scoreAway: officialSA,
     walkoverWinner: walkover && walkoverUserLoses ? (userHome ? 'away' : 'home') : undefined,
-    walkoverNote: walkover && walkoverUserLoses ? 'Plantel incompleto (11+5)' : undefined,
+    walkoverNote: walkover && walkoverUserLoses ? 'Elenco incompleto (11+5)' : undefined,
     resolvedAtMs: Date.now(),
   };
 

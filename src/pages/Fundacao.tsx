@@ -20,7 +20,7 @@ import { flushAllPersistence } from '@/game/flushPersistence';
 import { track } from '@/analytics/track';
 import { L } from '@/i18n/L';
 import { cn } from '@/lib/utils';
-import { FitaRua, MarcaRua, SecaoRua } from '@/components/ui/Rua';
+import { MarcaRua, TopoPagina } from '@/components/ui';
 import { CriadorDeUniforme } from '@/components/uniforme/CriadorDeUniforme';
 import { PranchetaViva } from '@/components/fundacao/PranchetaViva';
 import { EscudoSVG } from '@/components/fundacao/Camisa';
@@ -47,7 +47,7 @@ import {
   type TreinoDoClube,
 } from '@/club/identidade';
 
-const ATOS = [L('Quem é você', 'Who you are'), L('Como teu time joga', 'How your team plays'), L('A cara do clube', "The club's face")];
+const ATOS = [0, 1, 2];
 const PASSOS = [
   { ato: 0, id: 'casa' },
   { ato: 0, id: 'coracao' },
@@ -66,12 +66,12 @@ const PAISES = ['Brasil', 'Portugal', 'Argentina', 'Estados Unidos', 'Angola', '
 const FORMACOES: FormationSchemeId[] = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '4-5-1', '5-3-2', '3-4-3'];
 
 const ATRIBUTO_INFO: Record<AtributoDeJogo, { nome: string; desc: string }> = {
-  tatico: { nome: L('Tático', 'Tactical'), desc: L('organização, ocupação de espaço', 'shape, use of space') },
-  fairplay: { nome: 'Fair play', desc: L('menos faltas e cartões', 'fewer fouls and cards') },
-  criativo: { nome: L('Criativo', 'Creative'), desc: L('drible, passe que quebra linha', 'dribbling, line-breaking passes') },
-  ataque: { nome: L('Ataque', 'Attack'), desc: L('volume ofensivo, gente na área', 'attacking volume, bodies in the box') },
-  defesa: { nome: L('Defesa', 'Defence'), desc: L('linha, cobertura, bola aérea', 'line, cover, aerial play') },
-  mentalidade: { nome: L('Mentalidade', 'Mentality'), desc: L('virada, jogo grande', 'comebacks, big games') },
+  tatico: { nome: L('Tático', 'Tactical'), desc: L('organização', 'shape') },
+  fairplay: { nome: 'Fair play', desc: L('menos cartões', 'fewer cards') },
+  criativo: { nome: L('Criativo', 'Creative'), desc: L('drible e passe', 'dribbles and passes') },
+  ataque: { nome: L('Ataque', 'Attack'), desc: L('gente na área', 'bodies in the box') },
+  defesa: { nome: L('Defesa', 'Defence'), desc: L('cobertura e bola alta', 'cover and headers') },
+  mentalidade: { nome: L('Mentalidade', 'Mentality'), desc: L('jogo grande', 'big games') },
 };
 const ESTILO_DESC: Record<EstiloDeJogo, string> = {
   posse: L('a bola é nossa', 'the ball is ours'),
@@ -82,14 +82,14 @@ const ESTILO_DESC: Record<EstiloDeJogo, string> = {
   liberdade: L('craque decide', 'let the stars decide'),
 };
 const TREINO_DESC: Record<TreinoDoClube, string> = {
-  rigido: L('Mais disciplina e intensidade. Mais fadiga.', 'More discipline and intensity. More fatigue.'),
-  flexivel: L('Equilíbrio entre evolução e descanso.', 'Balance between growth and rest.'),
-  tranquilo: L('Elenco descansado e solto. Evolui mais devagar.', 'Rested, loose squad. Slower growth.'),
+  rigido: L('Mais intensidade, mais cansaço.', 'More intensity, more fatigue.'),
+  flexivel: L('Evolui e descansa.', 'Growth and rest.'),
+  tranquilo: L('Descansa mais, evolui devagar.', 'More rest, slower growth.'),
 };
 const FREQ: { k: DisponibilidadeDoManager; nome: string; desc: string }[] = [
-  { k: 'diario', nome: L('Todos os dias', 'Every day'), desc: L('Controle total: tu escala, treina e negocia.', 'Full control: you pick, train and trade.') },
-  { k: 'semana3', nome: L('3× por semana', '3× a week'), desc: L('O Coach cuida do treino nos dias em que tu não entra.', 'The Coach handles training on the days you are away.') },
-  { k: 'semana1', nome: L('1× por semana', 'Once a week'), desc: L('O Coach escala e treina no piloto automático, seguindo o teu DNA.', 'The Coach picks and trains on autopilot, following your DNA.') },
+  { k: 'diario', nome: L('Todos os dias', 'Every day'), desc: L('Você cuida de tudo.', 'You run everything.') },
+  { k: 'semana3', nome: L('3× por semana', '3× a week'), desc: L('O Coach treina na sua ausência.', 'The Coach trains while you are away.') },
+  { k: 'semana1', nome: L('1× por semana', 'Once a week'), desc: L('O Coach escala e treina.', 'The Coach picks and trains.') },
 ];
 const NOME_EIXO: Record<string, string> = {
   posse: L('Posse', 'Possession'), pressao: L('Pressão', 'Pressing'), vertical: L('Vertical', 'Direct'),
@@ -108,7 +108,7 @@ function Botao({ on, onClick, children, className, label }: { on: boolean; onCli
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'min-h-[44px] border-2 px-3 py-1.5 text-left font-impact text-[17px] uppercase leading-tight transition-colors',
+        'min-h-[48px] border-2 px-3 py-1.5 text-left font-impact text-[17px] uppercase leading-tight transition-colors',
         on ? 'border-rua bg-rua text-asfalto-27' : 'border-linha text-papel hover:border-papel',
         className,
       )}
@@ -129,7 +129,7 @@ function Opcao({ on, onClick, titulo, meta, tags }: { on: boolean; onClick: () =
       <span aria-hidden className={cn('mt-0.5 h-6 w-6 shrink-0', on ? 'bg-rua' : 'border-2 border-dashed border-fio')} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-voz text-[24px] leading-none text-papel">{titulo}</span>
-        {meta ? <span className="font-prova text-[11.5px] leading-snug text-mudo">{meta}</span> : null}
+        {meta ? <span className="text-[15px] leading-snug text-suave">{meta}</span> : null}
         {tags ? <span className="mt-1 flex flex-wrap gap-1.5">{tags}</span> : null}
       </span>
     </button>
@@ -138,17 +138,16 @@ function Opcao({ on, onClick, titulo, meta, tags }: { on: boolean; onClick: () =
 
 function Tag({ children, tom = 'neutro' }: { children: React.ReactNode; tom?: 'neutro' | 'mais' | 'menos' }) {
   return (
-    <span className={cn('border-2 px-1.5 py-px font-prova text-[10.5px] font-bold uppercase tracking-[0.06em]',
+    <span className={cn('border-2 px-1.5 py-px text-[14px]',
       tom === 'mais' ? 'border-rua text-rua' : tom === 'menos' ? 'border-fio text-mudo' : 'border-linha text-suave')}>
       {children}
     </span>
   );
 }
 
-function Cabecalho({ rotulo, titulo, destaque, voz }: { rotulo: string; titulo: string; destaque: string; voz?: string }) {
+function Cabecalho({ titulo, destaque, voz }: { titulo: string; destaque: string; voz?: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <SecaoRua label={rotulo} />
       <h1 className="font-impact text-[clamp(40px,11vw,56px)] uppercase leading-[0.9] text-papel [text-wrap:balance]">
         {titulo} <span className="block text-rua">{destaque}</span>
       </h1>
@@ -187,7 +186,6 @@ export default function Fundacao() {
   useAlturaComoVariavel(cabecalho, '--altura-cabecalho');
 
   const P = PASSOS[passo]!;
-  const doAto = PASSOS.filter((p) => p.ato === P.ato);
   const usados = ATRIBUTOS_DE_JOGO.reduce((s, k) => s + pontos[k], 0);
   const resta = TOTAL_DE_PONTOS - usados;
   const escolhas = useMemo(() => ({ pontos, estilo, tecnico, historico, treino }), [pontos, estilo, tecnico, historico, treino]);
@@ -269,8 +267,8 @@ export default function Fundacao() {
     P.id === 'pontos' && resta !== 0
       ? resta > 0 ? L(`Faltam ${resta} pontos`, `${resta} points left`) : L(`${-resta} pontos a mais`, `${-resta} points over`)
       : passo === PASSOS.length - 1
-        ? salvando ? L('Fundando…', 'Founding…') : L('Fundar o clube →', 'Found the club →')
-        : L('Continuar →', 'Continue →');
+        ? salvando ? L('Fundando…', 'Founding…') : L('Fundar', 'Found it')
+        : L('Continuar', 'Continue');
 
   const historicoSel = historico ? TIMES_HISTORICOS[historico.time] : null;
 
@@ -283,25 +281,17 @@ export default function Fundacao() {
             <button
               type="button"
               onClick={() => (passo > 0 ? setPasso(passo - 1) : navigate('/'))}
-              className={cn('min-h-[36px] border-2 border-linha px-3 font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo hover:border-papel hover:text-papel', passo === 0 && !anterior && 'invisible')}
+              className={cn('min-h-[48px] border-2 border-linha px-3 font-impact text-[16px] uppercase text-suave hover:border-papel hover:text-papel', passo === 0 && !anterior && 'invisible')}
             >
               ← {passo > 0 ? L('Voltar', 'Back') : L('Sair', 'Exit')}
             </button>
             <MarcaRua tipo="wordmark" label="Olefoot" className="h-[18px] bg-rua" />
             <span className="w-[72px]" aria-hidden />
           </div>
-          <div className="grid h-1.5 grid-cols-3 gap-1" aria-hidden>
+          <div className="grid h-2 grid-cols-3 gap-1" aria-hidden>
             {ATOS.map((_, i) => (
               <span key={i} className={i < P.ato ? 'bg-papel' : i === P.ato ? 'bg-rua' : 'bg-linha'} />
             ))}
-          </div>
-          <div className="flex justify-between gap-2 font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-            <span>
-              {L('Ato', 'Act')} {P.ato + 1}/3 · <b className="text-rua">{ATOS[P.ato]}</b>
-            </span>
-            <span>
-              {doAto.indexOf(P) + 1}/{doAto.length}
-            </span>
           </div>
         </header>
 
@@ -316,33 +306,24 @@ export default function Fundacao() {
         <main className="flex flex-1 flex-col gap-6 px-4 pb-6 pt-5">
           {P.id === 'casa' && (
             <>
-              <FitaRua className="-mx-4 -mt-3 py-2" />
-              <Cabecalho
-                rotulo={L('Ato 1 · quem é você', 'Act 1 · who you are')}
-                titulo={anterior ? L('Refaz a', 'Rebuild the') : L('Bem-vindo,', 'Welcome,')}
-                destaque={anterior ? L('fundação.', 'foundation.') : L('fundador.', 'founder.')}
-                voz={L('Todo clube começa com um nome.', 'Every club starts with a name.')}
-              />
+              <div className="-mx-4 -mt-5 w-[calc(100%+2rem)] max-w-none"><TopoPagina titulo={anterior ? L('Refazer', 'Rebuild') : L('Seu clube', 'Your club')} linha={L('Todo clube começa num lugar.', 'Every club starts somewhere.')} arte="estadio" className="min-h-[170px]" /></div>
               <div className="flex items-center gap-4 border-l-[5px] border-rua bg-concreto p-4">
                 <EscudoSVG primaria={camisa.primaria} secundaria={camisa.secundaria} iniciais={iniciais} largura={64} />
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="block truncate font-impact text-[26px] uppercase leading-none">{club.name}</span>
-                  <span className="font-prova text-[12px] uppercase tracking-[0.14em] text-mudo">
-                    {iniciais}{nomeTreinador ? ` · ${L('treinador', 'coach')} ${nomeTreinador}` : ''}
-                  </span>
-                  <span className="font-prova text-[10.5px] text-fio">{L('Nome e iniciais vêm do teu cadastro.', 'Name and initials come from your sign-up.')}</span>
+                  {nomeTreinador ? <span className="truncate text-[16px] text-suave">{nomeTreinador}</span> : null}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">{L('País', 'Country')}</span>
+                  <span className="text-[16px] text-suave">{L('País', 'Country')}</span>
                   <select id="fund-pais" value={pais} onChange={(e) => setPais(e.target.value)} className="min-h-[50px] w-full border-2 border-linha bg-concreto px-3 text-[16px] text-papel focus:border-rua focus:outline-none">
                     {PAISES.map((p) => <option key={p}>{p}</option>)}
                   </select>
                 </label>
                 {pais === 'Brasil' && (
                   <label className="flex min-w-0 flex-col gap-1.5">
-                    <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">{L('Estado', 'State')}</span>
+                    <span className="text-[16px] text-suave">{L('Estado', 'State')}</span>
                     <select id="fund-uf" value={estado} onChange={(e) => setEstado(e.target.value)} className="min-h-[50px] w-full border-2 border-linha bg-concreto px-3 text-[16px] text-papel focus:border-rua focus:outline-none">
                       {UFS.map((u) => <option key={u}>{u}</option>)}
                     </select>
@@ -354,16 +335,16 @@ export default function Fundacao() {
 
           {P.id === 'coracao' && (
             <>
-              <Cabecalho rotulo={L('Ato 1 · quem é você', 'Act 1 · who you are')} titulo={L('Teu time', 'Your team')} destaque={L('de coração.', 'at heart.')} voz={L('De onde vem a tua bola?', 'Where does your football come from?')} />
+              <Cabecalho titulo={L('Seu time', 'Your team')} destaque={L('de coração.', 'at heart.')} />
               <label className="flex flex-col gap-1.5">
-                <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">{L('Time de coração', 'Team at heart')}</span>
+                <span className="text-[16px] text-suave">{L('Time', 'Team')}</span>
                 <select
                   id="fund-coracao"
                   value={coracao?.id ?? ''}
                   onChange={(e) => setCoracao(TODOS_OS_CLUBES.find((c) => String(c.id) === e.target.value) ?? null)}
                   className="min-h-[50px] w-full border-2 border-linha bg-concreto px-3 text-[16px] text-papel focus:border-rua focus:outline-none"
                 >
-                  <option value="" disabled>{L('Escolhe o teu', 'Pick yours')}</option>
+                  <option value="" disabled>{L('Escolha o seu', 'Pick yours')}</option>
                   {LEAGUE_BUCKETS.map((b) => (
                     <optgroup key={b.id} label={b.label}>
                       {b.teams.map((t) => <option key={`${b.id}-${t.id}`} value={t.id}>{t.name}</option>)}
@@ -371,11 +352,8 @@ export default function Fundacao() {
                   ))}
                 </select>
               </label>
-              <p className="font-prova text-[12px] leading-relaxed text-suave">
-                {L('É a base do botão "Monta pra mim" no próximo ato.', 'It powers the "Build it for me" button in the next act.')}
-              </p>
               <div className="flex flex-col gap-2.5">
-                <SecaoRua label={L('Quanto o time pode contar contigo?', 'How much can the team count on you?')} />
+                <h2 className="font-impact text-[24px] uppercase leading-none">{L('Quando você joga?', 'How often do you play?')}</h2>
                 {FREQ.map((f) => (
                   <Opcao key={f.k} on={disponibilidade === f.k} onClick={() => setDisponibilidade(f.k)} titulo={f.nome} meta={f.desc} />
                 ))}
@@ -385,11 +363,8 @@ export default function Fundacao() {
 
           {P.id === 'pontos' && (
             <>
-              <Cabecalho rotulo={L('Ato 2 · como teu time joga', 'Act 2 · how your team plays')} titulo={L('100 pontos.', '100 points.')} destaque={L('Tua escola.', 'Your school.')} />
-              <div className="flex items-center justify-between gap-3 border-2 border-dashed border-fio px-3 py-2.5">
-                <p className="font-prova text-[12px] leading-snug text-suave">
-                  {L(`Sem tempo? A IA monta o DNA a partir do ${coracao?.name ?? 'teu time'}.`, `No time? AI builds the DNA from ${coracao?.name ?? 'your team'}.`)}
-                </p>
+              <Cabecalho titulo={L('100 pontos.', '100 points.')} destaque={L('Seu jeito.', 'Your way.')} />
+              <div className="flex">
                 <button
                   type="button"
                   onClick={() => {
@@ -397,16 +372,13 @@ export default function Fundacao() {
                     setPontos(s.pontos); setEstilo(s.estilo); setTecnico(s.tecnico); setHistorico(s.historico); setTreino(s.treino);
                     track('fundacao_monta_pra_mim', { coracao: coracao?.name ?? 'nenhum' });
                   }}
-                  className="min-h-[44px] shrink-0 bg-papel px-3.5 font-impact text-[16px] uppercase text-asfalto-27 hover:bg-rua"
+                  className="min-h-[48px] w-full border-2 border-papel px-3.5 font-impact text-[18px] uppercase text-papel hover:bg-papel hover:text-asfalto-27"
                 >
                   {L('Monta pra mim', 'Build it for me')}
                 </button>
               </div>
               <div className="flex items-end justify-between gap-3 border-l-[5px] border-rua bg-concreto px-4 py-3">
-                <div className="flex flex-col gap-1">
-                  <span className="font-prova text-[12px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Pra distribuir', 'To spend')}</span>
-                  <span className="font-prova text-[12px] text-suave">{L('de 5 em 5', 'in steps of 5')}</span>
-                </div>
+                <span className="font-impact text-[21px] uppercase">{L('Pra distribuir', 'To spend')}</span>
                 <span className={cn('font-spray text-[54px] font-black leading-[0.85]', resta === 0 ? 'text-papel' : resta < 0 ? 'text-baixa' : 'text-rua')} aria-live="polite">
                   {resta}
                 </span>
@@ -418,7 +390,7 @@ export default function Fundacao() {
                     <div key={k} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 bg-concreto px-3.5 py-3">
                       <div className="min-w-0">
                         <div className="font-impact text-[20px] uppercase leading-none">{ATRIBUTO_INFO[k].nome}</div>
-                        <div className="mt-1 font-prova text-[11px] text-mudo">{ATRIBUTO_INFO[k].desc}</div>
+                        <div className="mt-1 text-[14px] leading-snug text-suave">{ATRIBUTO_INFO[k].desc}</div>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
@@ -453,20 +425,19 @@ export default function Fundacao() {
 
           {P.id === 'estilo' && (
             <>
-              <Cabecalho rotulo={L('Ato 2 · como teu time joga', 'Act 2 · how your team plays')} titulo={L('Formação', 'Formation')} destaque={L('e estilo.', 'and style.')} />
+              <Cabecalho titulo={L('Formação', 'Formation')} destaque={L('e estilo.', 'and style.')} />
               <div className="flex flex-col gap-2.5">
-                <SecaoRua label={L('Formação', 'Formation')} />
                 <div className="flex flex-wrap gap-2">
                   {FORMACOES.map((f) => <Botao key={f} on={formacao === f} onClick={() => setFormacao(f)}>{f}</Botao>)}
                 </div>
               </div>
               <div className="flex flex-col gap-2.5">
-                <SecaoRua label={L('Estilo', 'Style')} />
+                <h2 className="font-impact text-[22px] uppercase leading-none">{L('Estilo', 'Style')}</h2>
                 <div className="flex flex-wrap gap-2">
                   {(Object.keys(ESTILOS) as EstiloDeJogo[]).map((k) => (
                     <Botao key={k} on={estilo === k} onClick={() => setEstilo(k)}>
                       {L(ESTILOS[k].nome, ({ posse: 'Possession', reativo: 'Reactive', pressao: 'High press', longos: 'Long balls', defensivo: 'Defensive', liberdade: 'Creative freedom' } as const)[k])}
-                      <small className="block font-prova text-[10.5px] normal-case leading-snug opacity-75">{ESTILO_DESC[k]}</small>
+                      <small className="block font-corpo text-[14px] normal-case leading-snug opacity-75">{ESTILO_DESC[k]}</small>
                     </Botao>
                   ))}
                 </div>
@@ -476,7 +447,7 @@ export default function Fundacao() {
 
           {P.id === 'tecnico' && (
             <>
-              <Cabecalho rotulo={L('Ato 2 · como teu time joga', 'Act 2 · how your team plays')} titulo={L('Quem', 'Who')} destaque={L('te inspira?', 'inspires you?')} voz={L('O conceito entra no time aos poucos, rodada a rodada.', 'The idea seeps into the team round by round.')} />
+              <Cabecalho titulo={L('Quem', 'Who')} destaque={L('inspira você?', 'inspires you?')} />
               <div className="flex flex-col gap-2.5">
                 {Object.entries(TECNICOS_INSPIRADORES).map(([k, t]) => {
                   const efeitos = Object.entries(t.empurra).sort((a, b) => Math.abs(b[1]!) - Math.abs(a[1]!)).slice(0, 2);
@@ -489,7 +460,6 @@ export default function Fundacao() {
                       meta={t.era}
                       tags={
                         <>
-                          {t.conceitos.map((c) => <Tag key={c}>{c}</Tag>)}
                           {efeitos.map(([e, v]) => <Tag key={e} tom={v! > 0 ? 'mais' : 'menos'}>{v! > 0 ? '+' : '−'} {NOME_EIXO[e]}</Tag>)}
                         </>
                       }
@@ -502,9 +472,8 @@ export default function Fundacao() {
 
           {P.id === 'historico' && (
             <>
-              <Cabecalho rotulo={L('Ato 2 · como teu time joga', 'Act 2 · how your team plays')} titulo={L('Joga como', 'Plays like')} destaque={L('quem?', 'whom?')} voz={L('Esse vai ser o fantasma do teu primeiro jogo.', 'This one will be the ghost of your first match.')} />
+              <Cabecalho titulo={L('Joga como', 'Plays like')} destaque={L('quem?', 'whom?')} voz={L('Ele será seu primeiro rival.', 'Your first rival.')} />
               <div className="flex flex-col gap-2.5">
-                <SecaoRua label={L('Time', 'Team')} />
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(TIMES_HISTORICOS).map(([k, t]) => (
                     <Botao
@@ -519,12 +488,12 @@ export default function Fundacao() {
               </div>
               {historico && historicoSel && (
                 <div className="flex flex-col gap-2.5">
-                  <SecaoRua label={L('Temporada', 'Season')} />
+                  <h2 className="font-impact text-[22px] uppercase leading-none">{L('Temporada', 'Season')}</h2>
                   <div className="flex flex-wrap gap-2">
                     {Object.entries(historicoSel.temporadas).map(([temp, v]) => (
                       <Botao key={temp} on={historico.temporada === temp} onClick={() => setHistorico({ time: historico.time, temporada: temp })}>
                         {temp}
-                        <small className="block font-prova text-[10.5px] normal-case opacity-75">
+                        <small className="block font-corpo text-[14px] normal-case opacity-75">
                           {Object.entries(v.empurra).sort((a, b) => b[1]! - a[1]!).slice(0, 2).map(([e]) => NOME_EIXO[e]).join(' · ')}
                         </small>
                       </Botao>
@@ -537,7 +506,7 @@ export default function Fundacao() {
 
           {P.id === 'treino' && (
             <>
-              <Cabecalho rotulo={L('Ato 2 · como teu time joga', 'Act 2 · how your team plays')} titulo={L('Como', 'How do')} destaque={L('se treina?', 'you train?')} />
+              <Cabecalho titulo={L('Como', 'How do')} destaque={L('se treina?', 'you train?')} />
               <div className="flex flex-col gap-2.5">
                 {(Object.keys(TREINOS) as TreinoDoClube[]).map((k) => (
                   <Opcao key={k} on={treino === k} onClick={() => setTreino(k)} titulo={L(TREINOS[k].nome, ({ rigido: 'Strict', flexivel: 'Flexible', tranquilo: 'Easy' } as const)[k])} meta={TREINO_DESC[k]} />
@@ -554,7 +523,7 @@ export default function Fundacao() {
 
           {P.id === 'camisa' && (
             <>
-              <Cabecalho rotulo={L('Ato 3 · a cara do clube', "Act 3 · the club's face")} titulo={L('Veste', 'Wear')} destaque={L('a camisa.', 'the shirt.')} />
+              <Cabecalho titulo={L('Vista', 'Wear')} destaque={L('a camisa.', 'the shirt.')} />
               {/* Uniforme em peças (14/10): o mesmo criador do Clube — dá pra mudar depois. */}
               <CriadorDeUniforme camisa={camisa} onChange={setCamisa} iniciais={iniciais} />
             </>
@@ -562,21 +531,21 @@ export default function Fundacao() {
 
           {P.id === 'frase' && (
             <>
-              <Cabecalho rotulo={L('Ato 3 · a cara do clube', "Act 3 · the club's face")} titulo={L('Frase', 'War')} destaque={L('de guerra.', 'cry.')} voz={L('Ela aparece no túnel, antes de todo jogo.', 'It shows in the tunnel before every match.')} />
+              <Cabecalho titulo={L('Frase', 'War')} destaque={L('de guerra.', 'cry.')} voz={L('Aparece antes de todo jogo.', 'It shows before every match.')} />
               <label className="flex flex-col gap-1.5">
-                <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">{L('Até 100 caracteres', 'Up to 100 characters')}</span>
                 <textarea
                   id="fund-frase"
                   value={frase}
                   maxLength={100}
                   onChange={(e) => setFrase(e.target.value)}
                   placeholder={L('Ninguém desce o morro de graça.', 'Nobody comes down the hill for free.')}
+                  aria-label={L('Frase do clube', 'Club motto')}
                   className="min-h-[110px] w-full resize-none border-2 border-linha bg-concreto px-3 py-2.5 font-voz text-[24px] leading-[1.1] text-papel placeholder:text-fio focus:border-rua focus:outline-none"
                 />
-                <span className="text-right font-prova text-[12px] text-mudo">{frase.length}/100</span>
+                <span className="text-right text-[14px] text-mudo">{frase.length}/100</span>
               </label>
               <div aria-hidden className="-rotate-1 bg-rua px-4 py-4 text-asfalto-27 shadow-[6px_6px_0_var(--color-papel)]">
-                <span className="font-prova text-[11px] font-bold uppercase tracking-[0.2em]">{L('Túnel', 'Tunnel')} · {club.name}</span>
+                <span className="font-impact text-[17px] uppercase">{club.name}</span>
                 <p className="mt-1.5 break-words font-voz text-[30px] leading-[1.02]">{frase.trim() || '…'}</p>
               </div>
             </>

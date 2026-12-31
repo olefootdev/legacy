@@ -1,14 +1,12 @@
 /**
- * Bloco inline da Liga Classic ou Fast Liga — exibe placar acumulado do
- * manager + Top 50 leaderboard. Usado em /competicao/ligas como conteúdo
- * principal das tabs "Liga Classic" / "Fast Liga".
+ * A Fast Liga (e o histórico da Classic) em /competicao/ligas: os seus pontos
+ * somados partida a partida e o ranking dos 50 melhores.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
 import { useGameStore } from '@/game/store';
-import { BotaoRua, SecaoRua } from '@/components/ui/Rua';
+import { BotaoRua, Dobra } from '@/components/ui';
 import { L } from '@/i18n/L';
-import { FaltaRua, FormaRua, LinhaRua, VazioRua, posRua } from './RuaTabela';
+import { FormaRua, LinhaRua, NumeroRua, RegrasRua } from './RuaTabela';
 import {
   emptyLocalLeagueStanding,
   type LocalLeagueId,
@@ -19,18 +17,8 @@ import {
   type LocalLeaderboardEntry,
 } from '@/supabase/localLeaguesRanking';
 
-const META: Record<LocalLeagueId, { title: string; subtitle: string; ctaLabel: string }> = {
-  classic: {
-    title: L('LIGA CLASSIC', 'CLASSIC LEAGUE'),
-    subtitle: L('Pontos somam toda partida CLASSIC (2D tático).', 'Points add up every CLASSIC match (tactical 2D).'),
-    ctaLabel: L('Jogar Classic', 'Play Classic'),
-  },
-  fast: {
-    title: L('FAST LIGA', 'FAST LEAGUE'),
-    subtitle: L('Pontos somam toda partida RÁPIDA.', 'Points add up every QUICK match.'),
-    ctaLabel: L('Jogar Rápida', 'Play Quick'),
-  },
-};
+/** Linhas do ranking que aparecem sem tocar. */
+const TOPO = 5;
 
 interface Props {
   league: LocalLeagueId;
@@ -56,114 +44,51 @@ export function LocalLeagueSection({ league }: Props) {
     return () => { cancelled = true; };
   }, [league]);
 
-  const meta = META[league];
-  // 2026-05-27: Classic em "Em breve" — desativa CTA e redireciona pra Quick.
-  const isClassicSoon = league === 'classic';
-  const ctaHref = isClassicSoon ? '/match/quick' : '/match/quick';
-  const ctaLabel = isClassicSoon ? L('Em breve', 'Coming soon') : meta.ctaLabel;
-
-  // DS 2027: "quanto falta" — distância real até a linha de cima no Top 50.
   const myIdx = leaderboard.findIndex((r) => !!r.clubName && r.clubName === myClubName);
-  const gapAbove = myIdx > 0 ? Math.max(0, leaderboard[myIdx - 1].points - leaderboard[myIdx].points) : null;
-
-  return (
-    <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="flex min-w-0 flex-col gap-6">
-      {/* Cabeçalho + meu placar acumulado em concreto com grão */}
-      <div className="rua-grao flex min-w-0 flex-col gap-4 bg-concreto p-5 sm:p-7">
-        <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-mudo">
-          {L('#ligalocal · cumulativa', '#localleague · cumulative')}
-        </span>
-        <h2 className="flex min-w-0 flex-col">
-          <span className="truncate font-impact uppercase leading-[0.86] text-papel" style={{ fontSize: 'clamp(40px, 11vw, 72px)' }}>
-            {meta.title}
-          </span>
-          <span className="font-spray font-black uppercase leading-[0.9] text-rua" style={{ fontSize: 'clamp(34px, 10vw, 60px)' }}>
-            {myStanding.points} {myStanding.points === 1 ? L('ponto', 'point') : L('pontos', 'points')}
-          </span>
-        </h2>
-        <p className="font-voz text-[22px] leading-[1.05] text-suave">{meta.subtitle}</p>
-
-        <div className="grid grid-cols-4 gap-1.5">
-          <Stat label={L('Jogos', 'Played')} value={myStanding.played} />
-          <Stat label={L('Pontos', 'Points')} value={myStanding.points} highlight />
-          <Stat label={L('V/E/D', 'W/D/L')} value={`${myStanding.wins}/${myStanding.draws}/${myStanding.losses}`} small />
-          <Stat label={L('Saldo', 'GD')} value={fmtDiff(myStanding.goalsFor - myStanding.goalsAgainst)} />
-        </div>
-
-        {myStanding.recentForm.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">{L('Forma', 'Form')}</span>
-            <FormaRua form={myStanding.recentForm} />
-            {myStanding.bestStreak > 0 && (
-              <span className="ml-auto truncate font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">
-                {L('Melhor sequência', 'Best streak')}: {myStanding.bestStreak}{L('V', 'W')}
-              </span>
-            )}
-          </div>
-        )}
-
-        {isClassicSoon ? (
-          <BotaoRua variante="vazio" className="self-start" ariaLabel={ctaLabel}>
-            {ctaLabel}
-          </BotaoRua>
-        ) : (
-          <BotaoRua to={ctaHref} className="self-start">
-            {ctaLabel} <span aria-hidden>→</span>
-          </BotaoRua>
-        )}
-      </div>
-
-      {gapAbove != null && (
-        <FaltaRua
-          valor={gapAbove}
-          unidade={L('pts', 'pts')}
-          frase={L(`é o que separa tu do ${posRua(myIdx)}.`, `is all that's between you and ${posRua(myIdx)}.`)}
-        />
-      )}
-
-      {/* Top 50 leaderboard */}
-      <div className="flex min-w-0 flex-col gap-3">
-        <SecaoRua label="Top 50 managers" aside={leaderboard.length > 0 ? leaderboard.length : undefined} />
-        {loading && (
-          <p className="font-prova text-[12px] uppercase tracking-[0.14em] text-mudo">{L('Carregando ranking…', 'Loading ranking…')}</p>
-        )}
-        {!loading && leaderboard.length === 0 && (
-          <VazioRua titulo={L('Ranking vazio', 'Empty ranking')} frase={L('Joga e estreia no topo.', 'Play and debut at the top.')} />
-        )}
-        {!loading && leaderboard.length > 0 && (
-          <div className="flex max-h-[520px] flex-col gap-1.5 overflow-y-auto overflow-x-hidden px-1 py-1">
-            {leaderboard.map((row, idx) => {
-              const isMe = !!row.clubName && row.clubName === myClubName;
-              return (
-                <LinhaRua
-                  key={row.userId}
-                  pos={idx + 1}
-                  tom={isMe ? 'eu' : idx === 0 ? 'lider' : myIdx >= 0 && idx > myIdx ? 'abaixo' : 'normal'}
-                  nome={row.clubName ?? row.managerName ?? row.userId.slice(0, 8)}
-                  sub={`${row.played}${L('j', 'p')} · ${L('SG', 'GD')} ${row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}`}
-                  valor={row.points}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </motion.section>
+  const saldo = myStanding.goalsFor - myStanding.goalsAgainst;
+  const linha = (row: LocalLeaderboardEntry, idx: number) => (
+    <LinhaRua
+      key={row.userId}
+      pos={idx + 1}
+      tom={idx === myIdx ? 'eu' : idx === 0 ? 'lider' : 'normal'}
+      nome={row.clubName ?? row.managerName ?? row.userId.slice(0, 8)}
+      sub={L(`${row.played} ${row.played === 1 ? 'jogo' : 'jogos'}`, `${row.played} played`)}
+      valor={row.points}
+    />
   );
-}
 
-function fmtDiff(n: number): string {
-  if (n > 0) return `+${n}`;
-  return String(n);
-}
-
-function Stat({ label, value, highlight, small }: { label: string; value: number | string; highlight?: boolean; small?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 bg-asfalto-27 px-2 py-2.5">
-      <p className="truncate font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{label}</p>
-      <p className={`truncate font-spray font-black leading-[0.9] ${small ? 'text-[22px]' : 'text-[30px]'} ${highlight ? 'text-rua' : 'text-papel'}`}>
-        {value}
-      </p>
-    </div>
+    <>
+      <div className="grid grid-cols-3 gap-1.5">
+        <NumeroRua rotulo={L('pontos', 'points')} valor={myStanding.points} ouro />
+        <NumeroRua rotulo={L('vitórias', 'wins')} valor={myStanding.wins} />
+        <NumeroRua rotulo={L('jogos', 'played')} valor={myStanding.played} />
+      </div>
+      {/* A Classic está fechada: só o histórico de quem jogou. */}
+      {league === 'fast' && <BotaoRua to="/match/quick" className="min-h-[60px] w-full text-[24px]">{L('Jogar', 'Play')}</BotaoRua>}
+      {!loading && leaderboard.length > 0 && (
+        <section aria-label="Ranking" className="flex min-w-0 flex-col gap-1.5">
+          {leaderboard.slice(0, TOPO).map(linha)}
+          {myIdx >= TOPO && linha(leaderboard[myIdx], myIdx)}
+        </section>
+      )}
+      <div className="flex min-w-0 flex-col">
+        {leaderboard.length > TOPO && <Dobra titulo={L('Ranking completo', 'Full ranking')} valor={leaderboard.length}>{leaderboard.map(linha)}</Dobra>}
+        {myStanding.played > 0 && (
+          <Dobra titulo={L('Sua campanha', 'Your run')}>
+            <div className="grid grid-cols-3 gap-1.5">
+              <NumeroRua rotulo={L('empates', 'draws')} valor={myStanding.draws} />
+              <NumeroRua rotulo={L('derrotas', 'losses')} valor={myStanding.losses} />
+              <NumeroRua rotulo={L('saldo', 'goal diff')} valor={saldo > 0 ? `+${saldo}` : saldo} />
+            </div>
+            {myStanding.recentForm.length > 0 && <FormaRua form={myStanding.recentForm} />}
+            {myStanding.bestStreak > 0 && <p className="text-[16px] text-papel">{L(`Maior sequência: ${myStanding.bestStreak} vitórias`, `Best streak: ${myStanding.bestStreak} wins`)}</p>}
+          </Dobra>
+        )}
+        <Dobra titulo={L('Como funciona', 'How it works')}>
+          <RegrasRua itens={[league === 'fast' ? L('Toda Partida Rápida soma pontos aqui.', 'Every Quick Match adds points here.') : L('Pontos das partidas Classic que você jogou.', 'Points from the Classic matches you played.')]} />
+        </Dobra>
+      </div>
+    </>
   );
 }

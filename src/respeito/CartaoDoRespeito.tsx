@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { BarraSegmentos, UmaLinha } from '@/components/ui';
 import { useGameStore } from '@/game/store';
-import { L, LOCALE } from '@/i18n/L';
+import { L } from '@/i18n/L';
 import { MEDALHAS } from './medalhas';
 import { NoveDeRespeito } from './NoveDeRespeito';
 import { nivelDeRespeito, nomeDoNivel } from './respeito';
@@ -20,10 +20,7 @@ export function CartaoDoRespeito() {
           <span className="shrink-0 font-impact text-[16px] text-ouro-27">{L(`Nível ${n.nivel}`, `Level ${n.nivel}`)}</span>
         </span>
         <BarraSegmentos valor={n.fracao} max={1} tom="ouro" />
-        <span className="font-prova text-[12px] text-mudo">
-          {n.proximo == null ? L('O 9 está completo.', 'The 9 is complete.') : L(`Faltam ${n.faltam.toLocaleString(LOCALE)} de respeito`, `${n.faltam.toLocaleString(LOCALE)} respect to go`)}
-          {' · '}{L(`${ganhas} de ${MEDALHAS.length} medalhas`, `${ganhas} of ${MEDALHAS.length} medals`)}
-        </span>
+        <span className="font-impact text-[16px] uppercase leading-tight text-suave">{L(`${ganhas} de ${MEDALHAS.length} medalhas`, `${ganhas} of ${MEDALHAS.length} medals`)}</span>
       </span>
     </Link>
   );

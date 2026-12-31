@@ -265,7 +265,7 @@ export function OnboardingCeremony() {
         L('Bem-vindo ao Olefoot', 'Welcome to Olefoot'),
         {
           body: L(
-            `Você recebeu 25 jogadores e ${pkg.expTier.amount.toLocaleString(LOCALE)} EXP iniciais. Veja o plantel em Equipe e jogue o primeiro amistoso quando quiser.`,
+            `Você recebeu 25 jogadores e ${pkg.expTier.amount.toLocaleString(LOCALE)} EXP iniciais. Veja o elenco em Equipe e jogue o primeiro amistoso quando quiser.`,
             `You got 25 players and ${pkg.expTier.amount.toLocaleString(LOCALE)} starting EXP. See your squad under Team and play your first friendly whenever you like.`,
           ),
           deepLink: '/team',

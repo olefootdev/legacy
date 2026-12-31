@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useGameStore } from '@/game/store';
 import { createInitialWalletState } from '@/wallet/initial';
 import { WalletShell } from './wallet/WalletShell';
 import { WalletAtalhos } from './wallet/WalletAtalhos';
-import { CryptoCoinCard } from './wallet/CryptoCoinCard';
 import { ActivityStrip } from './wallet/ActivityStrip';
 import { SquadValuationCard } from './wallet/SquadValuationCard';
 import { TrophyShowcase } from './wallet/TrophyShowcase';
@@ -22,37 +20,12 @@ import { lerMinhaPosicao, type PosicaoOlefoot } from '@/supabase/presalePosicao'
 import { aoMudarAPosicao } from '@/wallet/eventosDaCarteira';
 import { moedaDoJogo } from '@/wallet/constants';
 import { useTrackScreen } from '@/progression/trackEvent';
-import { SecaoVolt } from '@/components/ui';
+import { Dobra } from '@/components/ui';
 import { L, LOCALE } from '@/i18n/L';
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(mq.matches);
-    const fn = () => setReduced(mq.matches);
-    mq.addEventListener('change', fn);
-    return () => mq.removeEventListener('change', fn);
-  }, []);
-  return reduced;
-}
-
-/** Crédito interno em BRO. Trazia o sufixo "USDT" — não é Tether, é crédito do jogo. */
-function formatBro(cents: number): string {
-  const value = cents / 100;
-  return `${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} BRO`;
-}
-
-function formatUsdtUsdRef(cents: number): string {
-  const value = cents / 100;
-  return `≈ ${value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}`;
-}
-
-/** Mesmo número do card abaixo, mesma unidade: o topo dizia "$0.00" embaixo do
- *  rótulo "Crédito (BRO)" — dois nomes pro mesmo saldo na mesma tela. */
 function formatBroCompacto(cents: number): string {
   const value = cents / 100;
-  return `${value.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} BRO`;
+  return `${value.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** 11.965.198 → "11.9M"; 1.234 → "1.2K"; 950 → "950" — trunca, não arredonda. */
@@ -74,10 +47,8 @@ function formatCompact(n: number): string {
 
 export function Wallet() {
   useTrackScreen('screen_wallet');
-  const navigate = useNavigate();
   const finance = useGameStore((s) => s.finance);
   const wallet = finance.wallet ?? createInitialWalletState();
-  const reducedMotion = usePrefersReducedMotion();
   const usdBrlQuote = useOlefootUsdBrlQuote(true);
 
   const [legacyBalance, setLegacyBalance] = useState<string | null>(null);
@@ -103,8 +74,7 @@ export function Wallet() {
 
   // OLEFOOT comprado na pré-venda. Fica na posição (travado) até liberar e ir
   // pra carteira vinculada — mas é da pessoa desde o Pix, e a primeira tela da
-  // carteira TEM que mostrar. Antes só a aba DEX mostrava, e quem pagou abria a
-  // SPOT e não achava o que comprou (1ª venda real, 02/10).
+  // carteira TEM que mostrar. É aqui que quem pagou procura (1ª venda real, 02/10).
   const [posicao, setPosicao] = useState<PosicaoOlefoot | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -120,167 +90,70 @@ export function Wallet() {
   const expBalance = finance.ole ?? 0;
   const olefootBalance = legacyBalance != null ? Number(legacyBalance) : 0;
 
-  // ── DADOS REAIS DO PLANTEL ────────────────────────────────────
+  // ── DADOS REAIS DO ELENCO ────────────────────────────────────
   const squadValuation = useSquadValuation();
   const topSquadPlayers = useTopSquadPlayers(3);
   const trophies = useUnlockedTrophies();
 
-  // Squad Valuation — tudo vem do store real (playerEvolutionTimeline alimenta
-  // spark + change ponderado). Sem timeline, `spark` fica vazio e o gráfico
-  // simplesmente não renderiza: [0,0] desenhava uma linha reta verde inventada.
-  const squadCardData = {
-    totalOle: squadValuation.totalOle,
-    change24h: squadValuation.change24h,
-    playerCount: squadValuation.playerCount,
-    spark: squadValuation.spark,
-    highlight: squadValuation.highest ?? undefined,
-  };
-
-  const heroStats = [
-    ...(temPosicao && posicao
-      ? [{ label: 'OLEFOOT', value: brInt(posicao.tokens), highlight: true }]
-      : []),
-    {
-      label: L('Crédito (BRO)', 'Credit (BRO)'),
-      value: formatBroCompacto(finance.broCents),
-      highlight: !temPosicao,
-    },
-    {
-      label: 'EXP',
-      value: formatCompact(expBalance),
-      subValue: `${expBalance.toLocaleString(LOCALE)} EXP`,
-      highlight: false,
-    },
-  ];
-
-  const cryptoCoins: Array<{
-    ticker: string;
-    name: string;
-    logoSrc: string;
-    balance: string;
-    fiatRef?: string;
-    highlight?: boolean;
-    badge?: string;
-    change24h?: number;
-    spark?: number[];
-    spotPrice?: string;
-  }> = [
-    // OLEFOOT DA PRÉ-VENDA — o que a pessoa comprou no Pix. Primeiro da lista
-    // porque é o que ela pagou pra ter.
-    ...(temPosicao && posicao
-      ? [{
-          ticker: 'OLEFOOT',
-          name: L('Comprado na pré-venda', 'Bought in presale'),
-          logoSrc: '/token/olefoot-token.svg',
-          balance: `${brInt(posicao.tokens)} OLEFOOT`,
-          fiatRef: posicao.travado > 0n
-            ? L(`${dolarCents(posicao.compradoUsdCents)} pagos · ${brInt(posicao.travado)} travados — liberam com o tempo ou com nova compra`, `${dolarCents(posicao.compradoUsdCents)} paid · ${brInt(posicao.travado)} locked — unlock over time or with a new buy`)
-            : L(`${dolarCents(posicao.compradoUsdCents)} pagos · liberado`, `${dolarCents(posicao.compradoUsdCents)} paid · unlocked`),
-          badge: L('Seu', 'Yours'),
-          highlight: true,
-        }]
-      : []),
-    {
-      // Era "USDT · Tether", com o logo da Tether, em cima de `finance.broCents`
-      // — que é crédito INTERNO comprado no PIX, não Tether nenhum. Com o
-      // stablecoin de verdade chegando na Solana, esse rótulo deixaria de ser gafe.
-      ticker: 'BRO',
-      name: L('Crédito Olefoot', 'Olefoot credit'),
-      logoSrc: '/wallet-olefoot-logo.png',
-      balance: formatBro(finance.broCents),
-      fiatRef: formatUsdtUsdRef(finance.broCents),
-    },
-    {
-      // Era "OLEFOOT · Olefoot Token" — o mesmo nome do token da Solana, com a
-      // palavra "Token" no rótulo. Agora é OLEXP: saldo do jogo (constants.ts).
-      ticker: moedaDoJogo(),
-      name: L('Saldo do jogo', 'Game balance'),
-      logoSrc: '/wallet-olefoot-logo.png',
-      balance: `${formatCompact(olefootBalance)} ${moedaDoJogo()}`,
-      // SEM preço em dólar. Trazia `≈ $0.000000 · $0.000001/OLEXP (preço interno)`
-      // embaixo do saldo. OLEXP é saldo de jogo e não converte em nada: um valor
-      // em dólar ao lado dele é a própria confusão que o rename veio matar, e na
-      // véspera do token na Solana isso volta como cobrança. Com esta linha
-      // fora, `OLE_INTERNAL_PRICE_USD` ficou SEM NENHUM consumidor no app.
-      fiatRef: undefined,
-      highlight: !temPosicao,
-    },
-    // $OLEFOOT ON-CHAIN — aparece sozinho quando o mint existir (pós-TGE).
-    // Antes da liquidez o token não tem preço de mercado e a linha diz isso.
-    ...(olefootMintAddress() && onchainOlefoot != null
-      ? [{
-          ticker: '$OLEFOOT',
-          name: L('Token na Solana (on-chain)', 'Token on Solana (on-chain)'),
-          logoSrc: '/token/olefoot-token.svg',
-          balance: `${formatCompact(onchainOlefoot)} OLEFOOT`,
-          fiatRef: L('na tua carteira vinculada · preço de mercado chega com a pool de liquidez', 'in your linked wallet · market price arrives with the liquidity pool'),
-          badge: 'Solana',
-        }]
-      : []),
+  // Saldos: número grande e nome. OLEXP não leva preço em dólar de propósito —
+  // é saldo de jogo e não converte em nada.
+  const saldos: Array<{ nome: string; valor: string }> = [
+    { nome: 'EXP', valor: expBalance.toLocaleString(LOCALE) },
+    { nome: 'BRO', valor: formatBroCompacto(finance.broCents) },
+    ...(olefootBalance > 0 ? [{ nome: moedaDoJogo(), valor: formatCompact(olefootBalance) }] : []),
+    // $OLEFOOT on-chain — só existe quando o mint existir (pós-TGE).
+    ...(olefootMintAddress() && onchainOlefoot != null ? [{ nome: '$OLEFOOT', valor: formatCompact(onchainOlefoot) }] : []),
   ];
 
   return (
-    <WalletShell
-      title={L('Conta SPOT', 'SPOT account')}
-      heroStats={heroStats}
-      heroVariant="compact"
-    >
-      {/* ── ATALHOS: os mesmos quatro em SPOT e em DEX ───────────────
-          O vínculo com a carteira Solana saiu daqui: ele é da conta DEX. */}
+    <WalletShell title={L('Carteira', 'Wallet')} voltar="/manager">
+      <div className="grid grid-cols-2 gap-2.5">
+        {saldos.map((s) => (
+          <div key={s.nome} className="@container flex min-w-0 flex-col gap-1.5 bg-concreto p-4">
+            <span className={`font-impact text-[clamp(26px,24cqw,48px)] leading-none tabular-nums [overflow-wrap:anywhere] ${/[1-9]/.test(s.valor) ? 'text-ouro-27' : 'text-papel'}`}>{s.valor}</span>
+            <span className="font-impact text-[18px] leading-none text-suave">{s.nome}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* OLEFOOT DA PRÉ-VENDA — o que a pessoa comprou no Pix. */}
+      {temPosicao && posicao ? (
+        <div className="flex min-w-0 flex-col gap-1.5 border-[3px] border-ouro-27 bg-asfalto-27 p-4">
+          <span className="font-impact text-[clamp(34px,10vw,52px)] leading-none text-ouro-27 tabular-nums [overflow-wrap:anywhere]">{brInt(posicao.tokens)}</span>
+          <span className="font-impact text-[18px] uppercase leading-tight text-papel">{L('OLEFOOT da pré-venda', 'Presale OLEFOOT')}</span>
+          <span className="text-[14px] leading-snug text-suave">
+            {dolarCents(posicao.compradoUsdCents)} {L('pagos', 'paid')} · {posicao.travado > 0n ? L(`${brInt(posicao.travado)} travados`, `${brInt(posicao.travado)} locked`) : L('liberado', 'unlocked')}
+          </span>
+        </div>
+      ) : null}
+
       <WalletAtalhos />
 
-      {/* ── PATRIMÔNIO ESPORTIVO (Squad Valuation — dados reais) ── */}
-      <SquadValuationCard
-        totalOle={squadCardData.totalOle}
-        change24h={squadCardData.change24h}
-        playerCount={squadCardData.playerCount}
-        spark={squadCardData.spark}
-        highlight={squadCardData.highlight}
-      />
-
-      {/* ── SEUS SALDOS ───────────────────────────────────────────── */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <SecaoVolt label={L('Seus saldos', 'Your balances')} tone="neutro" className="min-w-0 grow" />
-          {usdBrlQuote.status === 'ok' && (
-            <span className="hidden shrink-0 font-mono text-[10.5px] tabular-nums text-poeira sm:block">
-              1 BRO = US$ 1 = R$ {usdBrlQuote.olefootVenda.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-          {cryptoCoins.map((coin, i) => (
-            <CryptoCoinCard
-              key={coin.ticker}
-              ticker={coin.ticker}
-              name={coin.name}
-              logoSrc={coin.logoSrc}
-              balance={coin.balance}
-              fiatRef={coin.fiatRef}
-              highlight={coin.highlight}
-              badge={coin.badge}
-              change24h={coin.change24h}
-              spark={coin.spark}
-              spotPrice={coin.spotPrice}
-              delay={reducedMotion ? 0 : i * 0.06}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* ── ATIVIDADE RECENTE ─────────────────────────────────────── */}
-      <ActivityStrip ledger={wallet.ledger ?? []} limit={3} />
-
-      {/* ── TOP DO PLANTEL (dados reais) ──────────────────────────── */}
-      <PlayerWatchlist
-        players={topSquadPlayers}
-        variant="topSquad"
-        onScout={() => navigate('/team')}
-      />
-
-      {/* ── VITRINE DE TROFÉUS (dados reais via memorableTrophyUnlockedIds) ─ */}
-      <TrophyShowcase trophies={trophies} />
+      <div className="flex flex-col">
+        <Dobra titulo={L('Últimos ganhos', 'Latest moves')}>
+          <ActivityStrip ledger={wallet.ledger ?? []} limit={3} />
+        </Dobra>
+        <Dobra titulo={L('Valor do elenco', 'Squad value')} valor={squadValuation.totalOle > 0 ? formatCompact(squadValuation.totalOle) : undefined}>
+          <SquadValuationCard
+            totalOle={squadValuation.totalOle}
+            change24h={squadValuation.change24h}
+            spark={squadValuation.spark}
+            highlight={squadValuation.highest ?? undefined}
+          />
+          {topSquadPlayers.length > 0 ? <PlayerWatchlist players={topSquadPlayers} /> : null}
+        </Dobra>
+        {trophies.length > 0 ? (
+          <Dobra titulo={L('Troféus', 'Trophies')} valor={trophies.length}>
+            <TrophyShowcase trophies={trophies} />
+          </Dobra>
+        ) : null}
+        <Dobra titulo={L('O que é BRO?', 'What is BRO?')}>
+          <p className="text-[16px] leading-snug text-papel">
+            {L('Crédito do jogo. 1 BRO = US$ 1', 'Game credit. 1 BRO = US$ 1')}
+            {usdBrlQuote.status === 'ok' ? ` = R$ ${usdBrlQuote.olefootVenda.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}.
+          </p>
+        </Dobra>
+      </div>
     </WalletShell>
   );
 }

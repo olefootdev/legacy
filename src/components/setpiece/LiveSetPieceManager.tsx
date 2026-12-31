@@ -23,7 +23,7 @@ interface Props {
 
 const CORNER_TYPES: { id: CornerType; label: string; desc: string }[] = [
   { id: 'short', label: L('Curto', 'Short'), desc: L('Toca de cabeça com lateral, mantém posse', 'Quick one-two with the full-back, keep possession') },
-  { id: 'near_post', label: L('Primeiro pau', 'Near post'), desc: L('Cruzamento tenso pra frente da área', 'Whipped cross to the front of the box') },
+  { id: 'near_post', label: L('Primeiro pau', 'Near post'), desc: L('Cruzamento você temo pra frente da área', 'Whipped cross to the front of the box') },
   { id: 'far_post', label: L('Segundo pau', 'Far post'), desc: L('Bola alta pro outro lado da área', 'High ball to the far side of the box') },
 ];
 

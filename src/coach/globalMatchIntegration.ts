@@ -210,9 +210,9 @@ function buildPreMatchReasoning(
   // Intensidade
   reasoning += L(`⚡ **Intensidade: ${commands.intensity}**\n`, `⚡ **Intensity: ${commands.intensity}**\n`);
   if (commands.intensity === 'high') {
-    reasoning += L(`Máxima energia. ${teamContext.averageFatigue < 40 ? 'Plantel está fresco.' : 'Momento exige esforço extra.'}\n\n`, `Maximum energy. ${teamContext.averageFatigue < 40 ? 'The squad is fresh.' : 'This moment demands extra effort.'}\n\n`);
+    reasoning += L(`Máxima energia. ${teamContext.averageFatigue < 40 ? 'Elenco está fresco.' : 'Momento exige esforço extra.'}\n\n`, `Maximum energy. ${teamContext.averageFatigue < 40 ? 'The squad is fresh.' : 'This moment demands extra effort.'}\n\n`);
   } else if (commands.intensity === 'low') {
-    reasoning += L(`Poupar energia. ${teamContext.averageFatigue > 60 ? 'Plantel está cansado.' : 'Preservar para próximas rodadas.'}\n\n`, `Save energy. ${teamContext.averageFatigue > 60 ? 'The squad is tired.' : 'Preserve for the next matchdays.'}\n\n`);
+    reasoning += L(`Poupar energia. ${teamContext.averageFatigue > 60 ? 'Elenco está cansado.' : 'Preservar para próximas rodadas.'}\n\n`, `Save energy. ${teamContext.averageFatigue > 60 ? 'The squad is tired.' : 'Preserve for the next matchdays.'}\n\n`);
   } else {
     reasoning += L(`Ritmo controlado. Equilíbrio entre resultado e preservação física.\n\n`, `Controlled tempo. Balance between result and physical preservation.\n\n`);
   }
@@ -367,9 +367,9 @@ function buildPostMatchSuggestions(
 
   // Sugestões baseadas em fadiga
   if (teamContext.averageFatigue > 70) {
-    suggestions.push(L('🏥 Plantel muito cansado. Recomendo treino de recuperação física (12-24h).', '🏥 Squad very tired. I recommend physical recovery training (12-24h).'));
+    suggestions.push(L('🏥 Elenco muito cansado. Recomendo treino de recuperação física (12-24h).', '🏥 Squad very tired. I recommend physical recovery training (12-24h).'));
   } else if (teamContext.averageFatigue < 30) {
-    suggestions.push(L('✅ Plantel descansado. Bom momento para treino intenso de desenvolvimento.', '✅ Squad rested. Good time for intense development training.'));
+    suggestions.push(L('✅ Elenco descansado. Bom momento para treino intenso de desenvolvimento.', '✅ Squad rested. Good time for intense development training.'));
   }
 
   // Sugestões baseadas em resultado

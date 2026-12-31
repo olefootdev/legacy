@@ -379,7 +379,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
         input.banco = bancoParaOMotor(homePlayers);
         const fetched = await fetchQuickPlan(input);
         if (!fetched) {
-          setError(L('Não foi possível gerar a partida (motor offline). Tente novamente.', 'Could not generate the match (engine offline). Try again.'));
+          setError(L('Tente de novo em instantes.', 'Try again in a moment.'));
           setPhase('error');
           return;
         }
@@ -928,21 +928,20 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
     const procura = (
       <main className="min-h-screen bg-black flex items-center justify-center px-5">
         <div className="flex w-full max-w-sm flex-col items-start gap-5">
-          <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {aoVivo ? L('Partida 3D', '3D match') : L('Partida rápida', 'Quick match')}</p>
           {buscandoAdversario ? (
-            <p className="font-voz text-[34px] leading-[1.02] text-papel animate-pulse">
-              {L('Procurando adversário…', 'Finding an opponent…')}
+            <p className="font-impact text-[clamp(44px,13vw,64px)] uppercase leading-[0.95] text-papel animate-pulse">
+              {L('Buscando rival…', 'Finding a rival…')}
             </p>
           ) : (
             <>
               <p className="font-voz text-[30px] leading-[1.05] text-papel">
                 {buscaFalhou
-                  ? L('Não deu pra procurar adversário agora — confira a conexão.', 'Could not search for an opponent right now — check your connection.')
-                  : L('Nenhum adversário disponível para a partida rápida.', 'No opponent available for the quick match.')}
+                  ? L('Sem conexão agora.', 'No connection right now.')
+                  : L('Nenhum rival livre agora.', 'No rival free right now.')}
               </p>
               {buscaFalhou && (
                 <BotaoRua onClick={buscarAdversarioDeNovo}>
-                  {L('Procurar de novo', 'Search again')} <span aria-hidden>→</span>
+                  {L('Tentar de novo', 'Try again')} <span aria-hidden>→</span>
                 </BotaoRua>
               )}
             </>
@@ -962,8 +961,8 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
       <div className="mx-auto w-full max-w-2xl">
         <div className="flex min-w-0 items-center justify-between gap-3 mb-4">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-              — {aoVivo ? L('Partida 3D', '3D match') : L('Partida rápida', 'Quick match')}
+            <span className="truncate font-impact text-[20px] uppercase leading-none text-papel">
+              {aoVivo ? L('Partida 3D', '3D match') : L('Partida rápida', 'Quick match')}
             </span>
             {isDerbyMatch && (
               <SeloRua tom="corre" className="-rotate-2">{L('Clássico', 'Derby')}</SeloRua>
@@ -982,7 +981,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="min-h-[40px] shrink-0 px-1 font-prova text-[12px] font-bold uppercase tracking-[0.18em] text-mudo hover:text-papel"
+              className="min-h-[48px] shrink-0 px-2 font-impact text-[18px] uppercase text-suave hover:text-papel"
             >
               {L('Sair', 'Exit')}
             </button>
@@ -1041,14 +1040,14 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
 
         {phase === 'error' && (
           <div className="border-l-[3px] border-baixa bg-concreto px-4 py-4">
-            <p className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-baixa">{L('Motor fora do ar', 'Engine down')}</p>
-            <p className="mt-1.5 text-[13px] text-suave">{error}</p>
+            <p className="font-impact text-[26px] uppercase leading-none text-papel">{L('A partida não abriu', 'The match didn’t open')}</p>
+            <p className="mt-2 text-[15px] text-suave">{error}</p>
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="mt-3 min-h-[40px] font-impact text-[17px] uppercase text-rua hover:text-papel"
+              className="mt-3 min-h-[48px] font-impact text-[20px] uppercase text-rua hover:text-papel"
             >
-              ← Home
+              {L('← Início', '← Home')}
             </button>
           </div>
         )}
@@ -1060,7 +1059,6 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
               awayName={opponent!.name}
               rotuloEsq={aoVivo ? L('Partida 3D', '3D match') : L('Partida rápida', 'Quick match')}
               rotuloDir={isDerbyMatch ? L('Clássico', 'Derby') : L('Agora', 'Now')}
-              frase={L('Quem chega com respeito, entra.', 'Walk in with respect.')}
             />
             <div className="flex items-center justify-center py-4" aria-live="polite">
               <motion.span

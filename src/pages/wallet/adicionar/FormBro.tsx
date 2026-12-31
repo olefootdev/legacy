@@ -58,25 +58,25 @@ export function FormBro({
     <div className="space-y-4">
       {(quote.status === 'loading' || quote.status === 'idle') && (
         <div className="bg-concreto px-4 py-3.5">
-          <p className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Nossa cotação', 'Our rate')}</p>
-          <p className="mt-1.5 font-prova text-[12px] text-mudo">{L('Carregando…', 'Loading…')}</p>
+          <p className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">{L('Nossa cotação', 'Our rate')}</p>
+          <p className="mt-1.5 font-prova text-[14px] text-mudo">{L('Carregando…', 'Loading…')}</p>
         </div>
       )}
       {quote.status === 'error' && (
         <div className="border-2 border-dashed border-fio px-4 py-3.5">
-          <p className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Nossa cotação', 'Our rate')}</p>
-          <p className="mt-1.5 text-[13px] text-atencao">{quote.message}</p>
+          <p className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">{L('Nossa cotação', 'Our rate')}</p>
+          <p className="mt-1.5 text-[14px] text-atencao">{quote.message}</p>
         </div>
       )}
       {quote.status === 'ok' && (
         <div className="space-y-2 bg-concreto px-4 py-3.5">
-          <p className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
+          <p className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
             — {L('Nossa cotação (PIX → BRO)', 'Our rate (PIX → BRO)')}
           </p>
           <p className="font-impact text-[clamp(26px,7.5vw,32px)] leading-none text-papel tabular-nums">
             1 BRO = R$ {fmtBrl(quote.olefootVenda)}
           </p>
-          <p className="font-prova text-[11px] leading-relaxed text-suave">
+          <p className="font-prova text-[14px] leading-relaxed text-suave">
             {/* A margem sai da própria cotação (servidor), não de uma constante
                 copiada aqui — copiada, ela divergiria em silêncio. Uma casa
                 decimal: a margem é 2,5%, e arredondada pra inteiro a tela
@@ -88,7 +88,7 @@ export function FormBro({
             {L('% de custos. 1 BRO = 1 USD.', '% in costs. 1 BRO = 1 USD.')}
           </p>
           {quote.fetchedAt && (
-            <p className="font-prova text-[10.5px] text-mudo">
+            <p className="font-prova text-[14px] text-mudo">
               {L('Cotação consultada:', 'Rate checked:')} {fmtQuoteUpdated(quote.fetchedAt)}
             </p>
           )}
@@ -96,7 +96,7 @@ export function FormBro({
       )}
 
       <div className="space-y-2">
-        <label className="block font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
+        <label className="block font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
           — {L('Quanto quer depositar?', 'How much to deposit?')}
         </label>
         <div className="grid grid-cols-5 gap-2">
@@ -119,7 +119,7 @@ export function FormBro({
       </div>
 
       <div>
-        <label className="mb-2 block font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
+        <label className="mb-2 block font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
           — {L('Ou outro valor, em reais', 'Or another amount, in BRL')}
         </label>
         <div className="relative">
@@ -133,13 +133,13 @@ export function FormBro({
           />
         </div>
         {numericAmount !== null && numericAmount < MIN_BRL && (
-          <p className="mt-1.5 font-prova text-[11px] text-baixa">{L('Mínimo de', 'Minimum')} R$ {fmtBrl(MIN_BRL)}</p>
+          <p className="mt-1.5 font-prova text-[14px] text-baixa">{L('Mínimo de', 'Minimum')} R$ {fmtBrl(MIN_BRL)}</p>
         )}
       </div>
 
       {broPreview !== null && (
         <div className="flex min-w-0 items-baseline justify-between gap-3 border-b-2 border-linha pb-3">
-          <span className="shrink-0 font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
+          <span className="shrink-0 font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
             {L('Você recebe ≈', 'You get ≈')}
           </span>
           <span className="min-w-0 truncate font-impact text-[26px] leading-none text-papel tabular-nums">

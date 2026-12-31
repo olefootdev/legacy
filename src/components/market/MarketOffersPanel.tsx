@@ -60,22 +60,21 @@ export function MarketOffersPanel() {
   return (
     <section className="rua-grao border-2 border-linha bg-concreto p-4 sm:p-5">
       <SecaoRua
-        label={L('Negociação', 'Negotiation')}
+        label={L('Propostas', 'Offers')}
         aside={
           incoming.length > 0 ? (
             <SeloRua tom="corre">● {incoming.length} {L(incoming.length === 1 ? 'recebida' : 'recebidas', 'received')}</SeloRua>
           ) : undefined
         }
       />
-      <h3 className="mt-1 font-voz text-[38px] leading-none text-papel">{L('Propostas na mesa', 'Offers on the table')}</h3>
 
-      {error && <p className="mt-3 text-[13px] font-medium text-baixa">{error}</p>}
+      {error && <p className="mt-3 text-[14px] font-medium text-baixa">{error}</p>}
 
       {/* RECEBIDAS */}
       {incoming.length > 0 && (
         <div className="mt-4">
-          <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-            — {L('Recebidas', 'Received')} ({incoming.length})
+          <div className="font-impact text-[18px] uppercase text-suave">
+            {L('Recebidas', 'Received')} ({incoming.length})
           </div>
           <ul className="mt-2 space-y-2">
             {incoming.map((o) => {
@@ -87,7 +86,7 @@ export function MarketOffersPanel() {
                     <span className="min-w-0 truncate font-voz text-[24px] leading-none text-papel">{o.playerName}</span>
                     <span className="font-spray text-[22px] font-black leading-none tabular-nums text-papel">{formatExp(value)}</span>
                   </div>
-                  <p className="mt-1 font-prova text-[10.5px] uppercase tracking-[0.1em] text-mudo">
+                  <p className="mt-1 font-prova text-[14px] uppercase tracking-[0.1em] text-mudo">
                     {o.buyerClubName} · OVR {o.playerOverall}
                     {o.status === 'countered' ? L(' · aguardando o comprador', ' · waiting for the buyer') : ''}
                   </p>
@@ -115,7 +114,7 @@ export function MarketOffersPanel() {
                           }}
                           className={BTN_RUA_CONTORNO}
                         >
-                          {L('Contrapropor', 'Counter')}
+                          {L('Pedir mais', 'Counter')}
                         </button>
                       </div>
 
@@ -156,8 +155,8 @@ export function MarketOffersPanel() {
       {/* ENVIADAS */}
       {outgoing.length > 0 && (
         <div className="mt-5">
-          <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-            — {L('Enviadas', 'Sent')} ({outgoing.length})
+          <div className="font-impact text-[18px] uppercase text-suave">
+            {L('Enviadas', 'Sent')} ({outgoing.length})
           </div>
           <ul className="mt-2 space-y-2">
             {outgoing.map((o) => {
@@ -168,7 +167,7 @@ export function MarketOffersPanel() {
                     <span className="min-w-0 truncate font-voz text-[24px] leading-none text-papel">{o.playerName}</span>
                     <span className="font-spray text-[22px] font-black leading-none tabular-nums text-papel">{formatExp(o.offerExp)}</span>
                   </div>
-                  <p className="mt-1 font-prova text-[10.5px] uppercase tracking-[0.1em] text-mudo">
+                  <p className="mt-1 font-prova text-[14px] uppercase tracking-[0.1em] text-mudo">
                     OVR {o.playerOverall} · <span className={o.status === 'countered' ? 'text-rua' : ''}>{STATUS_LABEL[o.status]}</span>
                     {o.status === 'countered' && o.counterExp != null
                       ? L(` · vendedor pede ${formatExp(o.counterExp)}`, ` · seller asks ${formatExp(o.counterExp)}`)
@@ -183,7 +182,7 @@ export function MarketOffersPanel() {
                         onClick={() => run(o.offerId, () => acceptCounterOffer(o.offerId))}
                         className={BTN_CORRE}
                       >
-                        {L('Aceitar contraproposta', 'Accept counter-offer')} <span aria-hidden>→</span>
+                        {L('Aceitar', 'Accept')} <span aria-hidden>→</span>
                       </button>
                     )}
                     {(o.status === 'pending' || o.status === 'countered') && (
@@ -221,7 +220,7 @@ export function MarketOffersPanel() {
           <p className="mt-3 text-sm text-suave">
             {confirmAccept.buyerClubName} {L('oferece', 'offers')}{' '}
             <span className="font-spray text-[20px] font-black text-papel">{formatExp(confirmAccept.offerExp)}</span>.{' '}
-            {L('O jogador sai do seu plantel e o EXP é creditado na carteira.', 'The player leaves your squad and the EXP is credited to your wallet.')}
+            {L('Ele sai do seu elenco.', 'He leaves your squad.')}
           </p>
         )}
       </ConfirmDialog>

@@ -99,18 +99,18 @@ export function SolanaWalletCard() {
         <div className="rua-grao flex min-w-0 grow flex-col justify-between gap-4 bg-concreto p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <MarcaRua tipo="wordmark" label="Olefoot" className="h-[15px] bg-papel" />
-            <span className="inline-flex shrink-0 items-center gap-1.5 font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
               Solana <span aria-hidden className="text-ouro-27">●</span>
             </span>
           </div>
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.22em] text-ouro-27">
+            <span className="font-prova text-[14px] font-bold uppercase tracking-normal text-ouro-27">
               {L('Sócio de respeito', 'Member of respect')}
             </span>
             <span className="block min-w-0 truncate font-prova text-[clamp(20px,6vw,26px)] font-bold text-papel" title={link.walletAddress}>
               {truncateAddress(link.walletAddress)}
             </span>
-            <span className="font-prova text-[11.5px] uppercase tracking-[0.12em] text-suave">
+            <span className="font-prova text-[14px] uppercase tracking-normal text-suave">
               {[L('assinada pela carteira', 'signed by the wallet'), desde ? L(`desde ${desde}`, `since ${desde}`) : null].filter(Boolean).join(' · ')}
             </span>
           </div>
@@ -126,22 +126,16 @@ export function SolanaWalletCard() {
   // nome da carteira.
   return (
     <section className="border-2 border-dashed border-fio px-4 py-5 sm:px-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— #solana</p>
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">
-          Solana <span aria-hidden className="text-fio">●</span>
-        </span>
-      </div>
       <p className="mt-2 font-voz text-[clamp(30px,8.5vw,40px)] leading-[0.95] text-papel">
-        {link ? L('Confirme com a carteira', 'Confirm with your wallet') : L('Tua chave, teu cofre.', 'Your key, your vault.')}
+        {link ? L('Confirme com a carteira', 'Confirm with your wallet') : L('Sua chave, seu cofre.', 'Your key, your vault.')}
       </p>
 
       {/* A fronteira, dita onde a dúvida nasce: quem só quer jogar não precisa
           disto. Sem esta linha, o card parece uma etapa obrigatória do cadastro
           — e a carteira é a única parte do produto que a pessoa pode perder
           sozinha. Ninguém deve ser empurrado pra ela. */}
-      <p className="mt-2 text-[13px] leading-relaxed text-suave">
-        {L('Opcional. Seu time, seu EXP e suas compras continuam funcionando sem ela.', 'Optional. Your team, your EXP and your purchases keep working without it.')}
+      <p className="mt-2 text-[14px] leading-relaxed text-suave">
+        {L('Opcional. O jogo funciona sem ela.', 'Optional. The game works without it.')}
       </p>
 
       {oleWalletDisponivel() && (
@@ -172,13 +166,10 @@ export function SolanaWalletCard() {
           ))}
         </div>
       ) : (
-        <div className="mt-4 space-y-1 border-t-2 border-linha pt-3">
-          <p className="font-prova text-[12px] text-mudo">{L('Nenhuma extensão de carteira neste navegador', 'No wallet extension in this browser')}</p>
-          <p className="font-prova text-[12px] leading-relaxed text-fio">{L('Use a OLEWALLET acima — ou abra o jogo pelo app da Phantom ou da MetaMask', 'Use the OLEWALLET above — or open the game in the Phantom or MetaMask app')}</p>
-        </div>
+        <p className="mt-4 text-[14px] leading-snug text-suave">{L('Usa Phantom ou MetaMask? Abra o jogo pelo app dela.', 'Use Phantom or MetaMask? Open the game in its app.')}</p>
       )}
 
-      {error && <p role="alert" className="mt-3 font-prova text-[12px] text-baixa">{error}</p>}
+      {error && <p role="alert" className="mt-3 font-prova text-[14px] text-baixa">{error}</p>}
     </section>
   );
 }

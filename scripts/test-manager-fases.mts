@@ -195,7 +195,7 @@ if (roda('1')) {
   check('virada de ano: mês anterior a janeiro é dezembro', mesAnterior('2027-01') === '2026-12' && mesBRT(Date.parse('2027-01-01T02:00:00Z')) === '2026-12' && anoBRT(Date.parse('2027-01-01T02:00:00Z')) === '2026');
   check('motivos únicos usam o índice que paga uma vez', motivoDoMes('2026-12').startsWith('legacy_league:') && motivoDoAno('2026').startsWith('legacy_league:'));
   check('página /manager/carreira existe e está na rota', existsSync('src/pages/Carreira.tsx') && readFileSync('src/App.tsx', 'utf8').includes('path="/manager/carreira"'));
-  check('a Home mostra a primeira semana e a cerimônia', /PrimeiraSemanaCard \/>[\s\S]*CerimoniaDePremios \/>/.test(readFileSync('src/pages/Home.tsx', 'utf8')));
+  check('a primeira semana está em Missões e no próximo passo; a cerimônia, na Home', readFileSync('src/pages/Missions.tsx', 'utf8').includes('<PrimeiraSemanaCard />') && readFileSync('src/components/home/useProximoPasso.ts', 'utf8').includes('usePrimeiraSemana()') && readFileSync('src/pages/Home.tsx', 'utf8').includes('<CerimoniaDePremios />'));
   check('a sala de troféus tem Manager do Mês e Best Manager', readFileSync('src/pages/Ligas.tsx', 'utf8').includes('Best Manager of the Year'));
 
   // Avisos no celular.
@@ -328,7 +328,7 @@ if (roda('3')) {
   check('o conselho sobrevive ao save e à nuvem', hidratarConselho(JSON.parse(JSON.stringify(pago.conselho)))?.fechamentos.length === 1 && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('conselho: s.conselho'));
   check('estrutura melhorada conta na meta (gancho no reducer)', readFileSync('src/game/reducer.ts', 'utf8').includes('out.structures !== state.structures'));
   check('o dono nunca é demitido (nenhuma ação de demissão no jogo)', !/DEMITIR|FIRE_MANAGER|managerFired|demitirManager/.test(readFileSync('src/game/reducer.ts', 'utf8') + readFileSync('src/clube/conselho.ts', 'utf8') + readFileSync('src/game/types.ts', 'utf8')));
-  check('página /clube/conselho na rota e no hub do clube', readFileSync('src/App.tsx', 'utf8').includes('path="/clube/conselho"') && readFileSync('src/pages/ClubHub.tsx', 'utf8').includes("href: '/clube/conselho'"));
+  check('página /clube/conselho na rota e no hub do clube', readFileSync('src/App.tsx', 'utf8').includes('path="/clube/conselho"') && readFileSync('src/pages/ClubHub.tsx', 'utf8').includes('to="/clube/conselho"'));
   void conselhoVazio;
 }
 
@@ -392,7 +392,7 @@ if (roda('4')) {
   check('resgatar desafio diário dá XP no passe', readFileSync('src/game/reducer.ts', 'utf8').includes("action.type === 'CLAIM_CHALLENGE_REWARD' && next !== state) out = comXpDoPasse(out, XP.desafio)"));
   check('eventos sobrevivem ao save e à nuvem', hidratarEventos(JSON.parse(JSON.stringify(sc.eventos)))?.copa.titulos === 1 && readFileSync('src/supabase/managerGameState.ts', 'utf8').includes('eventos: s.eventos'));
   check('a partida especial usa o rival de verdade (adversário escolhido + partida rápida)', readFileSync('src/pages/PasseEEventos.tsx', 'utf8').includes("type: 'ADMIN_PATCH_NEXT_FIXTURE'") && readFileSync('src/game/reducer.ts', 'utf8').includes('action.adversarioId : undefined) ?? state.nextFixture?.opponent?.id') && readFileSync('src/game/reducer.ts', 'utf8').includes('comPartidaNosEventos(out, adversario,'));
-  check('página /eventos na rota e cartão na Home; copa na sala de troféus', readFileSync('src/App.tsx', 'utf8').includes('path="/eventos"') && readFileSync('src/pages/Home.tsx', 'utf8').includes('<EventosCard />') && readFileSync('src/pages/Ligas.tsx', 'utf8').includes('Copa de fim de semana'));
+  check('página /eventos na rota, no Perfil e no próximo passo; copa na sala de troféus', readFileSync('src/App.tsx', 'utf8').includes('path="/eventos"') && readFileSync('src/pages/Manager.tsx', 'utf8').includes('to="/eventos"') && readFileSync('src/components/home/useProximoPasso.ts', 'utf8').includes("to: '/eventos'") && readFileSync('src/pages/Ligas.tsx', 'utf8').includes('Copa de fim de semana'));
 }
 
 // ───────────────────────────────── FASE 5 ─────────────────────────────────
@@ -427,7 +427,7 @@ if (roda('5')) {
   const cartao = readFileSync('src/social/cartao.ts', 'utf8');
   check('o cartão é só arte do jogo: nada de foto nem retrato', !/portrait|foto|photo|selfie|drawImage|<img|new Image/i.test(cartao.replace(/nada de foto do manager nem retrato de jogador/g, '')));
   check('o cartão de marco usa o compartilhar do aparelho (com imagem)', readFileSync('src/social/MarcoCard.tsx', 'utf8').includes('shareImageWithText({ imageUrl: url'));
-  check('páginas na rota e atalhos (Home, Amigos)', readFileSync('src/App.tsx', 'utf8').includes('path="/manager/liga-dos-amigos"') && readFileSync('src/pages/Home.tsx', 'utf8').includes('<MarcoCard />') && readFileSync('src/pages/ManagerAmigos.tsx', 'utf8').includes('to="/manager/liga-dos-amigos"'));
+  check('páginas na rota e atalhos (Perfil, Amigos)', readFileSync('src/App.tsx', 'utf8').includes('path="/manager/liga-dos-amigos"') && readFileSync('src/pages/Manager.tsx', 'utf8').includes('<MarcoCard />') && readFileSync('src/pages/ManagerAmigos.tsx', 'utf8').includes('to="/manager/liga-dos-amigos"'));
 }
 
 // ──────────────────────────────── NOTAS ────────────────────────────────

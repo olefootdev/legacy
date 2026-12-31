@@ -209,7 +209,7 @@ export function relatorioDeIdentidade(
       sem: e.sem,
       variacao,
       veredito,
-      prova: L(`${fmtMetrica(e.metrica, e.com, L)} × ${fmtMetrica(e.metrica, e.sem, L)} sem a tua identidade`, `${fmtMetrica(e.metrica, e.com, L)} vs ${fmtMetrica(e.metrica, e.sem, L)} without your identity`),
+      prova: L(`${fmtMetrica(e.metrica, e.com, L)} × ${fmtMetrica(e.metrica, e.sem, L)} sem a sua identidade`, `${fmtMetrica(e.metrica, e.com, L)} vs ${fmtMetrica(e.metrica, e.sem, L)} without your identity`),
     };
   });
   const fidelidade = Math.round((linhas.filter((l) => l.veredito === 'apareceu').length / linhas.length) * 100);

@@ -309,7 +309,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main
         className={cn(
           'flex min-w-0 flex-1 flex-col overflow-x-hidden lg:ml-64',
-          !semColunaDireita && 'lg:mr-80 xl:mr-[360px] deitado:mr-[280px]',
+          !semColunaDireita && '2xl:mr-[340px] deitado:mr-[280px]',
           isQuickMatchRoute
             ? 'h-[100dvh] min-h-0 lg:h-auto lg:min-h-screen'
             : isImmersiveMatchRoute

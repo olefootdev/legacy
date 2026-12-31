@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import { AlertTriangle, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useGameStore } from '@/game/store';
-import { BackButton } from '@/components/BackButton';
 import { cn } from '@/lib/utils';
-import { BotaoRua, SecaoRua, SeloRua } from '@/components/ui/Rua';
-import { CabecalhoRua, VazioRua } from '@/components/leagues/RuaTabela';
-import { Convocacao, PlacarRua } from '@/components/leagues/Convocacao';
+import { BotaoRua, Dobra, LinhaPorta, TopoPagina } from '@/components/ui';
+import { COLUNA_DA_LIGA } from '@/components/leagues/RuaTabela';
+import { PlacarRua } from '@/components/leagues/Convocacao';
+import { Convocacao } from '@/components/ligaole/Convocacao';
 import {
   fixtureKickoffMs,
   fixtureInvolvesUser,
@@ -15,7 +13,7 @@ import {
   type ScheduledLeagueFixture,
 } from '@/match/leagueSchedule';
 import { evaluateOfficialSquad } from '@/match/squadEligibility';
-import { L, LOCALE, emIngles } from '@/i18n/L';
+import { L, LOCALE } from '@/i18n/L';
 
 function formatDayLabel(dateIso: string): string {
   try {
@@ -58,12 +56,6 @@ function addDaysIso(iso: string, delta: number): string {
   return localDateIso(d);
 }
 
-function statusBadge(fx: ScheduledLeagueFixture): { text: string; tom: 'mudo' | 'cal' | 'corre-contorno' } {
-  if (fx.status === 'scheduled') return { text: L('Agendado', 'Scheduled'), tom: 'mudo' };
-  if (fx.status === 'walkover') return { text: 'WO', tom: 'corre-contorno' };
-  return { text: L('Fim', 'FT'), tom: 'cal' };
-}
-
 function formatCountdown(
   targetMs: number,
   nowMs: number,
@@ -88,39 +80,22 @@ function formatCountdown(
   return { label: h2 > 0 ? L(`em ${days}d ${h2}h`, `in ${days}d ${h2}h`) : L(`em ${days}d`, `in ${days}d`), urgent: false, live: false };
 }
 
-interface FixtureCardProps {
-  fx: ScheduledLeagueFixture;
-  mine: boolean;
-}
-
-function FixtureCard({ fx, mine }: FixtureCardProps) {
-  const st = statusBadge(fx);
+function FixtureCard({ fx, mine }: { fx: ScheduledLeagueFixture; mine: boolean }) {
   const hasScore =
     fx.status !== 'scheduled' && fx.scoreHome !== undefined && fx.scoreAway !== undefined;
   return (
-    <div
-      className={cn(
-        'relative flex min-w-0 flex-col gap-2 bg-concreto px-4 py-3',
-        mine && 'border-l-[5px] border-rua',
-      )}
-    >
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="font-spray text-[22px] font-black leading-none tabular-nums text-papel">{fx.kickoffHHmm}</span>
-          {mine && <SeloRua tom="corre" className="py-0.5 text-[10px]">{L('Teu jogo', 'Your match')}</SeloRua>}
-        </div>
-        <SeloRua tom={st.tom} className="py-0.5 text-[10px]">{st.text}</SeloRua>
-      </div>
-      <div className="flex min-w-0 items-center gap-3">
-        <p className={cn('min-w-0 grow truncate font-impact text-[19px] uppercase leading-none', mine ? 'text-papel' : 'text-suave')}>
-          {fx.homeName} <span className="font-voz normal-case text-mudo">x</span> {fx.awayName}
-        </p>
-        {hasScore && <PlacarRua golsCasa={fx.scoreHome!} golsFora={fx.scoreAway!} tamanho="pequeno" className="shrink-0" />}
-      </div>
+    <div className={cn('flex min-w-0 items-center gap-3 bg-concreto px-4 py-3', mine && 'border-l-[5px] border-rua')}>
+      <span className="min-w-0 grow font-impact text-[19px] uppercase leading-[1.15] text-papel [overflow-wrap:anywhere]">
+        {fx.homeName} <span className="font-voz normal-case text-suave">x</span> {fx.awayName}
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        {hasScore
+          ? <PlacarRua golsCasa={fx.scoreHome!} golsFora={fx.scoreAway!} tamanho="pequeno" />
+          : <span className="font-impact text-[24px] leading-none tabular-nums text-papel">{fx.kickoffHHmm}</span>}
+        {fx.status === 'walkover' && <span className="text-[14px] leading-none text-suave">WO</span>}
+      </span>
       {mine && fx.status === 'scheduled' && (
-        <BotaoRua to="/match/quick" className="mt-1 min-h-[44px] self-start px-4 text-[17px]">
-          {L('Jogar', 'Play')} <span aria-hidden>→</span>
-        </BotaoRua>
+        <BotaoRua to="/match/quick" variante="contorno" className="min-h-[48px] shrink-0 px-4 text-[18px]">{L('Jogar', 'Play')}</BotaoRua>
       )}
     </div>
   );
@@ -186,8 +161,6 @@ export function Calendar() {
     return out;
   }, [todayIso, bucket?.fixtures, userTeamId]);
 
-  const [showOthers, setShowOthers] = useState(false);
-
   const nextUserKickoffMs = nextUser ? fixtureKickoffMs(nextUser) : null;
   const countdown = nextUserKickoffMs ? formatCountdown(nextUserKickoffMs, nowMs) : null;
   const canPlayNow =
@@ -205,237 +178,92 @@ export function Calendar() {
 
   const myName = nextUser && myOpponent ? (myOpponent.isHome ? nextUser.homeName : nextUser.awayName) : club.name;
 
-  return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-8 overflow-x-hidden pb-28 md:pb-12 px-3 sm:px-4">
-      <BackButton to="/competicao" label={L('Competição', 'Competition')} />
+  const quando = nextUser && countdown ? `${formatDayLabel(nextUser.dateIso)}, ${nextUser.kickoffHHmm} · ${countdown.label}` : null;
+  const setaDoDia = 'grid h-12 w-12 shrink-0 place-items-center border-2 border-linha text-papel hover:border-papel';
 
-      {/* ── HERO ─────────────────────────────────────────────────── */}
+  return (
+    <div className={COLUNA_DA_LIGA}>
+      <TopoPagina
+        titulo={L('Calendário', 'Calendar')}
+        linha={!squad.ok ? L('Faltam titulares ou reservas.', 'You need more starters or subs.') : quando ?? L('Nenhum jogo de liga marcado.', 'No league match scheduled.')}
+        arte={squad.ok ? 'estadio' : 'elenco'}
+        foco={squad.ok ? '50% 50%' : '38% 50%'}
+        voltar="/ligas"
+      />
+
+      {nextUser && myOpponent && (
+        <Convocacao
+          ariaLabel={L(`Próximo jogo: ${myName} contra ${myOpponent.opponent}`, `Next match: ${myName} vs ${myOpponent.opponent}`)}
+          home={myOpponent.isHome ? myName : myOpponent.opponent}
+          away={myOpponent.isHome ? myOpponent.opponent : myName}
+          foraDeCasa={!myOpponent.isHome}
+        />
+      )}
       {!squad.ok ? (
-        /* Aviso de WO = lambe de cal colado torto: é o que pede ação agora. */
-        <motion.section
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative mx-1 flex -rotate-1 flex-col gap-3 bg-cal p-5 text-asfalto-27 shadow-[5px_5px_0_var(--color-rua)]"
-        >
-          <span className="flex items-center gap-2 font-prova text-[11.5px] font-bold uppercase tracking-[0.2em]">
-            <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
-            {L('Risco de WO', 'Walkover risk')}
-          </span>
-          <h1 className="font-impact uppercase leading-[0.88]" style={{ fontSize: 'clamp(38px, 10vw, 60px)' }}>
-            {L('Ajusta o elenco', 'Fix your squad')}
-          </h1>
-          <p className="font-voz text-[clamp(20px,5.4vw,26px)] leading-[1.05]">
-            {emIngles() ? '11 starters and 5 on the bench, no injuries or suspensions.' : '11 titulares e 5 no banco, sem lesão nem suspensão.'}
+        <>
+          <BotaoRua to="/clube/elenco" className="min-h-[60px] w-full text-[24px]">{L('Ajustar time', 'Fix team')}</BotaoRua>
+          <BotaoRua to="/mercado/transfer" variante="contorno" className="w-full">{L('Mercado', 'Market')}</BotaoRua>
+          {/* O WO só pesa em jogo de liga marcado. */}
+          <p className="border-l-[5px] border-baixa bg-concreto px-4 py-3 text-[16px] leading-snug text-papel">
+            {L('Sem 11 titulares e 5 reservas, você perde por WO.', 'Without 11 starters and 5 subs, you lose by walkover.')}
           </p>
-          {nextUser && countdown && (
-            <p className="truncate font-prova text-[11.5px] font-bold uppercase tracking-[0.1em]">
-              {L('Próximo', 'Next')}: {nextUser.homeName} x {nextUser.awayName} · {countdown.label}
-            </p>
-          )}
-          <div className="mt-1 flex flex-wrap gap-3">
-            <BotaoRua to="/clube/elenco" variante="asfalto">
-              {L('Ajustar escalação', 'Edit lineup')} <span aria-hidden>→</span>
-            </BotaoRua>
-            <Link
-              to="/mercado/transfer"
-              className="inline-flex min-h-[52px] items-center border-2 border-asfalto-27 px-5 font-impact text-[19px] uppercase leading-none transition-colors hover:bg-asfalto-27 hover:text-cal"
-            >
-              {L('Mercado', 'Market')}
-            </Link>
-          </div>
-        </motion.section>
-      ) : nextUser && myOpponent && countdown ? (
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-          <Convocacao
-            ariaLabel={L(`Próximo jogo: ${myName} contra ${myOpponent.opponent}`, `Next match: ${myName} vs ${myOpponent.opponent}`)}
-            rotulo={`${myOpponent.isHome ? L('#emcasa', '#home') : L('#fora', '#away')}${league ? ` · ${league.name}` : ''}`}
-            quando={
-              countdown.live ? (
-                <SeloRua tom="corre" className="bg-asfalto-27 text-rua">● {L('Ao vivo', 'Live')}</SeloRua>
-              ) : (
-                `${formatDayLabel(nextUser.dateIso)} · ${nextUser.kickoffHHmm}`
-              )
-            }
-            casa={myName}
-            fora={myOpponent.opponent}
-            frase={canPlayNow ? L('A bola já tá na marca.', 'The ball is on the spot.') : L('Escala teu time antes do apito.', 'Set your team before kickoff.')}
-            sub={`${L('Próximo', 'Next')} · ${countdown.label}`}
-            acoes={
-              <>
-                {canPlayNow ? (
-                  <BotaoRua to="/match/quick">
-                    {L('Jogar agora', 'Play now')} <span aria-hidden>→</span>
-                  </BotaoRua>
-                ) : (
-                  <BotaoRua to="/clube/elenco">
-                    {L('Preparar escalação', 'Set lineup')} <span aria-hidden>→</span>
-                  </BotaoRua>
-                )}
-                <BotaoRua to="/clube/treino" variante="contorno">
-                  {L('Treino', 'Training')}
-                </BotaoRua>
-              </>
-            }
-          />
-        </motion.div>
+        </>
+      ) : nextUser && !canPlayNow ? (
+        <>
+          <BotaoRua to="/clube/elenco" className="min-h-[60px] w-full text-[24px]">{L('Escalar time', 'Set lineup')}</BotaoRua>
+          <BotaoRua to="/clube/treino" variante="contorno" className="w-full">{L('Treinar', 'Train')}</BotaoRua>
+        </>
       ) : (
-        <CabecalhoRua
-          rotulo={L('#calendário', '#calendar')}
-          titulo={L('Sem jogos agendados', 'No matches scheduled')}
-          voz={L('Rodada parada? A bola rola igual.', 'No fixture? The ball still rolls.')}
-        >
-          <BotaoRua to="/match/quick" className="mt-2 self-start">
-            {L('Partida rápida', 'Quick match')} <span aria-hidden>→</span>
-          </BotaoRua>
-        </CabecalhoRua>
+        <BotaoRua to="/match/quick" className="min-h-[60px] w-full text-[24px]">{L('Jogar', 'Play')}</BotaoRua>
       )}
 
-      {/* ── Faixa da semana — canhotos de ingresso ─────────────────── */}
+      {/* ── A semana ─────────────────────────────────────────────── */}
       {bucket?.fixtures.length ? (
-        <div className="flex flex-col gap-3">
-          <SecaoRua label={L('Semana', 'Week')} />
-          <div className="hide-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+        <>
+          <div aria-label={L('Semana', 'Week')} className="grid min-w-0 grid-cols-7 gap-1">
             {weekDays.map((d) => {
               const short = formatDayShort(d.iso);
-              const isToday = d.iso === todayIso;
               const isSelected = d.iso === dayIso;
-              const hasUserMatch = d.userMatchCount > 0;
               return (
                 <button
                   key={d.iso}
                   type="button"
                   onClick={() => setDayIso(d.iso)}
                   aria-pressed={isSelected}
-                  className={cn(
-                    'flex min-w-[56px] shrink-0 flex-col items-center gap-1 px-2 py-2.5 transition-colors',
-                    isSelected
-                      ? 'bg-rua text-asfalto-27'
-                      : hasUserMatch
-                        ? 'border-2 border-rua bg-concreto text-papel'
-                        : 'bg-concreto text-papel hover:bg-linha',
-                  )}
+                  className={cn('flex min-w-0 flex-col items-center gap-1 py-2.5', isSelected ? 'bg-papel text-asfalto-27' : 'bg-concreto text-papel hover:bg-linha')}
                 >
-                  <span
-                    className={cn(
-                      'font-prova text-[10px] font-bold uppercase tracking-[0.14em]',
-                      isSelected ? 'text-asfalto-27' : isToday ? 'text-rua' : 'text-mudo',
-                    )}
-                  >
-                    {isToday ? L('HOJE', 'TODAY') : short.weekday}
-                  </span>
-                  <span className="font-spray text-[28px] font-black leading-none">{short.day}</span>
-                  <span className="flex h-1.5 gap-0.5">
-                    {hasUserMatch ? (
-                      Array.from({ length: d.userMatchCount }).map((_, i) => (
-                        <span key={i} className={cn('h-1.5 w-1.5', isSelected ? 'bg-asfalto-27' : 'bg-rua')} />
-                      ))
-                    ) : d.anyMatchCount > 0 ? (
-                      <span className="h-1.5 w-1.5 bg-fio" />
-                    ) : null}
-                  </span>
+                  <span className="text-[14px] leading-none">{d.iso === todayIso ? L('Hoje', 'Now') : short.weekday.toLowerCase()}</span>
+                  <span className="font-impact text-[26px] leading-none tabular-nums">{short.day}</span>
+                  <span className={cn('h-2 w-2', d.userMatchCount > 0 ? 'bg-ouro-27' : d.anyMatchCount > 0 ? 'bg-fio' : 'bg-transparent')} />
                 </button>
               );
             })}
           </div>
-        </div>
-      ) : null}
 
-      {/* ── Jogos do dia ───────────────────────────────────────── */}
-      <div className="flex flex-col gap-3">
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setDayIso((d) => addDaysIso(d, -1))}
-              className="grid h-10 w-10 shrink-0 place-items-center border-2 border-linha text-mudo hover:border-papel hover:text-papel"
-              aria-label={L('Dia anterior', 'Previous day')}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-0 truncate font-impact text-[20px] uppercase leading-none text-papel">{formatDayLabel(dayIso)}</span>
-            <button
-              type="button"
-              onClick={() => setDayIso((d) => addDaysIso(d, 1))}
-              className="grid h-10 w-10 shrink-0 place-items-center border-2 border-linha text-mudo hover:border-papel hover:text-papel"
-              aria-label={L('Dia seguinte', 'Next day')}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-          {dayIso !== todayIso ? (
-            <button
-              type="button"
-              onClick={() => setDayIso(todayIso)}
-              className="shrink-0 border-2 border-rua px-3 py-1.5 font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-rua hover:bg-rua hover:text-asfalto-27"
-            >
-              {L('Hoje', 'Today')}
-            </button>
-          ) : null}
-        </div>
-
-        {/* Lista — só jogos da liga */}
-        {fixturesOnDay.length === 0 ? (
-          <VazioRua titulo={L('Dia sem bola', 'No ball today')} frase={L('Sem jogos da liga neste dia.', 'No league matches this day.')} />
-        ) : (
-          <>
-            {/* Meus jogos primeiro */}
-            {myFixturesOnDay.length > 0 && (
-              <ul className="space-y-1.5">
-                {myFixturesOnDay.map((fx) => (
-                  <li key={fx.id}>
-                    <FixtureCard fx={fx} mine />
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {/* Outros jogos da liga, colapsáveis */}
+          <section className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 items-center justify-between gap-2 pb-1">
+              <button type="button" onClick={() => setDayIso((d) => addDaysIso(d, -1))} className={setaDoDia} aria-label={L('Dia anterior', 'Previous day')}>
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <button type="button" onClick={() => setDayIso(todayIso)} aria-label={L('Voltar para hoje', 'Back to today')} className="min-h-[48px] min-w-0 font-impact text-[21px] uppercase leading-tight text-papel">
+                {formatDayLabel(dayIso)}
+              </button>
+              <button type="button" onClick={() => setDayIso((d) => addDaysIso(d, 1))} className={setaDoDia} aria-label={L('Dia seguinte', 'Next day')}>
+                <ChevronRight className="h-6 w-6" />
+              </button>
+            </div>
+            {fixturesOnDay.length === 0 && <p className="py-4 text-center text-[16px] text-suave">{L('Sem jogos neste dia.', 'No matches this day.')}</p>}
+            {myFixturesOnDay.map((fx) => <FixtureCard key={fx.id} fx={fx} mine />)}
             {otherFixturesOnDay.length > 0 && (
-              <>
-                {myFixturesOnDay.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowOthers((v) => !v)}
-                    className="flex w-full items-center justify-center gap-1.5 border-2 border-dashed border-fio py-2.5 font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo hover:border-papel hover:text-papel"
-                  >
-                    <ChevronDown aria-hidden className={cn('h-3.5 w-3.5 transition-transform', showOthers && 'rotate-180')} />
-                    {showOthers
-                      ? L('Ocultar liga', 'Hide league')
-                      : L(
-                          `Ver ${otherFixturesOnDay.length} ${otherFixturesOnDay.length === 1 ? 'jogo' : 'jogos'} da liga`,
-                          `View ${otherFixturesOnDay.length} league ${otherFixturesOnDay.length === 1 ? 'match' : 'matches'}`,
-                        )}
-                  </button>
-                )}
-                {(showOthers || myFixturesOnDay.length === 0) && (
-                  <ul className="space-y-1.5">
-                    {otherFixturesOnDay.map((fx) => (
-                      <li key={fx.id}>
-                        <FixtureCard fx={fx} mine={false} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
+              <Dobra key={dayIso} titulo={L('Outros jogos', 'Other matches')} valor={otherFixturesOnDay.length} aberta={myFixturesOnDay.length === 0}>
+                {otherFixturesOnDay.map((fx) => <FixtureCard key={fx.id} fx={fx} mine={false} />)}
+              </Dobra>
             )}
-          </>
-        )}
-      </div>
-
-      {/* ── Rodapé da liga ─────────────────────────────────────── */}
-      {league ? (
-        <Link to="/leagues" className="flex min-w-0 items-center gap-3 border-t-2 border-linha pt-5 transition-colors hover:text-rua">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-impact text-[22px] uppercase leading-none text-papel">{league.name}</p>
-            <p className="mt-1 truncate font-prova text-[11px] uppercase tracking-[0.12em] text-mudo">
-              {league.format === 'round_robin' ? L('Pontos corridos', 'Round robin') : league.format} · {league.division}
-            </p>
-          </div>
-          <span className="shrink-0 font-impact text-[18px] uppercase text-rua">
-            {L('Classificação', 'Table')} <span aria-hidden>→</span>
-          </span>
-        </Link>
+          </section>
+        </>
       ) : null}
+
+      <LinhaPorta titulo={league ? league.name : L('Ver as ligas', 'See leagues')} to={league ? '/competicao/ligas' : '/ligas'} />
     </div>
   );
 }

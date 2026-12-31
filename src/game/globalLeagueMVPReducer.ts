@@ -91,7 +91,7 @@ export function handleRegisterGlobalTeam(
       'GLOBAL_LEAGUE_REGISTERED',
       TAG_LIGA_GLOBAL,
       L('✅ Cadastro Confirmado', '✅ Registration Confirmed'),
-      L(`${clubName} foi registrado na Liga Global! (${teamsCount}/${minTeams})`, `${clubName} is registered in the Global League! (${teamsCount}/${minTeams})`),
+      L(`${clubName} foi registrado na Liga Global!`, `${clubName} is registered in the Global League!`),
       { deepLink: '/liga-global/registro', colorClass: 'text-neon-yellow' }
     ),
   ];

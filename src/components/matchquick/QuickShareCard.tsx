@@ -64,7 +64,7 @@ export function QuickShareCard({
     L(`${rarity.headline} no Olefoot! ${clubName} ${homeScore}–${awayScore} ${opponentName} — ${resWord} ${rarity.tagline}.`, `${rarity.headline} on Olefoot! ${clubName} ${homeScore}–${awayScore} ${opponentName} — ${resWord} ${rarity.tagline}.`) +
     (rarity.oneInX >= 10 ? L(` Raridade estimada: 1 em ${rarity.oneInX} partidas.`, ` Estimated rarity: 1 in ${rarity.oneInX} matches.`) : '') +
     (mvp ? L(` Craque: ${mvp.name} (nota ${mvp.rating.toFixed(1)}).`, ` Star: ${mvp.name} (rating ${mvp.rating.toFixed(1)}).`) : '') +
-    L(` Monta teu time e vem 👉 ${referralUrl}`, ` Build your team and join 👉 ${referralUrl}`);
+    L(` Monte seu time e vem 👉 ${referralUrl}`, ` Build your team and join 👉 ${referralUrl}`);
 
   const onShare = async () => {
     const r = await shareImageWithText({

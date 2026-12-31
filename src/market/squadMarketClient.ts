@@ -17,7 +17,7 @@ async function authHeaders(): Promise<Record<string, string> | null> {
 
 async function chamar<T>(path: string, body?: unknown): Promise<T> {
   const headers = await authHeaders();
-  if (!headers) throw new Error(L('Sessão expirada — faz login novamente.', 'Session expired — please log in again.'));
+  if (!headers) throw new Error(L('Sua sessão acabou. Entre de novo.', 'Session expired — please log in again.'));
   const r = await fetch(`${olefootApiBase()}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers,

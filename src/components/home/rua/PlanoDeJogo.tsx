@@ -51,8 +51,8 @@ export function PlanoDeJogo({ opponentName, compacto = false }: { opponentName: 
         label={L('Plano de jogo', 'Game plan')}
         aside={opponentName ? L(`contra ${opponentName}`, `vs ${opponentName}`) : L('próximo jogo', 'next match')}
       />
-      <div role="group" aria-label={L('Estilo do próximo jogo', 'Next match style')} className="grid grid-cols-5 gap-1.5">
-        {ESTILOS_DO_PLANO.map((e) => {
+      <div role="group" aria-label={L('Estilo do próximo jogo', 'Next match style')} className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
+        {ESTILOS_DO_PLANO.map((e, i) => {
           const ativo = e.id === estilo;
           return (
             <button
@@ -60,9 +60,11 @@ export function PlanoDeJogo({ opponentName, compacto = false }: { opponentName: 
               type="button"
               aria-pressed={ativo}
               onClick={() => escolher(e.id)}
+              // Três em cima, dois embaixo. No estilo inline porque o CSS do celular anula col-span.
+              style={{ gridColumn: i < 3 ? 'span 2' : 'span 3' }}
               className={cn(
                 'min-w-0 truncate px-1 font-impact uppercase leading-none',
-                compacto ? 'min-h-[42px] text-[12px]' : 'min-h-[48px] text-[clamp(13px,3.6vw,17px)]',
+                compacto ? 'min-h-[48px] text-[15px]' : 'min-h-[50px] text-[18px]',
                 ' transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rua',
                 ativo ? 'bg-rua text-asfalto-27' : 'border-2 border-linha bg-concreto text-papel hover:border-papel',
               )}
@@ -72,13 +74,7 @@ export function PlanoDeJogo({ opponentName, compacto = false }: { opponentName: 
           );
         })}
       </div>
-      <p className="font-prova text-[12px] leading-[1.5] text-suave">
-        <span className="text-papel">{TACTICAL_INTENSITY_PRESETS[estilo].description}.</span>{' '}
-        {L(
-          'Entra no motor no minuto 1 e vira o seu plano salvo nos jogos sem você.',
-          'Kicks in at minute 1 and becomes your saved plan for matches without you.',
-        )}
-      </p>
+      <p className="text-[15px] leading-snug text-papel">{TACTICAL_INTENSITY_PRESETS[estilo].description}.</p>
     </section>
   );
 }

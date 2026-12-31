@@ -29,7 +29,7 @@ function formatDatePt(iso?: string): string | null {
   if (!iso) return null;
   const p = iso.split('-');
   if (p.length !== 3) return iso;
-  return emIngles() ? `${p[1]}/${p[2]}/${p[0]}` : `${p[2]}/${p[1]}/${p[0]}`;
+  return emIngles() ? `${p[1]}/${p[2]}` : `${p[2]}/${p[1]}`;
 }
 
 export function GlobalChampionHonor({
@@ -60,7 +60,7 @@ export function GlobalChampionHonor({
           <span className="font-prova text-[10.5px] font-bold uppercase tracking-[0.16em] text-mudo">
             — {L('#ligaglobal · último campeão', '#globalleague · latest champion')}
           </span>
-          <p className="truncate font-impact uppercase leading-none text-ouro-27" style={{ fontSize: 'clamp(22px, 6vw, 30px)' }}>
+          <p className="truncate font-impact uppercase leading-tight text-ouro-27" style={{ fontSize: 'clamp(22px, 6vw, 30px)' }}>
             {clubName}
           </p>
           <p className="flex min-w-0 items-center gap-2 font-prova text-[11px] text-suave">
@@ -93,7 +93,7 @@ export function GlobalChampionHonor({
         }}
       />
       <div className="relative flex min-w-0 flex-col gap-2">
-        <span className="inline-flex items-center gap-1.5 font-prova text-[11px] font-bold uppercase tracking-[0.22em]">
+        <span className="inline-flex items-center gap-1.5 text-[15px] font-bold">
           <Crown className="h-4 w-4" strokeWidth={2.5} aria-hidden />
           {L('Campeão da Liga Global', 'Global League Champion')}
         </span>
@@ -105,7 +105,7 @@ export function GlobalChampionHonor({
             {L('comandado por', 'managed by')} {managerName}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-prova text-[12px] font-bold uppercase tracking-[0.08em]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
           {hasFinal && (
             <span>
               Final <span className="font-spray text-[20px] font-black">{finalScoreHome}×{finalScoreAway}</span> vs {runnerUpClubName}

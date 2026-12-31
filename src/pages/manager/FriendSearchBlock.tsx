@@ -12,7 +12,6 @@ import { Search, UserPlus, Loader2, Check } from 'lucide-react';
 import { searchManagers, type ManagerSearchResult } from '@/supabase/friendships';
 import { cn } from '@/lib/utils';
 import { L } from '@/i18n/L';
-import { SecaoRua } from '@/components/ui';
 
 const MIN_CHARS = 3;
 
@@ -66,27 +65,25 @@ export function FriendSearchBlock({
 
   return (
     <div id="buscar-manager" className="flex scroll-mt-24 flex-col gap-3">
-      <SecaoRua label={L('Encontrar manager', 'Find manager')} />
-
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mudo" />
         <input
           value={q}
           onChange={(e) => { setQ(e.target.value); setTouched(true); }}
-          placeholder={L('Nome do clube, usuário ou e-mail', 'Club name, username or email')}
+          placeholder={L('Clube, usuário ou e-mail', 'Club, username or email')}
           aria-label={L('Buscar manager', 'Search manager')}
-          className="min-h-[50px] w-full border-2 border-linha bg-concreto py-3 pl-10 pr-10 text-[15px] text-papel outline-none placeholder:text-fio focus:border-rua"
+          className="min-h-[56px] w-full border-2 border-linha bg-concreto py-3 pl-10 pr-10 text-[17px] text-papel outline-none placeholder:text-mudo focus:border-rua"
         />
         {searching && (
           <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-mudo" />
         )}
       </div>
 
-      {error && <p role="alert" className="border-l-[5px] border-baixa bg-concreto px-3 py-2 text-[12.5px] text-papel">{error}</p>}
+      {error && <p role="alert" className="border-l-[5px] border-baixa bg-concreto px-3 py-2 text-[15px] text-papel">{error}</p>}
 
       {showEmpty && (
         <p className="border-2 border-dashed border-fio px-4 py-3.5 font-voz text-[20px] leading-[1.1] text-papel">
-          {L('Nenhum manager encontrado. Pelo e-mail, precisa ser exato.', 'No manager found. Email must be exact.')}
+          {L('Ninguém com esse nome.', 'Nobody by that name.')}
         </p>
       )}
 
@@ -104,14 +101,14 @@ export function FriendSearchBlock({
                   <p className="truncate font-voz text-[22px] leading-none text-papel">
                     {m.clubName ?? m.displayName ?? 'Manager'}
                   </p>
-                  {m.username && <p className="mt-1 truncate font-prova text-[11.5px] text-mudo">@{m.username}</p>}
+                  {m.username && <p className="mt-1 truncate text-[14px] text-mudo">@{m.username}</p>}
                 </div>
                 <button
                   type="button"
                   disabled={already || done || inviting === m.id}
                   onClick={() => void handleInvite(m.id)}
                   className={cn(
-                    'flex min-h-[42px] shrink-0 items-center gap-1.5 px-3.5 font-impact text-[15px] uppercase leading-none transition-colors',
+                    'flex min-h-[48px] shrink-0 items-center gap-1.5 px-3.5 font-impact text-[17px] uppercase leading-none transition-colors',
                     already || done
                       ? 'cursor-default border-2 border-dashed border-linha text-mudo'
                       : 'bg-rua text-asfalto-27 hover:bg-papel disabled:opacity-50',

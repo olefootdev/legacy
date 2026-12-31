@@ -42,10 +42,10 @@ export function generateProactiveHealthActions(state: OlefootGameState): CoachAc
       id: `coach-rest-${now}`,
       type: 'start_training',
       title: L('Descanso coletivo (recuperação)', 'Team rest (recovery)'),
-      description: L('Plantel cansado — sessão coletiva de descanso (24h) para baixar fadiga e risco de lesão.', 'Tired squad — team rest session (24h) to cut fatigue and injury risk.'),
+      description: L('Elenco cansado — sessão coletiva de descanso (24h) para baixar fadiga e risco de lesão.', 'Tired squad — team rest session (24h) to cut fatigue and injury risk.'),
       reasoning:
         avgFatigue >= 75
-          ? L(`Fadiga média do plantel em ${avgFatigue.toFixed(0)}% (limiar 75).`, `Squad average fatigue at ${avgFatigue.toFixed(0)}% (threshold 75).`)
+          ? L(`Fadiga média do elenco em ${avgFatigue.toFixed(0)}% (limiar 75).`, `Squad average fatigue at ${avgFatigue.toFixed(0)}% (threshold 75).`)
           : L(`${countAtRisk} jogadores em risco (atRisk) — descanso urgente.`, `${countAtRisk} players at risk — rest urgently.`),
       urgency: avgFatigue >= 90 || countAtRisk >= 6 ? 'high' : 'medium',
       status: 'pending',
@@ -88,7 +88,7 @@ export function generateProactiveHealthActions(state: OlefootGameState): CoachAc
         id: `coach-buy-booster-${now}`,
         type: 'buy_health_booster',
         title: L('Comprar Booster Fadiga Zero', 'Buy Zero Fatigue Booster'),
-        description: L(`Resetar fadiga do plantel inteiro (${cost} EXP).`, `Reset fatigue for the whole squad (${cost} EXP).`),
+        description: L(`Resetar fadiga do elenco inteiro (${cost} EXP).`, `Reset fatigue for the whole squad (${cost} EXP).`),
         reasoning: L(`${countAtRisk} jogadores em risco. Booster zera fadiga global e protege contra lesões.`, `${countAtRisk} players at risk. The booster clears all fatigue and protects against injuries.`),
         urgency: countAtRisk >= 6 ? 'high' : 'medium',
         status: 'pending',

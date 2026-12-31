@@ -40,7 +40,7 @@ export function BlocoProducao({
 
   return (
     <div className="min-w-0 space-y-3">
-      <h3 className="pt-1 font-impact text-[clamp(30px,8.5vw,40px)] uppercase leading-[0.95] text-papel">{L('Como a colheita se divide', 'How the harvest is split')}</h3>
+      <h3 className="pt-1 font-impact text-[clamp(30px,8.5vw,40px)] uppercase leading-[0.95] text-papel">{L('Como se divide', 'How it splits')}</h3>
 
       <div className="flex h-4 gap-1" aria-hidden>
         {regra.fatias.map((f) => (
@@ -55,7 +55,7 @@ export function BlocoProducao({
                className="flex min-w-0 items-center justify-between gap-3 border-b-2 border-linha px-4 py-3 last:border-b-0">
             <div className="min-w-0">
               <div className="truncate font-impact text-[18px] uppercase leading-none text-papel">{f.rotulo}</div>
-              {NOTA[f.papel] && <div className="mt-1 font-prova text-[11px] text-mudo">{NOTA[f.papel]}</div>}
+              {NOTA[f.papel] && <div className="mt-1 font-prova text-[14px] text-mudo">{NOTA[f.papel]}</div>}
             </div>
             <span className={`shrink-0 font-impact text-[22px] leading-none tabular-nums ${TOM[f.papel] ?? 'text-papel'}`}>
               {emPorcento(f.bps)}
@@ -63,13 +63,13 @@ export function BlocoProducao({
           </div>
         ))}
         <div className="flex items-baseline justify-between border-t-2 border-linha px-4 py-3">
-          <span className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">Total</span>
+          <span className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">Total</span>
           <span className="font-impact text-[20px] leading-none text-papel tabular-nums">{emPorcento(soma)}</span>
         </div>
       </div>
 
-      <p className="text-[12.5px] leading-relaxed text-suave">
-        {L('O split roda sobre o que a pool colheu — nunca sobre o que você depositou. Fatia sem dono na rede não vai para a casa: fica na pool e sobe a cota de todo mundo.', 'The split runs on what the pool harvested — never on what you deposited. An unowned network slice doesn\'t go to the house: it stays in the pool and lifts everyone\'s share.')}
+      <p className="text-[14px] leading-relaxed text-suave">
+        {L('Vale só sobre o que o fundo colheu, nunca sobre o seu depósito. Fatia sem dono fica no fundo.', 'Applies only to what the fund harvested, never to your deposit. Unowned slices stay in the fund.')}
       </p>
 
       {/* O que já chegou. Só aparece quando há fundo — sem fundo não há colheita. */}
@@ -80,7 +80,7 @@ export function BlocoProducao({
           {(meu?.fatias ?? []).slice(0, 8).map((f, i) => (
             <div key={`${f.colheita}-${f.fatia}-${i}`}
                  className="flex min-w-0 items-baseline justify-between gap-3 border-b-2 border-linha px-4 py-3 last:border-b-0">
-              <span className="min-w-0 truncate font-prova text-[12px] uppercase text-suave">{nomeDa(f.fatia)}</span>
+              <span className="min-w-0 truncate font-prova text-[14px] uppercase text-suave">{nomeDa(f.fatia)}</span>
               <span className="shrink-0 font-impact text-[17px] leading-none text-papel tabular-nums">
                 +{emUnidades(f.unidades, fundo.decimais)} {fundo.ativo}
               </span>

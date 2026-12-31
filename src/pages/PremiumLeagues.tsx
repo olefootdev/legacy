@@ -1,13 +1,13 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Trophy, Plus, Check, Share2, Swords, Star, Medal, X } from 'lucide-react';
+import { Trophy, Check, Share2, Star, Medal, X } from 'lucide-react';
 import { useGameStore } from '@/game/store';
 import { overallFromAttributes } from '@/entities/player';
-import { BarraSegmentos, BotaoRua, SecaoRua, SeloRua } from '@/components/ui/Rua';
-import { AbasRua, CabecalhoRua, VazioRua, posRua } from '@/components/leagues/RuaTabela';
+import { BarraSegmentos, BotaoRua, Dobra, TopoPagina } from '@/components/ui';
+import { AbasRua, COLUNA_DA_LIGA, NumeroRua, PremioRua, RegrasRua } from '@/components/leagues/RuaTabela';
 import { cn } from '@/lib/utils';
-import { L, LOCALE, emIngles } from '@/i18n/L';
+import { L, LOCALE } from '@/i18n/L';
 import {
   fetchOpenLeagues,
   fetchMyLeagues,
@@ -23,8 +23,9 @@ import {
 } from '@/supabase/premiumLeagues';
 
 function formatPool(n: number): string {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  const curto = (v: number) => v.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
+  if (n >= 1e6) return `${curto(n / 1e6)} ${L('mi', 'M')}`;
+  if (n >= 1e3) return `${curto(n / 1e3)} ${L('mil', 'K')}`;
   return n.toLocaleString(LOCALE);
 }
 
@@ -38,18 +39,14 @@ function RankIcon({ rank, className }: { rank: number; className?: string }) {
   return <span className="font-impact text-sm">{L('4º', '4th')}</span>;
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { label: string; tom: 'corre' | 'corre-contorno' | 'mudo' | 'cal' }> = {
-    open: { label: L('Inscrições abertas', 'Registration open'), tom: 'corre-contorno' },
-    live: { label: L('● Ao vivo', '● Live'), tom: 'corre' },
-    finished: { label: L('Encerrada', 'Finished'), tom: 'cal' },
-    cancelled: { label: L('Cancelada', 'Cancelled'), tom: 'mudo' },
-  };
-  const s = map[status] ?? map.cancelled!;
-  return <SeloRua tom={s.tom} className="text-[10.5px]">{s.label}</SeloRua>;
-}
+const STATUS: Record<string, string> = {
+  open: L('Aberta', 'Open'),
+  live: L('Ao vivo', 'Live'),
+  finished: L('Encerrada', 'Finished'),
+  cancelled: L('Cancelada', 'Cancelled'),
+};
 
-function ShareButton({ slug, compact }: { slug: string; compact?: boolean }) {
+function ShareButton({ slug }: { slug: string }) {
   const [copied, setCopied] = useState(false);
   const onShare = async () => {
     const url = inviteLinkForLeague(slug);
@@ -61,67 +58,27 @@ function ShareButton({ slug, compact }: { slug: string; compact?: boolean }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
-  if (compact) {
-    return (
-      <button onClick={() => void onShare()} className="flex items-center gap-1.5 border-2 border-rua px-3 py-1.5 font-impact text-[14px] uppercase text-rua transition-colors hover:bg-rua hover:text-asfalto-27">
-        {copied ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
-        {copied ? L('Copiado!', 'Copied!') : L('Convidar', 'Invite')}
-      </button>
-    );
-  }
   return (
-    <button onClick={() => void onShare()}
-      className="flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap border-2 border-papel px-4 font-impact text-[19px] uppercase text-papel transition-colors hover:bg-papel hover:text-asfalto-27">
-      {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
-      {copied ? L('Link copiado', 'Link copied') : L('Compartilhar liga', 'Share league')}
-    </button>
+    <BotaoRua variante="contorno" onClick={() => void onShare()} className="w-full">
+      {copied ? <Check className="h-5 w-5" aria-hidden /> : <Share2 className="h-5 w-5" aria-hidden />}
+      {copied ? L('Link copiado', 'Link copied') : L('Convidar', 'Invite')}
+    </BotaoRua>
   );
 }
 
-function LeagueCard({ league, onClick, delay }: { league: PremiumLeague; onClick: () => void; delay: number }) {
+function LeagueCard({ league, onClick }: { league: PremiumLeague; onClick: () => void }) {
   return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay }}
-      className="flex w-full min-w-0 flex-col gap-4 bg-concreto p-5 text-left transition-colors hover:bg-linha"
-    >
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="truncate font-impact text-[24px] uppercase leading-none text-papel">{league.name}</h3>
-          <p className="truncate font-prova text-[11px] uppercase tracking-[0.12em] text-mudo">
-            {L('por', 'by')} {league.creator_club_name}
-          </p>
-        </div>
-        <StatusBadge status={league.status} />
-      </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        <div className="min-w-0">
-          <p className="font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{L('Inscrição', 'Entry')}</p>
-          <p className="mt-1 truncate font-spray text-[26px] font-black leading-none text-papel">{formatPool(league.entry_fee)}</p>
-          <p className="font-prova text-[10px] text-mudo">{league.currency}</p>
-        </div>
-        <div className="min-w-0">
-          <p className="font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{L('Pote', 'Pot')}</p>
-          <p className="mt-1 truncate font-spray text-[26px] font-black leading-none text-ouro-27">{formatPool(league.total_pool)}</p>
-          <p className="font-prova text-[10px] text-mudo">{league.currency}</p>
-        </div>
-        <div className="min-w-0 text-right">
-          <p className="font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{L('Times', 'Teams')}</p>
-          <p className="mt-1 font-spray text-[26px] font-black leading-none text-papel">
-            {league.current_teams}<span className="text-fio">/{league.max_teams}</span>
-          </p>
-          {league.status === 'live' && league.current_round && (
-            <p className="font-prova text-[10px] font-bold text-rua">R{league.current_round}/{league.total_rounds}</p>
-          )}
-        </div>
-      </div>
-
-      <BarraSegmentos valor={league.current_teams} max={league.max_teams} className="h-2.5" />
-    </motion.button>
+    <button type="button" onClick={onClick} className="flex w-full min-w-0 flex-col gap-3 border-2 border-linha bg-concreto p-4 text-left hover:border-papel focus-visible:outline-2 focus-visible:outline-rua">
+      <span className="flex min-w-0 items-start justify-between gap-3">
+        <span className="min-w-0 font-impact text-[24px] uppercase leading-[1.05] text-papel [overflow-wrap:anywhere]">{league.name}</span>
+        <span className="shrink-0 whitespace-nowrap font-impact text-[clamp(24px,7vw,32px)] leading-none text-ouro-27 tabular-nums">{formatPool(league.total_pool)}</span>
+      </span>
+      <BarraSegmentos valor={league.current_teams} max={league.max_teams} tom="ouro" className="h-2.5" />
+      <span className="flex min-w-0 items-center justify-between gap-3 text-[15px] leading-tight text-suave">
+        <span>{league.status === 'open' ? L(`Entrada ${formatPool(league.entry_fee)}`, `Entry ${formatPool(league.entry_fee)}`) : STATUS[league.status] ?? STATUS.cancelled}</span>
+        <span className="tabular-nums">{league.current_teams}/{league.max_teams} {L('times', 'teams')}</span>
+      </span>
+    </button>
   );
 }
 
@@ -162,29 +119,29 @@ function CreateLeagueModal({ open, onClose, onCreated, clubOverall }: {
       <motion.div
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="rua-grao w-full max-w-md bg-concreto"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto bg-concreto"
       >
-        <div className="flex items-center justify-between border-b-2 border-linha px-6 py-4">
+        <div className="flex items-center justify-between border-b-2 border-linha px-5 py-3">
           <h2 className="font-impact text-[30px] uppercase leading-none text-papel">{L('Criar Liga', 'Create League')}</h2>
-          <button onClick={onClose} aria-label={L('Fechar', 'Close')} className="grid h-10 w-10 place-items-center text-mudo hover:text-papel">
+          <button onClick={onClose} aria-label={L('Fechar', 'Close')} className="grid h-12 w-12 place-items-center text-papel hover:text-rua">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={(e) => void onSubmit(e)} className="p-6 space-y-5">
+        <form onSubmit={(e) => void onSubmit(e)} className="space-y-5 p-5">
           <label className="block">
-            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo">{L('Nome da Liga', 'League name')}</span>
+            <span className="text-[16px] text-papel">{L('Nome', 'Name')}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} required minLength={3} maxLength={40}
               placeholder={L('Ex: Copa dos Campeões', 'e.g. Champions Cup')}
-              className="mt-1.5 w-full border-2 border-linha bg-asfalto-27 px-4 py-3 text-sm text-papel placeholder:text-mudo focus:border-rua focus:outline-none" />
+              className="mt-1.5 w-full border-2 border-linha bg-asfalto-27 px-4 py-3 text-[17px] text-papel placeholder:text-mudo focus:border-rua focus:outline-none" />
           </label>
           <div>
-            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo">{L('Quantidade de Times', 'Number of teams')}</span>
+            <span className="text-[16px] text-papel">{L('Times', 'Teams')}</span>
             <div className="mt-1.5 grid grid-cols-3 gap-2">
               {SIZE_OPTIONS.map((n) => (
                 <button key={n} type="button" onClick={() => setMaxTeams(n)}
                   className={`py-3 font-spray text-[26px] font-black leading-none transition-colors ${
                     maxTeams === n
-                      ? 'bg-rua text-asfalto-27'
+                      ? 'bg-papel text-asfalto-27'
                       : 'border-2 border-linha text-suave hover:border-papel hover:text-papel'
                   }`}>
                   {n}
@@ -193,37 +150,20 @@ function CreateLeagueModal({ open, onClose, onCreated, clubOverall }: {
             </div>
           </div>
           <label className="block">
-            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo">{L('Valor de Inscrição (EXP)', 'Entry fee (EXP)')}</span>
+            <span className="text-[16px] text-papel">{L('Entrada em EXP', 'Entry fee in EXP')}</span>
             <input type="number" value={entryFee} onChange={(e) => setEntryFee(e.target.value)} required min={100} max={10000000}
               className="mt-1.5 w-full border-2 border-linha bg-asfalto-27 px-4 py-3 font-impact text-[20px] text-papel tabular-nums focus:border-rua focus:outline-none" />
           </label>
 
-          <div className="space-y-2 border-[3px] border-ouro-27 bg-asfalto-27 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo">{L('Pote Estimado', 'Estimated pot')}</span>
-              <span className="font-spray text-[30px] font-black leading-none text-ouro-27">{formatPool(estimatedPool)} EXP</span>
-            </div>
-            <div className="h-0.5 bg-linha" />
-            <div className="grid grid-cols-3 gap-2 font-prova text-[11px]">
-              <div><span className="inline-flex items-center gap-1 text-ouro-27"><Trophy className="h-3 w-3" strokeWidth={2.2} /> 40%</span><br/><span className="text-mudo">{formatPool(estimatedPool * 0.4)}</span></div>
-              <div><span className="inline-flex items-center gap-1 text-papel"><Medal className="h-3 w-3" strokeWidth={2.2} /> 20%</span><br/><span className="text-mudo">{formatPool(estimatedPool * 0.2)}</span></div>
-              <div><span className="inline-flex items-center gap-1 text-suave"><Medal className="h-3 w-3" strokeWidth={2.2} /> 12%</span><br/><span className="text-mudo">{formatPool(estimatedPool * 0.12)}</span></div>
-            </div>
-            <p className="font-prova text-[11px] text-mudo">
-              {emIngles()
-                ? <>Creator takes <strong className="text-ouro-27">10%</strong> of the pot ({formatPool(estimatedPool * 0.1)} EXP)</>
-                : <>Criador leva <strong className="text-ouro-27">10%</strong> do pote ({formatPool(estimatedPool * 0.1)} EXP)</>}
-            </p>
+          <div className="flex flex-col gap-2">
+            <PremioRua rotulo={L('Pote cheio', 'Full pot')} valor={formatPool(estimatedPool)} />
+            <p className="text-[15px] leading-snug text-suave">{L(`Você ganha 10% por criar: ${formatPool(estimatedPool * 0.1)}.`, `You earn 10% for creating it: ${formatPool(estimatedPool * 0.1)}.`)}</p>
           </div>
 
-          {error && (
-            <div className="flex items-start gap-2 border-2 border-dashed border-baixa bg-asfalto-27 px-3 py-2.5 font-prova text-[12px] text-papel">
-              <X className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} /> {error}
-            </div>
-          )}
+          {error && <p role="alert" className="border-l-[5px] border-baixa bg-asfalto-27 px-4 py-3 text-[15px] text-papel">{error}</p>}
           <button type="submit" disabled={busy || name.trim().length < 3 || !entryFee || Number(entryFee) < 100}
             className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 bg-rua px-6 font-impact text-[20px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-40">
-            {busy ? L('Criando…', 'Creating…') : L('Criar Liga Premiada', 'Create Prize League')} {!busy && <span aria-hidden>→</span>}
+            {busy ? L('Criando…', 'Creating…') : L('Criar', 'Create')}
           </button>
         </form>
       </motion.div>
@@ -231,7 +171,7 @@ function CreateLeagueModal({ open, onClose, onCreated, clubOverall }: {
   );
 }
 
-function LeagueDetailView({ leagueId, onBack, clubOverall, justCreated }: { leagueId: string; onBack: () => void; clubOverall: number; justCreated?: boolean }) {
+function LeagueDetailView({ leagueId, clubOverall, justCreated }: { leagueId: string; clubOverall: number; justCreated?: boolean }) {
   const club = useGameStore((s) => s.club);
   const [league, setLeague] = useState<PremiumLeague | null>(null);
   const [entries, setEntries] = useState<PremiumLeagueEntry[]>([]);
@@ -267,7 +207,7 @@ function LeagueDetailView({ leagueId, onBack, clubOverall, justCreated }: { leag
     return () => clearTimeout(t);
   }, [showCreatedBanner]);
 
-  if (!league) return <div className="py-16 text-center font-prova text-[12px] uppercase tracking-[0.14em] text-mudo">{L('Carregando…', 'Loading…')}</div>;
+  if (!league) return <TopoPagina titulo={L('Liga premiada', 'Prize league')} linha={L('Carregando…', 'Loading…')} arte="carteira" foco="60% 50%" voltar="/rewards" />;
 
   const onJoin = async () => {
     setJoining(true); setError(null);
@@ -289,186 +229,85 @@ function LeagueDetailView({ leagueId, onBack, clubOverall, justCreated }: { leag
 
   const rounds = [...new Set(fixtures.map((f) => f.round))].sort((a, b) => a - b);
 
+  const faltam = league.max_teams - league.current_teams;
   return (
-    <div className="space-y-5">
-      <button onClick={onBack} className="font-prova text-[12px] font-bold uppercase tracking-[0.16em] text-mudo transition-colors hover:text-rua">
-        ← {L('Todas as Ligas', 'All Leagues')}
-      </button>
-
-      {showCreatedBanner && (
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-          className="mx-1 -rotate-1 bg-cal px-4 py-3 text-center font-voz text-[22px] leading-none text-asfalto-27 shadow-[4px_4px_0_var(--color-rua)]">
-          {L('Liga criada. Compartilhe o link.', 'League created. Share the link.')}
-        </motion.div>
+    <>
+      <TopoPagina
+        titulo={league.name}
+        linha={
+          showCreatedBanner ? L('Liga criada. Chame os amigos.', 'League created. Call your friends.')
+            : league.status === 'open' ? (myEntry ? L(`Você está dentro. Faltam ${faltam} times.`, `You're in. ${faltam} teams to go.`) : L(`Faltam ${faltam} times.`, `${faltam} teams to go.`))
+              : league.status === 'live' && league.current_round ? roundLabel(league.current_round)
+                : STATUS[league.status] ?? STATUS.cancelled
+        }
+        arte="carteira"
+        foco="60% 50%"
+        voltar="/rewards"
+        aside={<span className="bg-asfalto-27 px-3 py-2.5 font-impact text-[24px] leading-none text-papel tabular-nums">{league.current_teams}/{league.max_teams}</span>}
+      />
+      <PremioRua rotulo={L('Pote', 'Pot')} valor={`${formatPool(league.total_pool)} ${league.currency}`} />
+      {league.status === 'open' && !myEntry && (
+        <>
+          <BotaoRua onClick={() => void onJoin()} busy={joining} className="min-h-[60px] w-full text-[24px]">{joining ? L('Entrando…', 'Joining…') : L('Entrar', 'Join')}</BotaoRua>
+          <p className="text-center text-[16px] text-suave">{L(`Custa ${formatPool(league.entry_fee)} ${league.currency}`, `Costs ${formatPool(league.entry_fee)} ${league.currency}`)}</p>
+        </>
       )}
+      <ShareButton slug={league.slug} />
+      {error && <p role="alert" className="border-l-[5px] border-baixa bg-concreto px-4 py-3 text-[15px] text-papel">{error}</p>}
 
-      {/* Hero — pote é valor que já existe: fio de ouro. */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="rua-grao relative flex flex-col gap-5 bg-concreto p-5 sm:p-6">
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={league.status} />
-          </div>
-          <h2 className="font-impact uppercase leading-[0.88] text-papel [overflow-wrap:anywhere]" style={{ fontSize: 'clamp(36px, 10vw, 56px)' }}>
-            {league.name}
-          </h2>
-          <p className="font-prova text-[11px] uppercase tracking-[0.12em] text-mudo">
-            <span className="text-papel">{L('por', 'by')} {league.creator_club_name}</span> · {league.max_teams} {L('times', 'teams')} · {L('mata-mata', 'knockout')}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-1.5">
-          <div className="flex flex-col gap-1 border-[3px] border-ouro-27 bg-asfalto-27 p-4">
-            <p className="font-spray font-black leading-none text-ouro-27" style={{ fontSize: 'clamp(36px, 10vw, 52px)' }}>
-              {formatPool(league.total_pool)}
-            </p>
-            <p className="font-prova text-[10.5px] font-bold uppercase tracking-[0.14em] text-mudo">
-              {L('Pote Total', 'Total Pot')} · {league.currency}
-            </p>
-          </div>
-          <div className="flex flex-col gap-1 bg-asfalto-27 p-4">
-            <p className="font-spray font-black leading-none text-papel" style={{ fontSize: 'clamp(36px, 10vw, 52px)' }}>
-              {league.current_teams}<span className="text-fio">/{league.max_teams}</span>
-            </p>
-            <p className="font-prova text-[10.5px] font-bold uppercase tracking-[0.14em] text-mudo">
-              {league.status === 'open' ? L('Inscritos', 'Registered') : league.current_round ? L(`Rodada ${league.current_round}/${league.total_rounds}`, `Round ${league.current_round}/${league.total_rounds}`) : L('Times', 'Teams')}
-            </p>
-          </div>
-        </div>
-
-        {/* Ações — compartilhar SEMPRE visível pra quem participa */}
-        <div className="flex flex-col gap-3">
-          {league.status === 'open' && !myEntry && (
-            <BotaoRua onClick={() => void onJoin()} disabled={joining} className="w-full">
-              <Swords aria-hidden className="h-4 w-4" />
-              {joining ? L('Entrando…', 'Joining…') : L(`Inscrever −${formatPool(league.entry_fee)} ${league.currency}`, `Join −${formatPool(league.entry_fee)} ${league.currency}`)}
-              {!joining && <span aria-hidden>→</span>}
-            </BotaoRua>
-          )}
-          {league.status === 'open' && myEntry && (
-            <div className="border-2 border-dashed border-rua px-4 py-3 text-center font-prova text-[11.5px] font-bold uppercase tracking-[0.12em] text-rua">
-              {L(`Inscrito · Faltam ${league.max_teams - league.current_teams} times`, `Registered · ${league.max_teams - league.current_teams} teams to go`)}
-            </div>
-          )}
-          <ShareButton slug={league.slug} />
-        </div>
-
-        {error && <p className="font-prova text-[12px] text-baixa">{error}</p>}
-      </motion.div>
-
-      {/* Premiação — campeão em LENDA (ouro chapado). */}
       {champions.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <SecaoRua label={L('Premiação final', 'Final prizes')} />
-          {champions.map((c, i) => (
-            <motion.div
-              key={c.rank}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.1 }}
-              className={cn(
-                'flex min-w-0 items-center justify-between gap-3 px-4',
-                c.rank === 1 ? 'min-h-[72px] bg-ouro-27 text-asfalto-27' : 'min-h-[52px] bg-concreto',
-              )}
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className={cn('inline-flex shrink-0 items-center', c.rank === 1 ? 'text-asfalto-27' : RANK_COLORS[c.rank - 1])}><RankIcon rank={c.rank} className="h-5 w-5" /></span>
-                <span className={c.rank === 1 ? 'truncate font-impact text-[28px] uppercase leading-none' : 'truncate font-impact text-[19px] uppercase leading-none text-papel'}>{c.club_name}</span>
-              </div>
-              <span className={cn('shrink-0 font-spray font-black leading-none', c.rank === 1 ? 'text-[30px]' : 'text-[22px] text-papel')}>
-                {formatPool(c.prize_amount)} <span className={cn('font-prova text-[10px] font-normal', c.rank === 1 ? 'text-asfalto-27/70' : 'text-mudo')}>{c.currency}</span>
-              </span>
-            </motion.div>
+        <section aria-label={L('Quem ganhou', 'Who won')} className="flex flex-col gap-1.5">
+          {champions.map((c) => (
+            <div key={c.rank} className={cn('flex min-w-0 items-center gap-3 px-4', c.rank === 1 ? 'min-h-[72px] bg-ouro-27 text-asfalto-27' : 'min-h-[54px] bg-concreto text-papel')}>
+              <span className={cn('inline-flex shrink-0 items-center', c.rank !== 1 && RANK_COLORS[c.rank - 1])}><RankIcon rank={c.rank} className="h-6 w-6" /></span>
+              <span className={cn('min-w-0 grow truncate font-impact uppercase leading-tight', c.rank === 1 ? 'text-[28px]' : 'text-[20px]')}>{c.club_name}</span>
+              <span className="shrink-0 font-impact text-[22px] leading-none tabular-nums">{formatPool(c.prize_amount)}</span>
+            </div>
           ))}
         </section>
       )}
 
-      {/* Participantes (quando liga está open) */}
-      {league.status === 'open' && entries.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <SecaoRua label={L('Inscritos', 'Registered')} aside={`${entries.length}/${league.max_teams}`} />
-          <div className="grid grid-cols-1 gap-1.5 min-[400px]:grid-cols-2">
-            {entries.map((e, i) => (
-              <div key={e.id} className="flex min-w-0 items-center gap-2 bg-concreto px-3 py-2.5">
-                <span className="font-impact text-[14px] text-mudo">{posRua(i + 1)}</span>
-                <span className="min-w-0 flex-1 truncate font-impact text-[16px] uppercase leading-none text-papel">{e.club_name}</span>
-                {e.user_id === league.creator_id && (
-                  <Star aria-label={L('Criador', 'Creator')} className="h-3.5 w-3.5 shrink-0 fill-ouro-27 text-ouro-27" />
-                )}
-                <span className="shrink-0 font-impact text-[15px] text-rua">{e.overall}</span>
+      <div className="flex min-w-0 flex-col">
+        {rounds.map((r) => (
+          <Dobra key={r} titulo={roundLabel(r)} aberta={r === (league.current_round ?? rounds[rounds.length - 1])}>
+            {fixtures.filter((f) => f.round === r).map((fx) => (
+              <div key={fx.id} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 bg-concreto px-3 py-3">
+                <span className={cn('truncate font-impact text-[18px] uppercase leading-tight', fx.winner_entry_id === fx.home_entry_id ? 'text-papel' : 'text-mudo')}>{fx.home_club_name ?? L('A definir', 'TBD')}</span>
+                <span className="flex flex-col items-center gap-1 px-1">
+                  {fx.status === 'finished'
+                    ? <span className="font-spray text-[26px] font-black leading-none text-papel tabular-nums">{fx.score_home}×{fx.score_away}</span>
+                    : <span className="font-voz text-[24px] leading-none text-suave">x</span>}
+                  {fx.went_to_penalties && <span className="text-[14px] leading-none text-suave">{L('pên.', 'pens')} {fx.penalty_home}-{fx.penalty_away}</span>}
+                </span>
+                <span className={cn('truncate text-right font-impact text-[18px] uppercase leading-tight', fx.winner_entry_id === fx.away_entry_id ? 'text-papel' : 'text-mudo')}>{fx.away_club_name ?? L('A definir', 'TBD')}</span>
               </div>
             ))}
+          </Dobra>
+        ))}
+        {league.status === 'open' && entries.length > 0 && (
+          <Dobra titulo={L('Quem entrou', "Who's in")} valor={entries.length}>
+            {entries.map((e) => (
+              <div key={e.id} className="flex min-h-[52px] min-w-0 items-center gap-2 bg-concreto px-4 py-2">
+                <span className="min-w-0 flex-1 truncate font-impact text-[19px] uppercase leading-tight text-papel">{e.club_name}</span>
+                {e.user_id === league.creator_id && <Star aria-label={L('Criador', 'Creator')} className="h-5 w-5 shrink-0 fill-ouro-27 text-ouro-27" />}
+                <span className="shrink-0 font-impact text-[20px] text-papel tabular-nums">{e.overall}</span>
+              </div>
+            ))}
+          </Dobra>
+        )}
+        <Dobra titulo={L('Divisão do pote', 'Pot split')}>
+          <div className="grid grid-cols-3 gap-1.5">
+            <NumeroRua ouro rotulo={L('campeão', 'champion')} valor={`${league.pct_champion}%`} />
+            <NumeroRua rotulo={L('vice', 'runner-up')} valor={`${league.pct_vice}%`} />
+            <NumeroRua rotulo={L('3º lugar', '3rd place')} valor={`${league.pct_third}%`} />
+            <NumeroRua rotulo={L('4º lugar', '4th place')} valor={`${league.pct_fourth}%`} />
+            <NumeroRua rotulo={L('criador', 'creator')} valor={`${league.pct_creator}%`} />
+            <NumeroRua rotulo={L('casa', 'house')} valor={`${league.pct_house}%`} />
           </div>
-        </section>
-      )}
-
-      {/* Bracket */}
-      {rounds.length > 0 && (
-        <section className="flex flex-col gap-4">
-          <SecaoRua label={L('Chave do mata-mata', 'Knockout bracket')} />
-          {rounds.map((r) => (
-            <div key={r} className="flex flex-col gap-1.5">
-              <p className="font-impact text-[20px] uppercase leading-none text-papel">{roundLabel(r)}</p>
-              {fixtures.filter((f) => f.round === r).map((fx, fi) => {
-                const homeWon = fx.winner_entry_id === fx.home_entry_id;
-                const awayWon = fx.winner_entry_id === fx.away_entry_id;
-                return (
-                  <motion.div
-                    key={fx.id}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: fi * 0.05 }}
-                    className="overflow-hidden bg-concreto"
-                  >
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
-                      <div className={`truncate px-3 py-3 font-impact text-[15px] uppercase leading-none ${homeWon ? 'text-rua' : 'text-suave'}`}>
-                        {fx.home_club_name ?? L('A definir', 'TBD')}
-                      </div>
-                      <div className="px-3 py-2 text-center">
-                        {fx.status === 'finished' ? (
-                          <div>
-                            <span className="font-spray text-[24px] font-black leading-none text-papel">
-                              {fx.score_home}×{fx.score_away}
-                            </span>
-                            {fx.went_to_penalties && (
-                              <p className="font-prova text-[10px] font-bold text-rua">{L('pen', 'pens')} {fx.penalty_home}-{fx.penalty_away}</p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="font-voz text-[20px] leading-none text-mudo">x</span>
-                        )}
-                      </div>
-                      <div className={`truncate px-3 py-3 text-right font-impact text-[15px] uppercase leading-none ${awayWon ? 'text-rua' : 'text-suave'}`}>
-                        {fx.away_club_name ?? L('A definir', 'TBD')}
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* Split info (sempre visível) */}
-      <div className="flex flex-col gap-3 border-t-2 border-linha pt-5">
-        <SecaoRua label={L('Distribuição do pote', 'Pot split')} />
-        <div className="grid grid-cols-6 gap-1 text-center font-prova text-[10px] text-mudo">
-          {[
-            { label: <Trophy className="mx-auto h-3.5 w-3.5 text-ouro-27" strokeWidth={2.2} />, pct: league.pct_champion },
-            { label: <Medal className="mx-auto h-3.5 w-3.5 text-papel" strokeWidth={2.2} />, pct: league.pct_vice },
-            { label: <Medal className="mx-auto h-3.5 w-3.5 text-suave" strokeWidth={2.2} />, pct: league.pct_third },
-            { label: L('4º', '4th'), pct: league.pct_fourth },
-            { label: L('Criador', 'Creator'), pct: league.pct_creator },
-            { label: L('Casa', 'House'), pct: league.pct_house },
-          ].map((s, i) => (
-            <div key={i}>
-              <p className="text-[11px]">{s.label}</p>
-              <p className="font-impact text-[18px] text-papel">{s.pct}%</p>
-            </div>
-          ))}
-        </div>
+          <p className="text-[15px] text-suave">{L(`Criada por ${league.creator_club_name}.`, `Created by ${league.creator_club_name}.`)}</p>
+        </Dobra>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -510,68 +349,67 @@ export function PremiumLeagues() {
     });
   }, [leagueSlug]);
 
+  // O "voltar" do topo leva pra /rewards: se a pessoa já estava lá (liga aberta por
+  // toque), a rota não muda, mas a navegação sim — e é ela que fecha a liga.
+  const { key: navegacao } = useLocation();
+  const navegacaoInicial = useRef(navegacao);
+  useEffect(() => {
+    if (navegacao === navegacaoInicial.current) return;
+    navegacaoInicial.current = navegacao;
+    if (leagueSlug) return;
+    setSelectedId(null);
+    setSlugNotFound(false);
+    setJustCreated(false);
+    void load();
+  }, [navegacao, leagueSlug, load]);
+
   if (selectedId) {
     return (
-      <div className="mx-auto w-full max-w-lg overflow-x-hidden px-3 py-6 sm:px-4">
-        <LeagueDetailView leagueId={selectedId} onBack={() => { setSelectedId(null); setJustCreated(false); void load(); }} clubOverall={clubOverall} justCreated={justCreated} />
+      <div className={COLUNA_DA_LIGA}>
+        <LeagueDetailView leagueId={selectedId} clubOverall={clubOverall} justCreated={justCreated} />
       </div>
     );
   }
 
   const displayLeagues = tab === 'open' ? leagues : myLeagues;
+  const temAlguma = leagues.length + myLeagues.length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-8 overflow-x-hidden px-3 py-6 sm:px-4">
-      <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
-        <CabecalhoRua
-          rotulo="#premiada"
-          titulo={L('Ligas Premiadas', 'Prize Leagues')}
-          voz={L('Pote na mesa. Só quatro levam.', 'Pot on the table. Only four take it.')}
-          aside={L('Mata-mata · EXP', 'Knockout · EXP')}
-        >
-          <BotaoRua onClick={() => setCreateOpen(true)} className="mt-2 self-start">
-            <Plus aria-hidden className="h-4 w-4" /> {L('Criar liga', 'Create league')} <span aria-hidden>→</span>
-          </BotaoRua>
-        </CabecalhoRua>
-      </motion.div>
-
-      {slugNotFound && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-2 border-dashed border-fio px-4 py-3 font-prova text-[12px] text-suave">
-          <span className="font-bold text-papel">{L('Liga não encontrada.', 'League not found.')}</span>{' '}
-          {L('Confere o link ou vê as abertas abaixo.', 'Check the link or see the open ones below.')}
-        </motion.div>
-      )}
-
-      <AbasRua
-        ariaLabel={L('Ligas premiadas', 'Prize leagues')}
-        ativa={tab}
-        onChange={setTab}
-        abas={[
-          { id: 'open', label: L(`Abertas (${leagues.length})`, `Open (${leagues.length})`) },
-          { id: 'mine', label: L(`Minhas (${myLeagues.length})`, `Mine (${myLeagues.length})`) },
-        ]}
+    <div className={COLUNA_DA_LIGA}>
+      <TopoPagina
+        titulo={L('Ligas premiadas', 'Prize leagues')}
+        linha={slugNotFound ? L('Não achamos essa liga.', "We couldn't find that league.") : loading ? L('Carregando…', 'Loading…') : L('Quatro times dividem o pote.', 'Four teams split the pot.')}
+        arte="carteira"
+        foco="60% 50%"
+        voltar="/ligas"
       />
+      <BotaoRua onClick={() => setCreateOpen(true)} className="min-h-[60px] w-full text-[24px]">{L('Criar liga', 'Create league')}</BotaoRua>
 
-      {loading ? (
-        <p className="py-16 text-center font-prova text-[12px] uppercase tracking-[0.14em] text-mudo">{L('Carregando ligas…', 'Loading leagues…')}</p>
-      ) : displayLeagues.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {displayLeagues.map((l, i) => (
-            <LeagueCard key={l.id} league={l} onClick={() => setSelectedId(l.id)} delay={i * 0.06} />
-          ))}
-        </div>
-      ) : (
-        <VazioRua
-          titulo={tab === 'open' ? L('Nenhuma liga aberta', 'No open leagues') : L('Tu ainda não entrou', "You haven't joined yet")}
-          frase={tab === 'open' ? L('Cria a primeira e leva 10% do pote.', 'Create the first and take 10% of the pot.') : L('Entra numa aberta ou cria a tua.', 'Join an open one or create yours.')}
-        >
-          {tab === 'open' && (
-            <BotaoRua onClick={() => setCreateOpen(true)} variante="contorno">
-              <Plus aria-hidden className="h-4 w-4" /> {L('Criar Liga Premiada', 'Create Prize League')}
-            </BotaoRua>
-          )}
-        </VazioRua>
+      {temAlguma && (
+        <AbasRua
+          ariaLabel={L('Ligas premiadas', 'Prize leagues')}
+          ativa={tab}
+          onChange={setTab}
+          abas={[
+            { id: 'open', label: L(`Abertas ${leagues.length}`, `Open ${leagues.length}`) },
+            { id: 'mine', label: L(`Minhas ${myLeagues.length}`, `Mine ${myLeagues.length}`) },
+          ]}
+        />
       )}
+      {!loading && displayLeagues.length === 0 && (
+        <p className="py-2 text-[16px] text-suave">{tab === 'open' ? L('Nenhuma aberta agora. Crie a primeira.', 'None open right now. Create the first.') : L('Você ainda não entrou em nenhuma.', "You haven't joined any yet.")}</p>
+      )}
+      {displayLeagues.map((l) => <LeagueCard key={l.id} league={l} onClick={() => setSelectedId(l.id)} />)}
+
+      <Dobra titulo={L('Como funciona', 'How it works')}>
+        <RegrasRua
+          itens={[
+            L('Cada time paga a entrada em EXP e o pote junta tudo.', 'Each team pays an EXP entry and it all goes into the pot.'),
+            L('É mata-mata. Começa quando a liga enche.', "It's a knockout. It starts when the league is full."),
+            L('Os quatro primeiros levam prêmio. Quem cria leva 10%.', 'The top four get paid. The creator takes 10%.'),
+          ]}
+        />
+      </Dobra>
 
       <CreateLeagueModal open={createOpen} onClose={() => setCreateOpen(false)} clubOverall={clubOverall} onCreated={(id) => { setJustCreated(true); void load(); if (id) setSelectedId(id); }} />
     </div>

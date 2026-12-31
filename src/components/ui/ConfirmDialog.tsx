@@ -45,7 +45,7 @@ export function ConfirmDialog({
           <X className="h-5 w-5" strokeWidth={2.4} />
         </button>
         <div className="font-prova text-[11.5px] font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>
-          — {eyebrow}
+          {eyebrow}
         </div>
         <h4 className="mt-1.5 pr-8 font-impact text-[30px] uppercase leading-[0.95] text-papel">{title}</h4>
         {children}

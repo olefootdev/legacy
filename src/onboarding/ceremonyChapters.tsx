@@ -324,7 +324,7 @@ export function ExpRouletteChapter(props: {
               {L('EXP iniciais', 'starting EXP')}
             </div>
             <div className="pt-4">
-              <NextButton onClick={props.onNext}>{L('Convocar o plantel', 'Call up the squad')}</NextButton>
+              <NextButton onClick={props.onNext}>{L('Convocar o elenco', 'Call up the squad')}</NextButton>
             </div>
           </div>
         )}

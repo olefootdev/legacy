@@ -151,7 +151,7 @@ export function CoronationModal({ crown, onClose }: Props) {
       L(`👑 COROA DO DIA no Olefoot! ${crown.clubName} ganhou a chave de ${crown.bracketSize} times.`, `👑 CROWN OF THE DAY on Olefoot! ${crown.clubName} won the ${crown.bracketSize}-team bracket.`) +
       scoreLine +
       (moment.oneInX >= 10 ? L(` Raridade estimada: 1 em ${moment.oneInX}.`, ` Estimated rarity: 1 in ${moment.oneInX}.`) : '') +
-      L(` Monta teu time e vem me tirar a coroa 👉 ${referralUrl}`, ` Build your team and come take my crown 👉 ${referralUrl}`);
+      L(` Monte seu time e vem me tirar a coroa 👉 ${referralUrl}`, ` Build your team and come take my crown 👉 ${referralUrl}`);
     const r = await shareImageWithText({
       imageUrl: '/banner-campeao-game-ole.png',
       text,
@@ -220,7 +220,7 @@ export function CoronationModal({ crown, onClose }: Props) {
               className="relative font-voz leading-[0.9]"
               style={{ fontSize: 'clamp(44px, 13vw, 72px)' }}
             >
-              {L('A coroa é tua.', 'The crown is yours.')}
+              {L('A coroa é sua.', 'The crown is yours.')}
             </motion.h1>
 
             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }} className="relative flex items-end justify-between gap-3">

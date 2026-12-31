@@ -33,12 +33,10 @@ export function EsperaDoEstadio() {
   const progresso = Math.min(0.95, ms / PREVISTO_MS);
   return (
     <div className="py-16 text-center" role="status" aria-live="polite">
-      <p className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-rua">{L('Aquecendo o estádio', 'Warming up the stadium')}</p>
-      <p key={i} className="mt-3 font-voz text-[28px] leading-none text-suave animate-pulse">{L(FRASES[i]![0], FRASES[i]![1])}</p>
+      <p key={i} className="font-voz text-[32px] leading-none text-suave animate-pulse">{L(FRASES[i]![0], FRASES[i]![1])}</p>
       <div className="mx-auto mt-6 h-[6px] w-56 bg-concreto">
         <div className="h-full bg-rua transition-[width] duration-500" style={{ width: `${Math.round(progresso * 100)}%` }} />
       </div>
-      <p className="mt-3 text-[12px] text-mudo">{L('O servidor estava descansando — a primeira partida demora um pouco mais.', 'The server was resting — the first match takes a little longer.')}</p>
     </div>
   );
 }

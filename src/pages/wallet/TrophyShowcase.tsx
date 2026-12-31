@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { SecaoVolt } from '@/components/ui';
 import { L } from '@/i18n/L';
 
 export type TrophyEntry = {
@@ -18,8 +17,6 @@ export type TrophyEntry = {
 
 type TrophyShowcaseProps = {
   trophies: TrophyEntry[];
-  /** Mensagem de teaser exibida quando vazio. */
-  teaserMessage?: string;
 };
 
 function TrophyArt({ imageSrc, leagueName }: { imageSrc?: string; leagueName: string }) {
@@ -37,7 +34,7 @@ function TrophyArt({ imageSrc, leagueName }: { imageSrc?: string; leagueName: st
     );
   }
 
-  // Placeholder SVG estilo "troféu wireframe" enquanto o PNG 3D não chega.
+  // Sem arte do troféu: desenho genérico.
   return (
     <svg viewBox="0 0 64 80" className="h-full w-full" aria-hidden>
       <path
@@ -54,33 +51,8 @@ function TrophyArt({ imageSrc, leagueName }: { imageSrc?: string; leagueName: st
   );
 }
 
-export function TrophyShowcase({
-  trophies,
-  teaserMessage = L('O primeiro troféu te espera na Liga Global.', 'Your first trophy awaits in the Global League.'),
-}: TrophyShowcaseProps) {
+export function TrophyShowcase({ trophies }: TrophyShowcaseProps) {
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <SecaoVolt label={L('Conquistas', 'Achievements')} tone="neutro" className="min-w-0 grow" />
-        {trophies.length > 0 ? (
-          <span className="shrink-0 font-prova text-[12px] font-bold text-ouro-27">
-            {trophies.length} {trophies.length === 1 ? L('troféu', 'trophy') : L('troféus', 'trophies')}
-          </span>
-        ) : null}
-      </div>
-
-      {trophies.length === 0 ? (
-        // DS 2027 · degrau CHÃO: contorno tracejado, promessa do que vem.
-        <div className="flex items-center gap-5 border-2 border-dashed border-fio p-5">
-          <div className="h-16 w-14 shrink-0 text-fio">
-            <TrophyArt leagueName="placeholder" />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="font-voz text-[28px] leading-none text-papel">{L('Vitrine vazia.', 'Empty cabinet.')}</p>
-            <p className="font-prova text-[12px] text-mudo">{teaserMessage}</p>
-          </div>
-        </div>
-      ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {trophies.map((t, i) => (
             <motion.div
@@ -100,7 +72,7 @@ export function TrophyShowcase({
                   {t.leagueName}
                 </p>
                 {t.season ? (
-                  <p className="mt-1 font-prova text-[11px] font-bold">
+                  <p className="mt-1 font-prova text-[14px] font-bold">
                     {t.season}
                   </p>
                 ) : null}
@@ -110,13 +82,11 @@ export function TrophyShowcase({
                   </span>
                 </div>
                 {t.note ? (
-                  <p className="mt-2 font-prova text-[11px]">{t.note}</p>
+                  <p className="mt-2 font-prova text-[14px]">{t.note}</p>
                 ) : null}
               </div>
             </motion.div>
           ))}
         </div>
-      )}
-    </section>
   );
 }

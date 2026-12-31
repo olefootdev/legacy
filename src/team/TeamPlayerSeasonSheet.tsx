@@ -26,7 +26,7 @@ import { FichaDoJogador } from '@/smartProfile/FichaDoJogador';
 /** Rótulo de tela do escopo do booster (o valor continua sendo o id). */
 const ROTULO_ESCOPO: Record<string, string> = {
   player: L('jogador', 'player'),
-  squad: L('plantel', 'squad'),
+  squad: L('elenco', 'squad'),
   club: L('clube', 'club'),
   none: L('nenhum', 'none'),
 };
@@ -342,7 +342,7 @@ export function TeamPlayerSeasonSheet({
             <section className="scroll-snap-section flex flex-col gap-3">
               <Rotulo aside={boosterRows.length}>{L('Boosters (inventário)', 'Boosters (inventory)')}</Rotulo>
               <p className="text-[12px] leading-relaxed text-mudo">
-                {L('Itens comprados na loja. Os que valem para um só jogador usam sempre esta ficha. Os de plantel ou clube aplicam ao save completo.', 'Items bought in the shop. Single-player items apply to this player. Squad or club items apply to the whole save.')}
+                {L('Itens comprados na loja. Os que valem para um só jogador usam sempre esta ficha. Os de elenco ou clube aplicam ao save completo.', 'Items bought in the shop. Single-player items apply to this player. Squad or club items apply to the whole save.')}
               </p>
               <ul className="flex flex-col gap-px bg-linha">
                 {boosterRows.map(({ item, qty }) => {

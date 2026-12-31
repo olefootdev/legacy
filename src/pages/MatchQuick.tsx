@@ -2627,7 +2627,7 @@ function MatchQuickLegacy() {
           {!squadOkForMatch ? (
             <div className="flex flex-col items-start gap-4">
               <div className="ole-eyebrow !text-[var(--color-warning)] !justify-start">
-                <span>{L('Plantel incompleto', 'Incomplete squad')}</span>
+                <span>{L('Elenco incompleto', 'Incomplete squad')}</span>
               </div>
               <p
                 className="text-white/85"
@@ -2667,7 +2667,7 @@ function MatchQuickLegacy() {
                   borderRadius: 'var(--radius-sm)',
                 }}
               >
-                {L('Ajustar plantel', 'Adjust squad')}
+                {L('Ajustar time', 'Adjust squad')}
               </Link>
             </div>
           ) : (
@@ -3209,7 +3209,7 @@ function MatchQuickLegacy() {
                         letterSpacing: '0.18em',
                       }}
                     >
-                      {L('Plantel vazio', 'Empty squad')}
+                      {L('Elenco vazio', 'Empty squad')}
                     </p>
                     <p className="text-white/35 text-[11px] leading-snug">
                       {L('Sem titulares pra mostrar nesta partida.', 'No starters to show in this match.')}
@@ -3798,7 +3798,7 @@ function MatchQuickLegacy() {
 
                 {/* Info MVP */}
                 <div className="flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 sm:py-4">
-                  <Hashtag>{L('#joiadoplantel', '#squadgem')}</Hashtag>
+                  <Hashtag>{L('#joiadoelenco', '#squadgem')}</Hashtag>
                   <p
                     className="text-white uppercase truncate"
                     style={{

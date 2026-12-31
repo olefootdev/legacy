@@ -12,25 +12,18 @@
  * 2026-10-05 — ele só relia as mesmas consequências do Supabase.
  */
 import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
 import {
-  ChevronLeft,
   Activity,
   Brain,
   TrendingUp,
   DollarSign,
-  Sparkles,
-  AlertTriangle,
-  ShieldOff,
-  BadgeCheck,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useGameStore } from '@/game/store';
 import { ScoutsPlantelTab } from '@/components/olefoot-python-mode/ScoutsPlantelTab';
 import { useClubConsequences } from '@/hooks/useConsequences';
 import { cn } from '@/lib/utils';
 import { L } from '@/i18n/L';
-import { SecaoRua } from '@/components/ui';
+import { BotaoRua, TopoPagina } from '@/components/ui';
 import {
   buildClubSummary,
   explainConsequence,
@@ -39,47 +32,6 @@ import {
   type EvaluatedConsequenceView,
 } from '@/systems/consequenceViews';
 
-// ─── Stat card ─────────────────────────────────────────────────────
-
-interface StatCardProps {
-  label: string;
-  value: string | number;
-  hint?: string;
-  tone?: 'neutral' | 'positive' | 'negative' | 'urgent';
-  Icon: typeof Activity;
-}
-
-/**
- * DS 2027: concreto, número em spray, rótulo em mono. Verde/vermelho só no
- * número (delta de jogo), nunca como cor de bloco; o fio à esquerda marca o
- * que pede olho (rua).
- */
-function StatCard({ label, value, hint, tone = 'neutral', Icon }: StatCardProps) {
-  const num = {
-    neutral: 'text-papel',
-    positive: 'text-alta',
-    negative: 'text-rua',
-    urgent: 'text-baixa',
-  };
-  return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col gap-2 bg-concreto p-3.5',
-        tone === 'neutral' ? 'border-l-[5px] border-linha' : 'border-l-[5px] border-rua',
-      )}
-    >
-      <div className="flex min-w-0 items-center gap-1.5">
-        <Icon size={13} className="shrink-0 text-mudo" aria-hidden />
-        <span className="truncate font-prova text-[10.5px] font-bold uppercase tracking-[0.18em] text-mudo">{label}</span>
-      </div>
-      <div className={cn('font-spray font-black leading-none tabular-nums', num[tone])} style={{ fontSize: 'clamp(30px, 8vw, 40px)' }}>
-        {value}
-      </div>
-      {hint && <div className="text-[11.5px] leading-snug text-mudo">{hint}</div>}
-    </div>
-  );
-}
-
 // ─── Dimension section ─────────────────────────────────────────────
 //
 // DS 2027: sem cor por dimensão (nada de vermelho/verde/âmbar como bloco).
@@ -87,9 +39,9 @@ function StatCard({ label, value, hint, tone = 'neutral', Icon }: StatCardProps)
 
 const DIMENSION_META = {
   physical: { label: L('Físico', 'Physical'), Icon: Activity },
-  psychological: { label: L('Psicológico', 'Psychological'), Icon: Brain },
-  reputational: { label: L('Reputacional', 'Reputation'), Icon: TrendingUp },
-  financial: { label: L('Financeiro', 'Financial'), Icon: DollarSign },
+  psychological: { label: L('Cabeça', 'Mind'), Icon: Brain },
+  reputational: { label: L('Fama', 'Fame'), Icon: TrendingUp },
+  financial: { label: L('Dinheiro', 'Money'), Icon: DollarSign },
 } as const;
 
 function formatTimeLeft(ms: number): string {
@@ -110,8 +62,8 @@ function ConsequenceRow({ entry }: { entry: EvaluatedConsequenceView }) {
       <span aria-hidden className={cn('font-impact text-[14px] leading-none', isNegative ? 'text-baixa' : 'text-alta')}>
         {isNegative ? '−' : '+'}
       </span>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-papel">{ex.title}</span>
-      <span className="shrink-0 font-prova text-[11px] font-bold tabular-nums text-mudo">
+      <span className="min-w-0 flex-1 truncate text-[15px] text-papel">{ex.title}</span>
+      <span className="shrink-0 text-[14px] tabular-nums text-mudo">
         {formatTimeLeft(entry.ms_until_expiry)}
       </span>
     </div>
@@ -136,14 +88,14 @@ function DimensionCard({
         <span className="font-spray text-[22px] font-black leading-none tabular-nums text-papel">{entries.length}</span>
       </div>
       {entries.length === 0 ? (
-        <div className="py-2 font-prova text-[11.5px] text-mudo">{L('Nada ativo.', 'Nothing active.')}</div>
+        <div className="py-2 text-[15px] text-mudo">{L('Nada ativo.', 'Nothing active.')}</div>
       ) : (
         <div className="divide-y divide-linha">
           {entries.slice(0, 8).map((e) => (
             <ConsequenceRow key={e.consequence.id} entry={e} />
           ))}
           {entries.length > 8 && (
-            <div className="pt-2 font-prova text-[10.5px] font-bold uppercase tracking-[0.18em] text-mudo">
+            <div className="pt-2 text-[14px] text-mudo">
               + {entries.length - 8} {L('mais', 'more')}
             </div>
           )}
@@ -164,12 +116,11 @@ function useLocalScoutsData() {
 
 // ─── Main page ─────────────────────────────────────────────────────
 
-type ScoutsTab = 'plantel' | 'impacto';
+type ScoutsTab = 'elenco' | 'impacto';
 
 export function ManagerScouts() {
   const navigate = useNavigate();
-  const club = useGameStore((s) => s.club);
-  const [tab, setTab] = useState<ScoutsTab>('plantel');
+  const [tab, setTab] = useState<ScoutsTab>('elenco');
 
   const { stats, byDimension } = useLocalScoutsData();
 
@@ -180,112 +131,48 @@ export function ManagerScouts() {
     byDimension.financial.length;
 
   return (
-    <div className="w-full max-w-[100vw] min-w-0 mx-auto overflow-x-hidden">
-      <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6 px-3 py-4 sm:px-4">
-        {/* ── Hero — o grito em Anton, o clube na voz ───────────── */}
-        <motion.header
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="flex min-w-0 items-end gap-3 border-b-2 border-papel pb-3"
-        >
-          <button
-            type="button"
-            onClick={() => navigate('/manager')}
-            className="mb-1 grid h-11 w-11 shrink-0 place-items-center border-2 border-linha text-mudo transition-colors hover:border-papel hover:text-papel"
-            aria-label={L('Voltar', 'Back')}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.22em] text-mudo">
-              — {L('Olefoot · Inteligência', 'Olefoot · Intelligence')}
-            </span>
-            <div className="flex min-w-0 items-baseline justify-between gap-3">
-              <h1 className="font-impact uppercase leading-[0.9] text-papel" style={{ fontSize: 'clamp(48px, 14vw, 72px)' }}>
-                Scouts
-              </h1>
-              <span className="min-w-0 truncate font-voz text-[clamp(20px,6vw,28px)] leading-none text-suave">{club.name}</span>
-            </div>
+      <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 px-3.5 pb-8">
+        <TopoPagina titulo={L('Olheiros', 'Scouts')} linha={L('Como está cada jogador.', 'How each player is doing.')} arte="base" foco="25% 40%" voltar="/manager" />
+
+        {stats.unavailable_players + stats.alerts + stats.celebrations > 0 ? (
+          <div className="grid grid-cols-3 gap-2" aria-label={L('Resumo do clube', 'Club summary')}>
+            {([
+              [stats.unavailable_players, L('Fora', 'Out'), 'text-baixa'],
+              [stats.alerts, L('Alertas', 'Alerts'), 'text-rua'],
+              [stats.celebrations, L('Em alta', 'Rising'), 'text-alta'],
+            ] as const).map(([v, l, cor]) => (
+              <div key={l} className="flex flex-col items-center gap-1 bg-concreto py-3">
+                <span className={cn('font-impact text-[34px] leading-none tabular-nums', v ? cor : 'text-mudo')}>{v}</span>
+                <span className="font-impact text-[16px] uppercase leading-none text-suave">{l}</span>
+              </div>
+            ))}
           </div>
-        </motion.header>
+        ) : null}
 
-        {/* ── Stats row ──────────────────────────────────────────── */}
-        <section aria-label={L('Resumo do clube', 'Club summary')} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <StatCard
-            label={L('Ativas', 'Active')}
-            value={stats.total_active}
-            hint={L('Consequências em jogo', 'Consequences in play')}
-            tone="neutral"
-            Icon={Activity}
-          />
-          <StatCard
-            label={L('Indisponíveis', 'Unavailable')}
-            value={stats.unavailable_players}
-            hint={L('Jogadores fora', 'Players out')}
-            tone={stats.unavailable_players > 0 ? 'negative' : 'neutral'}
-            Icon={ShieldOff}
-          />
-          <StatCard
-            label={L('Alertas', 'Alerts')}
-            value={stats.alerts}
-            hint={L('Negativos ativos', 'Active negatives')}
-            tone={stats.alerts > 3 ? 'urgent' : stats.alerts > 0 ? 'negative' : 'neutral'}
-            Icon={AlertTriangle}
-          />
-          <StatCard
-            label={L('Celebrações', 'Celebrations')}
-            value={stats.celebrations}
-            hint={L('Boas notícias', 'Good news')}
-            tone={stats.celebrations > 0 ? 'positive' : 'neutral'}
-            Icon={BadgeCheck}
-          />
-        </section>
-
-        {/* ── Abas ─────────────────────────────────────────────── */}
-        <div role="tablist" aria-label={L('Modo de visualização', 'View mode')} className="flex flex-wrap items-center gap-2">
-          {(['plantel', 'impacto'] as const).map((t) => {
-            const active = tab === t;
-            const label = t === 'plantel' ? L('Plantel', 'Squad') : L('Mapa de Impacto', 'Impact Map');
-            return (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={active}
-                type="button"
-                onClick={() => setTab(t)}
-                className={cn(
-                  'min-h-[42px] border-2 px-4 font-prova text-[12px] font-bold uppercase tracking-[0.14em] transition-colors',
-                  active ? 'border-rua bg-rua text-asfalto-27' : 'border-linha text-mudo hover:border-fio hover:text-papel',
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <div role="tablist" aria-label={L('Modo de visualização', 'View mode')} className="grid grid-cols-2 gap-2">
+          {(['elenco', 'impacto'] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={cn('min-h-[48px] border-2 font-impact text-[18px] uppercase', tab === t ? 'border-papel text-papel' : 'border-linha text-mudo hover:text-papel')}
+            >
+              {t === 'elenco' ? L('Elenco', 'Squad') : L('Efeitos', 'Effects')}
+            </button>
+          ))}
         </div>
 
         {/* ── Conteúdo da tab ──────────────────────────────────── */}
-        {tab === 'plantel' ? (
+        {tab === 'elenco' ? (
           <ScoutsPlantelTab />
         ) : (
           <section aria-label={L('Mapa de consequências', 'Consequence map')} className="flex flex-col gap-3">
-            <SecaoRua label={L('Consequências ativas', 'Active consequences')} aside={totalDimensionEntries} />
-
             {totalDimensionEntries === 0 ? (
-              <div className="flex flex-col items-start gap-3 border-2 border-dashed border-fio px-4 py-5">
-                <Sparkles size={22} className="text-fio" aria-hidden />
-                <p className="font-voz text-[23px] leading-[1.05] text-papel">{L('Nenhuma consequência ativa no momento.', 'No active consequences right now.')}</p>
-                <p className="text-[12.5px] leading-snug text-suave">
-                  {L('Jogue partidas para gerar impactos que sobrevivem entre sessões.', 'Play matches to create impacts that carry over between sessions.')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/')}
-                  className="inline-flex min-h-[46px] items-center gap-2 border-2 border-papel px-4 font-impact text-[17px] uppercase leading-none text-papel transition-colors hover:bg-papel hover:text-asfalto-27"
-                >
-                  {L('Jogar', 'Play')} <span aria-hidden>→</span>
-                </button>
+              <div className="flex flex-col items-start gap-4 py-2">
+                <p className="font-voz text-[26px] leading-none text-papel">{L('Nada mexendo com o time.', 'Nothing affecting the team.')}</p>
+                <BotaoRua onClick={() => navigate('/')}>{L('Jogar', 'Play')}</BotaoRua>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -297,9 +184,7 @@ export function ManagerScouts() {
             )}
           </section>
         )}
-
       </div>
-    </div>
   );
 }
 

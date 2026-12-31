@@ -16,16 +16,11 @@ export function BlocoStake({ regra }: { regra: RegrasDeEarnings['stake'] }) {
       <h3 className="pt-1 font-impact text-[clamp(30px,8.5vw,40px)] uppercase leading-[0.95] text-papel">{L('Travado é travado', 'Locked is locked')}</h3>
 
       {!regra.aberto && (
-        <div className="border-2 border-dashed border-fio px-4 py-3.5">
-          <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Ainda não abriu', 'Not open yet')}</div>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-suave">
-            {L('O stake começa quando o OLEFOOT estiver na Solana. Estas são as regras, publicadas desde já.', 'Staking starts when OLEFOOT is on Solana. These are the rules, published now.')}
-          </p>
-        </div>
+        <p className="text-[16px] leading-snug text-papel">{L('Ainda não abriu. Estas são as regras.', 'Not open yet. These are the rules.')}</p>
       )}
 
       <div className="bg-concreto px-4 py-4">
-        <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Prazo do travamento', 'Lock period')}</div>
+        <div className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">{L('Prazo do travamento', 'Lock period')}</div>
         {/* DS 2027 · degrau CHÃO: regra publicada, ainda promessa — tracejado. */}
         <div className="mt-3 grid grid-cols-4 gap-2">
           {regra.prazos.map((p) => (
@@ -38,9 +33,9 @@ export function BlocoStake({ regra }: { regra: RegrasDeEarnings['stake'] }) {
         </div>
       </div>
 
-      <p className="text-[12.5px] leading-relaxed text-suave">
+      <p className="text-[14px] leading-relaxed text-suave">
         {regra.saidaAntecipada ? L('Há saída antecipada.', 'Early exit available.') : L('Não há saída antecipada.', 'No early exit.')}{' '}
-        {L('O multiplicador é fatia do que a pool produzir de verdade — não taxa prometida.', 'The multiplier is a slice of what the pool actually produces — not a promised rate.')}
+        {L('O multiplicador é fatia do que o fundo produzir. Não é taxa prometida.', 'The multiplier is a slice of what the fund produces. It isn’t a promised rate.')}
       </p>
     </div>
   );

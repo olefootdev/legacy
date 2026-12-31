@@ -66,7 +66,7 @@ const MEU: MeuVault = {
 
 export default function EarningsPreview() {
   return (
-    <WalletShell title="Earnings" hashtag="#dex · exemplo" heroVariant="compact" voltar>
+    <WalletShell title="Earnings">
       <BlocoVault regra={REGRAS.vault} fundo={FUNDO} meu={MEU} verSplit={() => {}} />
       <BlocoProducao regra={REGRAS.producao} fundo={FUNDO} meu={MEU} />
       <BlocoStake regra={REGRAS.stake} />

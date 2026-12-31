@@ -227,7 +227,7 @@ export function PlayerHealthContractSection({ player }: Props) {
               <>
                 <p className="font-impact text-[20px] uppercase leading-none text-suave">{L('Vencido', 'Expired')}</p>
                 <p className="mt-1 text-[12px] text-suave">
-                  {L('Não pode entrar em XI oficial. Renove pra reativar.', 'Can’t be in an official XI. Renew to reactivate.')}
+                  {L('Não pode entrar em XI oficial. Renove para reativar.', 'Can’t be in an official XI. Renew to reactivate.')}
                 </p>
               </>
             ) : hasContract ? (

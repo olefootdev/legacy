@@ -1,7 +1,5 @@
 import { motion } from 'motion/react';
-import { ChangePill } from './ChangePill';
-import { Sparkline } from './Sparkline';
-import { DEGRAU_CLASSES, SecaoVolt } from '@/components/ui';
+import { DEGRAU_CLASSES } from '@/components/ui';
 import { degrauDe } from '@/components/home/rua/DropLenda';
 import { cn } from '@/lib/utils';
 import { L, LOCALE } from '@/i18n/L';
@@ -19,25 +17,7 @@ export type WatchlistEntry = {
 
 type PlayerWatchlistProps = {
   players: WatchlistEntry[];
-  onScout?: () => void;
-  /** 'watchlist' = jogadores observados externos · 'topSquad' = melhores do seu plantel */
-  variant?: 'watchlist' | 'topSquad';
 };
-
-const COPY = {
-  watchlist: {
-    eyebrow: 'Watchlist',
-    title: L('Jogadores observados', 'Watched players'),
-    cta: L('+ scoutar →', '+ scout →'),
-    empty: L('Você ainda não scoutou nenhum jogador. Comece pelo Mercado.', 'You haven\'t scouted any players yet. Start in the Market.'),
-  },
-  topSquad: {
-    eyebrow: L('Tuas joias', 'Your gems'),
-    title: L('Mais valiosos', 'Most valuable'),
-    cta: L('Ver plantel →', 'View squad →'),
-    empty: L('Nenhum jogador com valor de mercado registrado.', 'No players with a recorded market value.'),
-  },
-} as const;
 
 /** Rótulo de posição só pra tela (o valor `pos` não muda). */
 const POS_EN: Record<string, string> = {
@@ -51,31 +31,8 @@ function formatOle(n: number): string {
   return n.toLocaleString(LOCALE);
 }
 
-export function PlayerWatchlist({
-  players,
-  onScout,
-  variant = 'watchlist',
-}: PlayerWatchlistProps) {
-  const copy = COPY[variant];
+export function PlayerWatchlist({ players }: PlayerWatchlistProps) {
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <SecaoVolt label={copy.eyebrow} tone="neutro" className="min-w-0 grow" />
-        {onScout ? (
-          <button
-            type="button"
-            onClick={onScout}
-            className="shrink-0 font-impact text-[16px] uppercase text-rua transition-colors hover:text-papel"
-          >
-            {copy.cta}
-          </button>
-        ) : null}
-      </div>
-
-      {players.length === 0 ? (
-        <div className="border-2 border-dashed border-fio p-5 font-prova text-[12px] text-mudo">{copy.empty}</div>
-      ) : (
-        // DS 2027 · "Tuas joias": cada carta no degrau do OVR, coladas tortas.
         <motion.ul
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -100,13 +57,13 @@ export function PlayerWatchlist({
                   >
                     {p.ovr}
                   </span>
-                  <span className={cn('font-impact text-[13px] uppercase leading-none', d === 'respeito' && 'text-ouro-27')}>
+                  <span className={cn('font-impact text-[14px] uppercase leading-none', d === 'respeito' && 'text-ouro-27')}>
                     {posLabel(p.position)}
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="block min-w-0 truncate font-voz text-[clamp(18px,5vw,24px)] leading-none">{p.name}</span>
-                  <span className="block min-w-0 truncate font-prova text-[10.5px] font-bold uppercase tracking-[0.06em]">
+                  <span className="block min-w-0 truncate font-prova text-[14px] font-bold uppercase tracking-[0.06em]">
                     {formatOle(p.priceOle)} EXP
                   </span>
                 </div>
@@ -114,7 +71,5 @@ export function PlayerWatchlist({
             );
           })}
         </motion.ul>
-      )}
-    </section>
   );
 }

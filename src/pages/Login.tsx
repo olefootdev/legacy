@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Zap, ShoppingCart, Trophy, Users, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { FitaRua, Hashtag, MarcaRua, SeletorDeIdioma } from '@/components/ui';
+import { MarcaRua, SeletorDeIdioma } from '@/components/ui';
+import { Arte, arteDaPagina } from '@/components/ui/Porta';
 import { useGameDispatch, getGameState } from '@/game/store';
 import { signInWithEmail, fetchOnboardingProfile, sendPasswordResetEmail, saveOnboardingProfile } from '@/supabase/auth';
 import { siglaLivre } from '@/supabase/managerUsername';
@@ -14,44 +15,20 @@ import { destinoAposEntrar } from '@/supabase/expansaoConvite';
 import { L, emIngles } from '@/i18n/L';
 
 /**
- * Proposta de valor da landing.
- *
- * Aqui havia um "A/B" de 3 propostas: sorteava uma, guardava no localStorage e
- * fazia console.log. Ninguém conseguia ler o resultado — `product_events` só
- * aceita escrita de quem JÁ está logado, e esta tela é pré-sessão. Medido em
- * 2026-09-20: 5 logins em 30 dias. Um experimento assim não fecharia nunca.
- * Ficou a proposta que o jogo de fato é: revelar talento, construir clube,
- * disputar liga. Trocar o texto é editar aqui.
- */
-const VALUE_PROP = {
-  headline: {
-    white1: L('A gente sabe que', 'We know'),
-    yellow: L('você já virou noite para ser o melhor', 'you have pulled all-nighters to build the best'),
-    white2: L('clube do mundo!', 'club in the world!'),
-  },
-  subheadline: L('Bem vindo ao OLEFOOT', 'Welcome to OLEFOOT'),
-  features: [
-    { icon: ShoppingCart, text: L('Revele novos talentos no mercado', 'Discover new talent in the market') },
-    { icon: Trophy, text: L('Construa sua cidade do futebol', 'Build your football city') },
-    { icon: Users, text: L('Dispute ligas contra gringos', 'Play leagues against the world') },
-  ],
-};
-
-/**
  * DS 2027 · "RESPEITO É OURO" — o login é a capa do PDF: fita inclinada,
  * o grito em Anton com OURO chapado, o 9 de respeito. Formulário em concreto,
  * rótulo em mono, botão rua com sombra dura de papel.
  */
 const INPUT =
   'w-full min-h-[50px] border-2 border-linha bg-concreto px-3.5 py-3 text-[15px] text-papel placeholder:text-fio focus:border-rua focus:outline-none';
-const LABEL = 'mb-1.5 block font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-mudo';
+const LABEL = 'mb-1.5 block font-prova text-[14px] font-bold text-suave';
 const CAIXA = 'flex flex-col border-t-2 border-papel pt-5';
 const TITULO = 'font-impact text-[clamp(38px,11vw,52px)] uppercase leading-[0.92] text-papel';
 /** Botão de ação do DS (rua + sombra dura de papel) — aqui precisa ser type="submit". */
 const BOTAO_RUA =
   'inline-flex min-h-[54px] w-full items-center justify-center gap-2 bg-rua px-6 font-impact text-[21px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-papel)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_var(--color-papel)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rua disabled:pointer-events-none disabled:opacity-40';
 const VOLTAR =
-  'mt-5 min-h-[40px] self-center font-prova text-[12px] font-bold uppercase tracking-[0.18em] text-mudo transition-colors hover:text-papel';
+  'mt-5 min-h-[40px] self-center font-impact text-[17px] uppercase text-suave transition-colors hover:text-papel';
 
 function Erro({ children }: { children: import('react').ReactNode }) {
   return (
@@ -108,9 +85,9 @@ export function Login() {
         // Mensagens de erro mais específicas
         let errorMsg = r.error === 'Supabase não configurado.' ? L(r.error, 'Supabase not configured.') : (r.error ?? L('Falha ao entrar.', 'Sign-in failed.'));
         if (errorMsg.includes('Invalid login credentials')) {
-          errorMsg = L('E-mail ou senha incorretos. Verifica os dados e tenta novamente.', 'Wrong email or password. Check your details and try again.');
+          errorMsg = L('E-mail ou senha incorretos. Tente de novo.', 'Wrong email or password. Try again.');
         } else if (errorMsg.includes('Email not confirmed')) {
-          errorMsg = L('E-mail não confirmado. Verifica tua caixa de entrada.', 'Email not confirmed. Check your inbox.');
+          errorMsg = L('E-mail não confirmado. Veja sua caixa de entrada.', 'Email not confirmed. Check your inbox.');
         } else if (errorMsg.includes('User not found')) {
           errorMsg = L('Conta não encontrada. Confira o e-mail ou cadastre-se.', 'Account not found. Check your email or sign up.');
         }
@@ -246,18 +223,11 @@ export function Login() {
       {/* Quem veio de um convite de expansão precisa ver isso aqui — senão a
           tela de venda apaga o motivo pelo qual a pessoa clicou. */}
       <div className="relative z-20"><FaixaConvitePendente /></div>
-      {/* Foto do muro só no topo, apagada; o scrim (preto → transparente) é o
-          único degradê que o DS aceita: escurecer foto pra leitura. */}
-      <div
-        className="absolute inset-x-0 top-0 z-0 h-[62svh] bg-cover bg-[center_22%] bg-no-repeat opacity-45 grayscale sm:bg-center"
-        style={{ backgroundImage: 'url(/login-hero.png)' }}
-        aria-hidden
-      />
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 z-0 h-[62svh]"
-        style={{ background: 'linear-gradient(180deg, rgba(13,13,12,0.55) 0%, rgba(13,13,12,0.75) 45%, #0D0D0C 100%)' }}
-      />
+      {/* A capa do 9 de Respeito: um desenho, três palavras, um botão. */}
+      <div aria-hidden className="absolute inset-x-0 top-0 z-0 h-[72svh] sm:h-svh">
+        <Arte src={arteDaPagina('craque')} foco="50% 0%" prioridade />
+        <span className={cn('absolute inset-0 bg-linear-to-t from-asfalto-27 from-6% via-asfalto-27/40 via-45% to-transparent', mode !== 'landing' && 'bg-asfalto-27/75')} />
+      </div>
 
       <header
         role="banner"
@@ -268,101 +238,23 @@ export function Login() {
             <MarcaRua tipo="wordmark" label="Olefoot" className="h-[22px] bg-rua sm:h-[26px]" />
           </Link>
           <div className="flex shrink-0 items-center gap-3">
-            <Hashtag className="hidden text-[12px] text-suave sm:inline">{L('#manager #futebol', '#manager #football')}</Hashtag>
             <SeletorDeIdioma />
           </div>
         </div>
       </header>
 
-      {/* A fita da capa: #persista #correloko, inclinada, colada no muro. */}
-      <FitaRua inclinacao={-3} className="relative z-10 mt-3 py-3" />
-
       <div className="relative z-10 flex min-h-0 flex-1 flex-col px-5 pb-6 sm:px-8 sm:pb-8 md:px-10">
-        <div className="min-h-[5vh] shrink-0 sm:min-h-[8vh]" aria-hidden />
+        <div className="shrink-0" style={{ minHeight: mode === 'landing' ? '34svh' : '3svh' }} aria-hidden />
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end">
           {mode === 'landing' ? (
-            <>
-              <div className="flex flex-col gap-4">
-                <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.24em] text-rua">
-                  Olefoot 2027 — {L('Jogue agora', 'Play now')}
-                </span>
-
-                <div className="flex min-w-0 items-end justify-between gap-3">
-                  <h1
-                    className="min-w-0 font-impact uppercase leading-[0.9] text-papel"
-                    style={{ fontSize: 'clamp(56px, 17vw, 92px)' }}
-                  >
-                    {L('Respeito', 'Respect')}
-                    <br />
-                    {L('é ', 'is ')}
-                    <span className="text-ouro-27">{L('ouro.', 'gold.')}</span>
-                  </h1>
-                  <div className="flex w-[22%] max-w-[96px] shrink-0 flex-col items-center gap-1 pb-1">
-                    <MarcaRua tipo="nove" label={L('9 de respeito', '9 of respect')} className="w-full bg-rua" />
-                  </div>
-                </div>
-
-                {/* A frase do fundador, na voz. */}
-                <p className="font-voz text-[clamp(22px,6.4vw,28px)] leading-[1.08] text-papel">
-                  {VALUE_PROP.headline.white1}{' '}
-                  <span className="text-rua">{VALUE_PROP.headline.yellow}</span>{' '}
-                  {VALUE_PROP.headline.white2}
-                </p>
-
-                <p className="font-prova text-[12.5px] leading-relaxed text-suave">
-                  {L(
-                    'A rua é o suporte. O jogo é a régua. O ouro é o prêmio de quem subiu do chão até lenda.',
-                    'The street is the support. The game is the measure. Gold is the prize for whoever rose from the ground to legend.',
-                  )}
-                </p>
-              </div>
-
-              {/* O que é o jogo — lista de muro, não fila de cards. */}
-              <ul className="mt-6 flex flex-col border-t-2 border-linha" aria-label={VALUE_PROP.subheadline}>
-                {[
-                  {
-                    icon: ShoppingCart,
-                    title: L('Mercado Real', 'Real Market'),
-                    desc: L('Leilões ao vivo, garimpe talentos baratos e venda por fortuna', 'Live auctions: scout cheap talent and sell for a fortune'),
-                  },
-                  {
-                    icon: Trophy,
-                    title: L('Construa Sua Dinastia', 'Build Your Dynasty'),
-                    desc: L('Décadas de carreira, jogadores envelhecem e novos talentos surgem', 'Decades of career: players age and new talent emerges'),
-                  },
-                  {
-                    icon: Zap,
-                    title: L('O Jogo Começou', 'Kick-off'),
-                    desc: L('Mostre que você entende de futebol e domine o ranking mundial', 'Prove you know football and rule the world ranking'),
-                  },
-                ].map((f, i) => (
-                  <li key={f.title} className="flex min-w-0 items-center gap-3.5 border-b border-linha py-3">
-                    <span className="w-9 shrink-0 font-spray text-[26px] font-black leading-none text-rua">
-                      0{i + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate font-impact text-[19px] uppercase leading-[1.05] text-papel">{f.title}</h3>
-                      <p className="mt-0.5 text-[12.5px] leading-snug text-suave">{f.desc}</p>
-                    </div>
-                    <f.icon aria-hidden className="h-5 w-5 shrink-0 text-mudo" strokeWidth={2.25} />
-                  </li>
-                ))}
-              </ul>
-              <p className="sr-only">{VALUE_PROP.features.map((f) => f.text).join(' · ')}</p>
-            </>
+            <div className="flex min-w-0 flex-col gap-2">
+              <h1 className="font-voz text-[clamp(64px,21vw,104px)] leading-[0.82] text-papel">{L('9 de Respeito', '9 of Respect')}</h1>
+              <p className="font-impact text-[22px] leading-tight text-papel">{L('Monte o time. Conquiste a cidade.', 'Build the team. Take the city.')}</p>
+            </div>
           ) : mode === 'complete' ? (
             <div className={CAIXA}>
-              <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.22em] text-ouro-27">
-                — {L('Bem-vindo de volta', 'Welcome back')}
-              </span>
               <h2 className={cn(TITULO, 'mt-2')}>{L('Completar cadastro', 'Complete sign-up')}</h2>
-              <p className="mt-3 font-voz text-[21px] leading-[1.1] text-suave">
-                {L('Tua conta da era anterior tá aqui. Completa e entra.', 'Your account from the previous era is here. Fill it in and come in.')}
-              </p>
-              <p className="sr-only">
-                {L('Encontramos tua conta da era anterior. Completa os dados abaixo para entrar na nova plataforma.', 'We found your account from the previous era. Fill in the details below to join the new platform.')}
-              </p>
               <form onSubmit={(e) => void onCompleteSubmit(e)} className="mt-5 flex flex-col gap-3.5" autoComplete="on">
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block min-w-0">
@@ -428,13 +320,12 @@ export function Login() {
                   disabled={busy || !compFirstName.trim() || !compLastName.trim() || !compClubName.trim()}
                   className={cn(BOTAO_RUA, 'mt-1')}
                 >
-                  {busy ? L('Salvando…', 'Saving…') : <>{L('Entrar na Plataforma', 'Enter the Platform')} <span aria-hidden>→</span></>}
+                  {busy ? L('Salvando…', 'Saving…') : <>{L('Entrar', 'Enter')} <span aria-hidden>→</span></>}
                 </button>
               </form>
             </div>
           ) : mode === 'forgot' ? (
             <div className={CAIXA}>
-              <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.22em] text-mudo">— {L('Senha', 'Password')}</span>
               <h2 className={cn(TITULO, 'mt-2')}>{L('Recuperar senha', 'Reset password')}</h2>
               {forgotSent ? (
                 <div className="mt-5 flex flex-col gap-3">
@@ -442,16 +333,16 @@ export function Login() {
                   <p className="-rotate-1 bg-cal px-4 py-3.5 text-[13.5px] leading-snug text-asfalto-27">
                     {emIngles()
                       ? <>✓ We sent a reset link to <strong>{email}</strong>. Open the email to set a new password.</>
-                      : <>✓ Enviamos um link de recuperação para <strong>{email}</strong>. Abre o e-mail para definir uma nova senha.</>}
+                      : <>✓ Enviamos um link de recuperação para <strong>{email}</strong>. Abra o e-mail e crie outra.</>}
                   </p>
-                  <p className="font-prova text-[12px] text-mudo">
-                    {L('Não recebeu? Verifica a pasta de spam ou tenta novamente.', "Didn't get it? Check your spam folder or try again.")}
+                  <p className="font-prova text-[15px] text-suave">
+                    {L('Não recebeu? Veja no spam.', "Didn't get it? Check your spam folder.")}
                   </p>
                 </div>
               ) : (
                 <form onSubmit={(e) => void onForgotSubmit(e)} className="mt-4 flex flex-col gap-3.5" autoComplete="on">
-                  <p className="text-[13px] leading-snug text-suave">
-                    {L('Informa o e-mail da tua conta. Te enviaremos um link para redefinir a senha.', "Enter your account email. We'll send you a link to reset your password.")}
+                  <p className="text-[16px] leading-snug text-suave">
+                    {L('Enviamos um link para o seu e-mail.', "We'll email you a link.")}
                   </p>
                   <label className="block">
                     <span className={LABEL}>{L('E-mail', 'Email')}</span>
@@ -484,7 +375,6 @@ export function Login() {
             </div>
           ) : (
             <div className={CAIXA}>
-              <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.22em] text-mudo">— {L('Vestiário', 'Locker room')}</span>
               <h2 className={cn(TITULO, 'mt-2')}>{L('Entrar', 'Sign in')}</h2>
               <form onSubmit={(e) => void onSubmit(e)} className="mt-5 flex flex-col gap-3.5" autoComplete="on">
                 <label className="block">
@@ -525,6 +415,9 @@ export function Login() {
                   {busy ? L('Entrando…', 'Signing in…') : <>{L('Entrar', 'Sign in')} <span aria-hidden>→</span></>}
                 </button>
               </form>
+              <button type="button" onClick={() => { setError(null); setForgotSent(false); setMode('forgot'); }} className="mt-4 min-h-[48px] self-center text-[16px] text-papel underline underline-offset-4">
+                {L('Esqueci minha senha', 'Forgot my password')}
+              </button>
               <button type="button" onClick={() => setMode('landing')} className={VOLTAR}>
                 ← {L('Voltar', 'Back')}
               </button>
@@ -532,38 +425,16 @@ export function Login() {
           )}
 
           {mode === 'landing' ? (
-            <nav className="mt-8 flex w-full flex-col gap-4 sm:mt-10" aria-label={L('Acesso à conta', 'Account access')}>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('form');
-                }}
-                className={BOTAO_RUA}
-              >
-                {L('Entrar', 'Sign in')} <span aria-hidden>→</span>
-              </button>
-              <Link
-                to="/register"
-                className="inline-flex min-h-[54px] w-full items-center justify-center border-2 border-papel font-impact text-[21px] uppercase leading-none text-papel transition-colors hover:bg-papel hover:text-asfalto-27 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rua"
-              >
-                {L('Cadastrar', 'Sign up')}
-              </Link>
-              <button
-                type="button"
-                className="min-h-[40px] self-center font-prova text-[12px] font-bold uppercase tracking-[0.18em] text-mudo underline decoration-fio underline-offset-4 transition-colors hover:text-papel"
-                onClick={() => {
-                  setError(null);
-                  setForgotSent(false);
-                  setMode('forgot');
-                }}
-              >
-                {L('Esqueci minha senha', 'Forgot my password')}
+            <nav className="mt-6 flex w-full flex-col gap-3.5" aria-label={L('Acesso à conta', 'Account access')}>
+              <Link to="/register" className={cn(BOTAO_RUA, 'min-h-[66px] text-[30px]')}>{L('Começar', 'Start')} <span aria-hidden>→</span></Link>
+              <button type="button" onClick={() => setMode('form')} className="inline-flex min-h-[54px] w-full items-center justify-center border-2 border-papel font-impact text-[21px] uppercase leading-none text-papel transition-colors hover:bg-papel hover:text-asfalto-27 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rua">
+                {L('Já tenho conta', 'I have an account')}
               </button>
             </nav>
           ) : null}
         </div>
 
-        <footer className="mx-auto mt-10 w-full max-w-md text-center">
+        <footer className="mx-auto mt-6 w-full max-w-md text-center">
           <div className="mb-4 flex items-center justify-center gap-3">
             <a
               href="https://www.instagram.com/olefootgame"
@@ -599,8 +470,8 @@ export function Login() {
               </svg>
             </a>
           </div>
-          <p className="font-prova text-[11px] uppercase tracking-[0.14em] text-fio">
-            Olefoot © 2026 · {L('Todos os direitos reservados', 'All rights reserved')}
+          <p className="font-prova text-[13px] text-mudo">
+            Olefoot © 2027 · {L('Todos os direitos reservados', 'All rights reserved')}
           </p>
         </footer>
       </div>

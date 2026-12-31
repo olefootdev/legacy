@@ -23,7 +23,6 @@ import {
   Activity,
   TrendingUp,
   TrendingDown,
-  DollarSign,
   Heart,
   Clock,
   AlertOctagon,
@@ -49,7 +48,7 @@ import {
 } from '@/systems/consequenceViews';
 import { cn } from '@/lib/utils';
 import { L } from '@/i18n/L';
-import { DEGRAU_CLASSES, SeloRua, type Degrau } from '@/components/ui';
+import { BotaoRua, DEGRAU_CLASSES, Dobra, SeloRua, type Degrau } from '@/components/ui';
 import { rotuloPosicao } from '@/transfer/marketFilters';
 
 // ─── Helpers ───────────────────────────────────────────────────────
@@ -79,25 +78,25 @@ function formatTimeLeft(ms: number): string {
 /** Rótulos de tela — as chaves continuam as do schema. */
 const ROTULO_ATRIBUTO: Record<keyof PlayerAttributes, string> = {
   passe: L('passe', 'passing'),
-  marcacao: L('marcacao', 'marking'),
+  marcacao: L('marcação', 'marking'),
   velocidade: L('velocidade', 'pace'),
   drible: L('drible', 'dribbling'),
-  finalizacao: L('finalizacao', 'finishing'),
-  fisico: L('fisico', 'physical'),
-  tatico: L('tatico', 'tactical'),
+  finalizacao: L('finalização', 'finishing'),
+  fisico: L('físico', 'Physical'),
+  tatico: L('tático', 'tactical'),
   mentalidade: L('mentalidade', 'mentality'),
-  confianca: L('confianca', 'confidence'),
-  fairPlay: L('fairPlay', 'fair play'),
+  confianca: L('confiança', 'confidence'),
+  fairPlay: L('fair play', 'fair play'),
   cabeceio: L('cabeceio', 'heading'),
-  bolaParada: L('bolaParada', 'set pieces'),
-  penalti: L('penalti', 'penalties'),
+  bolaParada: L('bola parada', 'set pieces'),
+  penalti: L('pênalti', 'penalties'),
 };
 
 const ROTULO_DIMENSAO: Record<string, string> = {
-  physical: L('physical', 'physical'),
-  psychological: L('psychological', 'psychological'),
-  reputational: L('reputational', 'reputational'),
-  financial: L('financial', 'financial'),
+  physical: L('Físico', 'Physical'),
+  psychological: L('Cabeça', 'Mind'),
+  reputational: L('Fama', 'Fame'),
+  financial: L('Dinheiro', 'Money'),
 };
 
 // ─── Severity styling ──────────────────────────────────────────────
@@ -110,7 +109,7 @@ const SEVERITY_STYLE: Record<Severity, { color: string; rail: string; Icon: type
   info: { color: 'text-rua', rail: 'border-l-rua', Icon: Clock },
 };
 
-const ROTULO_CLS = 'font-prova text-[10.5px] font-bold uppercase tracking-[0.18em] text-mudo';
+const ROTULO_CLS = 'text-[14px] text-suave';
 
 function degrauDoOvr(ovr: number): Degrau {
   if (ovr >= 90) return 'lenda';
@@ -154,13 +153,10 @@ function HeroCard({
         <div className="font-impact leading-none tabular-nums" style={{ fontSize: 'clamp(44px, 12vw, 64px)' }}>
           {ovr}
         </div>
-        <div className="font-prova text-[11px] font-bold uppercase tracking-[0.18em]">{rotuloPosicao(pos)}</div>
+        <div className="font-impact text-[17px] uppercase">{rotuloPosicao(pos)}</div>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-        <span className="font-prova text-[11px] font-bold uppercase tracking-[0.22em] text-mudo">
-          — {L('Painel de Transparência', 'Transparency Panel')}
-        </span>
         <h1 className="min-w-0 break-words font-voz leading-[0.95] text-papel" style={{ fontSize: 'clamp(32px, 9vw, 52px)' }}>
           {name}
         </h1>
@@ -177,7 +173,7 @@ function HeroCard({
             <span className="min-w-0 truncate font-spray font-black leading-none tabular-nums text-ouro-27" style={{ fontSize: 'clamp(24px, 7vw, 32px)' }}>
               {formatBroFromCents(marketCents)}
             </span>
-            <span className={ROTULO_CLS}>{L('valor atual', 'current value')}</span>
+            <span className={ROTULO_CLS}>{L('de valor', 'value')}</span>
           </div>
         )}
       </div>
@@ -260,7 +256,7 @@ function StatusGrid({
           <div className={cn('font-spray font-black leading-none tabular-nums', num[c.tone])} style={{ fontSize: 'clamp(28px, 8vw, 36px)' }}>
             {c.value}
           </div>
-          <div className="text-[11.5px] text-mudo">{c.hint}</div>
+          <div className="text-[14px] text-suave">{c.hint}</div>
         </div>
       ))}
     </section>
@@ -282,17 +278,17 @@ function SeasonStats({
 }) {
   if (matches === 0) {
     return (
-      <div className="border-2 border-dashed border-fio px-4 py-4 font-voz text-[21px] leading-[1.1] text-papel">
-        {L('Sem partidas oficiais ainda nesta temporada.', 'No official matches yet this season.')}
+      <div className="text-[16px] text-suave">
+        {L('Ainda não jogou.', 'Has not played yet.')}
       </div>
     );
   }
   const items = [
-    { key: 'matches', label: L('Partidas', 'Matches'), value: matches, Icon: Calendar },
+    { key: 'matches', label: L('Jogos', 'Games'), value: matches, Icon: Calendar },
     { key: 'goals', label: L('Gols', 'Goals'), value: goals, Icon: Target },
     { key: 'assists', label: L('Assists', 'Assists'), value: assists, Icon: Award },
-    { key: 'yellows', label: L('Amarelos', 'Yellows'), value: yellows, Icon: AlertTriangle },
-    { key: 'reds', label: L('Vermelhos', 'Reds'), value: reds, Icon: AlertOctagon },
+    { key: 'yellows', label: L('Amar.', 'Yel.'), value: yellows, Icon: AlertTriangle },
+    { key: 'reds', label: L('Verm.', 'Red'), value: reds, Icon: AlertOctagon },
   ];
   return (
     <section className="grid grid-cols-5 divide-x-2 divide-linha border-y-2 border-linha">
@@ -300,7 +296,7 @@ function SeasonStats({
         <div key={i.key} className="flex min-w-0 flex-col items-center gap-1.5 px-1 py-3">
           <i.Icon size={12} className="text-mudo" aria-hidden />
           <div className="font-spray text-[clamp(22px,6vw,28px)] font-black leading-none tabular-nums text-papel">{i.value}</div>
-          <div className="w-full truncate text-center font-prova text-[9.5px] font-bold uppercase tracking-[0.1em] text-mudo">{i.label}</div>
+          <div className="w-full truncate text-center text-[14px] text-suave">{i.label}</div>
         </div>
       ))}
     </section>
@@ -314,12 +310,7 @@ function ActiveConsequences({
 }) {
   if (list.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-1.5 border-2 border-dashed border-fio px-4 py-4">
-        <p className="font-voz text-[21px] leading-[1.1] text-papel">{L('Nenhuma consequência ativa.', 'No active consequences.')}</p>
-        <p className="font-prova text-[11px] text-mudo">
-          {L('Jogador estável — sem efeitos pendentes.', 'Player stable — no pending effects.')}
-        </p>
-      </div>
+      <p className="text-[16px] text-suave">{L('Nada mexendo com ele.', 'Nothing affecting them.')}</p>
     );
   }
   return (
@@ -332,19 +323,12 @@ function ActiveConsequences({
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">
                 <div className="min-w-0 truncate font-impact text-[17px] uppercase leading-[1.1] text-papel">{e.title}</div>
-                <div className="shrink-0 font-prova text-[11px] font-bold tabular-nums text-mudo">
+                <div className="shrink-0 text-[14px] font-bold tabular-nums text-mudo">
                   {formatTimeLeft(e.ms_until_expiry)}
                 </div>
               </div>
-              <div className="mt-0.5 text-[12.5px] text-suave">{e.subtitle}</div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-prova text-[10.5px] uppercase tracking-[0.08em] text-mudo">
-                <span>{ROTULO_DIMENSAO[e.consequence.dimension] ?? e.consequence.dimension}</span>
-                <span className="tabular-nums">
-                  {L('intensidade', 'intensity')} {Math.round(Math.abs(e.current_value * 100))}%
-                </span>
-                <span aria-hidden>·</span>
-                <span>{Math.round(e.life_remaining * 100)}% {L('restante', 'remaining')}</span>
-              </div>
+              <div className="mt-0.5 text-[15px] text-suave">{e.subtitle}</div>
+              <div className="mt-1 text-[14px] text-mudo">{ROTULO_DIMENSAO[e.consequence.dimension] ?? e.consequence.dimension} · {L('força', 'strength')} {Math.round(Math.abs(e.current_value * 100))}%</div>
             </div>
           </div>
         );
@@ -381,19 +365,14 @@ function Timeline({ events }: { events: PlayerTimelineEvent[] }) {
               )}
             />
             <div className="flex items-baseline justify-between gap-2">
-              <div className={cn('min-w-0 text-[13px] font-bold', sty.color === 'text-suave' ? 'text-papel' : sty.color)}>
+              <div className={cn('min-w-0 text-[15px] font-bold', sty.color === 'text-suave' ? 'text-papel' : sty.color)}>
                 {e.title}
               </div>
-              <div className="shrink-0 font-prova text-[10.5px] tabular-nums text-mudo">
+              <div className="shrink-0 text-[14px] tabular-nums text-mudo">
                 {formatTimeAgo(e.at)}
               </div>
             </div>
-            <div className="mt-0.5 text-[12px] text-suave">{e.subtitle}</div>
-            {e.source_event_id && (
-              <div className="mt-0.5 truncate font-prova text-[10px] text-fio">
-                trace: {e.source_event_id}
-              </div>
-            )}
+            <div className="mt-0.5 text-[14px] text-suave">{e.subtitle}</div>
           </li>
         );
       })}
@@ -434,7 +413,7 @@ function AttrDeltaList({
             <div className="flex items-baseline gap-1.5">
               <span className="font-impact text-[24px] leading-none tabular-nums text-papel">{now}</span>
               {hasDelta && (
-                <span className={cn('font-prova text-[11px] font-bold tabular-nums', delta > 0 ? 'text-alta' : 'text-baixa')}>
+                <span className={cn('text-[15px] font-bold tabular-nums', delta > 0 ? 'text-alta' : 'text-baixa')}>
                   {deltaSign}
                   {delta}
                 </span>
@@ -485,8 +464,8 @@ function MarketChart({
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <div className={ROTULO_CLS}>{points.length} snapshots</div>
-        <div className={cn('font-prova text-[12px] font-bold tabular-nums', positive ? 'text-alta' : 'text-baixa')}>
+        <div className={ROTULO_CLS}>{L(`${points.length} jogos`, `${points.length} games`)}</div>
+        <div className={cn('text-[15px] font-bold tabular-nums', positive ? 'text-alta' : 'text-baixa')}>
           {positive ? '+' : ''}
           {formatBroFromCents(change)} ({changePct >= 0 ? '+' : ''}
           {changePct.toFixed(1)}%)
@@ -495,7 +474,7 @@ function MarketChart({
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="none" aria-hidden>
         <path d={path} fill="none" stroke="var(--color-rua)" strokeWidth={2.5} />
       </svg>
-      <div className="flex items-baseline justify-between font-prova text-[10.5px] tabular-nums text-mudo">
+      <div className="flex items-baseline justify-between text-[14px] tabular-nums text-mudo">
         <span>{formatBroFromCents(first)}</span>
         <span>{formatBroFromCents(last)}</span>
       </div>
@@ -504,16 +483,6 @@ function MarketChart({
 }
 
 // ─── Page ──────────────────────────────────────────────────────────
-
-function SectionHeader({ kicker, title }: { kicker: string; title: string }) {
-  // DS 2027: rótulo "— " em mono + título em Anton.
-  return (
-    <div className="flex min-w-0 flex-col gap-1 pt-2">
-      <span className={ROTULO_CLS}>— {kicker}</span>
-      <h2 className="min-w-0 font-impact text-[clamp(22px,6.4vw,28px)] uppercase leading-[1.05] text-papel">{title}</h2>
-    </div>
-  );
-}
 
 export function ManagerScoutsPlayer() {
   const navigate = useNavigate();
@@ -578,28 +547,9 @@ export function ManagerScoutsPlayer() {
 
   if (!player) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-6">
-        <button
-          type="button"
-          onClick={() => navigate('/manager/scouts')}
-          className="inline-flex min-h-[40px] items-center gap-2 font-prova text-[12px] font-bold uppercase tracking-[0.18em] text-mudo transition-colors hover:text-rua"
-        >
-          <ChevronLeft size={14} /> {L('Voltar pro plantel', 'Back to squad')}
-        </button>
-        <div className="mt-6 flex flex-col items-start gap-3 border-2 border-dashed border-fio px-4 py-6">
-          <ShieldOff size={26} className="text-fio" aria-hidden />
-          <p className="font-voz text-[24px] leading-[1.05] text-papel">{L('Jogador não encontrado no plantel.', 'Player not found in the squad.')}</p>
-          <p className="text-[12.5px] text-suave">
-            {L('Pode ter sido vendido ou liberado.', 'They may have been sold or released.')}
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/manager/scouts')}
-            className="inline-flex min-h-[46px] items-center gap-2 border-2 border-papel px-4 font-impact text-[17px] uppercase leading-none text-papel transition-colors hover:bg-papel hover:text-asfalto-27"
-          >
-            {L('Ver o plantel', 'See the squad')} <span aria-hidden>→</span>
-          </button>
-        </div>
+      <div className="mx-auto flex w-full max-w-3xl flex-col items-start gap-4 px-4 py-6">
+        <p className="font-voz text-[28px] leading-none text-papel">{L('Esse saiu do elenco.', 'This one left the squad.')}</p>
+        <BotaoRua onClick={() => navigate('/manager/scouts')}>{L('Ver elenco', 'See squad')}</BotaoRua>
       </div>
     );
   }
@@ -621,86 +571,35 @@ export function ManagerScoutsPlayer() {
   const isUnavailable = transparency.is_unavailable || outForMatches > 0;
 
   return (
-    <div className="w-full max-w-[100vw] min-w-0 mx-auto overflow-x-hidden">
-      <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6 px-3 py-4 sm:px-4">
-        {/* ── Voltar (DS §7.1 ghost link) ────────────────────────── */}
-        <button
-          type="button"
-          onClick={() => navigate('/manager/scouts')}
-          className="inline-flex min-h-[40px] items-center gap-2 font-prova text-[12px] font-bold uppercase tracking-[0.18em] text-mudo transition-colors hover:text-rua"
-        >
-          <ChevronLeft size={13} /> {L('Plantel', 'Squad')}
-        </button>
+    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5 px-3.5 pb-8 pt-2">
+      <button type="button" onClick={() => navigate('/manager/scouts')} aria-label={L('Voltar', 'Back')} className="flex h-12 w-12 items-center justify-center bg-concreto text-papel hover:text-rua">
+        <ChevronLeft className="h-6 w-6" aria-hidden />
+      </button>
 
-        {/* ── Hero ──────────────────────────────────────────────── */}
-        <HeroCard
-          name={player.name}
-          pos={player.pos}
-          ovr={ovr}
-          marketCents={marketCents}
-          isUnavailable={isUnavailable}
-          outForMatches={outForMatches}
-        />
+      <HeroCard name={player.name} pos={player.pos} ovr={ovr} marketCents={marketCents} isUnavailable={isUnavailable} outForMatches={outForMatches} />
+      <StatusGrid fatigue={fatigue} moral={moralValue} injuryRisk={injuryRisk} formStreak={formStreak} />
 
-        {/* ── Status atual (sempre local, dado SSOT) ────────────── */}
-        <section className="space-y-2">
-          <SectionHeader kicker={L('Estado de prontidão', 'Readiness')} title={L('Status atual', 'Current status')} />
-          <StatusGrid
-            fatigue={fatigue}
-            moral={moralValue}
-            injuryRisk={injuryRisk}
-            formStreak={formStreak}
-          />
-        </section>
-
-        {/* ── Temporada ─────────────────────────────────────────── */}
-        <section className="space-y-2">
-          <SectionHeader kicker={L('Histórico oficial', 'Official record')} title={L('Temporada', 'Season')} />
-          <SeasonStats
-            matches={matches}
-            goals={goals}
-            assists={assists}
-            yellows={yellows}
-            reds={reds}
-          />
-        </section>
-
-        {/* ── Consequências ativas (local, com explicação) ──────── */}
-        <section className="space-y-2">
-          <SectionHeader
-            kicker={L('Efeitos pendentes', 'Pending effects')}
-            title={`${L('Consequências ativas', 'Active consequences')} · ${transparency.total_active}`}
-          />
+      <div className="flex flex-col">
+        {/* O que está mexendo com ele agora vem aberto; o resto espera o toque. */}
+        <Dobra titulo={L('Efeitos agora', 'Effects now')} valor={transparency.total_active} aberta={transparency.total_active > 0}>
           <ActiveConsequences list={transparency.active} />
-        </section>
-
-        {/* ── Timeline (aplicações das consequências ativas) ────── */}
-        <section className="space-y-2">
-          <SectionHeader kicker={L('Trace cronológico', 'Chronological trace')} title={L('Linha do tempo · 7 dias', 'Timeline · 7 days')} />
-          <div className="bg-concreto p-4">
-            <Timeline events={transparency.timeline} />
-          </div>
-        </section>
-
-        {/* ── Atributos: atual + delta vs 7d atrás ──────────────── */}
-        <section className="space-y-2">
-          <SectionHeader kicker={L('Evolução técnica', 'Technical progress')} title={L('Atributos · delta 7 dias', 'Attributes · 7-day delta')} />
+        </Dobra>
+        <Dobra titulo={L('Atributos', 'Attributes')}>
           <AttrDeltaList currentAttrs={player.attrs} weekAgoAttrs={weekAgoAttrs} />
-          {!weekAgoAttrs && (
-            <div className="font-prova text-[11px] text-mudo">
-              {L('Sem snapshot anterior a 7 dias — o delta aparecerá após a próxima partida.', 'No snapshot older than 7 days — the delta will show after the next match.')}
-            </div>
-          )}
-        </section>
-
-        {/* ── Mercado ───────────────────────────────────────────── */}
-        <section className="space-y-2">
-          <SectionHeader kicker={L('Avaliação', 'Valuation')} title={L('Histórico de valor de mercado', 'Market value history')} />
-          <div className="bg-concreto p-4">
+        </Dobra>
+        <Dobra titulo={L('Temporada', 'Season')} valor={matches ? L(`${matches} jogos`, `${matches} games`) : undefined}>
+          <SeasonStats matches={matches} goals={goals} assists={assists} yellows={yellows} reds={reds} />
+        </Dobra>
+        {transparency.timeline.length ? (
+          <Dobra titulo={L('Últimos 7 dias', 'Last 7 days')} valor={transparency.timeline.length}>
+            <Timeline events={transparency.timeline} />
+          </Dobra>
+        ) : null}
+        {marketHistory.length >= 2 ? (
+          <Dobra titulo={L('Valor de mercado', 'Market value')}>
             <MarketChart points={marketHistory} />
-          </div>
-        </section>
-
+          </Dobra>
+        ) : null}
       </div>
     </div>
   );

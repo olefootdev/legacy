@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { definirPernaPadrao, type NoDoMapa, type Carreira, type MeuBonus, type CicloFechado } from '@/supabase/expansaoPainel';
 import { mensagemDoPin } from '@/wallet/pinClient';
 import { CampoPin } from '@/pages/wallet/PinDaCarteira';
 import { cn } from '@/lib/utils';
+import { Dobra } from '@/components/ui';
 import { BarraSegmentos, BotaoRua, SeloRua } from '@/components/ui/Rua';
 import type { MinhaExpansao } from './useMinhaExpansao';
 import { AtivarComLicenca } from './AtivarComLicenca';
-import { L, LOCALE, emIngles } from '@/i18n/L';
+import { L, LOCALE } from '@/i18n/L';
 
 /**
  * Painel de expansão — o lado de negócios, dentro do NETWORK da carteira.
@@ -43,8 +43,8 @@ function pctDegrau(c: Carreira): number {
 
 const br = (v: bigint) => v.toLocaleString(LOCALE);
 
-/** Rótulo de bloco: "— RÓTULO" em A PROVA. */
-const ROTULO = 'font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo';
+/** Título de bloco. */
+const ROTULO = 'font-impact text-[20px] uppercase leading-tight text-papel';
 
 /** O convite sai sempre com o domínio público, mesmo visto de outro lugar. */
 const ORIGEM_DO_CONVITE = 'https://game.olefoot.ai';
@@ -80,7 +80,7 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
   };
 
   if (carregando) {
-    return <p className="font-prova text-[12px] uppercase tracking-[0.16em] text-mudo">{L('Carregando…', 'Loading…')}</p>;
+    return <p className="font-prova text-[14px] uppercase tracking-normal text-mudo">{L('Carregando…', 'Loading…')}</p>;
   }
 
   if (!naArvore) {
@@ -88,19 +88,9 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
     // a compra do primeiro pack — quem compra entra na árvore sozinho. A tela
     // dizia que só havia o convite, e mandava a pessoa de volta pro jogo.
     return (
-      // Vazio com saída: tracejado, frase na voz, botão.
-      <div className="border-2 border-dashed border-fio px-4 py-6 sm:px-5">
-        <h3 className="font-voz text-[clamp(34px,9.5vw,46px)] leading-[0.95] text-papel">
-          {L('Você ainda não entrou', 'You haven\'t joined yet')}
-        </h3>
-        <p className="mt-3 text-[13.5px] leading-relaxed text-suave">
-          {emIngles() ? <>
-          You join by buying your first <strong className="text-papel">$10</strong> OLEFOOT pack,
-          or by confirming an invite from someone already in.
-          </> : <>
-          Entra quem compra o primeiro pack de <strong className="text-papel">$10</strong> de OLEFOOT,
-          ou quem confirma o convite de alguém que já está.
-          </>}
+      <div className="flex min-w-0 flex-col">
+        <p className="text-[18px] leading-snug text-papel">
+          {L('Ative a conta e ganhe o seu link de convite.', 'Activate your account and get your invite link.')}
         </p>
         <BotaoAtivar />
         <AtivarComLicenca aoAtivar={reler} />
@@ -125,50 +115,49 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
           Beco sem saída em painel é o que faz a pessoa achar que travou.
           A ordem real é: comprar o pack → convidar → equiparar. */}
       {!convida ? (
-        <div className="mb-8 border-l-[3px] border-rua bg-concreto px-4 py-4">
-          <div className={ROTULO}>— {L('Primeiro passo', 'First step')}</div>
-          <p className="mt-2 text-[14px] leading-relaxed text-papel">
-            {emIngles()
-              ? <>Activate your account with a <strong>$10</strong> presale pack. That&apos;s what unlocks your invite.</>
-              : <>Ative sua conta com um pack de <strong>$10</strong> na pré-venda. É ele que libera o seu convite.</>}
-          </p>
-          <p className="mt-2 font-prova text-[11.5px] leading-relaxed text-mudo">
-            {L('Depois de ativar: 1 indicado em cada time e o bônus começa a contar.', 'After activating: 1 referral on each team and the bonus starts counting.')}
-          </p>
+        <div className="mb-3.5 border-l-[3px] border-rua bg-concreto px-4 py-4">
+          <p className="font-impact text-[24px] uppercase leading-tight text-papel">{L('Ative para convidar', 'Activate to invite')}</p>
           <BotaoAtivar />
           <AtivarComLicenca aoAtivar={reler} />
         </div>
       ) : ativacao && !ativacao.ativo ? (
-        <div className="mb-8 border-l-[3px] border-rua bg-concreto px-4 py-4">
-          <div className={ROTULO}>— {L('Falta ativar o bônus', 'Bonus not active yet')}</div>
-          <p className="mt-2 text-[14px] leading-relaxed text-papel">
-            {emIngles()
-              ? <>1 more referral on <strong>Team {ativacao.faltaNaPerna}</strong> and the bonus starts counting.</>
-              : <>Falta 1 indicado no <strong>Time {ativacao.faltaNaPerna}</strong> para o bônus começar a contar.</>}
-          </p>
-          <p className="mt-2 font-prova text-[11.5px] text-mudo">
+        <div className="mb-3.5 border-l-[3px] border-rua bg-concreto px-4 py-4">
+          <p className="font-impact text-[24px] uppercase leading-tight text-papel">{L(`Traga 1 para o Time ${ativacao.faltaNaPerna}`, `Bring 1 to Team ${ativacao.faltaNaPerna}`)}</p>
+          <p className="mt-2 font-prova text-[14px] text-mudo">
             {L(`Hoje: ${ativacao.diretosT1} no Time 1 · ${ativacao.diretosT2} no Time 2`, `Today: ${ativacao.diretosT1} on Team 1 · ${ativacao.diretosT2} on Team 2`)}
           </p>
         </div>
       ) : null}
 
+      {/* ── convite ── */}
+      {convida && link ? (
+      <div className="mb-3.5 bg-concreto px-4 py-4">
+        <div className={ROTULO}>{L('Seu convite', 'Your invite')}</div>
+          <>
+            {/* O link é PROVA: mono, colado num papel de lambe. */}
+            <p className="mt-3 -rotate-1 bg-cal px-3 py-2.5 font-prova text-[14px] font-medium leading-relaxed text-asfalto-27"
+               style={{ wordBreak: 'break-all' }}>{link}</p>
+            <BotaoRua onClick={() => void copiar()} className="mt-5 w-full">
+              {copiado ? L('Copiado', 'Copied') : <>{L('Copiar link', 'Copy link')} <span aria-hidden>→</span></>}
+            </BotaoRua>
+            <PernaPadrao atual={bonus?.pernaPadrao ?? null} aoMudar={reler} />
+          </>
+      </div>
+      ) : null}
+
       {/* ── herói: o equiparado, não os times ── */}
       <div className="border-[3px] border-ouro-27 bg-asfalto-27 px-4 py-5 sm:px-5">
-        <div className={ROTULO}>— {L('Equiparado', 'Matched')}</div>
+        <div className={ROTULO}>{L('Equiparado', 'Matched')}</div>
         <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <span className="font-impact leading-[0.88] text-ouro-27 tabular-nums [overflow-wrap:anywhere]" style={{ fontSize: 'clamp(54px, 16vw, 88px)' }}>{br(equiparado)}</span>
-          <span className="font-prova text-[12px] font-bold uppercase tracking-[0.16em] text-mudo">OLEXP</span>
+          <span className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">OLEXP</span>
         </div>
-        <p className="mt-3 text-[13px] leading-relaxed text-suave">
-          {emIngles()
-            ? <>It&apos;s the <strong className="text-papel">smaller</strong> of the two teams. It sets the bonus — always.</>
-            : <>É o <strong className="text-papel">menor</strong> dos dois times. Ele define o bônus — sempre.</>}
-        </p>
+        <p className="mt-3 text-[16px] leading-snug text-papel">{L('Vale o menor dos dois times.', 'The smaller team counts.')}</p>
       </div>
 
       {/* ── barra espelhada ── */}
       {/* Ouro = o equiparado (o que paga); linha = a sobra do lado maior. */}
-      <div className="mt-6 bg-concreto px-4 py-4">
+      <div className="mt-3.5 bg-concreto px-4 py-4">
         <div className="mb-2.5 flex justify-between font-impact text-[18px] uppercase leading-none text-papel">
           <span>{L('Time 1', 'Team 1')}</span><span>{L('Time 2', 'Team 2')}</span>
         </div>
@@ -186,13 +175,13 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
         <div className="mt-3 flex justify-between gap-3">
           <div className="min-w-0">
             <div className="font-impact text-[26px] leading-none text-papel tabular-nums">{br(t1)}</div>
-            <div className={cn('mt-1.5 font-prova text-[10.5px] font-bold uppercase tracking-[0.12em]', t1 <= t2 ? 'text-ouro-27' : 'text-mudo')}>
+            <div className={cn('mt-1.5 font-prova text-[14px] font-bold uppercase tracking-normal', t1 <= t2 ? 'text-ouro-27' : 'text-mudo')}>
               {t1 <= t2 ? L('★ o que paga', '★ the one that pays') : L('pontos', 'points')}
             </div>
           </div>
           <div className="min-w-0 text-right">
             <div className="font-impact text-[26px] leading-none text-papel tabular-nums">{br(t2)}</div>
-            <div className={cn('mt-1.5 font-prova text-[10.5px] font-bold uppercase tracking-[0.12em]', t2 <= t1 ? 'text-ouro-27' : 'text-mudo')}>
+            <div className={cn('mt-1.5 font-prova text-[14px] font-bold uppercase tracking-normal', t2 <= t1 ? 'text-ouro-27' : 'text-mudo')}>
               {t2 <= t1 ? L('★ o que paga', '★ the one that pays') : L('pontos', 'points')}
             </div>
           </div>
@@ -204,7 +193,7 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
         <div className="mt-3 flex items-center justify-between gap-3 border-l-[3px] border-fio bg-concreto px-4 py-3">
           <div className="min-w-0">
             <div className={ROTULO}>{L(`Sobra do Time ${pernaMaior}`, `Team ${pernaMaior} carry-over`)}</div>
-            <div className="mt-1 font-voz text-[19px] leading-tight text-suave">{L('não se perde — entra no próximo ciclo', 'not lost — rolls into the next cycle')}</div>
+            <div className="mt-1 font-voz text-[19px] leading-tight text-suave">{L('vai para o próximo ciclo', 'goes to the next cycle')}</div>
           </div>
           <div className="shrink-0 font-impact text-[24px] leading-none text-suave tabular-nums">{br(sobra)}</div>
         </div>
@@ -213,28 +202,28 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
       {/* ── o que o ciclo já pagou ── */}
       <BlocoBonus bonus={bonus} />
 
+      <Dobra titulo={L('Carreira e rede', 'Career and network')} valor={mapa.length || undefined} className="mt-3.5">
       {/* ── carreira: conta o que foi PAGO, e por isso nunca cai ── */}
-      <div className="mt-6 bg-concreto px-4 py-4">
+      <div className="mt-3.5 bg-concreto px-4 py-4">
         <div className="flex items-center justify-between gap-3">
-          <span className={ROTULO}>— {L('Carreira', 'Career')}</span>
+          <span className={ROTULO}>{L('Carreira', 'Career')}</span>
           {carreira?.degrau ? (
             <SeloRua tom="ouro">{NOME_DEGRAU[carreira.degrau] ?? carreira.degrau}</SeloRua>
           ) : (
-            <span className="font-prova text-[12px] text-fio">—</span>
+            <span className="font-prova text-[14px] text-fio">—</span>
           )}
         </div>
         <div className="mt-2.5 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="font-impact text-[32px] leading-none text-papel tabular-nums">
             {br(carreira?.acumulado ?? 0n)}
           </span>
-          <span className="font-prova text-[11.5px] text-mudo">{L('já pagos em equiparação', 'already paid in matching')}</span>
+          <span className="font-prova text-[14px] text-mudo">{L('já pagos em equiparação', 'already paid in matching')}</span>
         </div>
         {carreira?.proximo && (
           <>
             <BarraSegmentos valor={pctDegrau(carreira)} max={100} className="mt-3.5" />
-            <p className="mt-2.5 font-prova text-[11.5px] leading-relaxed text-mudo">
+            <p className="mt-2.5 font-prova text-[14px] leading-relaxed text-mudo">
               {br(carreira.falta)} {L('para', 'to')} {NOME_DEGRAU[carreira.proximo] ?? carreira.proximo}
-              {' '}· {L('conta o que foi pago, não o que está parado', 'counts what was paid, not what is idle')}
             </p>
             {carreira.premioProximo != null && (
               <p className="mt-2.5 font-voz text-[22px] leading-tight text-suave">
@@ -244,7 +233,7 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
           </>
         )}
         {carreira && carreira.premiosOlefoot > 0n && (
-          <p className="mt-3 border-t-2 border-linha pt-2.5 font-prova text-[11.5px] text-mudo">
+          <p className="mt-3 border-t-2 border-linha pt-2.5 font-prova text-[14px] text-mudo">
             {br(carreira.premiosOlefoot)} {L('OLEFOOT já ganhos em prêmios de carreira', 'OLEFOOT already won in career rewards')}
           </p>
         )}
@@ -256,29 +245,10 @@ export function PainelExpansao({ dados }: { dados: MinhaExpansao }) {
       {/* ── mapa ── */}
       <SeusIndicados nos={mapa} />
       <MapaHorizontal nos={mapa} />
-
-      {/* ── convite ── */}
-      <div className="mt-6 bg-concreto px-4 py-4">
-        <div className={ROTULO}>— {L('Seu convite', 'Your invite')}</div>
-        {convida && link ? (
-          <>
-            {/* O link é PROVA: mono, colado num papel de lambe. */}
-            <p className="mt-3 -rotate-1 bg-cal px-3 py-2.5 font-prova text-[12px] font-medium leading-relaxed text-asfalto-27"
-               style={{ wordBreak: 'break-all' }}>{link}</p>
-            <BotaoRua onClick={() => void copiar()} className="mt-5 w-full">
-              {copiado ? L('COPIADO', 'COPIED') : <>{L('COPIAR LINK', 'COPY LINK')} <span aria-hidden>→</span></>}
-            </BotaoRua>
-            <PernaPadrao atual={bonus?.pernaPadrao ?? null} aoMudar={reler} />
-          </>
-        ) : (
-          <p className="mt-2 text-[13px] leading-relaxed text-suave">
-            {L('Seu link aparece aqui depois que você ativar a conta com um pack de $10 na pré-venda.', 'Your link shows up here after you activate your account with a $10 presale pack.')}
-          </p>
-        )}
-      </div>
+      </Dobra>
 
       {padrinho && (
-        <p className="mt-6 text-center font-prova text-[11.5px] text-mudo">
+        <p className="mt-3.5 text-center font-prova text-[14px] text-mudo">
           {L('Você entrou por', 'You joined via')} <span className="font-voz text-[20px] text-papel">@{padrinho}</span>
         </p>
       )}
@@ -311,13 +281,13 @@ function dataCurta(iso: string | null): string {
 function SeusIndicados({ nos }: { nos: readonly NoDoMapa[] }) {
   const diretos = nos.filter((n) => n.direto);
   return (
-    <div className="mt-6 bg-concreto">
+    <div className="mt-3.5 bg-concreto">
       <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-4">
-        <span className={ROTULO}>— {L('Seus indicados', 'Your referrals')}</span>
+        <span className={ROTULO}>{L('Seus indicados', 'Your referrals')}</span>
         <span className="font-impact text-[20px] leading-none text-papel tabular-nums">{diretos.length}</span>
       </div>
       {diretos.length === 0 ? (
-        <p className="px-4 pb-4 text-[13px] leading-relaxed text-suave">{L('Ninguém ainda. Quem entrar pelo seu convite aparece aqui.', 'No one yet. Whoever joins via your invite shows up here.')}</p>
+        <p className="px-4 pb-4 text-[14px] leading-relaxed text-suave">{L('Ninguém ainda.', 'No one yet.')}</p>
       ) : (
         diretos.map((n) => (
           <div key={n.userId} className="border-t-2 border-linha px-4 py-3">
@@ -327,7 +297,7 @@ function SeusIndicados({ nos }: { nos: readonly NoDoMapa[] }) {
               </span>
               <SeloRua tom={n.ativado ? 'ouro-contorno' : 'mudo'}>{L('Time', 'Team')} {n.perna}</SeloRua>
             </div>
-            <div className="mt-1 truncate font-prova text-[11px] text-mudo">
+            <div className="mt-1 truncate font-prova text-[14px] text-mudo">
               {[n.clube, n.entrouEm ? L(`entrou ${dataCurta(n.entrouEm)}`, `joined ${dataCurta(n.entrouEm)}`) : null,
                 n.ativado ? L('conta ativada', 'account activated') : L('sem ativação', 'not activated')].filter(Boolean).join(' · ')}
             </div>
@@ -344,8 +314,8 @@ function FichaDoNo({ n }: { n: NoDoMapa }) {
     return (
       <div className="border-t-2 border-linha px-4 py-3.5">
         <div className="font-voz text-[22px] leading-none text-suave">{L('Chegou por derramamento', 'Arrived by spillover')}</div>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-mudo">
-          {L(`Time ${n.perna} · nível ${n.nivel}. Não foi indicado pela sua equipe: ocupa a vaga e soma pontos no seu Time ${n.perna}, mas o nome não aparece pra você.`, `Team ${n.perna} · level ${n.nivel}. Not referred by your team: fills the spot and adds points to your Team ${n.perna}, but the name isn't shown to you.`)}
+        <p className="mt-1.5 text-[14px] leading-relaxed text-mudo">
+          {L(`Time ${n.perna} · nível ${n.nivel}. Soma pontos no seu time; o nome não aparece.`, `Team ${n.perna} · level ${n.nivel}. Adds points to your team; the name isn't shown.`)}
         </p>
       </div>
     );
@@ -358,8 +328,8 @@ function FichaDoNo({ n }: { n: NoDoMapa }) {
         </span>
         <SeloRua tom="mudo">{L('Time', 'Team')} {n.perna}</SeloRua>
       </div>
-      {n.clube && <div className="mt-1 truncate font-prova text-[12px] uppercase tracking-[0.08em] text-suave">{n.clube}</div>}
-      <p className="mt-1.5 font-prova text-[11px] leading-relaxed text-mudo">
+      {n.clube && <div className="mt-1 truncate font-prova text-[14px] uppercase tracking-[0.08em] text-suave">{n.clube}</div>}
+      <p className="mt-1.5 font-prova text-[14px] leading-relaxed text-mudo">
         {[L(`nível ${n.nivel}`, `level ${n.nivel}`), n.direto ? L('indicado direto seu', 'your direct referral') : L('da sua equipe', 'from your team'),
           n.entrouEm ? `${L('entrou', 'joined')} ${dataCurta(n.entrouEm)}${n.origem && PELA_ORIGEM[n.origem] ? ` ${PELA_ORIGEM[n.origem]}` : ''}` : null,
         ].filter(Boolean).join(' · ')}
@@ -380,9 +350,9 @@ function MapaHorizontal({ nos }: { nos: readonly NoDoMapa[] }) {
   const [selecionado, setSelecionado] = useState<string | null>(null);
   if (nos.length === 0) {
     return (
-      <div className="mt-6 border-2 border-dashed border-fio px-4 py-6">
-        <div className={ROTULO}>— {L('Sua rede', 'Your network')}</div>
-        <p className="mt-2 font-voz text-[26px] leading-[1.05] text-papel">{L('Ninguém ainda. Seu primeiro convite começa aqui.', 'No one yet. Your first invite starts here.')}</p>
+      <div className="mt-3.5 border-2 border-dashed border-fio px-4 py-6">
+        <div className={ROTULO}>{L('Sua rede', 'Your network')}</div>
+        <p className="mt-2 font-voz text-[26px] leading-[1.05] text-papel">{L('Ninguém ainda.', 'No one yet.')}</p>
       </div>
     );
   }
@@ -421,10 +391,10 @@ function MapaHorizontal({ nos }: { nos: readonly NoDoMapa[] }) {
     .filter((e) => e.resto > 0);
 
   return (
-    <div className="rua-grao mt-6 bg-concreto">
+    <div className="rua-grao mt-3.5 bg-concreto">
       <div className="flex items-baseline justify-between gap-3 px-4 pb-1 pt-4">
-        <span className={ROTULO}>— {L('Sua rede', 'Your network')}</span>
-        <span className="min-w-0 truncate font-prova text-[11px] text-mudo">
+        <span className={ROTULO}>{L('Sua rede', 'Your network')}</span>
+        <span className="min-w-0 truncate font-prova text-[14px] text-mudo">
           {nos.length} {nos.length === 1 ? L('pessoa', 'person') : L('pessoas', 'people')} · {L('até o nível', 'up to level')} {maxNivel}
         </span>
       </div>
@@ -480,12 +450,12 @@ function MapaHorizontal({ nos }: { nos: readonly NoDoMapa[] }) {
       {(() => {
         const n = nos.find((x) => x.userId === selecionado);
         return n ? <FichaDoNo n={n} /> : (
-          <p className="border-t-2 border-linha px-4 py-3 font-prova text-[11px] text-mudo">
+          <p className="border-t-2 border-linha px-4 py-3 font-prova text-[14px] text-mudo">
             {L('Toque numa bolinha pra ver quem é.', 'Tap a dot to see who it is.')}
           </p>
         );
       })()}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t-2 border-linha px-4 py-3 font-prova text-[10.5px] text-mudo">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t-2 border-linha px-4 py-3 font-prova text-[14px] text-mudo">
         <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-ouro-27 align-middle" />{L('você', 'you')}</span>
         <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-papel align-middle" />{L('sua equipe', 'your team')}</span>
         <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-fio align-middle" />{L('derramou', 'spillover')}</span>
@@ -514,20 +484,20 @@ const dolar = (cents: bigint) => {
 function BlocoBonus({ bonus }: { bonus: MeuBonus | null }) {
   const aReceber = bonus ? bonus.olefoot - bonus.olefootSacado : 0n;
   return (
-    <div className="mt-6 bg-concreto px-4 py-4">
-      <div className={ROTULO}>— {L('Bônus a receber', 'Bonus to receive')}</div>
+    <div className="mt-3.5 bg-concreto px-4 py-4">
+      <div className={ROTULO}>{L('Bônus a receber', 'Bonus to receive')}</div>
       <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="font-impact text-[clamp(36px,10vw,48px)] leading-none text-papel tabular-nums">{br(aReceber)}</span>
-        <span className="font-prova text-[12px] font-bold uppercase tracking-[0.16em] text-mudo">OLEFOOT</span>
+        <span className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">OLEFOOT</span>
       </div>
-      <p className="mt-2 font-prova text-[11.5px] text-suave">
+      <p className="mt-2 font-prova text-[14px] text-suave">
         {bonus && bonus.ciclosPagos > 0
           ? L(`${dolar(bonus.usdCents)} em ${bonus.ciclosPagos} ${bonus.ciclosPagos === 1 ? 'ciclo' : 'ciclos'}`, `${dolar(bonus.usdCents)} in ${bonus.ciclosPagos} ${bonus.ciclosPagos === 1 ? 'cycle' : 'cycles'}`)
           : L('Nenhum ciclo pagou você ainda', 'No cycle has paid you yet')}
       </p>
       {bonus && bonus.tetoDiarioCents > 0n ? <TetoDeHoje hoje={bonus.hojeUsdCents} teto={bonus.tetoDiarioCents} /> : null}
-      <p className="mt-3 border-t-2 border-linha pt-3 text-[12.5px] leading-relaxed text-suave">
-        {L('O saque abre quando o OLEFOOT for lançado na Solana, para a carteira vinculada.', 'Withdrawals open when OLEFOOT launches on Solana, to your linked wallet.')}
+      <p className="mt-3 border-t-2 border-linha pt-3 text-[14px] leading-relaxed text-suave">
+        {L('O saque ainda não abriu.', 'Withdrawals aren’t open yet.')}
       </p>
     </div>
   );
@@ -541,8 +511,8 @@ function TetoDeHoje({ hoje, teto }: { hoje: bigint; teto: bigint }) {
   const pct = teto === 0n ? 0 : Math.min(100, Number((hoje * 100n) / teto));
   return (
     <div className="mt-3.5">
-      <div className="flex items-baseline justify-between gap-3 font-prova text-[11.5px]">
-        <span className="font-bold uppercase tracking-[0.16em] text-mudo">{L('Hoje', 'Today')}</span>
+      <div className="flex items-baseline justify-between gap-3 font-prova text-[14px]">
+        <span className="font-bold uppercase tracking-normal text-mudo">{L('Hoje', 'Today')}</span>
         <span className={cn('tabular-nums', pct >= 100 ? 'text-atencao' : 'text-papel')}>
           {dolar(hoje)} {L('de', 'of')} {dolar(teto)}
         </span>
@@ -575,23 +545,23 @@ function quando(iso: string): string {
  */
 function BlocoCiclos({ ciclos }: { ciclos: readonly CicloFechado[] }) {
   return (
-    <div className="mt-6 bg-concreto">
+    <div className="mt-3.5 bg-concreto">
       <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-4">
-        <span className={ROTULO}>— {L('Ciclos pagos', 'Paid cycles')}</span>
-        <span className="font-prova text-[11px] text-mudo">{L('a cada hora', 'every hour')}</span>
+        <span className={ROTULO}>{L('Ciclos pagos', 'Paid cycles')}</span>
+        <span className="font-prova text-[14px] text-mudo">{L('a cada hora', 'every hour')}</span>
       </div>
       {ciclos.length === 0 ? (
-        <p className="px-4 pb-4 text-[13px] leading-relaxed text-suave">
-          {L('Nenhum ainda. Um ciclo paga quando alguém equipara na hora.', 'None yet. A cycle pays when someone matches within the hour.')}
+        <p className="px-4 pb-4 text-[14px] leading-relaxed text-suave">
+          {L('Nenhum ainda.', 'None yet.')}
         </p>
       ) : (
         ciclos.map((c) => (
           <div key={c.abreEm} className="border-t-2 border-linha px-4 py-3">
             <div className="flex min-w-0 items-baseline justify-between gap-3">
-              <span className="shrink-0 font-prova text-[12px] text-papel">{quando(c.abreEm)}</span>
+              <span className="shrink-0 font-prova text-[14px] text-papel">{quando(c.abreEm)}</span>
               <span className="whitespace-nowrap font-impact text-[18px] leading-none text-papel tabular-nums">{L('pago', 'paid')} {dolar(c.bonusTotalUsdCents)}</span>
             </div>
-            <div className="mt-1 font-prova text-[11px] text-mudo">
+            <div className="mt-1 font-prova text-[14px] text-mudo">
               {br(c.equiparadoTotal)} {L('OLEXP equiparados', 'OLEXP matched')}
             </div>
           </div>
@@ -637,7 +607,7 @@ function PernaPadrao({ atual, aoMudar }: { atual: 1 | 2 | null; aoMudar: () => v
   };
   return (
     <div className="mt-5 border-t-2 border-linha pt-4">
-      <div className={ROTULO}>— {L('Próximo indicado entra no', 'Next referral goes to')}</div>
+      <div className={ROTULO}>{L('Próximo indicado entra no', 'Next referral goes to')}</div>
       <div className="mt-2.5 grid grid-cols-3 border-2 border-linha p-0.5" role="radiogroup" aria-label={L('Time do próximo indicado', 'Next referral team')}>
         {opcoes.map((o) => (
           <button
@@ -670,7 +640,7 @@ function PernaPadrao({ atual, aoMudar }: { atual: 1 | 2 | null; aoMudar: () => v
           </button>
         </div>
       )}
-      {erro && <p role="alert" className="mt-2 font-prova text-[12px] text-baixa">{erro}</p>}
+      {erro && <p role="alert" className="mt-2 font-prova text-[14px] text-baixa">{erro}</p>}
     </div>
   );
 }

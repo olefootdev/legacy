@@ -11,6 +11,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { L } from '@/i18n/L';
+import { Dobra, TopoPagina } from '@/components/ui';
 import { track } from '@/analytics/track';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { camisaDoClube } from '@/club/camisa';
@@ -107,8 +108,8 @@ export default function CriarJogador() {
       const soSelfie = recusas.current === 1;
       setRefazer(soSelfie ? ['vida'] : ['frente', 'vida']);
       setAviso(soSelfie
-        ? L('Não deu pra confirmar que a selfie é você. Refaça só a selfie: no fim, olhe para a câmera e fique parado um instante.', "We couldn't confirm the selfie is you. Redo just the selfie: at the end, look at the camera and hold still for a moment.")
-        : L('Ainda não confirmou. Agora refazemos a foto de frente e a selfie juntas, com a mesma luz. Fique de frente para a luz.', "Still not confirmed. Now we redo the front photo and the selfie together, in the same light. Face the light."));
+        ? L('A selfie não bateu. No fim, olhe pra câmera e fique parado.', "The selfie didn't match. At the end, look at the camera and hold still.")
+        : L('Ainda não bateu. Refaça as duas de frente pra luz.', "Still no match. Redo both, facing the light."));
       setEtapa('inicio');
       return;
     }
@@ -146,7 +147,7 @@ export default function CriarJogador() {
       setRosto(r); setEtapa('ajustes');
     } catch (err) {
       console.warn('[criar jogador]', err);
-      setAviso(L('Não deu pra criar o rosto com essa foto de frente. Tente de novo, com o rosto inteiro e luz de frente.', "We couldn't build the face from that front photo. Try again, with your whole face and light in front."));
+      setAviso(L('Essa foto não serviu. Mostre o rosto inteiro, com luz de frente.', "That photo didn't work. Show your whole face, with light in front."));
       setEtapa('inicio');
     }
   };
@@ -190,60 +191,77 @@ export default function CriarJogador() {
   return createPortal(
     <div role="dialog" aria-label={L('Crie seu jogador', 'Create your player')} className="fixed inset-0 z-[10001] flex justify-center bg-asfalto-27 text-papel" style={{ height: '100dvh' }} data-criar-jogador={etapa}>
       <div className="flex h-full w-full max-w-[520px] flex-col" style={{ paddingTop: 'max(10px, env(safe-area-inset-top))', paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}>
-        <header className="flex shrink-0 items-center justify-between px-4 pb-2">
-          <button type="button" onClick={voltar} className="min-h-[44px] rounded-full bg-white/10 px-4 text-sm font-bold">← {L('Voltar', 'Back')}</button>
-          <h1 className="font-display text-lg font-black tracking-wide">{L('CRIE SEU JOGADOR', 'CREATE YOUR PLAYER')}</h1>
-          <span className="w-[76px]" />
-        </header>
-        {aviso && <div role="alert" className="mx-4 mb-2 shrink-0 rounded-xl bg-red-900/80 px-3 py-2.5 text-sm">{aviso}
+        {etapa === 'inicio' ? (
+          <div className="shrink-0 px-4 pb-3">
+            <TopoPagina titulo={L('Seu craque', 'Your star')} linha={L('Você em campo, com o seu rosto.', 'You on the pitch, with your face.')} arte="craque" foco="50% 18%" voltar="/clube/elenco" className="min-h-[190px] gap-0" />
+          </div>
+        ) : (
+          <header className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2">
+            <button type="button" onClick={voltar} className="min-h-[48px] border-2 border-papel px-4 font-impact text-[18px] uppercase">{L('Voltar', 'Back')}</button>
+            <h1 className="min-w-0 truncate font-impact text-[22px] uppercase leading-none">{L('Seu jogador', 'Your player')}</h1>
+          </header>
+        )}
+        {aviso && <div role="alert" className="mx-4 mb-3 shrink-0 border-2 border-baixa bg-concreto px-3 py-2.5 text-[16px]">{aviso}
           {refazer && etapa === 'inicio' && (
-            <button type="button" data-refazer-selfie onClick={() => { const r = refazer; setRefazer(null); setAviso(null); setCaptura(r); }} className="mt-2 block min-h-[48px] w-full rounded-xl bg-lime-400 text-sm font-black text-black">
-              {refazer.length === 1 ? L('Refazer a selfie', 'Redo the selfie') : L('Refazer a frente e a selfie', 'Redo front photo and selfie')}
+            <button type="button" data-refazer-selfie onClick={() => { const r = refazer; setRefazer(null); setAviso(null); setCaptura(r); }} className="mt-2 block min-h-[52px] w-full bg-rua font-impact text-[20px] uppercase text-asfalto-27">
+              {refazer.length === 1 ? L('Refazer selfie', 'Redo selfie') : L('Refazer fotos', 'Redo photos')}
             </button>
           )}
         </div>}
 
         {etapa === 'inicio' && (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
-            <p className="font-display text-3xl font-black leading-none">{L('VOCÊ EM CAMPO,', 'YOU ON THE PITCH,')}<br /><span className="text-lime-400">{L('COM O SEU ROSTO.', 'WITH YOUR FACE.')}</span></p>
-            <ol className="mt-4 space-y-2 text-sm">
+            <ol className="grid grid-cols-3 gap-2">
               {[
-                ['1', L('Segure o celular em pé, na altura dos olhos, com luz de frente.', 'Hold your phone upright at eye level, with light in front of you.')],
-                ['2', L('4 fotos guiadas: de frente, um lado, o outro lado e queixo erguido. Elas saem sozinhas.', '4 guided photos: front, one side, the other side and chin up. They are taken automatically.')],
-                ['3', L('Uma selfie ao vivo (piscar e virar) prova que é você.', 'A live selfie (blink and turn) proves it is you.')],
-                ['4', L('Escolha corte, barba, porte e altura vendo seu jogador em 3D.', 'Pick haircut, beard, build and height while seeing your player in 3D.')],
-                ['5', L('Sorteio do perfil lendário: ele nasce com força 89 no estilo de um craque da posição.', 'Legendary profile draw: your player starts at 89 in the style of a great of that position.')],
-              ].map(([n, x]) => <li key={n} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-lime-400 text-xs font-black text-black">{n}</span><span>{x}</span></li>)}
+                ['4', L('fotos guiadas', 'guided photos')],
+                ['1', L('selfie ao vivo', 'live selfie')],
+                ['89', L('de força', 'rating')],
+              ].map(([n, x]) => (
+                <li key={x} className="flex flex-col items-center gap-1 bg-concreto px-1 py-3 text-center">
+                  <span className="font-impact text-[34px] leading-none text-rua">{n}</span><span className="text-[14px] leading-tight">{x}</span>
+                </li>
+              ))}
             </ol>
-            <div className="mt-4 rounded-xl bg-white/5 p-3 text-xs leading-snug text-white/80">
-              <b className="text-papel">{L('Suas fotos não saem do seu celular.', 'Your photos never leave your phone.')}</b> {L('O rosto é montado aqui mesmo e as fotos somem quando você salva ou sai. Fica guardado neste aparelho só a forma da cabeça, a pele e o cabelo do jogador. Um jogador por time, não se vende.', 'The face is built right here and the photos are gone when you save or leave. Only the head shape, skin and hair stay on this device. One player per team, not for sale.')}
-            </div>
             {existente && (
-              <div className="mt-3 rounded-xl bg-white/10 p-3 text-xs">
-                {L(`Você já criou ${existente.name}. Criar de novo troca o rosto dele.`, `You already created ${existente.name}. Creating again replaces the face.`)}{' '}
-                {lendaAtual && <>{L('Joga como', 'Plays like')} <b>{nomeDaLenda(lendaAtual, en)}</b>. </>}
-                <button type="button" onClick={() => void apagar()} className="underline">{L('Apagar jogador', 'Delete player')}</button>
+              <div className="mt-3 flex flex-col gap-2 bg-concreto p-3">
+                <p className="text-[16px]">
+                  <b className="font-voz text-[22px] font-normal leading-none">{existente.name}</b>
+                  {lendaAtual && <> · {L('joga como', 'plays like')} {nomeDaLenda(lendaAtual, en)}</>}
+                </p>
+                <p className="text-[15px] text-suave">{L('Criar de novo troca o rosto dele.', 'Creating again replaces the face.')}</p>
                 {!lendaAtual && (
-                  <button type="button" onClick={sortearAgora} data-sortear-agora className="mt-2 block min-h-[48px] w-full rounded-xl bg-lime-400 text-sm font-black text-black">
-                    {L(`Sortear o perfil lendário de ${existente.name}`, `Draw ${existente.name}'s legendary profile`)}
+                  <button type="button" onClick={sortearAgora} data-sortear-agora className="min-h-[52px] w-full border-2 border-rua font-impact text-[20px] uppercase text-rua">
+                    {L('Sortear perfil', 'Draw profile')}
                   </button>
                 )}
+                <button type="button" onClick={() => void apagar()} className="min-h-[48px] self-start font-impact text-[17px] uppercase text-baixa">{L('Apagar jogador', 'Delete player')}</button>
               </div>
             )}
-            <div className="mt-auto space-y-2 pt-4">
-              <label className="flex items-start gap-3 rounded-xl bg-white/5 p-3 text-sm"><input type="checkbox" checked={maior} onChange={(e) => setMaior(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
+            <Dobra titulo={L('Como funciona', 'How it works')} className="mt-2">
+              <ul className="flex flex-col gap-2 text-[16px] leading-snug">
+                <li>{L('Celular em pé, na altura dos olhos, luz de frente.', 'Phone upright, eye level, light in front.')}</li>
+                <li>{L('As fotos saem sozinhas: frente, dois lados, queixo erguido.', 'Photos take themselves: front, both sides, chin up.')}</li>
+                <li>{L('Depois você escolhe cabelo, barba e porte.', 'Then pick hair, beard and build.')}</li>
+                <li>{L('Um sorteio dá o estilo de um craque da posição.', 'A draw gives him the style of a great in his position.')}</li>
+              </ul>
+            </Dobra>
+            <Dobra titulo={L('Suas fotos ficam com você', 'Your photos stay with you')}>
+              <p className="text-[16px] leading-snug">{L('Elas não saem do seu celular e somem quando você salva ou sai. Só a forma da cabeça, a pele e o cabelo do jogador ficam guardados neste aparelho. Um jogador por time, não se vende.', 'They never leave your phone and are gone when you save or leave. Only the player’s head shape, skin and hair are kept on this device. One player per team, not for sale.')}</p>
+            </Dobra>
+            <div className="mt-auto flex flex-col gap-2 pt-4">
+              <label className="flex min-h-[48px] items-center gap-3 text-[16px]"><input type="checkbox" checked={maior} onChange={(e) => setMaior(e.target.checked)} className="h-6 w-6 shrink-0 accent-rua" />
                 <span>{L('Tenho 18 anos ou mais.', 'I am 18 or older.')}</span></label>
-              <label className="flex items-start gap-3 rounded-xl bg-white/5 p-3 text-sm"><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
+              <label className="flex min-h-[48px] items-start gap-3 text-[15px] leading-snug"><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} className="h-6 w-6 shrink-0 accent-rua" />
                 <span>{L('Autorizo usar meu rosto (dado biométrico) só para criar meu jogador, processado no meu aparelho. Posso apagar quando quiser.', 'I allow my face (biometric data) to be used only to create my player, processed on my device. I can delete it anytime.')}</span></label>
-              <button type="button" disabled={!maior || !aceito} onClick={() => comecar(false)} className="min-h-[56px] w-full rounded-2xl bg-lime-400 text-lg font-black text-black disabled:opacity-40">{L('Abrir a câmera', 'Open the camera')}</button>
-              <button type="button" disabled={!maior || !aceito} onClick={() => comecar(true)} className="min-h-[44px] w-full rounded-2xl text-sm font-bold text-white/80 underline disabled:opacity-40">{L('Usar fotos da galeria', 'Use photos from gallery')}</button>
+              <button type="button" disabled={!maior || !aceito} onClick={() => comecar(false)} className="min-h-[58px] w-full bg-rua font-impact text-[24px] uppercase text-asfalto-27 disabled:opacity-40">{L('Abrir câmera', 'Open camera')}</button>
+              <button type="button" disabled={!maior || !aceito} onClick={() => comecar(true)} className="min-h-[48px] w-full border-2 border-linha font-impact text-[18px] uppercase text-papel disabled:opacity-40">{L('Usar galeria', 'Use gallery')}</button>
             </div>
           </div>
         )}
 
         {etapa === 'galeria' && (
           <div className="flex min-h-0 flex-1 flex-col px-4">
-            <p className="mb-2 text-sm text-white/80">{L('Escolha uma foto para cada ângulo. Depois, a selfie ao vivo é pela câmera.', 'Pick one photo for each angle. Then the live selfie is taken with the camera.')}</p>
+            <p className="mb-2 text-sm text-white/80">{L('Uma foto por ângulo. A selfie é na câmera.', 'One photo per angle. The selfie uses the camera.')}</p>
             <div className="grid min-h-0 flex-1 grid-cols-2 gap-2">
               {POSES.map((p) => {
                 const f = fotos[p.id];
@@ -272,7 +290,7 @@ export default function CriarJogador() {
             <div className="h-16 w-16 animate-spin rounded-full border-4 border-white/15 border-t-lime-400" aria-hidden />
             <div className="text-lg font-bold">{t(progresso.etapa) || L('Começando…', 'Starting…')}</div>
             <div className="h-3 w-full max-w-[320px] overflow-hidden rounded-full bg-white/10"><div className="h-full bg-lime-400 transition-[width]" style={{ width: `${Math.round(progresso.f * 100)}%` }} /></div>
-            <div className="text-xs text-white/60">{L('Montando no seu aparelho — nada é enviado.', 'Building on your device — nothing is uploaded.')}</div>
+            <div className="text-xs text-white/60">{L('Tudo no seu aparelho.', 'All on your device.')}</div>
           </div>
         )}
 
@@ -344,10 +362,10 @@ export default function CriarJogador() {
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <div className="font-display text-4xl font-black">{nome.toUpperCase()}</div>
             {lendaAtual && <div className="rounded-full bg-lime-400/15 px-4 py-1.5 text-sm font-bold text-lime-300">{L('Joga como', 'Plays like')} {nomeDaLenda(lendaAtual, en)} · OVR 89</div>}
-            <p className="text-base">{L('Já está no seu elenco. Escale seu jogador e veja seu rosto na partida 3D.', 'Already in your squad. Put your player in the lineup and see your face in the 3D match (Partida 3D).')}</p>
-            <p className="text-xs text-white/60">{L('As fotos já foram apagadas. O rosto fica só neste aparelho.', 'The photos are already deleted. The face stays only on this device.')}</p>
+            <p className="text-base">{L('Já está no elenco. Agora é escalar.', 'Already in your squad. Now pick him.')}</p>
+            <p className="text-xs text-white/60">{L('Fotos apagadas. O rosto fica só neste aparelho.', 'Photos deleted. The face stays only on this device.')}</p>
             <div className="mt-2 flex w-full flex-col gap-2">
-              <button type="button" onClick={() => nav('/clube/elenco')} className="min-h-[56px] rounded-2xl bg-lime-400 text-lg font-black text-black">{L('Ver no elenco', 'See in squad')}</button>
+              <button type="button" onClick={() => nav('/clube/elenco')} className="min-h-[56px] rounded-2xl bg-lime-400 text-lg font-black text-black">{L('Escalar', 'Pick him')}</button>
               <button type="button" onClick={() => nav('/')} className="min-h-[48px] rounded-2xl bg-white/10 text-sm font-black">{L('Jogar', 'Play')}</button>
             </div>
           </div>
@@ -357,9 +375,8 @@ export default function CriarJogador() {
       {captura && <CapturaGuiada etapas={captura} onSair={() => setCaptura(null)} onFim={(f, s) => void fimDaCaptura(f, s)} />}
       {deitado && (
         <div className="fixed inset-0 z-[10003] flex flex-col items-center justify-center gap-4 bg-asfalto-27 p-8 text-center">
-          <div className="text-6xl" aria-hidden>📱↻</div>
-          <div className="text-xl font-black">{L('Vire o celular em pé', 'Turn your phone upright')}</div>
-          <div className="text-sm text-white/70">{L('As fotos do rosto saem certas só com o celular na vertical.', 'Face photos only come out right with the phone held upright.')}</div>
+          <div className="font-impact text-[28px] uppercase leading-none">{L('Vire o celular em pé', 'Turn your phone upright')}</div>
+          <div className="text-sm text-white/70">{L('A câmera só funciona em pé.', 'The camera only works upright.')}</div>
         </div>
       )}
     </div>,

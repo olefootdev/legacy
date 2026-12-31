@@ -105,7 +105,7 @@ export function CerimoniaDaMedalha() {
       )}
       {subiu ? <p className="font-impact text-[20px] uppercase text-rua">{L(`Nível ${n.nivel}: ${nomeDoNivel(n.nivel)}`, `Level ${n.nivel}: ${nomeDoNivel(n.nivel)}`)}</p> : null}
       <div className="flex flex-wrap justify-center gap-4">
-        <BotaoRua onClick={fechar}>{ids.length === 2 ? L('Próxima', 'Next') : L('Guardar', 'Keep it')}</BotaoRua>
+        <BotaoRua onClick={fechar}>{ids.length === 2 ? L('Próxima', 'Next') : L('Continuar', 'Continue')}</BotaoRua>
         {pathname !== '/manager/medalhas' ? <BotaoRua variante="contorno" onClick={() => { fechar(); navigate('/manager/medalhas'); }}>{L('Ver álbum', 'See album')}</BotaoRua> : null}
       </div>
     </div>

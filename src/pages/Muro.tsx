@@ -1,6 +1,6 @@
-/** /muro — "E o teu?" (docs/HISTORIA.md). Funciona sem conta; privado por padrão. */
+/** /muro — "E o seu?" (docs/HISTORIA.md). Funciona sem conta; privado por padrão. */
 import { useEffect, useState } from 'react';
-import { BotaoRua, SecaoRua } from '@/components/ui';
+import { BotaoRua, SecaoRua, TopoPagina } from '@/components/ui';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { L } from '@/i18n/L';
 import { shareImageWithText } from '@/lib/shareImage';
@@ -8,7 +8,7 @@ import { desenharCartao } from '@/historia/cartaoDoMuro';
 import { LETRAS_DO_NOME, limparNome } from '@/historia/historia';
 import { apagarDoMuro, contar, denunciar, guardar, lerGuardado, listarMuro, publicar, type NomeNoMuro } from '@/historia/muroClient';
 
-const TEXTO = L('Esse é o meu 9 de respeito. E o teu? https://game.olefoot.ai/muro', 'This is my 9 of respect. And yours? https://game.olefoot.ai/muro');
+const TEXTO = L('Esse é o meu 9 de respeito. E o seu? https://game.olefoot.ai/muro', 'This is my 9 of respect. And yours? https://game.olefoot.ai/muro');
 
 function Parede({ meu, versao }: { meu?: string; versao: number }) {
   const [nomes, setNomes] = useState<NomeNoMuro[] | null>(null);
@@ -23,14 +23,14 @@ function Parede({ meu, versao }: { meu?: string; versao: number }) {
         {nomes.map((n, i) => (
           <li key={n.id} className="flex items-center gap-2">
             <button type="button" aria-expanded={aberto === n.id} onClick={() => { setAviso(''); setAberto(aberto === n.id ? null : n.id); }}
-              className={`min-h-[44px] font-spray uppercase leading-none ${n.id === meu ? 'text-rua' : 'text-cal'}`} style={{ fontSize: [30, 22, 38, 26][i % 4] }}>{n.nome}</button>
+              className={`min-h-[48px] font-spray uppercase leading-none ${n.id === meu ? 'text-rua' : 'text-cal'}`} style={{ fontSize: [30, 22, 38, 26][i % 4] }}>{n.nome}</button>
             {aberto === n.id && n.id !== meu ? (
-              <button type="button" className="min-h-[44px] px-2 font-prova text-[12px] text-suave underline" onClick={() => { void denunciar(n.id).then((ok) => { if (ok) setNomes((l) => l?.filter((x) => x.id !== n.id) ?? l); setAviso(ok ? L('Obrigado. Esse nome saiu da sua vista e vai ser olhado.', 'Thank you. That name is hidden for you and will be reviewed.') : L('Não deu para denunciar agora. Tente de novo.', 'Couldn’t report it now. Try again.')); }); }}>{L('Denunciar', 'Report')}</button>
+              <button type="button" className="min-h-[48px] px-2 text-[15px] text-suave underline" onClick={() => { void denunciar(n.id).then((ok) => { if (ok) setNomes((l) => l?.filter((x) => x.id !== n.id) ?? l); setAviso(ok ? L('Obrigado. Vamos olhar.', 'Thank you. We will review it.') : L('Não deu para denunciar agora. Tente de novo.', 'Couldn’t report it now. Try again.')); }); }}>{L('Denunciar', 'Report')}</button>
             ) : null}
           </li>
         ))}
       </ul>
-      <p className="font-prova text-[12px] text-suave" aria-live="polite">{aviso || L('Viu um nome que não devia estar aqui? Toque nele para denunciar.', 'See a name that shouldn’t be here? Tap it to report.')}</p>
+      <p className="text-[15px] text-suave" aria-live="polite">{aviso || L('Toque num nome para denunciar.', 'Tap a name to report it.')}</p>
     </section>
   );
 }
@@ -78,47 +78,45 @@ export default function Muro() {
 
   return (
     <main className="min-h-svh bg-asfalto-27 text-papel">
-      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-8 px-5 pb-16 pt-[max(28px,env(safe-area-inset-top))]">
+      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-8 px-3.5 pb-16 pt-[max(14px,env(safe-area-inset-top))]">
         {!cartao ? (
-          <form className="flex min-h-[72svh] flex-col justify-center gap-6" onSubmit={(e) => { e.preventDefault(); void escrever(); }}>
-            <span className="font-voz text-[27px] leading-none text-rua">{L('9 de Respeito', '9 of Respect')}</span>
-            <label htmlFor="muro-nome" className="font-voz text-[clamp(46px,13vw,68px)] leading-[0.95]">{L('Quem te ensinou a amar o jogo?', 'Who taught you to love the game?')}</label>
+          <form className="flex flex-col gap-6" onSubmit={(e) => { e.preventDefault(); void escrever(); }}>
+            <TopoPagina titulo={L('O Muro', 'The Wall')} arte="amigo" voltar="/" className="min-h-[190px]" />
+            <label htmlFor="muro-nome" className="font-voz text-[clamp(38px,11vw,60px)] leading-[0.95]">{L('Quem te ensinou a amar o jogo?', 'Who taught you to love the game?')}</label>
             <input id="muro-nome" value={nome} onChange={(e) => setNome(limparNome(e.target.value))} maxLength={LETRAS_DO_NOME} autoComplete="off" enterKeyHint="done"
               placeholder={L('Seu Nelson, Vó Lurdes, Tia Rê', 'Grandpa Joe, Aunt Rose')}
               style={{ fontSize: 'clamp(30px, 9vw, 46px)' }}
               className="min-h-[68px] w-full border-b-4 border-cal bg-transparent font-spray uppercase text-cal outline-none placeholder:text-[17px] placeholder:text-mudo focus-visible:border-rua" />
-            <BotaoRua type="submit" className="w-full" disabled={!nome.trim()}>{L('Escrever na parede', 'Write it on the wall')}</BotaoRua>
-            <p className="font-prova text-[12px] leading-relaxed text-suave">{L('Não precisa de conta. O nome fica só no seu aparelho; ninguém vê se você não mandar.', 'No account needed. The name stays on your device; nobody sees it unless you send it.')}</p>
+            <BotaoRua type="submit" className="w-full" disabled={!nome.trim()}>{L('Escrever', 'Write it')}</BotaoRua>
+            <p className="text-[15px] text-suave">{L('Só você vê, até mandar.', 'Only you see it until you send it.')}</p>
           </form>
         ) : (
           <>
-            <img src={cartao} alt={L(`Meu 9 de respeito é ${g.nome}. E o teu?`, `My 9 of respect is ${g.nome}. And yours?`)} className="w-full" />
+            <img src={cartao} alt={L(`Meu 9 de respeito é ${g.nome}. E o seu?`, `My 9 of respect is ${g.nome}. And yours?`)} className="w-full" />
             <div className="flex flex-col gap-3">
-              <BotaoRua className="w-full" onClick={() => void mandar()}>{L('Mandar o cartão', 'Send the card')}</BotaoRua>
-              <p className="text-[15px] leading-snug text-suave">{L('Mande para essa pessoa, ou para quem lembra dela.', 'Send it to that person, or to someone who remembers them.')}</p>
+              <BotaoRua className="w-full" onClick={() => void mandar()}>{L('Mandar', 'Send')}</BotaoRua>
               <div className="flex flex-wrap justify-between gap-x-5 font-impact text-[15px] uppercase text-suave">
-                <a href={cartao} download="meu-9.png" className="inline-flex min-h-[44px] items-center">{L('Baixar o cartão', 'Download the card')}</a>
-                <button type="button" className="min-h-[44px] uppercase" onClick={() => { setCartao(null); setAviso(''); }}>{L('Trocar o nome', 'Change the name')}</button>
+                <a href={cartao} download="meu-9.png" className="inline-flex min-h-[48px] items-center">{L('Baixar', 'Download')}</a>
+                <button type="button" className="min-h-[48px] uppercase" onClick={() => { setCartao(null); setAviso(''); }}>{L('Trocar nome', 'Change name')}</button>
               </div>
             </div>
             {!temClube ? (
               <section className="flex flex-col gap-3 border-l-[5px] border-rua bg-concreto px-4 py-4">
-                <h2 className="font-voz text-[28px] leading-none">{L('Guarde esse nome para sempre', 'Keep this name forever')}</h2>
-                <p className="text-[15px] leading-snug text-suave">{L('Com um clube seu, ele joga com você até o último capítulo.', 'With your own club, it plays alongside you to the last chapter.')}</p>
-                <BotaoRua variante="contorno" to="/register" className="w-full">{L('Criar meu clube', 'Create my club')}</BotaoRua>
+                <h2 className="font-voz text-[28px] leading-none">{L('Leve esse nome pro seu clube', 'Take this name to your club')}</h2>
+                <BotaoRua variante="contorno" to="/register" className="w-full">{L('Criar clube', 'Create club')}</BotaoRua>
               </section>
-            ) : <BotaoRua variante="contorno" to="/historia" className="w-full">{L('Ir para a história', 'Go to the story')}</BotaoRua>}
+            ) : <BotaoRua variante="contorno" to="/historia" className="w-full">{L('Ver história', 'See story')}</BotaoRua>}
             <section className="flex flex-col gap-3">
-              <SecaoRua label={L('Muro público', 'Public wall')} />
+              <h2 className="font-impact text-[24px] uppercase leading-none">{L('Muro público', 'Public wall')}</h2>
               {g.publico ? (
                 <>
                   <p className="text-[15px] leading-snug">{L(`${g.publico.nome} está no muro de todo mundo.`, `${g.publico.nome} is on everyone’s wall.`)}</p>
-                  <BotaoRua variante="contorno" className="w-full" busy={ocupado} onClick={() => void tirar()}>{L('Apagar do muro', 'Remove from the wall')}</BotaoRua>
+                  <BotaoRua variante="contorno" className="w-full" busy={ocupado} onClick={() => void tirar()}>{L('Apagar', 'Remove')}</BotaoRua>
                 </>
               ) : (
                 <>
-                  <p className="text-[15px] leading-snug text-suave">{L('Se quiser, esse nome também aparece para todo mundo. Só primeiro nome ou apelido, e você apaga quando quiser.', 'If you want, this name can also show for everyone. First name or nickname only, and you can remove it any time.')}</p>
-                  <BotaoRua variante="contorno" className="w-full" busy={ocupado} onClick={() => void porNoMuro()}>{L('Pôr no muro público', 'Put it on the public wall')}</BotaoRua>
+                  <p className="text-[15px] leading-snug text-suave">{L('Mostre a todos. Só primeiro nome ou apelido; apague quando quiser.', 'Show everyone. First name or nickname only; remove it any time.')}</p>
+                  <BotaoRua variante="contorno" className="w-full" busy={ocupado} onClick={() => void porNoMuro()}>{L('Publicar', 'Publish')}</BotaoRua>
                 </>
               )}
               <p className="text-[14px] text-rua" aria-live="polite">{aviso}</p>

@@ -28,7 +28,7 @@ export function Convite() {
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     if (typeof nav.share === 'function') {
       try {
-        await nav.share({ title: 'OLEFOOT', text: L('Monta teu time comigo no OLEFOOT', 'Build your team with me on OLEFOOT'), url: link });
+        await nav.share({ title: 'OLEFOOT', text: L('Monte seu time comigo no OLEFOOT', 'Build your team with me on OLEFOOT'), url: link });
         return;
       } catch {
         /* cancelou ou não suportou: cai pra copiar */

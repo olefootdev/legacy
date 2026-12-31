@@ -42,7 +42,7 @@ export async function signUpWithEmail(input: GameSignUpInput): Promise<{ ok: boo
     password: input.password,
   });
   if (error) return { ok: false, error: error.message };
-  if (!data?.user) return { ok: false, error: 'Conta criada, confirma teu e-mail e tenta login.' };
+  if (!data?.user) return { ok: false, error: 'Conta criada, confirme seu e-mail e entre.' };
   const saveErr = await saveOnboardingProfile({
     displayName: input.managerProfile.firstName.trim(),
     clubName: input.clubName.trim(),

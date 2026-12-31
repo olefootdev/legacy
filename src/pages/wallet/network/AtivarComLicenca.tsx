@@ -18,7 +18,7 @@ export function AtivarComLicenca({ aoAtivar }: { aoAtivar: () => void }) {
   const [ok, setOk] = useState<string | null>(null);
 
   if (ok) {
-    return <p className="mt-4 font-prova text-[12px] font-bold uppercase tracking-[0.14em] text-ouro-27">● {ok}</p>;
+    return <p className="mt-4 font-prova text-[14px] font-bold uppercase tracking-normal text-ouro-27">● {ok}</p>;
   }
 
   if (!aberto) {
@@ -26,7 +26,7 @@ export function AtivarComLicenca({ aoAtivar }: { aoAtivar: () => void }) {
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="mt-4 min-h-[44px] w-full text-center font-prova text-[12px] font-bold uppercase tracking-[0.16em] text-mudo underline underline-offset-4 transition-colors hover:text-papel"
+        className="mt-4 min-h-[44px] w-full text-center font-prova text-[14px] font-bold uppercase tracking-normal text-mudo underline underline-offset-4 transition-colors hover:text-papel"
       >
         {L('Tenho uma licença', 'I have a license')}
       </button>
@@ -50,7 +50,7 @@ export function AtivarComLicenca({ aoAtivar }: { aoAtivar: () => void }) {
       className="mt-5 border-t-2 border-linha pt-4"
       onSubmit={(e) => { e.preventDefault(); void enviar(); }}
     >
-      <label htmlFor="licenca" className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
+      <label htmlFor="licenca" className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
         — {L('Licença', 'License')}
       </label>
       <input
@@ -62,12 +62,12 @@ export function AtivarComLicenca({ aoAtivar }: { aoAtivar: () => void }) {
         autoCapitalize="characters"
         spellCheck={false}
         maxLength={24}
-        className="mt-2 h-[52px] w-full min-w-0 border-2 border-linha bg-asfalto-27 px-3 font-prova text-[16px] font-bold tracking-[0.12em] text-papel placeholder:text-fio transition-colors focus:border-rua focus:outline-none"
+        className="mt-2 h-[52px] w-full min-w-0 border-2 border-linha bg-asfalto-27 px-3 font-prova text-[16px] font-bold tracking-normal text-papel placeholder:text-fio transition-colors focus:border-rua focus:outline-none"
       />
-      <p className="mt-2 font-prova text-[11.5px] leading-relaxed text-mudo">
+      <p className="mt-2 font-prova text-[14px] leading-relaxed text-mudo">
         {L('Ativa o convite e a equiparação. Não gera OLEFOOT.', 'Activates the invite and matching. Doesn\'t generate OLEFOOT.')}
       </p>
-      {erro ? <p role="alert" className="mt-2 font-prova text-[12px] text-atencao">{erro}</p> : null}
+      {erro ? <p role="alert" className="mt-2 font-prova text-[14px] text-atencao">{erro}</p> : null}
       <button
         type="submit"
         disabled={enviando || !codigo.trim()}

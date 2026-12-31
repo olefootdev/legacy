@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Bell, X, ChevronRight, Trophy, Users, TrendingUp, AlertCircle, CheckCircle } from 'lucide-react';
+import { Bell, X, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { Hashtag } from '@/components/ui';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import {
   isHiddenFromHomeInboxFeed,
@@ -14,22 +13,6 @@ import {
 import { useNotificationsSync } from '@/hooks/useNotificationsSync';
 import type { NotificationRow } from '@/supabase/notifications';
 import { L, LOCALE } from '@/i18n/L';
-
-/** Rótulo de tela da categoria (o valor `category` continua em PT). */
-const CATEGORY_TAG: Record<InboxCategory, string> = {
-  PLANTEL: L('plantel', 'squad'),
-  TREINO: L('treino', 'training'),
-  STAFF: 'staff',
-  FINANCEIRO: L('financeiro', 'finance'),
-  CLUBE: L('clube', 'club'),
-  COMPETIÇÃO: L('competição', 'competition'),
-  MISSÃO: L('missão', 'mission'),
-  TORCIDA: L('torcida', 'fans'),
-  EMPRESA: L('empresa', 'company'),
-  CONTA: L('conta', 'account'),
-  RANKING: 'ranking',
-  DESAFIOS: L('desafios', 'challenges'),
-};
 
 const VALID_CATEGORIES: InboxCategory[] = [
   'PLANTEL',
@@ -71,23 +54,6 @@ interface NotificationItemProps {
 }
 
 function NotificationItem({ notification, onClose }: NotificationItemProps) {
-  const getIcon = () => {
-    switch (notification.category) {
-      case 'COMPETIÇÃO':
-        return <Trophy className="h-5 w-5 text-rua" strokeWidth={2} />;
-      case 'PLANTEL':
-        return <Users className="h-5 w-5 text-papel" strokeWidth={2} />;
-      case 'TREINO':
-        return <TrendingUp className="h-5 w-5 text-alta" strokeWidth={2} />;
-      case 'STAFF':
-        return <AlertCircle className="h-5 w-5 text-rua" strokeWidth={2} />;
-      case 'TORCIDA':
-        return <CheckCircle className="h-5 w-5 text-alta" strokeWidth={2} />;
-      default:
-        return <Bell className="h-5 w-5 text-suave" strokeWidth={2} />;
-    }
-  };
-
   const getLink = () => {
     if (notification.deepLink) return notification.deepLink;
 
@@ -123,13 +89,10 @@ function NotificationItem({ notification, onClose }: NotificationItemProps) {
 
       {/* Conteúdo */}
       <div className="flex-1 min-w-0">
-        <p className="mb-1 font-voz text-[20px] leading-[1.05] text-papel">
+        <p className="font-impact text-[18px] leading-tight text-papel">
           {notification.title}
         </p>
-        <p className="text-xs text-mudo leading-snug line-clamp-2 mb-1.5">
-          {notification.body}
-        </p>
-        <Hashtag className="text-mudo">#{CATEGORY_TAG[notification.category] ?? notification.category.toLowerCase()}</Hashtag>
+        {notification.body ? <p className="line-clamp-1 text-[14px] leading-snug text-suave">{notification.body}</p> : null}
       </div>
 
       {/* Seta */}
@@ -195,7 +158,7 @@ export function NotificationsDropdown() {
             ? 'border-papel text-papel'
             : 'border-linha text-papel hover:border-papel hover:text-papel',
         )}
-        aria-label={L('Notificações', 'Notifications')}
+        aria-label={L('Avisos', 'Alerts')}
       >
         <Bell className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.25} />
 
@@ -230,14 +193,14 @@ export function NotificationsDropdown() {
               className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-3 w-auto sm:w-[420px] sm:max-w-[calc(100vw-2rem)] flex flex-col border-t-[5px] border-rua bg-concreto z-[100] overflow-hidden"
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-linha px-5 py-3 bg-nav">
+              <div className="flex items-center justify-between border-b border-linha bg-nav pl-4">
                 <h3 className="font-impact text-[22px] uppercase leading-[1.1] text-papel">
-                  {L('Notificações', 'Notifications')} {unreadCount > 0 && `(${unreadCount})`}
+                  {L('Avisos', 'Alerts')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="text-mudo hover:text-papel transition-colors"
+                  className="flex h-12 w-12 items-center justify-center text-mudo hover:text-papel transition-colors"
                   aria-label={L('Fechar', 'Close')}
                 >
                   <X className="h-5 w-5" strokeWidth={2} />
@@ -249,7 +212,7 @@ export function NotificationsDropdown() {
                 {notifications.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 px-6 text-center">
                     <Bell className="h-10 w-10 text-mudo mb-2" strokeWidth={1.5} />
-                    <p className="font-voz text-[22px] leading-none text-papel">{L('Sem notificações', 'No notifications')}</p>
+                    <p className="font-voz text-[22px] leading-none text-papel">{L('Nada novo.', 'Nothing new.')}</p>
                   </div>
                 ) : (
                   notifications.slice(0, 5).map((notification, i) => (
@@ -263,14 +226,14 @@ export function NotificationsDropdown() {
               </div>
 
               {/* Footer */}
-              {notifications.length > 5 && (
+              {inbox.length > 0 && (
                 <div className="border-t border-linha bg-nav">
                   <Link
-                    to="/"
+                    to="/manager/mensagens"
                     onClick={() => setIsOpen(false)}
-                    className="ole-num block w-full py-3 text-center text-[12px] uppercase text-mudo hover:text-papel transition-colors"
+                    className="flex min-h-[52px] w-full items-center justify-center font-impact text-[18px] uppercase text-papel hover:text-rua"
                   >
-                    {L('Ver todas', 'View all')} ({notifications.length})
+                    {L('Mensagens', 'Messages')} →
                   </Link>
                 </div>
               )}

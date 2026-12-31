@@ -43,7 +43,7 @@ export const PRESET_DESCRIPTION_PT: Record<PlayingStylePresetId, string> = {
     'Construção pelo meio com toques curtos. Paciência na saída de bola e prioridade aos médios. Exige jogadores técnicos no centro.',
     'Build-up through the middle with short passes. Patient play out from the back, midfielders first. Needs technical players centrally.'),
   PRESSAO_ALTA: L(
-    'Recupera a bola no campo adversário. Linha avançada, desgaste físico alto. Funciona melhor com plantel fresco e laterais velozes.',
+    'Recupera a bola no campo adversário. Linha avançada, desgaste físico alto. Funciona melhor com elenco fresco e laterais velozes.',
     'Wins the ball back in the opponent’s half. High line, heavy physical toll. Works best with a fresh squad and quick full-backs.'),
   TRANSICAO_RAPIDA: L(
     'Poucos toques até a finalização. Ataca no erro do rival, verticalidade máxima. Pede pontas rápidos e um atacante frio.',

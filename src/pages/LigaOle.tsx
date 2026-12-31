@@ -1,22 +1,19 @@
 /**
  * LigaOle — hub da Liga Ole (mata-mata de 32 times reais).
  *
- * DS 2027 "Respeito é ouro": o confronto é cartaz de convocação (rua em
- * cima, asfalto embaixo, o "x" na voz), placar em spray, rótulos "— " em mono,
- * Dinastia com fio de ouro (respeito que já existe), revanche em lambe de cal
- * e a Liga da Semana na régua do "quanto falta" da Home.
+ * 31/12 (simplificação): fora da campanha é arte, prêmio e botão; dentro dela a
+ * tela É o próximo jogo. Aposta, chave, ranking da semana e regra abrem no toque.
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { Trophy, ShieldX, Flame, Crown, CalendarDays, Skull } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Flame, Crown } from 'lucide-react';
 import { useGameStore, useGameDispatch } from '@/game/store';
 import { overallFromAttributes } from '@/entities/player';
 import { getEffectiveFatigue } from '@/systems/fatigue';
 import { fetchOpponentRoster } from '@/match/opponentRosterClient';
 import { fetchLigaOleRivals } from '@/match/ligaOle/fetchLigaOleTeams';
-import { coachPersonaFor, personaLine } from '@/match/ligaOle/coachPersona';
+import { personaLine } from '@/match/ligaOle/coachPersona';
 import {
   createLigaOle,
   managerOpponent,
@@ -35,9 +32,9 @@ import { fetchMyReferralCode } from '@/supabase/referrals';
 import { MomentShareCard } from '@/components/moments/MomentShareCard';
 import { detectMoment, stageFromRoundName } from '@/systems/moments';
 import { LigaOlePreviewModal } from '@/components/ligaole/LigaOlePreviewModal';
-import { CinematicHero } from '@/components/CinematicHero';
 import { Convocacao } from '@/components/ligaole/Convocacao';
-import { BotaoRua, SecaoRua, SeloRua } from '@/components/ui/Rua';
+import { BarraSegmentos, BotaoRua, Dobra, TopoPagina } from '@/components/ui';
+import { AbasRua, COLUNA_DA_LIGA, PremioRua, RegrasRua } from '@/components/leagues/RuaTabela';
 import { cn } from '@/lib/utils';
 import {
   currentWeekKey,
@@ -65,7 +62,7 @@ function BracketRow({ m }: { m: LigaOleRoundMatch }) {
     const isManager = id === 'manager' || m.a.isManager && id === m.a.id || m.b.isManager && id === m.b.id;
     const lost = resolved && winner !== id;
     return cn(
-      'min-w-0 flex-1 truncate font-impact text-[clamp(14px,4vw,17px)] uppercase leading-none',
+      'min-w-0 flex-1 truncate font-impact text-[clamp(14px,4vw,17px)] uppercase leading-tight',
       isManager ? 'text-rua' : lost ? 'text-fio line-through decoration-1' : 'text-papel',
     );
   };
@@ -96,34 +93,15 @@ function BracketCompact({ liga }: { liga: LigaOleState }) {
   const total = availableRoundCount(liga);
   const [round, setRound] = useState(liga.roundIndex);
   const matches = roundMatches(liga, round);
-  const isCurrent = round === liga.roundIndex;
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {/* Abas das fases já existentes (passadas + atual) */}
-      <div className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {LIGA_OLE_ROUNDS.slice(0, total).map((r, i) => {
-          const sel = i === round;
-          return (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setRound(i)}
-              aria-pressed={sel}
-              className={cn(
-                'min-h-[36px] shrink-0 px-3 font-prova text-[11px] font-bold uppercase tracking-[0.1em] transition-colors',
-                sel ? 'bg-rua text-asfalto-27' : 'border-2 border-linha text-mudo hover:border-papel hover:text-papel',
-              )}
-            >
-              {roundAbbr(r)}
-            </button>
-          );
-        })}
-      </div>
-      <p className="font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">
-        {isCurrent
-          ? L(`${matches.length * 2} clubes ainda na disputa`, `${matches.length * 2} clubs still in contention`)
-          : L(`Resultados · ${matches.length} ${matches.length === 1 ? 'jogo' : 'jogos'}`, `Results · ${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`)}
-      </p>
+      <AbasRua
+        ariaLabel={L('Fase', 'Round')}
+        ativa={String(round)}
+        onChange={(r) => setRound(Number(r))}
+        abas={LIGA_OLE_ROUNDS.slice(0, total).map((r, i) => ({ id: String(i), label: roundAbbr(r) }))}
+      />
       <div className="flex min-w-0 flex-col gap-1.5">
         {matches.map((m) => <BracketRow key={m.pairIndex} m={m} />)}
       </div>
@@ -131,45 +109,30 @@ function BracketCompact({ liga }: { liga: LigaOleState }) {
   );
 }
 
-/**
- * Leaderboard da Liga da Semana — quem chegou mais longe (Supabase real).
- * Mesma régua do "quanto falta" da Home: campeão com fio de ouro, a linha do
- * manager em rua colada torta, o resto no concreto.
- */
-function WeeklyLeaderboard({ rows, myId, weekLabel }: { rows: LigaOleWeeklyRow[]; myId: string | null; weekLabel: string }) {
+/** Liga da Semana: quem chegou mais longe (Supabase real). Mora numa Dobra. */
+function WeeklyLeaderboard({ rows, myId }: { rows: LigaOleWeeklyRow[]; myId: string | null }) {
   if (!rows.length) return null;
   const reachedName = (i: number, champ: boolean) => (champ ? L('Campeão', 'Champion') : roundLabel(LIGA_OLE_ROUNDS[Math.max(0, Math.min(4, i))] ?? '—'));
   return (
-    <section aria-label={L('Liga da Semana', 'League of the Week')} className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <SecaoRua label={L(`Liga da Semana · ${weekLabel}`, `League of the Week · ${weekLabel}`)} />
-        <h2 className="font-voz text-[clamp(34px,9vw,48px)] leading-[0.95] text-papel">{L('Quem foi mais longe', 'Who went furthest')}</h2>
-      </div>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        {rows.map((r) => {
-          const mine = !!myId && r.managerId === myId;
-          return (
-            <div
-              key={r.managerId}
-              className={cn(
-                'flex min-w-0 items-center gap-3 px-4',
-                mine && 'relative z-[1] my-1 h-[56px] -rotate-1 bg-rua text-asfalto-27 shadow-[4px_4px_0_var(--color-papel)]',
-                !mine && 'h-[50px]',
-                !mine && r.isChampion && 'border-2 border-ouro-27 text-ouro-27',
-                !mine && !r.isChampion && 'bg-concreto text-papel',
-              )}
-            >
-              <span className="w-10 shrink-0 font-impact text-[20px] leading-none">#{String(r.rank).padStart(2, '0')}</span>
-              <span className="block min-w-0 grow truncate font-impact text-[19px] uppercase leading-none">{r.clubName}</span>
-              {r.isChampion && <Crown className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden />}
-              <span className={cn('shrink-0 font-prova text-[10.5px] font-bold uppercase tracking-[0.1em]', !mine && !r.isChampion && 'text-mudo')}>
-                {reachedName(r.reachedRound, r.isChampion)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+    <Dobra titulo={L('Ranking da semana', 'Weekly ranking')} valor={rows.length}>
+      {rows.map((r) => {
+        const mine = !!myId && r.managerId === myId;
+        return (
+          <div
+            key={r.managerId}
+            className={cn(
+              'flex min-h-[54px] min-w-0 items-center gap-3 px-4 py-2',
+              mine ? 'bg-rua text-asfalto-27' : r.isChampion ? 'border-2 border-ouro-27 text-ouro-27' : 'bg-concreto text-papel',
+            )}
+          >
+            <span className="w-9 shrink-0 font-impact text-[20px] leading-none tabular-nums">{r.rank}</span>
+            <span className="block min-w-0 grow truncate font-impact text-[19px] uppercase leading-tight">{r.clubName}</span>
+            {r.isChampion && <Crown className="h-5 w-5 shrink-0" strokeWidth={2.5} aria-hidden />}
+            <span className="shrink-0 text-[14px]">{reachedName(r.reachedRound, r.isChampion)}</span>
+          </div>
+        );
+      })}
+    </Dobra>
   );
 }
 
@@ -302,7 +265,7 @@ export function LigaOle() {
         // assume o próprio slot no campo (ou troca o último, se não estiver nele).
         const field = await fetchLigaOleRivals({ count: 32, seed });
         if (field.length < 32) {
-          setError(L('Ainda não há 32 managers reais pra montar a Liga da Semana.', 'There are not yet 32 real managers to build the League of the Week.'));
+          setError(L('Faltam managers para a Liga da Semana.', 'Not enough managers for the League of the Week.'));
           setBusy(false);
           return;
         }
@@ -315,7 +278,7 @@ export function LigaOle() {
         // CLÁSSICA: 31 rivais sorteados em volta do manager (bracket próprio).
         const rivals = await fetchLigaOleRivals({ excludeShort: club.shortName, excludeName: club.name, excludeManagerId: myManagerId, count: 31, seed });
         if (rivals.length < 31) {
-          setError(L('Ainda não há managers suficientes pra montar a Liga Ole (precisa de 31 rivais reais).', 'Not enough managers yet to build the Liga Ole (31 real rivals needed).'));
+          setError(L('Os 31 rivais não chegaram. Tente de novo.', "The 31 rivals didn't show up. Try again."));
           setBusy(false);
           return;
         }
@@ -364,310 +327,141 @@ export function LigaOle() {
   const reset = () => dispatch({ type: 'RESET_LIGA_OLE' });
   const dismissFlash = () => dispatch({ type: 'DISMISS_LIGA_OLE_RESULT' });
   const opp = active ? managerOpponent(active) : null;
-  // CTA "Avançar" — usado em DOIS lugares (acima e abaixo do chaveamento) pra
-  // ficar sempre à mão no mobile, sem precisar rolar de volta.
-  const advanceBtn = (
-    <BotaoRua disabled={busy || !opp} onClick={() => setPreviewOpen(true)} className="w-full">
-      {busy ? L('Preparando a partida…', 'Preparing the match…') : <>{L('Avançar', 'Advance')} <span aria-hidden>→</span></>}
-    </BotaoRua>
+  const mult = dinastiaMultiplier(titles);
+  const premioDe = (i: number) => Math.round(ligaOleRoundReward(i).amount * mult);
+  const exp = (n: number) => `${n.toLocaleString(LOCALE)} EXP`;
+  const erro = error && <p role="alert" className="border-l-[5px] border-baixa bg-concreto px-4 py-3 text-[15px] text-papel">{error}</p>;
+  const comoFunciona = (
+    <Dobra titulo={L('Como funciona', 'How it works')}>
+      <RegrasRua
+        itens={[
+          L('Você e 31 clubes de managers reais.', 'You and 31 clubs from real managers.'),
+          L('Cinco fases. Empate vai para os pênaltis.', 'Five rounds. Draws go to penalties.'),
+          L('Na Liga da Semana, a chave é igual para todos.', 'In the League of the Week, the bracket is the same for everyone.'),
+          L('Cada título aumenta o prêmio em 12%, até dobrar.', 'Each title raises the prize by 12%, up to double.'),
+        ]}
+      />
+      <div className="flex flex-col gap-1.5">
+        {LIGA_OLE_ROUNDS.map((r, i) => (
+          <div key={r} className="flex min-h-[44px] items-center justify-between gap-3 border-b border-linha px-1">
+            <span className="text-[16px] text-papel">{roundLabel(r)}</span>
+            <span className="font-impact text-[19px] text-ouro-27 tabular-nums">{exp(premioDe(i))}</span>
+          </div>
+        ))}
+      </div>
+    </Dobra>
   );
 
-  return (
-    <main className="mx-auto min-h-screen min-w-0 max-w-xl px-4 py-6 text-papel">
-      <div className="mb-6 flex min-w-0 items-center justify-between gap-3">
-        <Link
-          to="/"
-          className="inline-flex min-h-[44px] items-center font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-mudo hover:text-papel"
-        >
-          ← Home
-        </Link>
-        <span className="flex items-center gap-1.5 font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-mudo">
-          <Trophy className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> — {L('Mata-mata', 'Knockout')}
-        </span>
-      </div>
-
-      {/* ─── LANDING (sem liga ativa) — flash de resultado é TRANSITÓRIO ────── */}
-      {!active && (
-        <div className="flex flex-col gap-8">
-          {/* Resultado da última campanha — só quando ACABOU de acontecer */}
-          {ligaOleMoment && (
-            <MomentShareCard
-              moment={ligaOleMoment}
-              clubName={flash!.clubName}
-              highlight={bestPlayer ? { label: L('Craque', 'Star'), name: bestPlayer.name, detail: `OVR ${bestPlayer.ovr}` } : null}
-              referralCode={referralCode}
-              ctaLabel={flash!.outcome === 'champion' ? L('CRIE SEU TIME AGORA', 'CREATE YOUR TEAM NOW') : L('VEM TENTAR TAMBÉM', 'COME GIVE IT A TRY')}
-            />
-          )}
-          {flash?.outcome === 'eliminated' && (
-            <motion.section
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              aria-label={L('Fim da linha', 'End of the road')}
-              className="rua-grao relative flex flex-col gap-2 border-2 border-linha bg-concreto px-5 pb-6 pt-5"
-            >
-              <div className="flex min-w-0 items-center justify-between gap-3">
-                <span className="flex items-center gap-2 font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-mudo">
-                  <ShieldX className="h-4 w-4" strokeWidth={2.5} aria-hidden /> {L('Fim da linha', 'End of the road')}
-                </span>
-                <button
-                  type="button"
-                  onClick={dismissFlash}
-                  aria-label={L('Fechar', 'Close')}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center font-impact text-[22px] leading-none text-mudo hover:text-papel"
-                >
-                  ×
-                </button>
-              </div>
-              <p className="font-impact uppercase leading-[0.86] text-papel" style={{ fontSize: 'clamp(46px, 13vw, 76px)' }}>
-                {roundLabel(flash.reachedRound)}
-              </p>
-              <p className="font-voz text-[clamp(24px,6.5vw,32px)] leading-[1.05] text-papel">
-                {L('Caiu aqui. Volta mais forte.', 'Went out here. Come back stronger.')}
-              </p>
-              <p className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-suave">{L('Eliminado', 'Eliminated')}</p>
-            </motion.section>
-          )}
-
-          {/* Convite — sempre presente no landing. Hero cinematográfico (banner real). */}
-          {!flash && (
-            <CinematicHero
-              badgeLabel="Liga Ole"
-              BadgeIcon={Trophy}
-              eyebrow={L('#matamata · 32 clubes', '#knockout · 32 clubs')}
-              title={L('Seja campeão.', 'Be the champion.')}
-              caption={L('Só managers reais · 5 confrontos', 'Real managers only · 5 ties')}
-              image="/banner-inicio-liga-ole.png"
-            />
-          )}
-
-          {/* DINASTIA — títulos acumulados (valor que já existe: RESPEITO, fio de ouro) */}
-          {titles > 0 && (
-            <section
-              aria-label={L('Dinastia', 'Dynasty')}
-              className="flex min-w-0 items-center justify-between gap-4 border-[3px] border-ouro-27 bg-asfalto-27 px-4 py-4"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <Crown className="h-6 w-6 shrink-0 text-ouro-27" strokeWidth={2} aria-hidden />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="font-prova text-[10.5px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Dinastia', 'Dynasty')}</span>
-                  <span className="block truncate font-voz text-[26px] leading-none text-ouro-27">{dinastiaLabel(titles)}</span>
-                </span>
-              </span>
-              <span className="flex shrink-0 flex-col items-end">
-                <span className="font-spray text-[30px] font-black leading-none text-ouro-27">×{dinastiaMultiplier(titles).toFixed(2)}</span>
-                <span className="font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{L('prêmios', 'prizes')}</span>
-              </span>
-            </section>
-          )}
-
-          {/* NÊMESIS — quem te eliminou entra na próxima clássica: lambe de cal colado torto */}
-          {nemesis && (
-            <div className="flex min-w-0 rotate-[1deg] items-start gap-3 bg-cal px-4 py-3.5 text-asfalto-27 shadow-[4px_5px_0_rgba(0,0,0,0.55)]">
-              <Skull className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} aria-hidden />
-              <p className="min-w-0 text-[14px] leading-snug">
-                <span className="mb-1 block font-impact text-[18px] uppercase leading-none">{L('Revanche', 'Revenge')}</span>
-                {emIngles()
-                  ? <><span className="font-semibold">{nemesis.name}</span> knocked you out in the <span className="font-semibold">{roundLabel(nemesis.round)}</span> · back in the classic Liga Ole.</>
-                  : <><span className="font-semibold">{nemesis.name}</span> te eliminou na <span className="font-semibold">{nemesis.round}</span> · volta na Liga Ole clássica.</>}
-              </p>
-            </div>
-          )}
-
-          <section aria-label={L('Entrar na Liga Ole', 'Join the Liga Ole')} className="flex min-w-0 flex-col gap-4">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <SecaoRua label={L('Regulamento', 'Rules')} />
-              <p className="font-voz text-[clamp(26px,7vw,34px)] leading-[1.05] text-papel">
-                {L('Perdeu, acabou. Empate vai pros pênaltis.', "Lose and you're out. Draws go to penalties.")}
-              </p>
-              <p className="font-prova text-[11px] font-bold uppercase leading-snug tracking-[0.12em] text-mudo">
-                {L('31 managers reais + você · 5 fases', '31 real managers + you · 5 rounds')}
-              </p>
-            </div>
-            {error && <p role="alert" className="border-l-[3px] border-baixa bg-concreto px-3 py-2.5 text-[13px] text-papel">{error}</p>}
-            <div className="flex flex-col gap-3">
-              <BotaoRua disabled={busy} onClick={() => createLeague('classic')} className="w-full">
-                {busy ? L('Sorteando os 32…', 'Drawing the 32…') : <>{flash ? L('Criar nova Liga Ole', 'Create new Liga Ole') : L('Criar Liga Ole', 'Create Liga Ole')} <span aria-hidden>→</span></>}
-              </BotaoRua>
-              {/* Liga da Semana — mesmo chaveamento pra todos os managers, ranking real */}
-              <BotaoRua variante="contorno" disabled={busy} onClick={() => createLeague('weekly')} className="w-full">
-                <CalendarDays className="h-5 w-5" strokeWidth={2.5} aria-hidden /> {L('Liga da Semana', 'League of the Week')}
-              </BotaoRua>
-              <p className="text-center font-prova text-[10.5px] font-bold uppercase tracking-[0.12em] text-mudo">
-                {weekKey} · {L('mesmo chaveamento pra todo mundo', 'same bracket for everyone')}
-              </p>
-            </div>
-          </section>
-
-          {/* Leaderboard semanal — quem chegou mais longe (cross-user) */}
-          <WeeklyLeaderboard rows={board} myId={myId} weekLabel={weekKey} />
+  // ─── SEM CAMPANHA: arte, prêmio e botão ───────────────────────────────────
+  if (!active) {
+    return (
+      <div className={COLUNA_DA_LIGA}>
+        <TopoPagina
+          titulo="Liga Olé"
+          linha={flash?.outcome === 'eliminated' ? L(`Você caiu: ${roundLabel(flash.reachedRound)}.`, `You went out: ${roundLabel(flash.reachedRound)}.`) : L('32 clubes. Perdeu, acabou.', "32 clubs. Lose and you're out.")}
+          arte="copa"
+          foco="50% 30%"
+          voltar="/ligas"
+          aside={titles > 0 ? <span className="flex min-h-12 items-center gap-2 bg-ouro-27 px-3 font-impact text-[18px] uppercase leading-none text-asfalto-27"><Crown className="h-5 w-5" aria-hidden />{dinastiaLabel(titles)}</span> : undefined}
+        />
+        {ligaOleMoment && (
+          <MomentShareCard
+            moment={ligaOleMoment}
+            clubName={flash!.clubName}
+            highlight={bestPlayer ? { label: L('Craque', 'Star'), name: bestPlayer.name, detail: `OVR ${bestPlayer.ovr}` } : null}
+            referralCode={referralCode}
+            ctaLabel={flash!.outcome === 'champion' ? L('CRIE SEU TIME AGORA', 'CREATE YOUR TEAM NOW') : L('VEM TENTAR TAMBÉM', 'COME GIVE IT A TRY')}
+          />
+        )}
+        <PremioRua rotulo={L('Título', 'Title')} valor={exp(premioDe(LIGA_OLE_ROUNDS.length - 1))} />
+        {erro}
+        <BotaoRua disabled={busy} onClick={() => createLeague('classic')} className="min-h-[64px] w-full text-[26px]">
+          {busy ? L('Sorteando…', 'Drawing…') : flash ? L('Jogar de novo', 'Play again') : L('Jogar', 'Play')}
+        </BotaoRua>
+        <BotaoRua variante="contorno" disabled={busy} onClick={() => createLeague('weekly')} className="w-full">
+          {L('Liga da Semana', 'League of the Week')}
+        </BotaoRua>
+        {nemesis && (
+          <p className="border-l-[5px] border-papel bg-concreto px-4 py-3 text-[16px] leading-snug text-papel">
+            {L('Revanche: ', 'Rematch: ')}<strong>{nemesis.name}</strong> {L('volta na próxima.', 'is back next time.')}
+          </p>
+        )}
+        <div className="flex min-w-0 flex-col">
+          <WeeklyLeaderboard rows={board} myId={myId} />
+          {comoFunciona}
         </div>
-      )}
-
-      {/* ─── LIGA ATIVA → jornada ─────────────────────────────────────────── */}
-      {active && (
-        <div className="flex flex-col gap-9">
-          {/* A JORNADA: trilha + confronto + ÚNICO CTA */}
-          <div className="flex flex-col gap-4">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <SecaoRua
-                label={active.mode === 'weekly' ? L('Liga da Semana · a jornada', 'League of the Week · the journey') : L('Liga Ole · a jornada', 'Liga Ole · the journey')}
-                aside={`${String(active.roundIndex + 1).padStart(2, '0')}/${String(LIGA_OLE_ROUNDS.length).padStart(2, '0')}`}
-              />
-            </div>
-
-            {/* Trilha das fases — segmentos: papel passou, rua é agora, linha falta */}
-            <ol aria-label={L('Fases da Liga Ole', 'Liga Ole rounds')} className="flex min-w-0 items-stretch gap-1">
-              {LIGA_OLE_ROUNDS.map((r, i) => {
-                const done = i < active.roundIndex;
-                const current = i === active.roundIndex;
-                return (
-                  <li key={r} aria-current={current ? 'step' : undefined} className="flex min-w-0 flex-1 flex-col gap-1.5 text-center">
-                    <span aria-hidden className={cn('block h-3.5', done ? 'bg-papel' : current ? 'bg-rua' : 'bg-linha')} />
-                    <span className={cn('block truncate font-prova text-[9.5px] font-bold uppercase leading-tight tracking-[0.04em]', current ? 'text-rua' : done ? 'text-suave' : 'text-fio')}>
-                      {roundAbbr(r)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-
-            {/* Confronto — cartaz de convocação */}
-            <Convocacao
-              ariaLabel={L(`${roundLabel(LIGA_OLE_ROUNDS[active.roundIndex])}: ${club.name} contra ${opp?.name ?? '—'}`, `${roundLabel(LIGA_OLE_ROUNDS[active.roundIndex])}: ${club.name} vs ${opp?.name ?? '—'}`)}
-              kicker={`${active.mode === 'weekly' ? L('Liga da Semana', 'League of the Week') : 'Liga Ole'} · ${roundLabel(LIGA_OLE_ROUNDS[active.roundIndex])}`}
-              aside={L('Mata-mata', 'Knockout')}
-              home={club.name}
-              homeMeta={L(`Força ${managerOverall}`, `Strength ${managerOverall}`)}
-              away={opp?.name ?? '—'}
-              awayMeta={L(`Força ${opp?.overall ?? '—'}`, `Strength ${opp?.overall ?? '—'}`)}
-              tag={opp && nemesis && opp.id === nemesis.id ? (
-                <SeloRua tom="cal" className="-rotate-2">
-                  <Skull className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> {L('Revanche', 'Revenge')}
-                </SeloRua>
-              ) : undefined}
-            >
-              {/* FABLE — persona do treinador rival: rosto + provocação pré-jogo.
-                  Determinística por teamId (mesmo rival, mesma cara sempre). */}
-              {opp && (() => {
-                const persona = coachPersonaFor(opp.id);
-                const line = personaLine(opp.id, 'pre', LIGA_OLE_ROUNDS[active.roundIndex]);
-                return (
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="font-prova text-[10.5px] font-bold uppercase tracking-[0.2em] text-mudo">
-                      {persona.icon} — {persona.label}
-                    </span>
-                    <p className="font-voz text-[clamp(22px,5.6vw,28px)] leading-[1.05] text-papel">“{line}”</p>
-                  </div>
-                );
-              })()}
-            </Convocacao>
-
-            {/* Prêmio da fase + APOSTA (dobra na vitória) */}
-            {(() => {
-              const prize = ligaOleRoundReward(active.roundIndex);
-              const presets = [10_000, 50_000, 250_000, 1_000_000].filter((v) => v <= balance);
-              const chips: { label: string; value: number }[] = [
-                { label: L('Sem aposta', 'No bet'), value: 0 },
-                ...presets.map((v) => ({ label: formatCompactNumber(v), value: v })),
-              ];
-              const staked = Math.min(wager, balance);
-              return (
-                <div className="flex flex-col gap-3">
-                  {/* Prêmio em jogo — já com a Dinastia aplicada (igual ao reducer). */}
-                  {(() => {
-                    const mult = dinastiaMultiplier(titles);
-                    const finalPrize = Math.round(prize.amount * mult);
-                    return (
-                      <div className="flex min-w-0 items-end justify-between gap-3 bg-concreto px-4 py-3.5">
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <span className="font-prova text-[10.5px] font-bold uppercase tracking-[0.16em] text-mudo">
-                            — {prize.isChampion ? L('Prêmio de título', 'Title prize') : L('Prêmio da fase', 'Round prize')}
-                          </span>
-                          {mult > 1 && (
-                            <span className="truncate font-prova text-[10px] font-bold uppercase tracking-[0.1em] text-ouro-27">
-                              base {prize.amount.toLocaleString(LOCALE)} × {L('Dinastia', 'Dynasty')} {mult.toFixed(2)}
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 font-spray text-[clamp(26px,7.5vw,34px)] font-black leading-none text-papel">
-                          +{finalPrize.toLocaleString(LOCALE)} <span className="text-[0.6em]">EXP</span>
-                        </span>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Aposta */}
-                  <div className={cn('flex min-w-0 flex-col gap-3 bg-concreto px-4 py-3.5', staked > 0 && 'border-l-[3px] border-rua')}>
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                      <span className="truncate font-prova text-[10.5px] font-bold uppercase tracking-[0.14em] text-suave">
-                        — {L('Apostar EXP · paga 2× na vitória', 'Bet EXP · pays 2× on a win')}
-                      </span>
-                      <span className="shrink-0 font-prova text-[10.5px] font-bold uppercase tracking-[0.1em] text-mudo">
-                        {L('Saldo', 'Balance')} {formatCompactNumber(balance)}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {chips.map((c) => {
-                        const sel = staked === c.value;
-                        return (
-                          <button
-                            key={c.label}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => setWager(c.value)}
-                            aria-pressed={sel}
-                            className={cn(
-                              'min-h-[40px] px-3 font-impact text-[16px] uppercase leading-none transition-colors',
-                              sel ? 'bg-rua text-asfalto-27' : 'border-2 border-linha text-suave hover:border-papel hover:text-papel',
-                            )}
-                          >
-                            {c.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {staked > 0 && (
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <div className="flex flex-col items-center gap-1 border-2 border-linha px-2.5 py-2">
-                          <span className="font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{L('Vitória', 'Win')}</span>
-                          <span className="font-spray text-[22px] font-black leading-none text-alta">+{(staked * 2).toLocaleString(LOCALE)}</span>
-                        </div>
-                        <div className="flex flex-col items-center gap-1 border-2 border-linha px-2.5 py-2">
-                          <span className="font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{L('Derrota', 'Loss')}</span>
-                          <span className="font-spray text-[22px] font-black leading-none text-baixa">−{staked.toLocaleString(LOCALE)}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {error && <p role="alert" className="border-l-[3px] border-baixa bg-concreto px-3 py-2.5 text-[13px] text-papel">{error}</p>}
-
-            {advanceBtn}
-          </div>
-
-          {/* CHAVEAMENTO */}
-          <section aria-label={L('Chaveamento', 'Bracket')} className="flex flex-col gap-3">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <SecaoRua label={L('Chaveamento · 32 clubes', 'Bracket · 32 clubs')} />
-              <h2 className="font-voz text-[clamp(34px,9vw,48px)] leading-[0.95] text-papel">{L('A chave', 'The bracket')}</h2>
-            </div>
-            <BracketCompact key={active.roundIndex} liga={active} />
-            {/* CTA duplicado embaixo (mobile: à mão sem rolar de volta) */}
-            <div className="mt-2">{advanceBtn}</div>
-          </section>
-
-          <button
-            type="button"
-            onClick={reset}
-            className="min-h-[44px] self-center font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo underline underline-offset-4 hover:text-papel"
-          >
-            {L('Desistir da liga', 'Quit the league')}
+        {flash && (
+          <button type="button" onClick={dismissFlash} className="min-h-[48px] self-center px-4 text-[16px] text-suave underline underline-offset-4 hover:text-papel">
+            {L('Fechar resultado', 'Dismiss result')}
           </button>
-        </div>
-      )}
+        )}
+      </div>
+    );
+  }
+
+  // ─── CAMPANHA ATIVA: a tela é o próximo jogo ──────────────────────────────
+  const fase = LIGA_OLE_ROUNDS[active.roundIndex];
+  const staked = Math.min(wager, balance);
+  const chips = [0, ...[10_000, 50_000, 250_000, 1_000_000].filter((v) => v <= balance)];
+  return (
+    <div className={COLUNA_DA_LIGA}>
+      <TopoPagina
+        titulo={roundLabel(fase)}
+        linha={active.mode === 'weekly' ? L('Liga da Semana', 'League of the Week') : 'Liga Olé'}
+        arte="amigo"
+        foco="50% 30%"
+        voltar="/ligas"
+        className="min-h-[190px]"
+      />
+      <BarraSegmentos valor={active.roundIndex + 1} max={LIGA_OLE_ROUNDS.length} segmentos={LIGA_OLE_ROUNDS.length} tom="ouro" />
+      <Convocacao
+        ariaLabel={L(`${roundLabel(fase)}: ${club.name} contra ${opp?.name ?? '—'}`, `${roundLabel(fase)}: ${club.name} vs ${opp?.name ?? '—'}`)}
+        home={club.name}
+        homeForca={managerOverall}
+        away={opp?.name ?? '—'}
+        awayForca={opp?.overall}
+        tag={opp && nemesis && opp.id === nemesis.id ? <span className="self-end bg-papel px-2.5 py-1.5 font-impact text-[17px] uppercase leading-none text-asfalto-27">{L('Revanche', 'Rematch')}</span> : undefined}
+      >
+        {/* A provocação do técnico rival — determinística por time (mesma cara sempre). */}
+        {opp && <p className="border-t-2 border-linha pt-3 font-voz text-[24px] leading-[1.05] text-papel">“{personaLine(opp.id, 'pre', fase)}”</p>}
+      </Convocacao>
+      {erro}
+      <BotaoRua disabled={busy || !opp} onClick={() => setPreviewOpen(true)} className="min-h-[64px] w-full text-[26px]">
+        {busy ? L('Preparando…', 'Preparing…') : L('Jogar', 'Play')}
+      </BotaoRua>
+      <PremioRua rotulo={ligaOleRoundReward(active.roundIndex).isChampion ? L('Título', 'Title') : L('Se vencer', 'If you win')} valor={exp(premioDe(active.roundIndex))} />
+
+      <div className="flex min-w-0 flex-col">
+        <Dobra titulo={L('Apostar', 'Bet')} valor={staked > 0 ? exp(staked) : undefined}>
+          <p className="px-1 text-[16px] text-papel">
+            {staked > 0
+              ? L(`Vitória paga ${exp(staked * 2)}. Derrota perde tudo.`, `A win pays ${exp(staked * 2)}. A loss takes it all.`)
+              : L(`Vitória paga o dobro. Você tem ${formatCompactNumber(balance)}.`, `A win pays double. You have ${formatCompactNumber(balance)}.`)}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {chips.map((v) => (
+              <button
+                key={v}
+                type="button"
+                disabled={busy}
+                onClick={() => setWager(v)}
+                aria-pressed={staked === v}
+                className={cn('min-h-[48px] px-4 font-impact text-[18px] uppercase leading-none', staked === v ? 'bg-papel text-asfalto-27' : 'border-2 border-linha text-papel hover:border-papel')}
+              >
+                {v === 0 ? L('Sem aposta', 'No bet') : formatCompactNumber(v)}
+              </button>
+            ))}
+          </div>
+        </Dobra>
+        <Dobra titulo={L('A chave', 'The bracket')}>
+          <BracketCompact key={active.roundIndex} liga={active} />
+        </Dobra>
+        <WeeklyLeaderboard rows={board} myId={myId} />
+        {comoFunciona}
+      </div>
+      <button type="button" onClick={reset} className="min-h-[48px] self-center px-4 text-[16px] text-suave underline underline-offset-4 hover:text-papel">
+        {L('Desistir', 'Quit')}
+      </button>
 
       {previewOpen && opp && (
         <LigaOlePreviewModal
@@ -686,6 +480,6 @@ export function LigaOle() {
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

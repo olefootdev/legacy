@@ -70,7 +70,7 @@ export function MomentShareCard({
     ` — ${moment.tagline}.` +
     (moment.oneInX >= 10 ? L(` Raridade estimada: 1 em ${moment.oneInX}.`, ` Estimated rarity: 1 in ${moment.oneInX}.`) : '') +
     (highlight ? ` ${highlight.label}: ${highlight.name}.` : '') +
-    L(` Monta teu time e vem 👉 ${referralUrl}`, ` Build your team and join 👉 ${referralUrl}`);
+    L(` Monte seu time e vem 👉 ${referralUrl}`, ` Build your team and join 👉 ${referralUrl}`);
 
   const banner = BANNER[moment.competition];
 

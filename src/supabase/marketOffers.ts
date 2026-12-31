@@ -27,7 +27,7 @@ async function authHeaders(): Promise<Record<string, string> | null> {
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const headers = await authHeaders();
-  if (!headers) throw new Error(L('Sessão expirada — faz login novamente.', 'Session expired — log in again.'));
+  if (!headers) throw new Error(L('Sua sessão acabou. Entre de novo.', 'Session expired — log in again.'));
   const base = olefootApiBase();
   const r = await fetch(`${base}${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
   const data = (await r.json().catch(() => null)) as (T & { ok?: boolean; error?: string }) | null;

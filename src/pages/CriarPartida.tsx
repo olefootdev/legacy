@@ -9,8 +9,10 @@
  * apito toma W.O.; quem cai depois não (vai na escolha automática). Tudo o que decide está no servidor (server/src/lib/sala.ts).
  */
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { L } from '@/i18n/L';
+import { cn } from '@/lib/utils';
+import { BotaoRua, Dobra, LinhaPorta, SecaoRua, TopoPagina } from '@/components/ui';
 import { useGameStore } from '@/game/store';
 import { track } from '@/analytics/track';
 import { guardarSalaPendente } from '@/supabase/expansaoConvite';
@@ -23,46 +25,54 @@ import type { SalaNoJogo } from '@/pages/MatchQuickEngaged';
 import { lazyRetry } from '@/lib/lazyRetry';
 const MatchQuickEngaged = lazyRetry(() => import('@/pages/MatchQuickEngaged'));
 
-const ROTULO = 'font-prova text-[11px] font-bold uppercase tracking-[0.18em]';
-const POSTURAS: { id: Postura; rotulo: string; sub: string }[] = [
-  { id: 'defensive', rotulo: L('Fechadinho', 'Locked down'), sub: L('Defende e sai no contra-ataque', 'Defend and counter') },
-  { id: 'balanced', rotulo: L('Equilibrado', 'Balanced'), sub: L('O jogo do seu time', 'Your team’s game') },
-  { id: 'offensive', rotulo: L('Pra cima', 'All in'), sub: L('Ataca mais, se expõe mais', 'Attack more, risk more') },
+const POSTURAS: { id: Postura; rotulo: string }[] = [
+  { id: 'defensive', rotulo: L('Defender', 'Defend') },
+  { id: 'balanced', rotulo: L('Equilibrar', 'Balance') },
+  { id: 'offensive', rotulo: L('Atacar', 'Attack') },
 ];
+const CONTORNO = 'flex min-h-[52px] w-full items-center justify-center border-2 border-papel font-impact text-[20px] uppercase text-papel hover:bg-papel hover:text-asfalto-27';
+const PRINCIPAL = 'min-h-[58px] w-full text-[24px]';
 
-function Escolha({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
+function Escolha({ ativo, onClick, children, className }: { ativo: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={`min-h-[44px] px-3 py-2 text-left font-sans text-[14px] font-bold ${ativo ? 'bg-rua text-asfalto-27' : 'border border-linha bg-concreto text-papel'}`}>
+    <button type="button" aria-pressed={ativo} onClick={onClick} className={cn('min-h-[52px] px-3 py-2 text-left text-[16px] leading-snug', ativo ? 'bg-papel text-asfalto-27' : 'border-2 border-linha text-suave hover:border-papel', className)}>
       {children}
     </button>
   );
 }
 
+function EscolherPostura({ postura, setPostura }: { postura: Postura; setPostura: (p: Postura) => void }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <SecaoRua label={L('Seu time vai', 'Your team will')} />
+      <div className="grid grid-cols-3 gap-2">
+        {POSTURAS.map((p) => (
+          <Escolha key={p.id} ativo={postura === p.id} onClick={() => setPostura(p.id)} className="px-1 text-center font-impact text-[clamp(16px,4.8vw,21px)] uppercase leading-none">{p.rotulo}</Escolha>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const Erro = ({ texto }: { texto: string }) => <p role="alert" className="border-l-[4px] border-baixa bg-concreto px-4 py-3 text-[16px]">{texto}</p>;
+
 function erroDaSala(e: string): string {
-  if (/não encontrada/.test(e)) return L('Essa sala não existe mais (ou o código está errado).', 'This room no longer exists (or the code is wrong).');
+  if (/não encontrada/.test(e)) return L('Essa sala não existe mais.', 'This room no longer exists.');
   if (/já tem os dois/.test(e)) return L('Essa sala já tem os dois times.', 'This room already has both teams.');
-  if (/contra você mesmo/.test(e)) return L('Você não pode jogar contra você mesmo — mande o link pro seu amigo.', 'You can’t play yourself — send the link to your friend.');
-  if (/time inválido/.test(e)) return L('Seu time precisa de pelo menos 7 titulares escalados.', 'Your team needs at least 7 starters.');
-  if (/motor/.test(e)) return L('O motor não respondeu. Tentem o “pronto” de novo.', 'The engine didn’t answer. Hit “ready” again.');
+  if (/contra você mesmo/.test(e)) return L('Essa sala é sua. Mande o link.', 'This is your room. Send the link.');
+  if (/time inválido/.test(e)) return L('Escale pelo menos 7 titulares.', 'Pick at least 7 starters.');
+  if (/motor/.test(e)) return L('Não carregou. Toquem em Pronto de novo.', 'It didn’t load. Hit Ready again.');
   return e || L('Algo deu errado. Tente de novo.', 'Something went wrong. Try again.');
 }
 
 function CartaoDoTime({ t, rotulo }: { t: TimeNaSala | null; rotulo: string }) {
   return (
-    <div className="flex-1 border border-linha bg-concreto px-3 py-3">
-      <p className={`${ROTULO} text-mudo`}>{rotulo}</p>
-      {t ? (
-        <>
-          <p className="mt-1 font-impact text-[26px] uppercase leading-none" style={t.cores?.primaria ? { color: t.cores.primaria } : undefined}>{t.short}</p>
-          <p className="mt-0.5 truncate font-sans text-[13px] font-bold">{t.nome}</p>
-          <p className="mt-1 font-prova text-[11px] text-mudo">{L('Força', 'Strength')} {t.strength}</p>
-          <p className={`mt-2 font-prova text-[11px] font-bold uppercase ${t.pronto ? 'text-rua' : t.online ? 'text-papel' : 'text-baixa'}`}>
-            {t.pronto ? L('✓ Pronto', '✓ Ready') : t.online ? L('● Online', '● Online') : L('○ Fora', '○ Away')}
-          </p>
-        </>
-      ) : (
-        <p className="mt-2 font-prova text-[12px] text-mudo">{L('Esperando entrar…', 'Waiting to join…')}</p>
-      )}
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5 bg-concreto p-4">
+      <p className="font-impact text-[34px] uppercase leading-none" style={t?.cores?.primaria ? { color: t.cores.primaria } : undefined}>{t ? t.short : '?'}</p>
+      <p className="truncate text-[15px] text-suave">{t ? t.nome : rotulo}</p>
+      <p className={cn('font-impact text-[18px] uppercase leading-none', t?.pronto ? 'text-alta' : t?.online ? 'text-papel' : 'text-mudo')}>
+        {!t ? L('Esperando', 'Waiting') : t.pronto ? L('Pronto', 'Ready') : t.online ? L('Na sala', 'In room') : L('Fora', 'Away')}
+      </p>
     </div>
   );
 }
@@ -71,7 +81,6 @@ function CartaoDoTime({ t, rotulo }: { t: TimeNaSala | null; rotulo: string }) {
 
 function Criar() {
   const navigate = useNavigate();
-  const clubName = useGameStore((s) => s.club.name);
   const [postura, setPostura] = useState<Postura>('balanced');
   const [provocacoes, setProvocacoes] = useState<string[]>([]);
   const [provocacao, setProvocacao] = useState<string | null>(null);
@@ -90,43 +99,23 @@ function Criar() {
   };
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-6 text-papel">
-      <header>
-        <p className={`${ROTULO} text-rua`}>— {L('Criar partida', 'Create match')}</p>
-        <h1 className="mt-1 font-impact text-[44px] uppercase leading-none">{L('Desafie um amigo', 'Challenge a friend')}</h1>
-        <p className="mt-1 font-prova text-[12px] text-mudo">
-          {L(`O ${clubName} contra o time dele, ao vivo, os dois ao mesmo tempo. Quem ataca decide o lance.`, `${clubName} against their team, live, both at once. Whoever attacks makes the call.`)}
-        </p>
-      </header>
-
-      <section>
-        <p className={`${ROTULO} mb-2 text-mudo`}>— {L('Como seu time entra', 'How your team plays')}</p>
-        <div className="grid grid-cols-3 gap-2">
-          {POSTURAS.map((p) => (
-            <Escolha key={p.id} ativo={postura === p.id} onClick={() => setPostura(p.id)}>
-              <span className="block">{p.rotulo}</span>
-              <span className="block font-prova text-[10px] font-normal opacity-80">{p.sub}</span>
-            </Escolha>
-          ))}
-        </div>
-      </section>
-
+    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3.5 px-3.5 pb-8 text-papel">
+      <TopoPagina titulo={L('Desafiar', 'Challenge')} linha={L('Você e um amigo, ao vivo.', 'You and a friend, live.')} arte="amigo" foco="50% 30%" voltar="/" />
+      <EscolherPostura postura={postura} setPostura={setPostura} />
+      {erro && <Erro texto={erro} />}
+      <BotaoRua disabled={criando} onClick={() => void criar()} className={PRINCIPAL}>{criando ? L('Criando…', 'Creating…') : L('Criar sala', 'Create room')} <span aria-hidden>→</span></BotaoRua>
       {provocacoes.length > 0 && (
-        <section>
-          <p className={`${ROTULO} mb-2 text-mudo`}>— {L('A provocação vai no convite', 'The trash talk goes in the invite')}</p>
-          <div className="flex flex-col gap-1.5">
+        <Dobra titulo={L('Provocação', 'Trash talk')}>
+          <div className="flex flex-col gap-2">
             {provocacoes.map((p) => (
               <Escolha key={p} ativo={provocacao === p} onClick={() => setProvocacao(p)}>“{p}”</Escolha>
             ))}
           </div>
-        </section>
+        </Dobra>
       )}
-
-      {erro && <p className="border-l-[3px] border-baixa bg-concreto px-3 py-2 font-prova text-[12px]">{erro}</p>}
-      <button type="button" disabled={criando} onClick={() => void criar()} className="min-h-[52px] bg-rua font-impact text-[22px] uppercase text-asfalto-27 disabled:opacity-60">
-        {criando ? L('Criando…', 'Creating…') : L('Criar a sala', 'Create the room')}
-      </button>
-      <Link to="/" className="font-prova text-[12px] text-mudo underline">{L('Voltar', 'Back')}</Link>
+      <Dobra titulo={L('Como funciona', 'How it works')}>
+        <p className="text-[16px] leading-snug text-suave">{L('Você recebe um link para o seu amigo. Quem ataca decide o lance. Quem não estiver no apito perde.', 'You get a link for your friend. Whoever attacks makes the call. Miss kick-off and you lose.')}</p>
+      </Dobra>
     </div>
   );
 }
@@ -211,7 +200,7 @@ function Sala({ codigo }: { codigo: string }) {
 
   const link = typeof window !== 'undefined' ? `${window.location.origin}/match/sala/${codigo}` : `/match/sala/${codigo}`;
   const textoDoConvite = sala?.eu
-    ? L(`${sala.eu.nome} te desafiou no Olefoot${sala.provocacao ? `: “${sala.provocacao}”` : '!'} Entra aqui: ${link}`, `${sala.eu.nome} challenged you on Olefoot${sala.provocacao ? `: “${sala.provocacao}”` : '!'} Join here: ${link}`)
+    ? L(`${sala.eu.nome} desafiou você no Olefoot${sala.provocacao ? `: “${sala.provocacao}”` : '!'} Entre aqui: ${link}`, `${sala.eu.nome} challenged you on Olefoot${sala.provocacao ? `: “${sala.provocacao}”` : '!'} Join here: ${link}`)
     : link;
   const copiar = async () => {
     try { await navigator.clipboard.writeText(textoDoConvite); setCopiado(true); window.setTimeout(() => setCopiado(false), 1800); } catch { /* sem clipboard */ }
@@ -243,48 +232,45 @@ function Sala({ codigo }: { codigo: string }) {
     );
   }
 
-  const casca = (filhos: React.ReactNode) => (
-    <div className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-6 text-papel">
-      <header>
-        <p className={`${ROTULO} text-rua`}>— {L('Criar partida', 'Create match')} · {codigo}</p>
-      </header>
+  const casca = (titulo: string, filhos: React.ReactNode, linha?: string) => (
+    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3.5 px-3.5 pb-8 pt-3.5 text-papel">
+      <TopoPagina titulo={titulo} linha={linha} arte="amigo" foco="50% 30%" voltar="/match/criar" className="min-h-[170px] sm:min-h-[220px]" />
       {filhos}
-      {erro && <p className="border-l-[3px] border-baixa bg-concreto px-3 py-2 font-prova text-[12px]">{erro}</p>}
+      {erro && <Erro texto={erro} />}
     </div>
   );
+  const provocacao = sala?.provocacao ? <p className="font-voz text-[28px] leading-[1.05]">“{sala.provocacao}”</p> : null;
 
-  if (!sala) return casca(<p className="font-prova text-[12px] text-mudo">{erro ? '' : L('Abrindo a sala…', 'Opening the room…')}</p>);
+  if (!sala) {
+    return casca(L('Sala', 'Room'), erro
+      ? <BotaoRua to="/match/criar" className={PRINCIPAL}>{L('Criar sala', 'Create room')}</BotaoRua>
+      : <p className="text-[16px] text-suave">{L('Abrindo a sala…', 'Opening the room…')}</p>);
+  }
 
   // ── O placar final ──
   if (sala.fase === 'fim' && sala.resultado) {
     const [eu, rival] = sala.resultado.placar;
     const venceu = eu > rival, empate = eu === rival;
-    const titulo = sala.resultado.wo === 'rival' ? L('Vitória por W.O.', 'Win by walkover')
-      : sala.resultado.wo === 'eu' ? L('Você tomou W.O.', 'You were walked over')
-        : venceu ? L('Vitória!', 'You won!') : empate ? L('Empate', 'Draw') : L('Derrota', 'Defeat');
+    const titulo = sala.resultado.wo === 'rival' ? L('Vitória', 'Win')
+      : sala.resultado.wo === 'eu' ? L('Você faltou', 'You missed it')
+        : venceu ? L('Vitória', 'Win') : empate ? L('Empate', 'Draw') : L('Derrota', 'Defeat');
     const resenha = L(
       `${sala.eu?.nome ?? ''} ${eu} × ${rival} ${sala.rival?.nome ?? ''} no Olefoot.${venceu ? ' Freguês 😂' : empate ? ' Ninguém leva essa.' : ' Quero revanche.'}`,
       `${sala.eu?.nome ?? ''} ${eu} × ${rival} ${sala.rival?.nome ?? ''} on Olefoot.${venceu ? ' Too easy 😂' : empate ? ' Nobody takes this one.' : ' I want a rematch.'}`,
     );
-    return casca(
+    return casca(titulo,
       <>
-        <div className={`border-l-[4px] ${venceu || sala.resultado.wo === 'rival' ? 'border-rua' : empate ? 'border-linha' : 'border-baixa'} bg-concreto px-4 py-5`}>
-          <p className={`${ROTULO} text-mudo`}>{titulo}</p>
-          <p className="mt-2 font-impact text-[56px] leading-none">
-            {sala.eu?.short} {eu} <span className="text-mudo">×</span> {rival} {sala.rival?.short}
+        <div className="flex min-w-0 flex-col items-center gap-3 bg-concreto px-4 py-6">
+          <p className="font-spray text-[clamp(72px,24vw,130px)] font-black leading-none text-rua tabular-nums">{eu}×{rival}</p>
+          <p className="flex w-full min-w-0 justify-between gap-3 font-impact text-[22px] uppercase leading-none">
+            <span>{sala.eu?.short}</span><span className="text-mudo">{sala.rival?.short}</span>
           </p>
-          {placarLocal && sala.resultado.wo === null && (
-            <p className="mt-2 font-prova text-[11px] text-mudo">{L('Placar conferido no servidor.', 'Score checked on the server.')}</p>
-          )}
         </div>
-        <a href={`https://wa.me/?text=${encodeURIComponent(resenha)}`} target="_blank" rel="noreferrer" className="flex min-h-[48px] items-center justify-center bg-rua font-impact text-[20px] uppercase text-asfalto-27">
-          {L('Mandar no grupo', 'Share it')}
-        </a>
-        <button type="button" onClick={() => navigate('/match/criar')} className="min-h-[48px] border border-linha bg-concreto font-impact text-[20px] uppercase">
-          {L('Revanche', 'Rematch')}
-        </button>
-        <Link to="/" className="font-prova text-[12px] text-mudo underline">{L('Voltar pra home', 'Back home')}</Link>
+        <BotaoRua onClick={() => navigate('/match/criar')} className={PRINCIPAL}>{L('Revanche', 'Rematch')} <span aria-hidden>→</span></BotaoRua>
+        <a href={`https://wa.me/?text=${encodeURIComponent(resenha)}`} target="_blank" rel="noreferrer" className={CONTORNO}>{L('Enviar', 'Share')}</a>
+        <LinhaPorta titulo={L('Início', 'Home')} to="/" />
       </>,
+      sala.resultado.wo === 'rival' ? L('O rival não apareceu.', 'Your rival didn’t show.') : sala.resultado.wo === 'eu' ? L('Você não estava no apito.', 'You weren’t there at kick-off.') : undefined,
     );
   }
 
@@ -292,104 +278,80 @@ function Sala({ codigo }: { codigo: string }) {
   if (!sala.lado) {
     const dono = sala.convite.dono;
     if (!temTime) {
-      return casca(
+      return casca(L('Desafio', 'Challenge'),
         <>
-          <div className="border-l-[4px] border-rua bg-concreto px-4 py-5">
-            <p className={`${ROTULO} text-mudo`}>{L('Você foi desafiado', 'You’ve been challenged')}</p>
-            <p className="mt-1 font-impact text-[34px] uppercase leading-none">{dono.nome}</p>
-            {sala.provocacao && <p className="mt-2 font-display text-[18px] font-black">“{sala.provocacao}”</p>}
-          </div>
-          <p className="font-prova text-[12px] text-mudo">{L('Pra aceitar, você precisa de um time. Monte o seu (leva 2 minutos) e volte pelo mesmo link.', 'To accept, you need a team. Build yours (takes 2 minutes) and come back through the same link.')}</p>
-          <button type="button" onClick={() => { guardarSalaPendente(`/match/sala/${codigo}`); navigate('/fundacao'); }} className="min-h-[52px] bg-rua font-impact text-[22px] uppercase text-asfalto-27">
-            {L('Montar meu time', 'Build my team')}
-          </button>
+          <p className="font-impact text-[clamp(34px,10vw,52px)] uppercase leading-none [overflow-wrap:anywhere]">{dono.nome}</p>
+          {provocacao}
+          <BotaoRua onClick={() => { guardarSalaPendente(`/match/sala/${codigo}`); navigate('/fundacao'); }} className={PRINCIPAL}>{L('Montar time', 'Build team')} <span aria-hidden>→</span></BotaoRua>
+          <p className="text-[16px] text-suave">{L('Leva 2 minutos. Depois volte por este link.', 'Takes 2 minutes. Then come back to this link.')}</p>
         </>,
+        L('Você foi desafiado.', 'You’ve been challenged.'),
       );
     }
-    return casca(
+    return casca(L('Desafio', 'Challenge'),
       <>
-        <div className="border-l-[4px] border-rua bg-concreto px-4 py-5">
-          <p className={`${ROTULO} text-mudo`}>{L('Você foi desafiado', 'You’ve been challenged')}</p>
-          <p className="mt-1 font-impact text-[34px] uppercase leading-none">{dono.nome}</p>
-          {sala.provocacao && <p className="mt-2 font-display text-[18px] font-black">“{sala.provocacao}”</p>}
-          <p className="mt-2 font-prova text-[11px] text-mudo">{L('Ao vivo, os dois ao mesmo tempo. Quem ataca decide o lance. Quem não estiver na hora do apito toma W.O.', 'Live, both at once. Whoever attacks makes the call. Not here at kickoff? You lose by walkover.')}</p>
-        </div>
+        <p className="font-impact text-[clamp(34px,10vw,52px)] uppercase leading-none [overflow-wrap:anywhere]">{dono.nome}</p>
+        {provocacao}
         {sala.convite.temVaga ? (
           <>
-            <section>
-              <p className={`${ROTULO} mb-2 text-mudo`}>— {L('Como seu time entra', 'How your team plays')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {POSTURAS.map((p) => (
-                  <Escolha key={p.id} ativo={postura === p.id} onClick={() => setPostura(p.id)}>
-                    <span className="block">{p.rotulo}</span>
-                    <span className="block font-prova text-[10px] font-normal opacity-80">{p.sub}</span>
-                  </Escolha>
-                ))}
-              </div>
-            </section>
-            <button type="button" disabled={ocupado} onClick={() => void entrar()} className="min-h-[52px] bg-rua font-impact text-[22px] uppercase text-asfalto-27 disabled:opacity-60">
-              {ocupado ? L('Entrando…', 'Joining…') : L('Aceitar o desafio', 'Accept the challenge')}
-            </button>
+            <EscolherPostura postura={postura} setPostura={setPostura} />
+            <BotaoRua disabled={ocupado} onClick={() => void entrar()} className={PRINCIPAL}>{ocupado ? L('Entrando…', 'Joining…') : L('Aceitar', 'Accept')} <span aria-hidden>→</span></BotaoRua>
+            <p className="text-[16px] text-suave">{L('Ao vivo. Quem faltar no apito perde.', 'Live. Miss kick-off and you lose.')}</p>
           </>
         ) : (
-          <p className="font-prova text-[12px] text-mudo">{L('Essa sala já tem os dois times.', 'This room already has both teams.')}</p>
+          <>
+            <p className="text-[16px] text-suave">{L('A sala já está cheia.', 'The room is already full.')}</p>
+            <BotaoRua to="/match/criar" className={PRINCIPAL}>{L('Criar sala', 'Create room')}</BotaoRua>
+          </>
         )}
       </>,
+      L('Você foi desafiado.', 'You’ve been challenged.'),
     );
   }
 
   // ── O dono esperando o amigo: o link ──
   if (sala.fase === 'esperando') {
-    return casca(
+    return casca(L('Convide', 'Invite'),
       <>
-        <div className="border-l-[4px] border-rua bg-concreto px-4 py-5">
-          <p className={`${ROTULO} text-mudo`}>{L('Mande pro seu amigo', 'Send it to your friend')}</p>
-          <p className="mt-1 font-impact text-[64px] leading-none tracking-[0.12em]">{codigo}</p>
-          <p className="mt-2 break-all font-prova text-[11px] text-mudo">{link}</p>
-        </div>
-        <a href={`https://wa.me/?text=${encodeURIComponent(textoDoConvite)}`} target="_blank" rel="noreferrer" className="flex min-h-[52px] items-center justify-center bg-rua font-impact text-[22px] uppercase text-asfalto-27">
-          {L('Mandar no WhatsApp', 'Send on WhatsApp')}
+        <p className="bg-ouro-27 px-4 py-5 text-center font-impact text-[clamp(56px,18vw,96px)] leading-none text-asfalto-27">{codigo}</p>
+        <a href={`https://wa.me/?text=${encodeURIComponent(textoDoConvite)}`} target="_blank" rel="noreferrer" className="flex min-h-[58px] items-center justify-center bg-rua font-impact text-[24px] uppercase text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)]">
+          WhatsApp <span aria-hidden className="ml-2">→</span>
         </a>
-        <button type="button" onClick={() => void copiar()} className="min-h-[44px] border border-linha bg-concreto font-sans text-[14px] font-bold">
-          {copiado ? L('Copiado!', 'Copied!') : L('Copiar o convite', 'Copy the invite')}
-        </button>
-        <div className="flex gap-2">
+        <button type="button" onClick={() => void copiar()} className={CONTORNO}>{copiado ? L('Copiado', 'Copied') : L('Copiar link', 'Copy link')}</button>
+        <div className="flex gap-2.5">
           <CartaoDoTime t={sala.eu} rotulo={L('Você', 'You')} />
-          <CartaoDoTime t={null} rotulo={L('Rival', 'Rival')} />
+          <CartaoDoTime t={null} rotulo={L('Seu amigo', 'Your friend')} />
         </div>
-        <p className="font-prova text-[12px] text-mudo">{L('A sala fica aberta enquanto esta tela estiver aqui. Quando ele entrar, vocês dois dão “pronto”.', 'The room stays open while this screen is up. When they join, you both hit “ready”.')}</p>
       </>,
+      L('Fique aqui até ele entrar.', 'Stay here until they join.'),
     );
   }
 
   // ── O vestiário: os dois na sala ──
   if (sala.fase === 'pronta' || (sala.fase === 'jogando' && !emCampo)) {
     const contando = sala.fase === 'jogando';
-    return casca(
+    return casca(L('Vestiário', 'Locker room'),
       <>
-        {sala.provocacao && <p className="font-display text-[18px] font-black">“{sala.provocacao}”</p>}
-        <div className="flex gap-2">
+        <div className="flex gap-2.5">
           <CartaoDoTime t={sala.eu} rotulo={L('Você', 'You')} />
           <CartaoDoTime t={sala.rival} rotulo={L('Rival', 'Rival')} />
         </div>
+        {provocacao}
         {contando ? (
-          <div className="py-4 text-center">
-            <p className={`${ROTULO} text-mudo`}>{L('A bola vai rolar', 'Kick-off in')}</p>
-            <p className="font-spray font-black leading-none text-rua" style={{ fontSize: 'clamp(5rem, 28vw, 9rem)' }}>
-              {Number.isFinite(faltaMs) ? Math.max(0, Math.ceil(faltaMs / 1000)) : '…'}
-            </p>
-          </div>
+          <p aria-live="polite" className="py-4 text-center font-spray font-black leading-none text-rua" style={{ fontSize: 'clamp(5rem, 28vw, 9rem)' }}>
+            {Number.isFinite(faltaMs) ? Math.max(0, Math.ceil(faltaMs / 1000)) : '…'}
+          </p>
         ) : (
-          <button type="button" disabled={ocupado || !!sala.eu?.pronto} onClick={() => void pronto()} className="min-h-[52px] bg-rua font-impact text-[22px] uppercase text-asfalto-27 disabled:opacity-60">
-            {sala.eu?.pronto ? L('Esperando o rival ficar pronto…', 'Waiting for the rival…') : ocupado ? L('Chamando o motor…', 'Calling the engine…') : L('Estou pronto', 'I’m ready')}
-          </button>
+          <BotaoRua disabled={ocupado || !!sala.eu?.pronto} onClick={() => void pronto()} className={PRINCIPAL}>
+            {sala.eu?.pronto ? L('Esperando o rival…', 'Waiting for rival…') : ocupado ? L('Carregando…', 'Loading…') : L('Pronto', 'Ready')}
+          </BotaoRua>
         )}
-        <p className="font-prova text-[11px] text-mudo">{L('Durante o jogo não há troca de estilo nem replanejamento: vale o time que entrou. Cada lance do seu time é decisão sua.', 'During the match there are no style changes or replans: the team that started plays. Every play of your team is your call.')}</p>
       </>,
+      L('Você decide cada ataque do seu time.', 'You call every attack for your team.'),
     );
   }
 
-  return casca(<p className="font-prova text-[12px] text-mudo">{L('Carregando a partida…', 'Loading the match…')}</p>);
+  return casca(L('Sala', 'Room'), <p className="text-[16px] text-suave">{L('Carregando a partida…', 'Loading the match…')}</p>);
 }
 
 export default function CriarPartida() {

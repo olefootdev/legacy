@@ -7,8 +7,7 @@
  * Não mexe em formação nem no DNA — a camisa não chega ao motor.
  */
 import { useMemo, useState } from 'react';
-import { BackButton } from '@/components/BackButton';
-import { SecaoRua } from '@/components/ui/Rua';
+import { Dobra, TopoPagina } from '@/components/ui';
 import { CriadorDeUniforme } from '@/components/uniforme/CriadorDeUniforme';
 import { camisaDoClube, type CamisaDoClube } from '@/club/camisa';
 import { useGameDispatch, useGameStore } from '@/game/store';
@@ -38,44 +37,42 @@ export default function ClubeUniforme() {
   const salvar = () => {
     dispatch({ type: 'SET_CLUB_CAMISA', camisa });
     setSalvoEm(Date.now());
+    window.setTimeout(() => setSalvoEm(null), 2500);
   };
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-6 px-4 pb-32 pt-4 text-papel">
-      <BackButton to="/clube" label={L('Clube', 'Club')} />
-      <header className="flex flex-col gap-1">
-        <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-rua">— {club.name}</span>
-        <h1 className="font-impact text-[48px] uppercase leading-[0.9]">{L('Uniforme', 'Kit')}</h1>
-        <p className="text-[14px] text-suave">{L('Peça por peça. Ele veste o time no campo do LEGACY.', 'Piece by piece. It dresses your team on the LEGACY pitch.')}</p>
-      </header>
+    <div className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4 px-3 pb-24 text-papel sm:px-4">
+      <TopoPagina titulo={L('Uniforme', 'Kit')} arte="uniforme" foco="75% 30%" voltar="/clube" className="min-h-[130px] gap-0 sm:min-h-[180px]" />
 
       <CriadorDeUniforme camisa={camisa} onChange={(c) => { setCamisa(c); setSalvoEm(null); }} iniciais={iniciais} nome={craque?.nome} numero={craque?.numero} />
 
-      <section className="flex flex-col gap-2.5">
-        <SecaoRua label={L('O goleiro', 'Goalkeeper')} />
-        <p className="text-[13px] text-suave">{L('O goleiro entra com uma cor bem diferente da linha, escolhida pelo jogo (o juiz exige).', 'The keeper wears a colour clearly different from the outfield, picked by the game (referee rules).')}</p>
-      </section>
+      <Dobra titulo={L('Goleiro', 'Goalkeeper')}>
+        <p className="text-[16px] text-papel">{L('Joga de outra cor, escolhida pelo jogo.', 'Wears another colour, picked by the game.')}</p>
+      </Dobra>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-linha bg-asfalto-27/95 px-4 py-3" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>
-        <div className="mx-auto flex max-w-xl items-center gap-3">
-          <button
-            type="button"
-            onClick={() => { setCamisa(salva); setSalvoEm(null); }}
-            disabled={!mudou}
-            className="min-h-[52px] border-2 border-linha px-4 font-prova text-[12px] uppercase tracking-[0.12em] text-papel disabled:opacity-40"
-          >
-            {L('Desfazer', 'Undo')}
-          </button>
-          <button
-            type="button"
-            onClick={salvar}
-            disabled={!mudou}
-            className="min-h-[52px] flex-1 bg-rua px-4 font-impact text-[22px] uppercase text-asfalto-27 disabled:opacity-50"
-          >
-            {salvoEm && !mudou ? L('Uniforme salvo ✓', 'Kit saved ✓') : L('Salvar uniforme', 'Save kit')}
-          </button>
+      {/* Acima do menu de baixo no celular; no computador, colada no rodapé. */}
+      {mudou || salvoEm ? (
+        <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom,0px))] z-40 border-t-2 border-linha bg-asfalto-27 px-3 pb-5 pt-2.5 lg:bottom-0 lg:py-3">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <button
+              type="button"
+              onClick={() => { setCamisa(salva); setSalvoEm(null); }}
+              disabled={!mudou}
+              className="min-h-[52px] border-2 border-papel px-4 font-impact text-[18px] uppercase text-papel disabled:opacity-40"
+            >
+              {L('Desfazer', 'Undo')}
+            </button>
+            <button
+              type="button"
+              onClick={salvar}
+              disabled={!mudou}
+              className="min-h-[52px] flex-1 bg-rua px-4 font-impact text-[22px] uppercase text-asfalto-27 disabled:bg-concreto disabled:text-alta"
+            >
+              {salvoEm && !mudou ? L('Salvo', 'Saved') : L('Salvar', 'Save')}
+            </button>
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

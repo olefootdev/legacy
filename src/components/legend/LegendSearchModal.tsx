@@ -12,7 +12,6 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Search, X } from 'lucide-react';
 import { LEGENDS_BY_SLUG, type LegendData } from '@/data/legends';
-import { Hashtag } from '@/components/ui';
 import { L } from '@/i18n/L';
 
 interface LegendSearchModalProps {
@@ -108,7 +107,7 @@ export function LegendSearchModal({ open, onClose, currentSlug }: LegendSearchMo
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={L('Buscar lenda… (nome, epíteto, era)', 'Search legend… (name, epithet, era)')}
+                  placeholder={L('Quem você procura?', 'Who are you looking for?')}
                   className="min-w-0 flex-1 bg-transparent font-impact text-[20px] uppercase outline-none text-papel placeholder:text-fio"
                   style={{
                     fontFamily: 'var(--font-sans)',
@@ -121,7 +120,7 @@ export function LegendSearchModal({ open, onClose, currentSlug }: LegendSearchMo
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    className="text-cimento hover:text-white text-[11px] uppercase font-mono"
+                    className="text-cimento hover:text-white min-h-[44px] text-[14px]"
                     style={{ letterSpacing: '0.12em' }}
                     aria-label={L('Limpar busca', 'Clear search')}
                   >
@@ -132,30 +131,22 @@ export function LegendSearchModal({ open, onClose, currentSlug }: LegendSearchMo
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center justify-center w-10 text-cimento hover:text-ouro-27 transition-colors"
+                className="inline-flex items-center justify-center w-12 text-cimento hover:text-ouro-27 transition-colors"
                 aria-label={L('Fechar busca', 'Close search')}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Eyebrow editorial */}
-            <div className="flex items-center justify-between gap-2 px-1 mt-4 mb-2">
-              <Hashtag className="font-bold uppercase tracking-[0.16em] text-ouro-27">{L('#halldafama', '#halloffame')}</Hashtag>
-              <span className="shrink-0 font-mono text-cimento" style={{ fontSize: '10.5px' }}>
-                {filtered.length} {filtered.length === 1 ? L('lenda', 'legend') : L('lendas', 'legends')}
-              </span>
-            </div>
-
             {/* Lista de lendas */}
             <div
-              className="flex-1 overflow-y-auto pr-1 -mr-1 space-y-2"
+              className="mt-3 flex-1 space-y-2 overflow-y-auto"
               style={{ scrollbarGutter: 'stable' }}
             >
               {filtered.length === 0 ? (
                 <div className="border-2 border-dashed border-fio px-5 py-10 text-center">
                   <p className="text-cimento" style={{ fontSize: '15px' }}>
-                    {L(`Nenhuma lenda encontrada para "${query}".`, `No legend found for "${query}".`)}
+                    {L('Nenhuma lenda com esse nome.', 'No legend with that name.')}
                   </p>
                 </div>
               ) : (
@@ -204,12 +195,6 @@ export function LegendSearchModal({ open, onClose, currentSlug }: LegendSearchMo
                       </div>
                       {/* Info */}
                       <div className="flex-1 min-w-0 flex flex-col justify-center px-3 py-3 sm:px-4">
-                        <span
-                          className="truncate font-mono uppercase text-cimento"
-                          style={{ fontSize: '9.5px', letterSpacing: '0.14em' }}
-                        >
-                          {l.epithet}
-                        </span>
                         <p
                           className="truncate font-voz text-papel mt-0.5 leading-none"
                           style={{ fontSize: 'clamp(20px, 3vw, 26px)' }}
@@ -217,8 +202,8 @@ export function LegendSearchModal({ open, onClose, currentSlug }: LegendSearchMo
                           {l.name.charAt(0) + l.name.slice(1).toLowerCase()}
                         </p>
                         <span
-                          className="truncate font-mono uppercase text-poeira mt-1.5"
-                          style={{ fontSize: '10px', letterSpacing: '0.12em' }}
+                          className="truncate text-suave mt-1.5"
+                          style={{ fontSize: '14px' }}
                         >
                           {l.era} · {l.nationality}
                         </span>
@@ -240,13 +225,6 @@ export function LegendSearchModal({ open, onClose, currentSlug }: LegendSearchMo
               )}
             </div>
 
-            {/* Footer hint */}
-            <p
-              className="text-center text-poeira mt-3 font-mono uppercase"
-              style={{ fontSize: '10px', letterSpacing: '0.14em' }}
-            >
-              {L('ESC pra fechar', 'ESC to close')}
-            </p>
           </motion.div>
         </motion.div>
       ) : null}

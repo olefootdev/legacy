@@ -809,10 +809,10 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
           'lineup-requirement-live-match',
           'LINEUP_ISSUE',
           'PLANTEL',
-          L('Não podes entrar em campo — plantel incompleto', "You can't take the pitch — squad incomplete"),
+          L('Você não pode entrar em campo — elenco incompleto', "You can't take the pitch — squad incomplete"),
           {
             body: L(
-              `${squadCheck.reason ?? 'Requisitos não cumpridos.'} São necessários 11 titulares disponíveis (sem lesão/suspensão) e pelo menos 5 jogadores no banco. Reforça o plantel ou ajusta a escalação.`,
+              `${squadCheck.reason ?? 'Requisitos não cumpridos.'} São necessários 11 titulares disponíveis (sem lesão/suspensão) e pelo menos 5 jogadores no banco. Reforce o elenco ou ajuste a escalação.`,
               `${squadCheck.reason ?? 'Requirements not met.'} You need 11 available starters (no injuries/suspensions) and at least 5 players on the bench. Strengthen the squad or adjust the lineup.`,
             ),
             deepLink: '/team',
@@ -1045,7 +1045,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
           'DESAFIOS',
           `+${totalReward} EXP — ${challenge.name}`,
           {
-            body: L(`Completaste o desafio semanal "${challenge.name}". Recompensa creditada.`, `You completed the weekly challenge "${challenge.name}". Reward credited.`),
+            body: L(`Você completou o desafio semanal "${challenge.name}". Recompensa creditada.`, `You completed the weekly challenge "${challenge.name}". Reward credited.`),
             deepLink: '/wallet',
           },
         ),
@@ -1693,8 +1693,8 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
           body: `${homeWin
             ? L('Bónus de jornada creditado. Desfecho desportivo e detalhes ficam no histórico de jogos e na liga — não na caixa de notificações.', 'Matchday bonus credited. Results and details are in the match history and the league — not in notifications.')
             : draw
-              ? L('Jornada contabilizada na competição — tabela e calendário na área de competição.', 'Matchday counted in the competition — table and fixtures in the competition area.')
-              : L('Jornada contabilizada — segue a preparação no plantel e no staff; placares no histórico de jogos.', 'Matchday counted — keep preparing the squad and staff; scores in the match history.')}${structExtraLine}${streakBonusLine}${performanceBonusLine}`,
+              ? L('Rodada contada na competição — tabela e calendário na área de competição.', 'Matchday counted in the competition — table and fixtures in the competition area.')
+              : L('Rodada contada — siga a preparação no elenco e no staff; placares no histórico de jogos.', 'Matchday counted — keep preparing the squad and staff; scores in the match history.')}${structExtraLine}${streakBonusLine}${performanceBonusLine}`,
           deepLink: '/wallet',
           hideFromHomeFeed: true,
         },
@@ -2802,7 +2802,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
           'PLANTEL',
           L(`${gName} criado — jogou como ${gp.likePlayerName} (${gp.year})`, `${gName} created — played like ${gp.likePlayerName} (${gp.year})`),
           {
-            body: L(`Teu jogador de raridade ${gp.rarity.toUpperCase()} (OVR ${gMint}) está no plantel. Envia tua foto pra finalizarmos o card.`, `Your ${gp.rarity.toUpperCase()} player (OVR ${gMint}) is in the squad. Send your photo so we can finish the card.`),
+            body: L(`Seu jogador de raridade ${gp.rarity.toUpperCase()} (OVR ${gMint}) está no elenco. Envie sua foto para finalizarmos o card.`, `Your ${gp.rarity.toUpperCase()} player (OVR ${gMint}) is in the squad. Send your photo so we can finish the card.`),
             deepLink: '/team',
           },
         ),
@@ -3017,8 +3017,8 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
             `offer-won-${Date.now()}`,
             'PLAYER_SOLD',
             'FINANCEIRO',
-            L(`Proposta aceita: ${action.player.name} é teu.`, `Offer accepted: ${action.player.name} is yours.`),
-            { body: L(`Pagaste ${action.priceExp.toLocaleString(LOCALE)} EXP. Jogador no plantel.`, `You paid ${action.priceExp.toLocaleString(LOCALE)} EXP. Player in the squad.`), deepLink: '/clube/elenco', hideFromHomeFeed: false },
+            L(`Proposta aceita: ${action.player.name} é seu.`, `Offer accepted: ${action.player.name} is yours.`),
+            { body: L(`Você pagou ${action.priceExp.toLocaleString(LOCALE)} EXP. Jogador no elenco.`, `You paid ${action.priceExp.toLocaleString(LOCALE)} EXP. Player in the squad.`), deepLink: '/clube/elenco', hideFromHomeFeed: false },
           ),
           ...state.inbox,
         ].slice(0, 60),
@@ -3087,7 +3087,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
             'FINANCEIRO',
             L(`Vendeste ${action.titulo} por ${action.priceOlefoot.toLocaleString(LOCALE)} OLEFOOT.`, `You sold ${action.titulo} for ${action.priceOlefoot.toLocaleString(LOCALE)} OLEFOOT.`),
             {
-              body: L(`${action.buyerClubName} comprou no mercado de elenco. O OLEFOOT já está na tua carteira.`, `${action.buyerClubName} bought on the squad market. The OLEFOOT is already in your wallet.`),
+              body: L(`${action.buyerClubName} comprou no mercado de elenco. O OLEFOOT já está na sua carteira.`, `${action.buyerClubName} bought on the squad market. The OLEFOOT is already in your wallet.`),
               deepLink: '/wallet',
               hideFromHomeFeed: false,
             },
@@ -3880,7 +3880,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
             'STAFF_LEVEL_UP',
             'STAFF',
             L(`${STAFF_LABELS[action.roleId]} subiu para nível ${lvl}.`, `${STAFF_LABELS[action.roleId]} reached level ${lvl}.`),
-            { body: L('Efeitos em treinos e relatórios já aplicados ao plantel.', 'Training and report effects already applied to the squad.'), deepLink: '/clube/staff' },
+            { body: L('Efeitos em treinos e relatórios já aplicados ao elenco.', 'Training and report effects already applied to the squad.'), deepLink: '/clube/staff' },
           ),
           ...state.inbox,
         ].slice(0, 14),
@@ -4769,7 +4769,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
               'CLUBE',
               L(`Compra: ${item.title}`, `Purchase: ${item.title}`),
               {
-                body: L(`**${item.title}** foi para o inventário. Usa em **Meu Time** ao abrir um jogador.`, `**${item.title}** went to your inventory. Use it in **My Team** when opening a player.`),
+                body: L(`${item.title} foi para o inventário. Usa em **Meu Time** ao abrir um jogador.`, `${item.title} went to your inventory. Use it in **My Team** when opening a player.`),
                 advisorLabel: L('Loja', 'Shop'),
                 deepLink: '/team',
               },
@@ -4885,7 +4885,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
             'CLUBE',
             `Booster: ${item.title}`,
             {
-              body: L(`Ativaste **${item.title}** no teu clube.`, `You activated **${item.title}** at your club.`),
+              body: L(`Você ativou ${item.title} no seu clube.`, `You activated ${item.title} at your club.`),
               advisorLabel: L('Loja', 'Shop'),
               deepLink: '/team',
             },
@@ -4930,7 +4930,7 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
           'DESAFIOS',
           `+${challenge.reward} EXP — ${challenge.title}`,
           {
-            body: L(`Completaste o desafio "${challenge.title}". Recompensa creditada.`, `You completed the challenge "${challenge.title}". Reward credited.`),
+            body: L(`Você completou o desafio "${challenge.title}". Recompensa creditada.`, `You completed the challenge "${challenge.title}". Reward credited.`),
             deepLink: '/wallet',
           },
         ),

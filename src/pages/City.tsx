@@ -6,15 +6,10 @@ import {
   Dumbbell,
   GraduationCap,
   Store,
-  ArrowUpCircle,
-  Users,
-  Coins,
+  Lock,
   X,
-  ChevronRight,
-  TrendingUp,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { getNextUpgradeCost } from '@/clubStructures/upgrade';
 import { DEFAULT_BRO_PRICES_CENTS } from '@/clubStructures/broDefaults';
@@ -23,7 +18,6 @@ import { formatBroFromCents, formatExp } from '@/systems/economy';
 import {
   CITY_QUICK_STORE_COST_EXP,
 } from '@/game/cityQuickConstants';
-import { BackButton } from '@/components/BackButton';
 import { maxSlotsByTrainingCenter } from '@/systems/trainingPlans';
 import {
   megastoreAwayConfidenceBonusPoints,
@@ -37,7 +31,7 @@ import {
   youthAcademyProspectTrainingMultiplier,
 } from '@/clubStructures/benefits';
 import { useTrackScreen, trackMissionEvent } from '@/progression/trackEvent';
-import { BarraSegmentos, SecaoRua } from '@/components/ui/Rua';
+import { BarraSegmentos, BotaoRua, Dobra, LinhaPorta, TopoPagina } from '@/components/ui';
 import { L, LOCALE } from '@/i18n/L';
 
 type CityStructDef = {
@@ -45,9 +39,8 @@ type CityStructDef = {
   structureId: ClubStructureId;
   name: string;
   icon: typeof Building2;
+  /** Uma linha: o que ela dá. */
   desc: string;
-  action?: string;
-  actionIcon?: typeof Users;
   statsForLevel: (level: number) => { label: string; value: string }[];
 };
 
@@ -57,81 +50,70 @@ const CITY_STRUCTURE_DEFS: CityStructDef[] = [
     structureId: 'stadium',
     name: L('Estádio', 'Stadium'),
     icon: Building2,
-    desc: L('O coração do clube. Cada nível reforça capacidade, receita em dias de jogo e o ambiente para a torcida.', 'The heart of the club. Each level boosts capacity, matchday revenue and the atmosphere for the fans.'),
-    action: L('Expandir Arquibancada', 'Expand Stands'),
-    actionIcon: Users,
+    desc: L('Mais torcida e renda', 'More fans and income'),
     statsForLevel: (lvl) => [
       {
         label: L('Capacidade', 'Capacity'),
         value: L(`${stadiumCapacityByLevel(lvl).toLocaleString(LOCALE)} lugares`, `${stadiumCapacityByLevel(lvl).toLocaleString(LOCALE)} seats`),
       },
       {
-        label: L('EXP / assistente (casa)', 'EXP / spectator (home)'),
+        label: L('EXP por torcedor', 'EXP per fan'),
         value: `${stadiumExpPerSpectatorByLevel(lvl)}`,
       },
-      { label: L('Nível', 'Level'), value: `${lvl} / ${MAX_LEVEL}` },
     ],
   },
   {
     uiId: 'ct',
     structureId: 'training_center',
-    name: L('Centro de Treinamento', 'Training Center'),
+    name: L('Treino', 'Training'),
     icon: Dumbbell,
-    desc: L('Mais ganho e planos de treino', 'More gains and training plans'),
+    desc: L('Treino rende mais', 'Better training'),
     statsForLevel: (lvl) => [
-      { label: L('Slots por tipo de treino', 'Slots per training type'), value: String(maxSlotsByTrainingCenter(lvl)) },
+      { label: L('Vagas por treino', 'Slots per training'), value: String(maxSlotsByTrainingCenter(lvl)) },
       {
-        label: L('Coletivos simultâneos', 'Concurrent team sessions'),
+        label: L('Treinos do time', 'Team sessions'),
         value: String(trainingCenterMaxConcurrentCollectivePlans(lvl)),
       },
       {
-        label: L('Booster atributos', 'Attribute booster'),
+        label: L('Bônus de treino', 'Training bonus'),
         value: `${Math.round((trainingCenterAttributeGainMultiplier(lvl) - 1) * 100)}%`,
       },
-      { label: L('Nível', 'Level'), value: `${lvl} / ${MAX_LEVEL}` },
     ],
   },
   {
     uiId: 'dm',
     structureId: 'medical_dept',
-    name: L('Departamento Médico', 'Medical Department'),
+    name: L('Médico', 'Medical'),
     icon: Activity,
-    desc: L('Menos fadiga e lesão', 'Less fatigue and injury'),
+    desc: L('Volta mais rápido', 'Faster recovery'),
     statsForLevel: (lvl) => [
-      { label: L('Slots de tratamento', 'Treatment slots'), value: String(medicalDeptTreatmentSlots(lvl)) },
+      { label: L('Vagas de tratamento', 'Treatment slots'), value: String(medicalDeptTreatmentSlots(lvl)) },
       {
-        label: L('Velocidade recuperação', 'Recovery speed'),
+        label: L('Recuperação', 'Recovery'),
         value: `+${medicalDeptRecoverySpeedBonusPercent(lvl)}%`,
       },
-      { label: L('Nível', 'Level'), value: `${lvl} / ${MAX_LEVEL}` },
     ],
   },
   {
     uiId: 'base',
     structureId: 'youth_academy',
-    name: L('Categoria de Base', 'Youth Academy'),
+    name: L('Base', 'Academy'),
     icon: GraduationCap,
-    desc: L('Revela jovens promessas', 'Develops young prospects'),
-    action: L('Buscar Promessas', 'Scout Prospects'),
-    actionIcon: Users,
+    desc: L('Jovens crescem mais', 'Youngsters grow more'),
     statsForLevel: (lvl) => [
       {
-        label: L('Booster treino (promessas)', 'Training booster (prospects)'),
+        label: L('Bônus dos jovens', 'Youth bonus'),
         value: `${Math.round((youthAcademyProspectTrainingMultiplier(lvl) - 1) * 100)}%`,
       },
-      { label: L('Nível', 'Level'), value: `${lvl} / ${MAX_LEVEL}` },
     ],
   },
   {
     uiId: 'store',
     structureId: 'megastore',
-    name: L('Megaloja', 'Megastore'),
+    name: L('Loja', 'Store'),
     icon: Store,
-    desc: L('Torcida vira EXP nas vitórias', 'Fans turn into EXP on wins'),
-    action: L('Campanha de Vendas', 'Sales Campaign'),
-    actionIcon: Coins,
+    desc: L('Torcida mais forte', 'Stronger support'),
     statsForLevel: (lvl) => [
-      { label: L('Campanha de vendas', 'Sales campaign'), value: L(`${CITY_QUICK_STORE_COST_EXP} EXP · reforça a torcida`, `${CITY_QUICK_STORE_COST_EXP} EXP · boosts fan support`) },
       {
         label: L('Apoio em casa', 'Home support'),
         value: `+${megastoreHomeConfidenceBonusPoints(lvl)} pts`,
@@ -140,7 +122,6 @@ const CITY_STRUCTURE_DEFS: CityStructDef[] = [
         label: L('Apoio fora', 'Away support'),
         value: lvl >= 4 ? `+${megastoreAwayConfidenceBonusPoints(lvl)} pts` : '—',
       },
-      { label: L('Nível', 'Level'), value: `${lvl} / ${MAX_LEVEL}` },
     ],
   },
 ];
@@ -155,12 +136,11 @@ function upgradeLine(
   level: number,
   ole: number,
   broCents: number,
-): { title: string; subtitle: string; canAfford: boolean; hasUpgrade: boolean } {
+): { title: string; canAfford: boolean; hasUpgrade: boolean } {
   const c = getNextUpgradeCost(structureId, level, DEFAULT_BRO_PRICES_CENTS);
   if (!c) {
     return {
       title: L('Nível máximo', 'Max level'),
-      subtitle: L('Estrutura no topo da árvore de evolução.', 'Structure at the top of the upgrade tree.'),
       canAfford: false,
       hasUpgrade: false,
     };
@@ -168,14 +148,12 @@ function upgradeLine(
   if (c.currency === 'exp') {
     return {
       title: `${formatExp(c.amount)} EXP`,
-      subtitle: L('Upgrade com tesouraria EXP (ranking).', 'Upgrade with EXP treasury (ranking).'),
       canAfford: ole >= c.amount,
       hasUpgrade: true,
     };
   }
   return {
     title: formatBroFromCents(c.amount),
-    subtitle: L('Upgrade com BRO na carteira.', 'Upgrade with BRO from your wallet.'),
     canAfford: broCents >= c.amount,
     hasUpgrade: true,
   };
@@ -183,14 +161,11 @@ function upgradeLine(
 
 export function City() {
   useTrackScreen('screen_city');
-  const navigate = useNavigate();
   const dispatch = useGameDispatch();
   const structuresState = useGameStore((s) => s.structures);
   const finance = useGameStore((s) => s.finance);
   const crowd = useGameStore((s) => s.crowd);
-  const clubName = useGameStore((s) => s.club.name);
 
-  const [selected, setSelected] = useState<CityStructDef | null>(null);
   const [quickPendingId, setQuickPendingId] = useState<ClubStructureId | null>(null);
   const [upgradeModalState, setUpgradeModalState] = useState<{
     structureId: ClubStructureId;
@@ -214,10 +189,6 @@ export function City() {
       trackMissionEvent('structure_upgraded');
       return;
     }
-    if (id === 'youth_academy') {
-      navigate('/clube/academia');
-      return;
-    }
     if (id === 'megastore') {
       if (!canQuickStore) return;
       dispatch({ type: 'CITY_QUICK_STORE_CAMPAIGN' });
@@ -226,39 +197,23 @@ export function City() {
 
   const quickConfirmCopy = useMemo(() => {
     if (!quickPendingId) return null;
-    const def = CITY_STRUCTURE_DEFS.find((d) => d.structureId === quickPendingId);
-    const title = def ? L(`Desejas fazer «${def.action}»?`, `Do you want to run «${def.action}»?`) : L('Desejas confirmar esta ação?', 'Confirm this action?');
+    const title = quickPendingId === 'megastore' ? L('Campanha da loja', 'Store campaign') : L('Expandir o estádio', 'Expand the stadium');
     const lines: string[] = [];
     let costExpLine: string | null = null;
     let confirmBlocked = false;
 
     if (quickPendingId === 'stadium') {
-      const up = stadiumUpgrade;
-      if (!up.hasUpgrade) {
-        lines.push(L('Não há próximo nível disponível para o estádio.', 'No next level available for the stadium.'));
-        confirmBlocked = true;
-      } else if (!up.canAfford) {
-        lines.push(L('Saldo insuficiente para este upgrade.', 'Insufficient balance for this upgrade.'));
+      if (!stadiumUpgrade.hasUpgrade || !stadiumUpgrade.canAfford) {
+        lines.push(L('Falta saldo.', 'Not enough balance.'));
         confirmBlocked = true;
       } else {
-        const c = getNextUpgradeCost('stadium', levelOf(structuresState, 'stadium'), DEFAULT_BRO_PRICES_CENTS);
-        if (c?.currency === 'exp') {
-          costExpLine = L(`Custo em EXP: ${formatExp(c.amount)}`, `EXP cost: ${formatExp(c.amount)}`);
-          lines.push(L('O estádio sobe um nível. Reforço de ambiente e capacidade para a torcida.', 'The stadium goes up one level. Better atmosphere and capacity for the fans.'));
-        } else if (c?.currency === 'bro') {
-          costExpLine = L('Custo em EXP: nenhum neste nível.', 'EXP cost: none at this level.');
-          lines.push(L(`Custo em BRO: ${formatBroFromCents(c.amount)} (debitado da carteira).`, `BRO cost: ${formatBroFromCents(c.amount)} (charged to your wallet).`));
-          lines.push(L('O estádio sobe um nível.', 'The stadium goes up one level.'));
-        }
+        costExpLine = stadiumUpgrade.title;
+        const proximo = Math.min(MAX_LEVEL, stadiumLevel + 1);
+        lines.push(L(`${stadiumCapacityByLevel(proximo).toLocaleString(LOCALE)} lugares`, `${stadiumCapacityByLevel(proximo).toLocaleString(LOCALE)} seats`));
       }
-    } else if (quickPendingId === 'youth_academy') {
-      costExpLine = L('Custo em EXP: nenhum.', 'EXP cost: none.');
-      lines.push(L('Abre o olheiro da categoria de base para ver promessas.', 'Opens the youth academy scout to see prospects.'));
     } else if (quickPendingId === 'megastore') {
-      costExpLine = L(`Custo em EXP: ${formatExp(CITY_QUICK_STORE_COST_EXP)}`, `EXP cost: ${formatExp(CITY_QUICK_STORE_COST_EXP)}`);
-      lines.push(
-        L(`Reforça o apoio da torcida (atual ${crowd.supportPercent.toFixed(1)}%).`, `Boosts fan support (currently ${crowd.supportPercent.toFixed(1)}%).`),
-      );
+      costExpLine = `${formatExp(CITY_QUICK_STORE_COST_EXP)} EXP`;
+      lines.push(L(`Mais apoio da torcida (hoje ${crowd.supportPercent.toFixed(0)}%).`, `More fan support (now ${crowd.supportPercent.toFixed(0)}%).`));
       if (!canQuickStore) confirmBlocked = true;
     }
 
@@ -266,204 +221,99 @@ export function City() {
   }, [
     quickPendingId,
     stadiumUpgrade,
-    structuresState,
+    stadiumLevel,
     canQuickStore,
     crowd.supportPercent,
   ]);
 
-  const totalStructures = CITY_STRUCTURE_DEFS.length;
-  const totalLevel = Object.values(structuresState).reduce((sum, lvl) => sum + (lvl || 1), 0);
-
   const stadiumCanUp = stadiumUpgrade.hasUpgrade && stadiumUpgrade.canAfford;
+  const outras = CITY_STRUCTURE_DEFS.slice(1).map((def) => {
+    const level = levelOf(structuresState, def.structureId);
+    return { def, level, upgrade: upgradeLine(def.structureId, level, finance.ole, finance.broCents) };
+  });
+  /** Dá pra pagar agora (ou já está no topo) fica à vista; o resto, trancado na dobra. */
+  const aoAlcance = outras.filter((o) => o.upgrade.canAfford || !o.upgrade.hasUpgrade);
+  const trancadas = outras.filter((o) => o.upgrade.hasUpgrade && !o.upgrade.canAfford);
+  const linha = (o: (typeof outras)[number]) => (
+    <li key={o.def.uiId}>
+      <button
+        type="button"
+        disabled={!o.upgrade.hasUpgrade}
+        onClick={() => setUpgradeModalState({ structureId: o.def.structureId, phase: o.upgrade.canAfford ? 'confirm' : 'insufficient' })}
+        aria-label={L(`${o.def.name}, nível ${o.level} de ${MAX_LEVEL}. ${o.upgrade.title}`, `${o.def.name}, level ${o.level} of ${MAX_LEVEL}. ${o.upgrade.title}`)}
+        className="group flex min-h-[84px] w-full min-w-0 items-center gap-3 bg-concreto px-3 py-3 text-left hover:bg-linha focus-visible:outline-2 focus-visible:outline-rua"
+      >
+        <o.def.icon className={cn('h-9 w-9 shrink-0', o.upgrade.hasUpgrade && !o.upgrade.canAfford ? 'text-mudo' : 'text-rua')} strokeWidth={2} aria-hidden />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="font-impact text-[22px] uppercase leading-none text-papel">{o.def.name}</span>
+          <span className="text-[14px] leading-none text-suave">{o.def.desc}</span>
+          <BarraSegmentos valor={o.level} max={MAX_LEVEL} segmentos={MAX_LEVEL} className="mt-0.5 h-2 max-w-[160px]" />
+        </span>
+        <span
+          className={cn(
+            'inline-flex shrink-0 flex-col items-center gap-1 border-2 px-2.5 py-2 font-impact text-[17px] uppercase leading-none',
+            !o.upgrade.hasUpgrade ? 'border-ouro-27 text-ouro-27' : o.upgrade.canAfford ? 'border-papel text-papel group-hover:bg-papel group-hover:text-asfalto-27' : 'border-fio text-suave',
+          )}
+        >
+          {!o.upgrade.hasUpgrade ? L('Máximo', 'Max') : o.upgrade.canAfford ? L('Evoluir', 'Upgrade') : <Lock className="h-5 w-5" aria-hidden />}
+          {o.upgrade.hasUpgrade ? <span className="text-[14px] tabular-nums">{o.upgrade.title}</span> : null}
+        </span>
+      </button>
+    </li>
+  );
 
   return (
-    <div className="w-full max-w-[100vw] min-w-0 mx-auto space-y-8 pb-8 overflow-x-hidden px-3 sm:px-4 lg:px-6">
-      <div className="w-full max-w-6xl min-w-0 mx-auto">
-        <BackButton to="/clube" label={L('Clube', 'Club')} />
-      </div>
-
-      <div className="w-full max-w-6xl min-w-0 mx-auto space-y-8">
-        {/* Cabeçalho da tela */}
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="block min-w-0 truncate font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-            — {clubName} · {L(`${totalStructures} estruturas · nível somado ${totalLevel}`, `${totalStructures} facilities · total level ${totalLevel}`)}
-          </span>
-          <h1 className="font-impact text-[clamp(48px,14vw,96px)] uppercase leading-[0.86] text-papel">{L('Estruturas', 'Facilities')}</h1>
-        </div>
-
-        {/* Hero — o Estádio atrás do alambrado (o momento "rua" da tela) */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          aria-label={L('Estádio', 'Stadium')}
-          className="rua-grao relative isolate w-full min-w-0 max-w-full overflow-hidden bg-concreto"
+    <div className="w-full max-w-[100vw] min-w-0 mx-auto overflow-x-hidden px-3 pb-8 sm:px-4">
+      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5">
+        <TopoPagina
+          titulo={L('Estruturas', 'Facilities')}
+          arte="estadio"
+          foco="62% 40%"
+          voltar="/clube"
         >
-          <span aria-hidden className="rua-alambrado pointer-events-none absolute inset-x-0 top-0 h-40 [--alambrado:rgba(238,233,223,0.22)]" />
-          <div className="relative z-10 flex flex-col gap-5 p-5 sm:p-8">
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="font-prova text-[11px] font-bold uppercase tracking-[0.22em] text-mudo">
-                  — {L('Estrutura principal', 'Main structure')}
-                </span>
-                <h2 className="font-impact text-[clamp(40px,11vw,72px)] uppercase leading-none text-papel">
-                  {L('Estádio', 'Stadium')}
-                </h2>
-              </div>
-              <span className="mt-1 inline-flex shrink-0 rotate-[3deg] flex-col items-center bg-cal px-3 py-2 text-asfalto-27 shadow-[4px_4px_0_rgba(0,0,0,0.55)]">
-                <span className="font-prova text-[9px] font-bold uppercase tracking-[0.2em]">{L('Nível', 'Level')}</span>
-                <span className="font-spray text-[32px] font-black leading-none">{stadiumLevel}/{MAX_LEVEL}</span>
-              </span>
-            </div>
+          <p className="font-impact text-[24px] uppercase leading-none text-papel">
+            {L('Estádio', 'Stadium')} {stadiumCapacityByLevel(stadiumLevel).toLocaleString(LOCALE)} <span className="text-[18px]">{L('lugares', 'seats')}</span>
+          </p>
+          <BarraSegmentos valor={stadiumLevel} max={MAX_LEVEL} segmentos={MAX_LEVEL} className="h-2.5 max-w-[260px]" />
+          <button
+            type="button"
+            disabled={!stadiumCanUp}
+            onClick={() => setQuickPendingId('stadium')}
+            className={cn(
+              'mr-1 mt-1 inline-flex min-h-[56px] items-center justify-center gap-2 px-5 font-impact text-[21px] uppercase leading-none',
+              stadiumCanUp
+                ? 'bg-rua text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] active:translate-y-0.5'
+                : stadiumUpgrade.hasUpgrade
+                  ? 'cursor-not-allowed border-2 border-fio bg-asfalto-27 text-suave'
+                  : 'cursor-not-allowed bg-ouro-27 text-asfalto-27',
+            )}
+          >
+            {stadiumUpgrade.hasUpgrade && !stadiumCanUp ? <Lock className="h-5 w-5 shrink-0" aria-hidden /> : null}
+            {stadiumUpgrade.hasUpgrade ? `${L('Expandir', 'Expand')} · ${stadiumUpgrade.title}` : L('Nível máximo', 'Max level')}
+          </button>
+        </TopoPagina>
 
-            <div className="flex min-w-0 flex-col">
-              <span className="font-spray text-[clamp(64px,19vw,120px)] font-black leading-[0.85] text-papel tabular-nums">
-                {(stadiumCapacityByLevel(stadiumLevel) / 1000).toFixed(0)}K
-              </span>
-              <span className="font-impact text-[clamp(18px,5vw,24px)] uppercase leading-tight text-suave">
-                {L('lugares pra torcida', 'seats for the fans')}
-              </span>
-            </div>
+        {aoAlcance.length ? <ul className="flex min-w-0 flex-col gap-2">{aoAlcance.map(linha)}</ul> : null}
 
-            <dl className="grid grid-cols-2 gap-px bg-linha">
-              <div className="bg-asfalto-27 px-4 py-3">
-                <dt className="font-prova text-[10px] font-bold uppercase tracking-[0.16em] text-mudo">{L('EXP/Torcedor', 'EXP/Fan')}</dt>
-                <dd className="font-impact text-[28px] leading-none text-papel tabular-nums">{stadiumExpPerSpectatorByLevel(stadiumLevel)}</dd>
-              </div>
-              <div className="bg-asfalto-27 px-4 py-3">
-                <dt className="font-prova text-[10px] font-bold uppercase tracking-[0.16em] text-mudo">{L('Nível', 'Level')}</dt>
-                <dd className="pt-1"><BarraSegmentos valor={stadiumLevel} max={MAX_LEVEL} segmentos={MAX_LEVEL} className="h-3" /></dd>
-              </div>
+        <div className="flex min-w-0 flex-col">
+          {trancadas.length ? (
+            <Dobra titulo={L('Trancadas', 'Locked')} valor={trancadas.length}>
+              <ul className="flex min-w-0 flex-col gap-2">{trancadas.map(linha)}</ul>
+            </Dobra>
+          ) : null}
+          <LinhaPorta to="/clube/academia" titulo={L('Ver jovens', 'See youngsters')} />
+          <LinhaPorta onClick={() => setQuickPendingId('megastore')} titulo={L('Campanha da loja', 'Store campaign')} valor={`${formatExp(CITY_QUICK_STORE_COST_EXP)} EXP`} />
+          <Dobra titulo={L('Efeitos de hoje', 'Current effects')}>
+            <dl className="flex flex-col">
+              {CITY_STRUCTURE_DEFS.flatMap((d) => d.statsForLevel(levelOf(structuresState, d.structureId)).filter((x) => x.value !== '—').map((x) => (
+                <div key={`${d.uiId}-${x.label}`} className="flex min-h-[40px] items-center justify-between gap-3 border-b border-linha">
+                  <dt className="min-w-0 text-[15px] text-suave">{x.label}</dt>
+                  <dd className="shrink-0 font-impact text-[19px] leading-none text-papel tabular-nums">{x.value}</dd>
+                </div>
+              )))}
             </dl>
-
-            <button
-              type="button"
-              disabled={!stadiumCanUp}
-              onClick={() => setQuickPendingId('stadium')}
-              className={cn(
-                'mb-1 mr-1 inline-flex min-h-[56px] w-[calc(100%-0.25rem)] items-center justify-center gap-2 px-5 font-impact text-[clamp(17px,4.8vw,21px)] uppercase leading-none transition-[transform,box-shadow]',
-                stadiumCanUp
-                  ? 'bg-rua text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-papel)]'
-                  : stadiumUpgrade.hasUpgrade
-                    ? 'cursor-not-allowed border-2 border-dashed border-fio text-mudo'
-                    : 'cursor-not-allowed bg-ouro-27 text-asfalto-27',
-              )}
-            >
-              <ArrowUpCircle className="h-5 w-5 shrink-0" />
-              <span className="min-w-0 truncate">
-                {stadiumUpgrade.hasUpgrade ? L(`Expandir · ${stadiumUpgrade.title}`, `Expand · ${stadiumUpgrade.title}`) : L('Nível Máximo', 'Max Level')}
-              </span>
-              {stadiumCanUp && <span aria-hidden>→</span>}
-            </button>
-          </div>
-        </motion.section>
-
-      {/* Grid de estruturas menores */}
-      <section className="flex w-full min-w-0 max-w-full flex-col gap-3">
-      <SecaoRua label={L('Outras estruturas', 'Other facilities')} aside={CITY_STRUCTURE_DEFS.length - 1} />
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-full min-w-0">
-        {CITY_STRUCTURE_DEFS.slice(1).map((struct, idx) => {
-          const level = levelOf(structuresState, struct.structureId);
-          const upgrade = upgradeLine(struct.structureId, level, finance.ole, finance.broCents);
-          const canQuick = struct.structureId === 'megastore' ? canQuickStore : true;
-
-          return (
-            <motion.div
-              key={struct.uiId}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 + idx * 0.05 }}
-              className="relative flex w-full min-w-0 max-w-full flex-col gap-4 bg-concreto p-5 sm:p-6"
-            >
-              {/* Header */}
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-rua">
-                  <struct.icon className="h-6 w-6 text-rua" strokeWidth={2.2} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate font-impact text-[24px] uppercase leading-none text-papel">
-                    {struct.name}
-                  </h3>
-                  <p className="mt-1 font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">
-                    {L('Nível', 'Level')} {level}/{MAX_LEVEL}
-                  </p>
-                </div>
-              </div>
-              <BarraSegmentos valor={level} max={MAX_LEVEL} segmentos={MAX_LEVEL} className="h-2.5" />
-
-              {/* Descrição */}
-              <p className="truncate text-[13px] leading-relaxed text-suave">
-                {struct.desc}
-              </p>
-
-              {/* Stats principais — todos os benefícios do nível atual */}
-              <dl className="flex flex-col border-t-2 border-dashed border-linha pt-2">
-                {struct.statsForLevel(level).map((stat, i) => (
-                  <div key={i} className="flex items-center justify-between gap-2 border-b border-linha py-1.5 last:border-b-0">
-                    <dt className="font-prova text-[10px] font-bold uppercase tracking-[0.1em] text-mudo">{stat.label}</dt>
-                    <dd className="font-impact text-[16px] leading-none text-papel tabular-nums">{stat.value}</dd>
-                  </div>
-                ))}
-              </dl>
-
-              {/* Ações */}
-              <div className="mt-auto flex gap-2 pb-1 pr-1">
-                <button
-                  type="button"
-                  disabled={!upgrade.hasUpgrade}
-                  onClick={() => {
-                    if (!upgrade.hasUpgrade) return;
-                    setUpgradeModalState({
-                      structureId: struct.structureId,
-                      phase: upgrade.canAfford ? 'confirm' : 'insufficient',
-                    });
-                  }}
-                  className={cn(
-                    'inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 px-2 font-impact text-[15px] uppercase leading-none transition-colors disabled:cursor-not-allowed',
-                    !upgrade.hasUpgrade
-                      ? 'bg-ouro-27 text-asfalto-27'
-                      : upgrade.canAfford
-                        ? 'border-2 border-papel text-papel hover:bg-papel hover:text-asfalto-27'
-                        : 'border-2 border-dashed border-fio text-mudo hover:border-papel',
-                  )}
-                >
-                  <TrendingUp className="h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 truncate">{upgrade.hasUpgrade ? L(`Evoluir · ${upgrade.title}`, `Upgrade · ${upgrade.title}`) : L('Nível máximo', 'Max level')}</span>
-                </button>
-                {struct.action && struct.actionIcon && (
-                  <button
-                    type="button"
-                    disabled={!canQuick}
-                    onClick={() => setQuickPendingId(struct.structureId)}
-                    className={cn(
-                      'inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 px-2 font-impact text-[15px] uppercase leading-none transition-[transform,box-shadow]',
-                      canQuick
-                        ? 'bg-rua text-asfalto-27 shadow-[3px_3px_0_var(--color-papel)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_var(--color-papel)]'
-                        : 'cursor-not-allowed border-2 border-dashed border-fio text-mudo',
-                    )}
-                  >
-                    <struct.actionIcon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="min-w-0 truncate">{struct.action.split(' ')[0]}</span>
-                    {canQuick && <span aria-hidden>→</span>}
-                  </button>
-                )}
-              </div>
-
-              {/* Link para detalhes */}
-              {struct.structureId === 'youth_academy' && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/clube/academia')}
-                  className="inline-flex min-h-[40px] items-center gap-1 self-start font-impact text-[16px] uppercase text-rua transition-colors hover:text-papel"
-                >
-                  <span>{L('Ver promessas', 'View prospects')}</span>
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              )}
-            </motion.div>
-          );
-        })}
-      </div>
-      </section>
+          </Dobra>
+        </div>
       </div>
 
       {/* Modal de Upgrade (Evoluir) com 3 fases */}
@@ -490,7 +340,7 @@ export function City() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"
               onClick={upgradeModalState.phase === 'success' ? handleClose : undefined}
             >
               <motion.div
@@ -504,36 +354,25 @@ export function City() {
                 {upgradeModalState.phase === 'confirm' && (
                   <>
                     <div className="border-b-2 border-linha p-5">
-                      <span className="font-prova text-[11px] font-bold uppercase tracking-[0.22em] text-mudo">— {L('Evoluir', 'Upgrade')}</span>
-                      <div className="mt-1 flex items-center gap-3">
+                      <div className="flex items-center gap-3">
                         {def && <def.icon className="h-7 w-7 shrink-0 text-rua" strokeWidth={2} />}
                         <h3 className="font-impact text-[28px] uppercase leading-none text-papel">
-                          {def?.name}
+                          {def?.name} {level + 1}
                         </h3>
                       </div>
                     </div>
 
                     <div className="space-y-5 p-5">
                       {/* Custo */}
-                      <div className="border-2 border-linha p-4">
-                        <p className="font-prova text-[10px] font-bold uppercase tracking-[0.2em] text-mudo">
-                          {L('Custo da Evolução', 'Upgrade Cost')}
-                        </p>
-                        <p className="mt-1 font-spray text-[40px] font-black leading-none text-papel tabular-nums">
-                          {cost?.currency === 'exp' ? formatExp(cost.amount) : formatBroFromCents(cost?.amount ?? 0)}
-                        </p>
-                      </div>
+                      <p className="font-impact text-[40px] leading-none text-ouro-27 tabular-nums">{upgrade.title}</p>
 
                       {/* Benefícios */}
                       <div className="space-y-2">
-                        <p className="font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">
-                          — {L(`Benefícios do Nível ${level + 1}`, `Level ${level + 1} Benefits`)}
-                        </p>
                         <ul className="flex flex-col">
                           {def?.statsForLevel(level + 1).slice(0, 3).map((stat, i) => (
-                            <li key={i} className="flex items-center justify-between gap-2 border-b border-linha py-1.5 text-[13px] last:border-b-0">
+                            <li key={i} className="flex items-center justify-between gap-2 border-b border-linha py-2 text-[15px] last:border-b-0">
                               <span className="text-suave">{stat.label}</span>
-                              <span className="font-impact text-[16px] text-papel">{stat.value}</span>
+                              <span className="font-impact text-[19px] text-papel">{stat.value}</span>
                             </li>
                           ))}
                         </ul>
@@ -575,7 +414,7 @@ export function City() {
                         transition={{ type: 'spring', stiffness: 200, damping: 15 }}
                         className="inline-flex flex-col items-center bg-rua px-5 py-3 text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)]"
                       >
-                        <span className="font-prova text-[10px] font-bold uppercase tracking-[0.2em]">{L('Nível', 'Level')}</span>
+                        <span className="font-impact text-[16px] uppercase">{L('Nível', 'Level')}</span>
                         <span className="font-spray text-[56px] font-black leading-none">{level + 1}</span>
                       </motion.span>
 
@@ -588,14 +427,6 @@ export function City() {
                         {L('Subiu na moral.', 'Levelled up.')}
                       </motion.h3>
 
-                      <motion.p
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 0.4 }}
-                        className="text-[14px] text-suave"
-                      >
-                        {L(`${def?.name} agora está no nível ${level + 1}`, `${def?.name} is now level ${level + 1}`)}
-                      </motion.p>
                     </div>
 
                     <div className="border-t-2 border-linha p-5">
@@ -629,19 +460,16 @@ export function City() {
                         transition={{ delay: 0.3 }}
                         className="font-impact text-[28px] uppercase leading-none text-papel"
                       >
-                        {L('Saldo Insuficiente', 'Insufficient Balance')}
+                        {L('Falta saldo', 'Not enough balance')}
                       </motion.h3>
 
                       <motion.p
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ delay: 0.4 }}
-                        className="text-[14px] text-suave"
+                        className="text-[16px] text-suave"
                       >
-                        {cost?.currency === 'exp'
-                          ? L(`Precisa de ${formatExp(cost.amount)} EXP para evoluir ${def?.name}`, `You need ${formatExp(cost.amount)} EXP to upgrade ${def?.name}`)
-                          : L(`Precisa de ${formatBroFromCents(cost?.amount ?? 0)} para evoluir ${def?.name}`, `You need ${formatBroFromCents(cost?.amount ?? 0)} to upgrade ${def?.name}`)
-                        }
+                        {def?.name}: {upgrade.title}
                       </motion.p>
                     </div>
 
@@ -669,7 +497,7 @@ export function City() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
+            className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
             onClick={() => setQuickPendingId(null)}
             role="presentation"
           >
@@ -686,27 +514,26 @@ export function City() {
               <div className="flex shrink-0 items-center justify-between border-b-2 border-linha p-4">
                 <h3
                   id="city-quick-confirm-title"
-                  className="pr-2 font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo"
+                  className="pr-2 font-impact text-[28px] uppercase leading-none text-papel"
                 >
-                  — {L('Confirmar ação', 'Confirm action')}
+                  {quickConfirmCopy.title}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setQuickPendingId(null)}
-                  className="shrink-0 p-1 text-mudo transition-colors hover:text-papel"
+                  className="-my-2 flex h-12 w-12 shrink-0 items-center justify-center text-mudo transition-colors hover:text-papel"
                   aria-label={L('Fechar', 'Close')}
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain p-5">
-                <p className="font-voz text-[26px] leading-tight text-papel">{quickConfirmCopy.title}</p>
                 {quickConfirmCopy.costExpLine && (
-                  <p className="font-impact text-[22px] uppercase leading-tight text-papel">
+                  <p className="font-impact text-[40px] uppercase leading-none text-ouro-27">
                     {quickConfirmCopy.costExpLine}
                   </p>
                 )}
-                <ul className="space-y-2 border-l-[3px] border-fio pl-3 text-[14px] leading-relaxed text-suave">
+                <ul className="space-y-2 text-[17px] leading-relaxed text-suave">
                   {quickConfirmCopy.lines.map((line, i) => (
                     <li key={i}>{line}</li>
                   ))}

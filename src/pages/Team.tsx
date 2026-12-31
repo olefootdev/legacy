@@ -1,14 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
-  Save,
   Shield,
   LayoutGrid,
   Check,
   AlertCircle,
   Sparkles,
-  Megaphone,
   Heart,
   Info,
   Scale,
@@ -21,16 +20,16 @@ import {
   Crosshair,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { jogadorCriadoDe } from '@/criarJogador/jogador';
 import { caminhoAtePico, lendaPorId, nomeDaLenda } from '@/criarJogador/lendas';
 import { cn } from '@/lib/utils';
-import { BarraSegmentos, DEGRAU_CLASSES, SecaoRua } from '@/components/ui';
-import { DEGRAU_INFO, ModalTopoRua, OvrSelo, VazioRua, anelDegrau, degrauDe, ovrNumeroClasses } from '@/components/clube/escada';
+import { DEGRAU_CLASSES, LinhaPorta, SecaoRua, TopoPagina } from '@/components/ui';
+import { ModalTopoRua, OvrSelo, VazioRua, anelDegrau, degrauDe, ovrNumeroClasses } from '@/components/clube/escada';
 import { playerPortraitSrc, playerDisplayName } from '@/lib/playerPortrait';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { overallFromAttributes, playerToCardView, samePersonKey } from '@/entities/player';
-import { FORMATION_SCHEME_LIST, SCHEME_LINE_GROUPS, pitchUiSlots } from '@/match-engine/formations/catalog';
+import { FORMATION_SCHEME_LIST, pitchUiSlots } from '@/match-engine/formations/catalog';
 import {
   PRESET_LABEL_PT,
   PRESET_DESCRIPTION_PT,
@@ -62,9 +61,7 @@ import { suggestBestLineup } from '@/team/suggestBestLineup';
 import { GachaCreatePlayerModal } from '@/components/GachaCreatePlayerModal';
 import { AcademyCardDeliveryModal } from '@/components/AcademyCardDeliveryModal';
 import { TeamPlayerSeasonSheet } from '@/team/TeamPlayerSeasonSheet';
-import { TeamMeuTimeHeader } from '@/pages/TeamMeuTimeHeader';
 import { useTrackScreen, trackMissionEvent } from '@/progression/trackEvent';
-import { BackButton } from '@/components/BackButton';
 import { PlayerConsequencesBadge } from '@/components/olefoot-python-mode/PlayerConsequencesBadge';
 import { PlayerStatusBadge } from '@/components/player/PlayerStatusBadge';
 import { calcMarketMakerOffer, marketMakerDiscountLabel } from '@/market/marketMaker';
@@ -133,7 +130,10 @@ export function Team() {
   const [pendingFormation, setPendingFormation] = useState(formationScheme);
   const [pendingPreset, setPendingPreset] = useState<PlayingStylePresetId>(currentPresetId);
   const [presetInfoId, setPresetInfoId] = useState<PlayingStylePresetId | null>(null);
-  const [createProspectOpen, setCreateProspectOpen] = useState(false);
+  /** `?criar=1` (vem da Academia) já abre a criação. */
+  const [createProspectOpen, setCreateProspectOpen] = useState(
+    () => searchParams.get('criar') === '1' && countActiveAcademyProspects(playersById) < MAX_ACTIVE_ACADEMY_PROSPECTS,
+  );
   /** Feedback visível no painel (substitui alert nativo). */
   const [saveBanner, setSaveBanner] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [announcePlayer, setAnnouncePlayer] = useState<CardPlayer | null>(null);
@@ -141,6 +141,9 @@ export function Team() {
   const [sheetPlayerId, setSheetPlayerId] = useState<string | null>(null);
   /** Sprint B-3: menu de ações ao clicar num token do campo (Substituir/Skill/Anunciar). */
   const [pitchMenu, setPitchMenu] = useState<{ slotId: string; player: CardPlayer } | null>(null);
+  /** O mesmo menu pra quem está no banco (Escalar / Ficha / Vender). */
+  const [bancoMenu, setBancoMenu] = useState<CardPlayer | null>(null);
+  const campoRef = useRef<HTMLDivElement>(null);
 
   // ?player=<id> abre a ficha do jogador (deep-link das notificações de contrato).
   useEffect(() => {
@@ -224,7 +227,7 @@ export function Team() {
 
   const handleEscalarToSlot = (player: CardPlayer, slotId: string) => {
     if (personAlreadyStarting(player, slotId)) {
-      setSaveBanner({ kind: 'error', text: L(`${player.name} já está escalado. Só pode 1 ${player.name} em campo por vez.`, `${player.name} is already in the lineup. Only 1 ${player.name} on the pitch at a time.`) });
+      setSaveBanner({ kind: 'error', text: L(`${player.name} já está em campo.`, `${player.name} is already on the pitch.`) });
       return;
     }
     setSaveBanner(null);
@@ -235,7 +238,7 @@ export function Team() {
 
   const handleEscalar = (player: CardPlayer) => {
     if (personAlreadyStarting(player)) {
-      setSaveBanner({ kind: 'error', text: L(`${player.name} já está escalado. Só pode 1 ${player.name} em campo por vez.`, `${player.name} is already in the lineup. Only 1 ${player.name} on the pitch at a time.`) });
+      setSaveBanner({ kind: 'error', text: L(`${player.name} já está em campo.`, `${player.name} is already on the pitch.`) });
       return;
     }
     // Try to find an empty slot that matches the player's position
@@ -251,7 +254,8 @@ export function Team() {
       setLineupDirty(true);
       setLineup((prev) => ({ ...prev, [targetSlot!.id]: player }));
     } else {
-      alert(L('O time já está completo! Remova um jogador do campo primeiro.', 'The team is already full! Remove a player from the pitch first.'));
+      setSaveBanner({ kind: 'error', text: L('Time cheio. Toque em quem sai.', 'Team full. Tap who comes off.') });
+      campoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -287,13 +291,13 @@ export function Team() {
     setLineup(next);
     setLineupDirty(true);
     setSelectedSlotId(null);
-    setSaveBanner({ kind: 'success', text: res.note });
+    setSaveBanner({ kind: 'success', text: L('Melhor time em campo. Agora salve.', 'Best team on the pitch. Now save.') });
   };
 
   const handleSave = () => {
     const filledSlots = pitchSlots.filter((s) => lineup[s.id]).length;
     if (filledSlots !== pitchSlots.length) {
-      setSaveBanner({ kind: 'error', text: L('VOCÊ PRECISA PREENCHER TODAS AS POSIÇÕES', 'YOU MUST FILL ALL POSITIONS') });
+      setSaveBanner({ kind: 'error', text: L('Falta gente no time.', 'Your team has gaps.') });
       return;
     }
     setSaveBanner(null);
@@ -308,7 +312,7 @@ export function Team() {
     setLineupDirty(false);
     setTimeout(() => {
       setIsSaving(false);
-      setSaveBanner({ kind: 'success', text: L('Escalação salva com sucesso.', 'Lineup saved.') });
+      setSaveBanner({ kind: 'success', text: L('Time salvo.', 'Team saved.') });
     }, 400);
   };
 
@@ -320,7 +324,7 @@ export function Team() {
     const name = announcePlayer.name;
     dispatch({ type: 'MARKET_MAKER_ACCEPT', playerId: announcePlayer.id, offerExp });
     setAnnouncePlayer(null);
-    setSaveBanner({ kind: 'success', text: L(`Market Maker comprou ${name} por ${formatExp(offerExp)} EXP`, `Market Maker bought ${name} for ${formatExp(offerExp)} EXP`) });
+    setSaveBanner({ kind: 'success', text: L(`${name} vendido por ${formatExp(offerExp)} EXP`, `${name} sold for ${formatExp(offerExp)} EXP`) });
     // Salvar no Supabase (fire-and-forget)
     const sb = getSupabase();
     if (sb) {
@@ -347,58 +351,27 @@ export function Team() {
     });
   };
 
+  const academiaCheia = countActiveAcademyProspects(playersById) >= MAX_ACTIVE_ACADEMY_PROSPECTS;
+  const lendaDoCriado = lendaPorId(jogadorCriado?.criadoPorFoto?.lenda?.id);
+  const criadoValor = !jogadorCriado
+    ? undefined
+    : lendaDoCriado
+      ? `${caminhoAtePico(lendaDoCriado, overallFromAttributes(jogadorCriado.attrs, jogadorCriado.pos))}% ${nomeDaLenda(lendaDoCriado, L('pt', 'en') === 'en')}`
+      : L('Sortear', 'Draw');
   const xiDegrau = startersStrength.count === 0 ? null : degrauDe(Math.round(startersStrength.avg));
 
   return (
     <div className="w-full max-w-[100vw] min-w-0 mx-auto overflow-x-hidden pb-8">
-      <div className="w-full max-w-6xl min-w-0 mx-auto px-3 sm:px-4 lg:px-8 space-y-6 md:space-y-8">
-      <div className="flex items-center justify-between gap-3">
-        <BackButton to="/clube" label={L('Clube', 'Club')} />
-        <Link to="/clube/elenco-vivo" className="font-impact text-[14px] uppercase text-rua">{L('Elenco vivo', 'Living squad')} →</Link>
-      </div>
+      <div className="w-full max-w-6xl min-w-0 mx-auto px-3 sm:px-4 lg:px-8 space-y-4 md:space-y-6">
       <div data-tutorial-anchor="team-hero">
-      <TeamMeuTimeHeader
-        title={L('Plantel Principal', 'First Team')}
-        customHero={
-          <PlantelHero
-            clubName={club.name}
-            formation={formationScheme}
-            squadSize={Object.keys(playersById).length}
-            startersCount={startersStrength.count}
-            startersCap={pitchSlots.length}
-            xiAvgOverall={startersStrength.avg}
-            favoriteRealTeamName={favoriteRealTeam?.name}
-            onChooseFormation={() => {
-              setPendingFormation(formationScheme);
-              setPendingPreset(currentPresetId);
-              setPresetInfoId(null);
-              setFormationModalOpen(true);
-            }}
-            onCreatePlayer={() => setCreateProspectOpen(true)}
-            academyUsed={countActiveAcademyProspects(playersById)}
-            academyCap={MAX_ACTIVE_ACADEMY_PROSPECTS}
-          />
-        }
-      />
+        <TopoPagina
+          titulo={L('Elenco', 'Squad')}
+          arte="elenco"
+          foco="70% 22%"
+          voltar="/clube"
+          className="min-h-[122px] gap-0 sm:min-h-[190px]"
+        />
       </div>
-
-      {/* CREATE YOUR PLAYER: o jogador com o rosto do manager (docs/CREATE-YOUR-PLAYER.md). */}
-      <Link
-        to="/criar-jogador"
-        className="flex min-h-[56px] w-full items-center justify-between gap-3 border-2 border-rua px-4 py-2 text-left transition-colors hover:bg-rua/10"
-      >
-        <span className="min-w-0">
-          <span className="block font-impact text-[17px] uppercase leading-tight text-rua">{jogadorCriado ? L(`Seu jogador: ${jogadorCriado.name}`, `Your player: ${jogadorCriado.name}`) : L('Crie seu jogador', 'Create your player')}</span>
-          <span className="block text-xs text-papel/70">{(() => {
-            if (!jogadorCriado) return L('5 fotos, um perfil lendário sorteado e você entra em campo com força 89', '5 photos, a drawn legendary profile and you take the pitch at 89');
-            const lenda = lendaPorId(jogadorCriado.criadoPorFoto?.lenda?.id);
-            if (!lenda) return L('Sorteie o perfil lendário (nasce com 89)', 'Draw the legendary profile (starts at 89)');
-            const en = L('pt', 'en') === 'en';
-            return L(`Joga como ${nomeDaLenda(lenda, en)} · ${caminhoAtePico(lenda, overallFromAttributes(jogadorCriado.attrs, jogadorCriado.pos))}% do caminho até o pico`, `Plays like ${nomeDaLenda(lenda, en)} · ${caminhoAtePico(lenda, overallFromAttributes(jogadorCriado.attrs, jogadorCriado.pos))}% of the way to the peak`);
-          })()}</span>
-        </span>
-        <span aria-hidden className="font-impact text-xl text-rua">→</span>
-      </Link>
 
       {/*
         `items-stretch` (não `items-start`): em coluna, filhos ocupam 100% da largura útil — evita largura
@@ -407,24 +380,30 @@ export function Team() {
       <div className="flex w-full min-w-0 max-w-full flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         {/* Esquerda: o campo de giz — várzea riscada no concreto */}
         <div className="h-fit w-full min-w-0 max-w-full shrink-0 lg:sticky lg:top-24 lg:w-[55%]">
-          <div className="relative box-border w-full min-w-0 max-w-full overflow-x-hidden bg-asfalto-27 py-1">
-            <div className="mx-auto w-full min-w-0 max-w-[min(100%,22rem)] sm:max-w-[28rem] md:max-w-[32rem] lg:max-w-[40rem]">
-              <div className="mb-3 flex w-full min-w-0 items-center justify-between gap-2">
-                <SecaoRua label={L('Titulares', 'Starters')} aside={`${startersStrength.count}/${pitchSlots.length}`} className="min-w-0 flex-1" />
+          <div ref={campoRef} className="relative box-border w-full min-w-0 max-w-full scroll-mt-24 overflow-x-hidden bg-asfalto-27">
+            <div className="mx-auto w-full min-w-0 max-w-full sm:max-w-[28rem] md:max-w-[32rem] lg:max-w-[40rem]">
+              <div className="mb-3 grid w-full min-w-0 grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={handleSuggestLineup}
-                  title={L('Sugerir escalação (GameSpirit)', 'Suggest lineup (GameSpirit)')}
-                  aria-label={L('Sugerir escalação', 'Suggest lineup')}
-                  className="inline-flex min-h-[40px] shrink-0 touch-manipulation items-center justify-center gap-1.5 border-2 border-rua px-3 font-impact text-[15px] uppercase leading-none text-rua transition-colors [-webkit-tap-highlight-color:transparent] hover:bg-rua hover:text-asfalto-27"
+                  onClick={() => {
+                    setPendingFormation(formationScheme);
+                    setPendingPreset(currentPresetId);
+                    setPresetInfoId(null);
+                    setFormationModalOpen(true);
+                  }}
+                  aria-label={L(`Tática, formação ${formationScheme}`, `Tactics, formation ${formationScheme}`)}
+                  className={BOTAO_CAMPO}
                 >
-                  {L('Sugerir', 'Suggest')} <span aria-hidden>→</span>
+                  <LayoutGrid className="h-5 w-5 shrink-0 text-rua" aria-hidden /> {formationScheme}
+                </button>
+                <button type="button" onClick={handleSuggestLineup} className={BOTAO_CAMPO}>
+                  <Sparkles className="h-5 w-5 shrink-0 text-rua" aria-hidden /> {L('Melhor time', 'Best team')}
                 </button>
               </div>
 
               {/* Pitch: `min-w-0` + `max-w-full` garantem que a caixa de aspeto nunca força overflow horizontal.
                   DS 2027: só mudou a COR — concreto com linhas de giz. Posições intactas. */}
-              <div className="rua-grao relative aspect-[68/105] w-full min-w-0 max-w-full overflow-hidden border-2 border-linha bg-concreto">
+              <div className="rua-grao relative aspect-[68/79] min-h-[410px] w-full sm:aspect-[68/100] min-w-0 max-w-full overflow-hidden border-2 border-linha bg-concreto">
               {/* Força do XI: soma dos OVR dos titulares (canto superior esquerdo) — a cor sai do degrau da média */}
               <div
                 className={cn(
@@ -432,27 +411,11 @@ export function Team() {
                   xiDegrau ? DEGRAU_CLASSES[xiDegrau] : 'border-2 border-dashed border-fio bg-asfalto-27 text-mudo',
                 )}
                 style={{ maxWidth: 'calc(100% - 0.5rem)' }}
-                title={
-                  startersStrength.count === 0
-                    ? L('Escala os titulares para ver a força combinada (soma dos OVR).', 'Pick your starters to see the combined strength (sum of OVR).')
-                    : L(`Força do XI: soma dos OVR dos titulares = ${startersStrength.sum}. Média do XI = ${startersStrength.avg.toFixed(1)}. Escalados: ${startersStrength.count} de ${pitchSlots.length}.`, `XI strength: starters' OVR sum = ${startersStrength.sum}. XI average = ${startersStrength.avg.toFixed(1)}. Picked: ${startersStrength.count} of ${pitchSlots.length}.`)
-                }
+                title={L(`Média dos titulares (soma ${startersStrength.sum})`, `Starters' average (sum ${startersStrength.sum})`)}
               >
-                <p className="font-prova text-[clamp(7px,1.6vw,10px)] font-bold uppercase leading-none tracking-[0.18em] opacity-75">
-                  Overall
-                </p>
-                <p
-                  className={cn(
-                    'mt-0.5 font-impact text-[clamp(20px,6vw,48px)] leading-none tabular-nums',
-                    xiDegrau && ovrNumeroClasses(xiDegrau),
-                  )}
-                >
-                  {startersStrength.count === 0 ? '—' : startersStrength.sum}
-                </p>
-                <p className="mt-0.5 font-prova text-[clamp(6px,1.3vw,9px)] font-bold uppercase leading-none tracking-[0.12em] tabular-nums opacity-75">
-                  {startersStrength.count === 0
-                    ? `${pitchSlots.length} pos`
-                    : `${L('méd', 'avg')} ${Math.round(startersStrength.avg)} · ${startersStrength.count}/${pitchSlots.length}`}
+                <p className="font-impact text-[14px] uppercase leading-none">{L('Força', 'Rating')}</p>
+                <p className={cn('mt-0.5 font-impact text-[clamp(32px,9vw,48px)] leading-none tabular-nums', xiDegrau && ovrNumeroClasses(xiDegrau))}>
+                  {startersStrength.count === 0 ? '—' : Math.round(startersStrength.avg)}
                 </p>
               </div>
               {/* Linhas de giz */}
@@ -529,13 +492,13 @@ export function Team() {
                   ) : (
                     <Check className="w-5 h-5 shrink-0 mt-0.5 text-rua" strokeWidth={2.5} />
                   )}
-                  <p className="min-w-0 flex-1 break-words font-prova text-[12px] font-bold uppercase leading-snug tracking-[0.06em] md:text-[13px]">
+                  <p className="min-w-0 flex-1 break-words text-[16px] leading-snug">
                     {saveBanner.text}
                   </p>
                   <button
                     type="button"
                     onClick={() => setSaveBanner(null)}
-                    className="shrink-0 p-1 text-mudo hover:text-papel"
+                    className="-my-2 flex h-11 w-11 shrink-0 items-center justify-center text-mudo hover:text-papel"
                     aria-label={L('Fechar aviso', 'Close notice')}
                   >
                     <X className="w-4 h-4" />
@@ -548,10 +511,9 @@ export function Team() {
             <button
               onClick={handleSave}
               disabled={isSaving}
-              className="mb-2 mr-2 mt-5 box-border inline-flex min-h-[56px] w-[calc(100%-0.5rem)] items-center justify-center gap-2 bg-rua font-impact text-[22px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-papel)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_var(--color-papel)] disabled:cursor-not-allowed disabled:opacity-50 [-webkit-tap-highlight-color:transparent]"
+              className="mb-2 mr-2 mt-3 box-border inline-flex min-h-[56px] w-[calc(100%-0.5rem)] items-center justify-center gap-2 bg-rua font-impact text-[22px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-papel)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_var(--color-papel)] disabled:cursor-not-allowed disabled:opacity-50 [-webkit-tap-highlight-color:transparent]"
             >
-              <Save className="h-5 w-5 shrink-0" />
-              {isSaving ? L('Salvando…', 'Saving…') : L('Salvar titulares', 'Save starters')}
+              {isSaving ? L('Salvando…', 'Saving…') : L('Salvar time', 'Save team')}
               {!isSaving && <span aria-hidden>→</span>}
             </button>
           </div>
@@ -559,136 +521,58 @@ export function Team() {
 
         {/* Direita: reservas — cartas na escada por OVR */}
         <div className="flex min-w-0 w-full max-w-full flex-col gap-4 lg:w-1/2">
-          <SecaoRua
-            label={L('Jogadores disponíveis', 'Available players')}
-            aside={`${availablePlayers.length} ${availablePlayers.length === 1 ? L('reserva', 'sub') : L('reservas', 'subs')}`}
-          />
+          <SecaoRua label={L('Banco', 'Bench')} aside={availablePlayers.length} />
 
-          <div className="space-y-4 lg:overflow-y-auto lg:pr-3 lg:max-h-[calc(100vh-16rem)] pb-[max(3rem,env(safe-area-inset-bottom,0px))]">
-            <AnimatePresence>
+          <div className="flex min-w-0 flex-col gap-4">
+            <ul className="grid min-w-0 grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5">
               {availablePlayers.map((player) => {
-                const stats = [
-                  { label: 'PAC', val: player.pac },
-                  { label: 'SHO', val: player.sho },
-                  { label: 'PAS', val: player.pas },
-                  { label: 'FAT', val: player.fatigue },
-                ];
                 const entity = playersById[player.id];
-                const health = entity ? playerHealth[entity.id] : undefined;
-                const d = degrauDe(player.ovr);
                 return (
-                <motion.div
-                  key={player.id}
-                  layout
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  className="group flex min-w-0 overflow-hidden bg-concreto"
-                >
-                  {/* A carta — degrau pelo OVR. Clicável pra abrir a ficha. */}
-                  <button
-                    type="button"
-                    className={cn(
-                      'relative flex w-28 flex-shrink-0 cursor-pointer flex-col gap-1.5 p-2 text-left sm:w-32 md:w-36 [-webkit-tap-highlight-color:transparent]',
-                      DEGRAU_CLASSES[d],
-                    )}
-                    onClick={() => setSheetPlayerId(player.id)}
-                    aria-label={L(`Ficha de ${player.name}, OVR ${player.ovr}, ${DEGRAU_INFO[d].nome}`, `${player.name} sheet, OVR ${player.ovr}, ${DEGRAU_INFO[d].nome}`)}
-                  >
-                    <div className="flex items-start justify-between gap-1">
-                      <span className={cn('font-impact text-[clamp(36px,5.5vw,48px)] leading-[0.85] tabular-nums', ovrNumeroClasses(d))}>
-                        {player.ovr}
+                  <li key={player.id} className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setBancoMenu(player)}
+                      aria-label={L(`${player.name}, ${rotuloPosicao(player.pos)}, força ${player.ovr}`, `${player.name}, ${rotuloPosicao(player.pos)}, rating ${player.ovr}`)}
+                      className="group flex w-full min-w-0 flex-col items-stretch gap-1 bg-concreto pb-2 text-center hover:bg-linha focus-visible:outline-2 focus-visible:outline-rua"
+                    >
+                      <span className="relative block aspect-square w-full overflow-hidden bg-linha">
+                        <img
+                          src={playerPortraitSrc({ id: player.id, name: player.name, portraitUrl: player.portraitUrl }, 200, 300)}
+                          alt=""
+                          loading="lazy"
+                          className="absolute inset-0 max-w-none object-cover object-top"
+                          style={{ width: '100%', height: '100%' }}
+                          referrerPolicy="no-referrer"
+                        />
+                        <OvrSelo ovr={player.ovr} className="absolute left-0 top-0 h-7 min-w-7 px-1 text-[17px]" />
                       </span>
-                      <span className="font-impact text-[13px] uppercase leading-none">{rotuloPosicao(player.pos)}</span>
-                    </div>
-                    <div className={cn('relative aspect-[4/5] w-full overflow-hidden', d === 'respeito' ? 'bg-concreto' : 'bg-asfalto-27/10')}>
-                      <img
-                        src={playerPortraitSrc({ id: player.id, name: player.name, portraitUrl: player.portraitUrl }, 200, 300)}
-                        alt={player.name}
-                        className="absolute inset-0 object-cover object-top grayscale transition-all duration-300 group-hover:grayscale-0"
-                        style={{ width: '100%', height: '100%', maxWidth: 'none' }}
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                    <span className="font-prova text-[9px] font-bold uppercase tracking-[0.14em] opacity-80">
-                      {DEGRAU_INFO[d].n} · {DEGRAU_INFO[d].nome}
-                    </span>
-                  </button>
-
-                  {/* Info completa: header + atributos + botões (tudo em 1 coluna) */}
-                  <div className="relative flex min-w-0 flex-1 flex-col gap-3 px-3 py-3 md:px-4 md:py-3.5">
-                    {/* Header: nome + posição + badges */}
-                    <div className="flex items-start justify-between gap-2 min-w-0">
-                      <button
-                        type="button"
-                        className="min-w-0 flex-1 text-left cursor-pointer [-webkit-tap-highlight-color:transparent]"
-                        onClick={() => setSheetPlayerId(player.id)}
-                      >
-                        <p className="block min-w-0 truncate font-voz text-[clamp(22px,2.6vw,27px)] leading-none text-papel">
-                          {playerDisplayName(player)}
-                        </p>
-                        <p className="mt-1 font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">
-                          {player.countryFlagEmoji ? (
-                            <span className="mr-1.5 not-italic" title={player.country ?? undefined} aria-hidden>
-                              {player.countryFlagEmoji}
-                            </span>
-                          ) : null}
-                          {rotuloPosicao(player.pos)}
-                        </p>
-                      </button>
-                      {entity ? <PlayerStatusBadge player={entity} health={health} size="sm" /> : null}
-                    </div>
-
-                    {/* OLEFOOT PYTHON MODE — consequências persistentes do jogador */}
-                    <PlayerConsequencesBadge playerId={player.id} compact={false} />
-
-                    {/* Atributos em segmentos */}
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 md:gap-x-6 md:gap-y-3">
-                      {stats.map((s) => (
-                        <div key={s.label} className="min-w-0">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">{s.label}</span>
-                            <span className="font-impact text-[20px] leading-none tabular-nums text-papel">{s.val}</span>
-                          </div>
-                          <BarraSegmentos valor={Math.max(0, Math.min(100, s.val))} max={100} className="mt-1.5 h-2 gap-[3px]" />
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Botões de ação — abaixo dos atributos, full width */}
-                    <div className="mt-auto flex items-center gap-2 pt-1 pr-1 pb-1">
-                      <button
-                        type="button"
-                        onClick={() => handleEscalar(player)}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 bg-rua font-impact text-[16px] uppercase leading-none text-asfalto-27 shadow-[3px_3px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_var(--color-papel)] [-webkit-tap-highlight-color:transparent]"
-                      >
-                        {L('Escalar', 'Pick')} <span aria-hidden>→</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSaveBanner(null);
-                          setAnnouncePlayer(player);
-                        }}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 border-2 border-linha font-impact text-[16px] uppercase leading-none text-papel transition-colors hover:border-papel [-webkit-tap-highlight-color:transparent]"
-                      >
-                        <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        <span>{L('Anunciar', 'List')}</span>
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
+                      <span className="font-impact text-[16px] uppercase leading-none text-papel">{rotuloPosicao(player.pos)}</span>
+                      <span className="line-clamp-2 min-h-[30px] px-0.5 font-voz text-[15px] leading-none text-suave [overflow-wrap:anywhere]">{playerDisplayName(player)}</span>
+                      {entity && (player.fatigue >= 70 || entity.contractExpired) ? (
+                        <span className="px-1 font-impact text-[14px] uppercase leading-none text-baixa">{entity.contractExpired ? L('Contrato', 'Contract') : L('Cansado', 'Tired')}</span>
+                      ) : null}
+                    </button>
+                  </li>
                 );
               })}
-            </AnimatePresence>
+            </ul>
 
             {availablePlayers.length === 0 && (
               <VazioRua
-                frase={L('Banco vazio. Todo mundo em campo.', 'Empty bench. Everyone is on the pitch.')}
-                detalhe={L('Contrate no mercado.', 'Sign players in the Market.')}
-                acao={{ label: L('Ir pro mercado', 'Go to the market'), to: '/mercado/transfer' }}
+                frase={L('Banco vazio.', 'Empty bench.')}
+                acao={{ label: L('Contratar', 'Sign'), to: '/mercado/transfer' }}
               />
             )}
+
+            <nav aria-label={L('Mais do elenco', 'More squad')} className="flex min-w-0 flex-col">
+              <LinhaPorta to="/clube/elenco-vivo" titulo={L('Papéis e propostas', 'Roles & offers')} />
+              {/* CREATE YOUR PLAYER: o jogador com o rosto do manager (docs/CREATE-YOUR-PLAYER.md). */}
+              <LinhaPorta to="/criar-jogador" titulo={jogadorCriado ? jogadorCriado.name : L('Seu craque', 'Your star')} valor={criadoValor} />
+              {academiaCheia ? null : (
+                <LinhaPorta onClick={() => setCreateProspectOpen(true)} titulo={L('Criar jogador', 'Create player')} />
+              )}
+              {favoriteRealTeam?.name ? <LinhaPorta to="/ranking?tab=nacional&heart=1" titulo={favoriteRealTeam.name} valor={L('Ranking', 'Ranking')} /> : null}
+            </nav>
           </div>
         </div>
 
@@ -701,7 +585,7 @@ export function Team() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
+            className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
             onClick={() => setSelectedSlotId(null)}
           >
             <motion.div
@@ -712,8 +596,7 @@ export function Team() {
               className="my-auto flex w-full max-w-2xl flex-col overflow-hidden border-2 border-linha bg-asfalto-27 max-h-[min(85dvh,calc(100dvh-6rem))] sm:max-h-[80vh]"
             >
               <ModalTopoRua
-                rotulo={L('Escalar', 'Pick')}
-                titulo={rotuloPosicao(selectedSlot.label)}
+                titulo={L(`Escalar ${rotuloPosicao(selectedSlot.label)}`, `Pick ${rotuloPosicao(selectedSlot.label)}`)}
                 onClose={() => setSelectedSlotId(null)}
               />
 
@@ -722,9 +605,10 @@ export function Team() {
                   modalPlayers.map((player) => {
                     const d = degrauDe(player.ovr);
                     return (
-                    <div
+                    <button
+                      type="button"
                       key={player.id}
-                      className="group flex h-20 min-w-0 cursor-pointer overflow-hidden bg-concreto transition-colors hover:bg-linha md:h-24"
+                      className="group flex h-20 w-full text-left min-w-0 cursor-pointer overflow-hidden bg-concreto transition-colors hover:bg-linha md:h-24"
                       onClick={() => handleEscalarToSlot(player, selectedSlot.id)}
                     >
                       {/* Left: Image & OVR */}
@@ -752,20 +636,7 @@ export function Team() {
                           </div>
                         </div>
 
-                        {/* Stats */}
-                        <div className="mt-1.5 flex gap-3 md:mt-2 md:gap-4">
-                          {[
-                            ['PAC', player.pac],
-                            ['SHO', player.sho],
-                            ['PAS', player.pas],
-                            ['FAT', player.fatigue],
-                          ].map(([lbl, v]) => (
-                            <div key={lbl} className="flex flex-col">
-                              <span className="font-prova text-[9px] font-bold uppercase text-mudo">{lbl}</span>
-                              <span className="font-impact text-[14px] leading-none text-papel">{v}</span>
-                            </div>
-                          ))}
-                        </div>
+                        <span className="mt-1.5 font-impact text-[16px] leading-none text-suave">{L('Cansaço', 'Fatigue')} {Math.round(player.fatigue)}%</span>
                       </div>
 
                       {/* Right: CTA */}
@@ -774,14 +645,13 @@ export function Team() {
                           {L('Escalar', 'Pick')} <span aria-hidden>→</span>
                         </span>
                       </div>
-                    </div>
+                    </button>
                     );
                   })
                 ) : (
                   <VazioRua
                     frase={L(`Ninguém pra ${rotuloPosicao(selectedSlot.label)} no banco.`, `Nobody for ${rotuloPosicao(selectedSlot.label)} on the bench.`)}
-                    detalhe={L(`Nenhum jogador disponível para a posição ${rotuloPosicao(selectedSlot.label)}.`, `No players available for ${rotuloPosicao(selectedSlot.label)}.`)}
-                    acao={{ label: L('Ir para Mercado', 'Go to Market'), onClick: () => navigate('/transfer') }}
+                    acao={{ label: L('Contratar', 'Sign'), onClick: () => navigate('/transfer') }}
                   />
                 )}
               </div>
@@ -797,7 +667,7 @@ export function Team() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
+            className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
             onClick={() => setFormationModalOpen(false)}
           >
             <motion.div
@@ -808,22 +678,14 @@ export function Team() {
               className="my-auto flex w-full max-w-lg flex-col overflow-hidden border-2 border-linha bg-asfalto-27 max-h-[min(88dvh,calc(100dvh-6rem))] sm:max-h-[85vh]"
             >
               <ModalTopoRua
-                rotulo={L('Prancheta', 'Clipboard')}
-                titulo={
-                  <span className="inline-flex items-center gap-2">
-                    <LayoutGrid className="h-5 w-5 shrink-0 text-rua" aria-hidden />
-                    {L('Formação e Tática', 'Formation & Tactics')}
-                  </span>
-                }
+                titulo={L('Prancheta', 'Clipboard')}
                 onClose={() => setFormationModalOpen(false)}
               />
               <div className="space-y-6 overflow-y-auto p-4">
                 <section className="flex flex-col gap-3">
-                  <SecaoRua label={L('1. Formação', '1. Formation')} />
+                  <SecaoRua label={L('Formação', 'Formation')} />
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {FORMATION_SCHEME_LIST.map((id) => {
-                      const groups = SCHEME_LINE_GROUPS[id];
-                      const linesLabel = `${groups.def.length}-${groups.mid.length}-${groups.att.length}`;
                       const selected = pendingFormation === id;
                       return (
                         <button
@@ -844,9 +706,6 @@ export function Team() {
                             </span>
                           )}
                           <span className="block pr-5 font-spray text-[26px] font-black leading-none">{id}</span>
-                          <span className={cn('mt-1 block font-prova text-[10px] font-bold uppercase tracking-[0.12em]', selected ? 'text-asfalto-27/70' : 'text-mudo')}>
-                            {L('Linhas', 'Lines')} {linesLabel}
-                          </span>
                         </button>
                       );
                     })}
@@ -854,7 +713,7 @@ export function Team() {
                 </section>
 
                 <section className="flex flex-col gap-3">
-                  <SecaoRua label={L('2. Tática', '2. Tactics')} />
+                  <SecaoRua label={L('Tática', 'Tactics')} />
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {PRESET_IDS.map((id) => {
                       const Icon = PRESET_ICONS[id];
@@ -875,12 +734,12 @@ export function Team() {
                           >
                             <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', selected ? 'text-asfalto-27' : 'text-rua')} aria-hidden />
                             <span className="min-w-0 pr-6">
-                              <span className="block font-impact text-[14px] uppercase leading-tight">
+                              <span className="block font-impact text-[16px] uppercase leading-tight">
                                 {PRESET_LABEL_PT[id]}
                               </span>
                             </span>
                             {selected ? (
-                              <Check className="absolute right-7 top-2 h-3.5 w-3.5" strokeWidth={3} />
+                              <Check className="absolute bottom-2 right-2 h-3.5 w-3.5" strokeWidth={3} />
                             ) : null}
                           </button>
                           <button
@@ -890,7 +749,7 @@ export function Team() {
                               setPresetInfoId((cur) => (cur === id ? null : id));
                             }}
                             aria-label={`Info ${PRESET_LABEL_PT[id]}`}
-                            className={cn('absolute right-1 top-1 p-1 transition-colors', selected ? 'text-asfalto-27/70 hover:text-asfalto-27' : 'text-mudo hover:text-rua')}
+                            className={cn('absolute right-0 top-0 p-2.5 transition-colors', selected ? 'text-asfalto-27/70 hover:text-asfalto-27' : 'text-mudo hover:text-rua')}
                           >
                             <Info className="h-3.5 w-3.5" />
                           </button>
@@ -914,7 +773,7 @@ export function Team() {
                           <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <p className="mt-2 text-[13px] leading-relaxed text-suave">
+                      <p className="mt-2 text-[15px] leading-relaxed text-suave">
                         {PRESET_DESCRIPTION_PT[presetInfoId]}
                       </p>
                     </div>
@@ -945,7 +804,7 @@ export function Team() {
                   }}
                   className="inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-2 bg-rua px-4 font-impact text-[16px] uppercase leading-none text-asfalto-27 shadow-[4px_4px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_var(--color-papel)]"
                 >
-                  <span className="min-w-0 truncate">{L('Aplicar formação e tática', 'Apply formation & tactics')}</span>
+                  <span className="min-w-0 truncate">{L('Aplicar', 'Apply')}</span>
                   <span aria-hidden>→</span>
                 </button>
               </div>
@@ -964,7 +823,7 @@ export function Team() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[55] flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
+            className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto overscroll-y-contain bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:p-4"
             onClick={() => setAnnouncePlayer(null)}
             role="presentation"
           >
@@ -979,7 +838,6 @@ export function Team() {
               aria-labelledby="market-maker-title"
             >
               <ModalTopoRua
-                rotulo={L('#marketmaker #proposta', '#marketmaker #offer')}
                 titulo={announcePlayer.name}
                 tituloId="market-maker-title"
                 voz
@@ -988,17 +846,12 @@ export function Team() {
 
               {/* Oferta — valor que já existe: degrau RESPEITO (fio de ouro) */}
               <div className="space-y-5 p-5">
-                <p className="font-prova text-[12px] font-bold uppercase tracking-[0.14em] text-mudo">
-                  {rotuloPosicao(announcePlayer.pos)} · OVR {ent ? overallFromAttributes(ent.attrs, ent.pos) : '—'}
-                </p>
                 <div className="border-[3px] border-ouro-27 bg-asfalto-27 px-4 py-4">
-                  <p className="font-prova text-[11px] font-bold uppercase tracking-[0.22em] text-mudo">
-                    — {L('Oferta do Market Maker', 'Market Maker offer')}
-                  </p>
-                  <p className="mt-1 font-spray text-[clamp(38px,11vw,52px)] font-black leading-none text-ouro-27 tabular-nums">
+                  <p className="font-impact text-[18px] uppercase leading-none text-papel">{L('Oferta', 'Offer')}</p>
+                  <p className="mt-1.5 font-impact text-[clamp(38px,11vw,52px)] leading-none text-ouro-27 tabular-nums">
                     {formatExp(offerExp)} EXP
                   </p>
-                  <p className="mt-1.5 font-prova text-[11px] text-mudo">{discountLabel}</p>
+                  <p className="mt-1.5 text-[14px] text-suave">{discountLabel}</p>
                 </div>
 
                 <div className="flex flex-col gap-3 pb-1 pr-1 sm:flex-row sm:justify-end">
@@ -1014,7 +867,7 @@ export function Team() {
                     onClick={() => void handleMarketMakerAccept()}
                     className="inline-flex min-h-[48px] items-center justify-center gap-2 bg-rua px-4 font-impact text-[17px] uppercase leading-none text-asfalto-27 shadow-[4px_4px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_var(--color-papel)]"
                   >
-                    {L('Aceitar', 'Accept')} +{formatExp(offerExp)} EXP <span aria-hidden>→</span>
+                    {L('Vender', 'Sell')} <span aria-hidden>→</span>
                   </button>
                 </div>
               </div>
@@ -1054,29 +907,37 @@ export function Team() {
       {/* Sprint B-3: Menu de ações ao clicar num token do campo */}
       <AnimatePresence>
         {pitchMenu ? (
-          <PitchPlayerMenu
+          <MenuDoJogador
             player={pitchMenu.player}
             onClose={() => setPitchMenu(null)}
-            onSubstituir={() => {
-              const slotId = pitchMenu.slotId;
-              setPitchMenu(null);
-              handleRemove(slotId);
-              setSelectedSlotId(slotId);
-              setSaveBanner({
-                kind: 'success',
-                text: L(`Slot ${slotId} liberado. Escolha um substituto na lista.`, `Slot ${slotId} freed. Pick a replacement from the list.`),
-              });
-            }}
-            onVerSkill={() => {
-              const pid = pitchMenu.player.id;
-              setPitchMenu(null);
-              setSheetPlayerId(pid);
-            }}
-            onAnunciar={() => {
-              const card = pitchMenu.player;
-              setPitchMenu(null);
-              setAnnouncePlayer(card);
-            }}
+            acoes={[
+              { titulo: L('Trocar', 'Swap'), onClick: () => {
+                const slotId = pitchMenu.slotId;
+                setPitchMenu(null);
+                handleRemove(slotId);
+                setSelectedSlotId(slotId);
+                setSaveBanner({ kind: 'success', text: L('Escolha quem entra.', 'Pick who comes in.') });
+              } },
+              { titulo: L('Ficha', 'Profile'), onClick: () => { setSheetPlayerId(pitchMenu.player.id); setPitchMenu(null); } },
+              { titulo: L('Vender', 'Sell'), onClick: () => { setAnnouncePlayer(pitchMenu.player); setPitchMenu(null); } },
+            ]}
+          />
+        ) : null}
+        {bancoMenu ? (
+          <MenuDoJogador
+            player={bancoMenu}
+            onClose={() => setBancoMenu(null)}
+            selos={playersById[bancoMenu.id] ? (
+              <>
+                <PlayerStatusBadge player={playersById[bancoMenu.id]!} health={playerHealth[bancoMenu.id]} size="md" />
+                <PlayerConsequencesBadge playerId={bancoMenu.id} compact={false} />
+              </>
+            ) : null}
+            acoes={[
+              { titulo: L('Escalar', 'Pick'), onClick: () => { const pl = bancoMenu; setBancoMenu(null); handleEscalar(pl); } },
+              { titulo: L('Ficha', 'Profile'), onClick: () => { setSheetPlayerId(bancoMenu.id); setBancoMenu(null); } },
+              { titulo: L('Vender', 'Sell'), onClick: () => { setSaveBanner(null); setAnnouncePlayer(bancoMenu); setBancoMenu(null); } },
+            ]}
           />
         ) : null}
       </AnimatePresence>
@@ -1085,32 +946,20 @@ export function Team() {
   );
 }
 
-/**
- * Menu de ações ao clicar num jogador escalado no campo (Sprint B-3).
- * Centro-bottom no mobile, modal no desktop. Sem ícones soltos — texto-claro.
- */
-function PitchPlayerMenu({
-  player,
-  onClose,
-  onSubstituir,
-  onVerSkill,
-  onAnunciar,
-}: {
+const BOTAO_CAMPO =
+  'inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 border-2 border-papel px-2 font-impact text-[19px] uppercase leading-none text-papel hover:bg-papel hover:text-asfalto-27 focus-visible:outline-2 focus-visible:outline-rua';
+
+/** O toque no jogador (campo ou banco): retrato, números e a lista de ações. A primeira é a principal. */
+function MenuDoJogador({ player, onClose, acoes, selos }: {
   player: CardPlayer;
   onClose: () => void;
-  onSubstituir: () => void;
-  onVerSkill: () => void;
-  onAnunciar: () => void;
+  acoes: Array<{ titulo: string; onClick: () => void }>;
+  selos?: ReactNode;
 }) {
   const d = degrauDe(player.ovr);
-  const acoes: Array<{ tag: string; titulo: string; sub: string; onClick: () => void }> = [
-    { tag: L('#tatica', '#tactics'), titulo: L('Substituir', 'Substitute'), sub: L('Libera o slot', 'Frees the slot'), onClick: onSubstituir },
-    { tag: L('#perfil', '#profile'), titulo: L('Ver skills & temporada', 'Skills & season'), sub: L('Atributos e histórico', 'Attributes & history'), onClick: onVerSkill },
-    { tag: L('#mercado', '#market'), titulo: L('Anunciar no mercado', 'List on Market'), sub: L('Venda em EXP', 'Sell for EXP'), onClick: onAnunciar },
-  ];
   return (
     <motion.div
-      key="pitch-player-menu"
+      key="menu-do-jogador"
       role="presentation"
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/85 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-6"
       initial={{ opacity: 0 }}
@@ -1124,14 +973,13 @@ function PitchPlayerMenu({
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 20 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-        className="relative w-full max-w-md overflow-hidden border-2 border-linha bg-asfalto-27"
+        className="relative flex w-full max-w-md flex-col gap-4 overflow-hidden border-2 border-linha bg-asfalto-27 p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="pitch-menu-title"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header com retrato + nome + OVR */}
-        <div className="flex min-w-0 items-center gap-4 border-b-2 border-linha p-5">
+        <div className="flex min-w-0 items-center gap-3">
           <div className={cn('relative size-16 shrink-0 overflow-hidden rounded-full bg-concreto', anelDegrau(d))}>
             <img
               src={playerPortraitSrc({ id: player.id, name: player.name, portraitUrl: player.portraitUrl }, 100, 100)}
@@ -1141,166 +989,50 @@ function PitchPlayerMenu({
             />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">
-              {L('Posição', 'Position')} · {rotuloPosicao(player.pos)}
-            </p>
-            <h3 id="pitch-menu-title" className="mt-1 truncate font-voz text-[28px] leading-none text-papel">
-              {playerDisplayName(player)}
-            </h3>
+            <h3 id="pitch-menu-title" className="font-voz text-[28px] leading-[0.95] text-papel [overflow-wrap:anywhere]">{playerDisplayName(player)}</h3>
+            <p className="mt-1 font-impact text-[18px] uppercase leading-none text-suave">{rotuloPosicao(player.pos)}</p>
           </div>
-          <OvrSelo ovr={player.ovr} className="h-12 min-w-12 px-1.5 text-[26px]" />
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 p-2 text-mudo transition hover:text-papel"
+            className="flex h-12 w-12 shrink-0 items-center justify-center self-start text-mudo hover:text-papel"
             aria-label={L('Fechar menu', 'Close menu')}
           >
-            <X className="h-5 w-5" />
+            <X className="h-6 w-6" />
           </button>
         </div>
-
-        {/* Ações — texto-claro, dominantes */}
-        <div className="flex flex-col p-2">
-          {acoes.map((a) => (
+        <dl className="grid grid-cols-5 gap-px bg-linha text-center">
+          {([
+            [L('Força', 'Rating'), player.ovr],
+            [L('Ritmo', 'Pace'), player.pac],
+            [L('Chute', 'Shot'), player.sho],
+            [L('Passe', 'Pass'), player.pas],
+            [L('Cansaço', 'Fatigue'), Math.round(player.fatigue)],
+          ] as const).map(([rotulo, v]) => (
+            <div key={rotulo} className="flex min-w-0 flex-col-reverse gap-1 bg-concreto py-2.5">
+              <dt className="text-[14px] leading-none text-suave">{rotulo}</dt>
+              <dd className="font-impact text-[26px] leading-none text-papel tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {selos ? <div className="flex flex-wrap gap-2 empty:hidden">{selos}</div> : null}
+        <div className="flex flex-col gap-2">
+          {acoes.map((a, i) => (
             <button
               key={a.titulo}
               type="button"
               onClick={a.onClick}
-              className="group/act flex min-w-0 items-center justify-between gap-3 border-b border-linha px-3 py-4 text-left transition-colors last:border-b-0 hover:bg-concreto"
+              className={cn(
+                'inline-flex min-h-[54px] w-full items-center justify-center font-impact text-[21px] uppercase leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rua',
+                i === 0 ? 'bg-rua text-asfalto-27' : 'border-2 border-linha text-papel hover:border-papel',
+              )}
             >
-              <div className="min-w-0">
-                <span className="font-prova text-[11px] font-bold text-mudo">{a.tag}</span>
-                <p className="font-impact text-[22px] uppercase leading-tight text-papel transition-colors group-hover/act:text-rua">
-                  {a.titulo}
-                </p>
-                <p className="mt-0.5 text-[12px] text-suave">{a.sub}</p>
-              </div>
-              <span aria-hidden className="shrink-0 font-impact text-[24px] text-rua transition-transform group-hover/act:translate-x-1">→</span>
+              {a.titulo}
             </button>
           ))}
         </div>
       </motion.div>
     </motion.div>
-  );
-}
-
-/**
- * Hero do Plantel — DS 2027.
- * Asfalto com o título no grito; a formação é um adesivo de cal colado torto
- * (o momento "rua" da tela); o placar do plantel em grade de concreto; a ação
- * principal (formação e tática) em rua com sombra dura de papel.
- */
-function PlantelHero({
-  clubName,
-  formation,
-  squadSize,
-  startersCount,
-  startersCap,
-  xiAvgOverall,
-  favoriteRealTeamName,
-  onChooseFormation,
-  onCreatePlayer,
-  academyUsed,
-  academyCap,
-}: {
-  clubName: string;
-  formation: string;
-  squadSize: number;
-  startersCount: number;
-  startersCap: number;
-  xiAvgOverall: number;
-  favoriteRealTeamName?: string;
-  onChooseFormation: () => void;
-  onCreatePlayer: () => void;
-  academyUsed: number;
-  academyCap: number;
-}) {
-  const academyFull = academyUsed >= academyCap;
-  const xiAvgLabel = startersCount === 0 ? '—' : Math.round(xiAvgOverall).toString();
-  const xiD = startersCount === 0 ? null : degrauDe(Math.round(xiAvgOverall));
-  return (
-    <section aria-label={L('Plantel Principal', 'First Team')} className="relative w-full max-w-full min-w-0">
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative flex min-w-0 flex-col gap-5"
-      >
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="block min-w-0 truncate font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-              — {clubName}
-            </span>
-            <h1 className="font-impact text-[clamp(52px,15vw,104px)] uppercase leading-[0.84] text-papel">
-              {L('Plantel', 'Squad')}
-            </h1>
-          </div>
-          {/* A formação colada como adesivo de cal — dado, não enfeite. */}
-          <span
-            className="mt-2 inline-flex shrink-0 rotate-[3deg] flex-col items-center bg-cal px-3 py-2 text-asfalto-27 shadow-[4px_4px_0_rgba(0,0,0,0.55)]"
-            aria-label={L(`Formação ${formation}`, `Formation ${formation}`)}
-          >
-            <span className="font-prova text-[9px] font-bold uppercase tracking-[0.2em]">{L('Formação', 'Formation')}</span>
-            <span className="font-spray text-[clamp(28px,8vw,44px)] font-black leading-none">{formation}</span>
-          </span>
-        </div>
-
-        {/* Placar do plantel */}
-        <dl className="grid max-w-lg grid-cols-3 gap-px bg-linha">
-          {[
-            { v: String(squadSize), l: L('Plantel', 'Squad'), d: null },
-            { v: `${startersCount}/${startersCap}`, l: L('Titulares', 'Starters'), d: null },
-            { v: xiAvgLabel, l: 'OVR XI', d: xiD },
-          ].map((m) => (
-            <div
-              key={m.l}
-              className={cn('flex min-w-0 flex-col gap-1.5 px-3 py-3 sm:px-4 sm:py-4', m.d ? DEGRAU_CLASSES[m.d] : 'bg-concreto text-papel')}
-            >
-              <dd className={cn('font-impact text-[clamp(26px,7vw,40px)] leading-none tabular-nums', m.d && ovrNumeroClasses(m.d))}>{m.v}</dd>
-              <dt className="font-prova text-[10px] font-bold uppercase tracking-[0.18em] opacity-70">{m.l}</dt>
-            </div>
-          ))}
-        </dl>
-
-        {/* CTAs — principal em rua com sombra dura; secundários em contorno */}
-        <div className="flex flex-col items-stretch gap-3 pr-2 sm:flex-row sm:items-center">
-          <button
-            type="button"
-            onClick={onChooseFormation}
-            className="inline-flex min-h-[52px] items-center justify-center gap-2 bg-rua px-6 font-impact text-[20px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-papel)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_var(--color-papel)]"
-          >
-            {L('Escolher formação', 'Choose formation')} <span aria-hidden>→</span>
-          </button>
-          <button
-            type="button"
-            onClick={onCreatePlayer}
-            disabled={academyFull}
-            title={academyFull
-              ? L(`Academia cheia (${academyUsed}/${academyCap}). Vende um jogador ao Market Maker pra liberar slot.`, `Academy full (${academyUsed}/${academyCap}). Sell a player to the Market Maker to free a slot.`)
-              : L(`Academia: ${academyUsed}/${academyCap} slots usados`, `Academy: ${academyUsed}/${academyCap} slots used`)}
-            className={cn(
-              'inline-flex min-h-[52px] items-center justify-center gap-2 border-2 px-5 font-impact text-[18px] uppercase leading-none transition-colors',
-              academyFull
-                ? 'cursor-not-allowed border-dashed border-fio text-mudo'
-                : 'border-papel text-papel hover:bg-papel hover:text-asfalto-27',
-            )}
-          >
-            {L('Criar jogador', 'Create player')}
-            <span className={cn('font-prova text-[12px] font-bold', academyFull ? 'text-baixa' : 'opacity-70')}>
-              {academyUsed}/{academyCap}
-            </span>
-          </button>
-          {favoriteRealTeamName ? (
-            <Link
-              to="/ranking?tab=nacional&heart=1"
-              className="inline-flex min-h-[44px] min-w-0 items-center gap-2 font-impact text-[17px] uppercase leading-none text-rua hover:text-papel"
-            >
-              <span className="min-w-0 truncate">Ranking · {favoriteRealTeamName}</span> <span aria-hidden>→</span>
-            </Link>
-          ) : null}
-        </div>
-      </motion.div>
-    </section>
   );
 }
 

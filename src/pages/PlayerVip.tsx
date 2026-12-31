@@ -121,7 +121,7 @@ function PlayerVipLogin() {
       {state === 'sent' ? (
         // Lambe de cal colado torto: o recado ficou no muro.
         <div className="flex min-w-0 -rotate-1 flex-col gap-3 bg-cal p-6 text-asfalto-27 shadow-[5px_5px_0_var(--color-rua)]">
-          <span className="font-prova text-[11px] font-bold uppercase tracking-[0.22em]">— {L('Confere teu e-mail', 'Check your email')}</span>
+          <span className="font-prova text-[11px] font-bold uppercase tracking-[0.22em]">— {L('Confira seu e-mail', 'Check your email')}</span>
           <h1 className="font-voz text-[clamp(40px,11vw,54px)] leading-[0.95]">{L('Link enviado.', 'Link sent.')}</h1>
           <p className="font-sans text-[15px] leading-relaxed">
             {emIngles() ? (

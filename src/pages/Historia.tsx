@@ -64,8 +64,8 @@ function NomeAGiz({ inicial }: { inicial: string }) {
         style={{ fontSize: 'clamp(26px, 8vw, 40px)' }}
         className="min-h-[60px] w-full border-b-4 border-cal bg-transparent font-spray uppercase text-cal outline-none placeholder:text-[17px] placeholder:text-mudo focus-visible:border-rua"
       />
-      <p className="font-prova text-[12px] text-mudo">{L('Fica só no seu jogo. Ninguém mais vê.', 'It stays in your game. Nobody else sees it.')}</p>
-      <BotaoRua type="submit" disabled={!nome.trim()}>{L('Escrever na parede', 'Write it on the wall')}</BotaoRua>
+      <p className="text-[15px] text-suave">{L('Só você vê.', 'Only you see it.')}</p>
+      <BotaoRua type="submit" disabled={!nome.trim()}>{L('Escrever', 'Write it')}</BotaoRua>
     </form>
   );
 }
@@ -83,8 +83,8 @@ function AvisoDeCansaco({ quanto }: { quanto: number }) {
   return (
     <div className="flex flex-col gap-2 border-l-[5px] border-rua bg-concreto px-4 py-3">
       <span className="font-impact text-[17px] uppercase text-rua">{L(`Time cansado: ${quanto}%`, `Tired team: ${quanto}%`)}</span>
-      <p className="text-[15px] leading-snug text-papel">{L('Assim fica bem mais difícil vencer. Dê descanso no treino, troque quem está pior ou volte amanhã.', 'Winning gets much harder like this. Rest them in training, swap the worst off or come back tomorrow.')}</p>
-      <Link to="/clube/treino" className="flex min-h-[44px] items-center self-start font-impact text-[15px] uppercase text-rua">{L('Dar descanso', 'Rest the team')} →</Link>
+      <p className="text-[15px] leading-snug text-papel">{L('Assim é mais difícil vencer.', 'Winning is harder like this.')}</p>
+      <Link to="/clube/treino" className="flex min-h-[48px] items-center self-start font-impact text-[15px] uppercase text-rua">{L('Descansar', 'Rest')} →</Link>
     </div>
   );
 }
@@ -102,8 +102,8 @@ function MeuCard({ h }: { h: HistoriaState | undefined }) {
     return (
       <section className="flex flex-col gap-3 border-2 border-dashed border-rua p-4">
         <h2 className="font-voz text-[30px] leading-none text-papel">{L('Monte o seu craque', 'Make your star')}</h2>
-        <p className="text-[15px] leading-snug text-suave">{L('Escolha um rosto, um apelido e a posição. Sem foto, de graça.', 'Pick a face, a nickname and a position. No photo, free.')}</p>
-        <BotaoRua className="w-full" onClick={() => setMontando(true)}>{L('Montar o card', 'Make the card')}</BotaoRua>
+        <p className="text-[15px] leading-snug text-suave">{L('Rosto, apelido e posição. De graça.', 'Face, nickname, position. Free.')}</p>
+        <BotaoRua className="w-full" onClick={() => setMontando(true)}>{L('Montar', 'Make it')}</BotaoRua>
       </section>
     );
   }
@@ -119,12 +119,12 @@ function MeuCard({ h }: { h: HistoriaState | undefined }) {
     <section className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-4 sm:gap-6">
       <CardDoCraque p={card} feitos={feitos} />
       <div className="flex min-w-0 flex-col gap-2">
-        <p className="text-[15px] leading-snug text-papel">{feitos >= 7 ? L('Dono da cidade.', 'Owner of the city.') : titular ? L('Está no time titular. Cada capítulo vencido dá mais força.', 'In the starting team. Every chapter won adds strength.') : L('Está no banco. Escale para jogar.', 'On the bench. Put them in the line-up to play.')}</p>
+        <p className="text-[15px] leading-snug text-papel">{feitos >= 7 ? L('Dono da cidade.', 'Owner of the city.') : titular ? L('Titular. Cada vitória dá mais força.', 'Starter. Every win adds strength.') : L('Está no banco.', 'On the bench.')}</p>
         {!titular ? <BotaoRua to="/clube/elenco" className="w-full">{L('Escalar', 'Line-up')}</BotaoRua> : null}
-        <BotaoRua variante="contorno" className="w-full whitespace-normal" busy={mandando} onClick={() => void mandar()}>{L('Mandar o card', 'Send the card')}</BotaoRua>
-        {imagem ? <a href={imagem} download="olefoot-card.png" className="flex min-h-[44px] items-center font-impact text-[15px] uppercase text-rua">{L('Baixar', 'Download')}</a> : null}
-        <button type="button" onClick={() => setMontando(true)} className="min-h-[44px] self-start text-left font-impact text-[15px] uppercase text-suave">{L('Mudar o card', 'Change the card')}</button>
-        <Link to="/criar-jogador" className="flex min-h-[44px] items-center font-impact text-[15px] uppercase text-suave">{L('Quero o meu rosto em 3D', 'I want my face in 3D')}</Link>
+        <BotaoRua variante="contorno" className="w-full whitespace-normal" busy={mandando} onClick={() => void mandar()}>{L('Mandar card', 'Send card')}</BotaoRua>
+        {imagem ? <a href={imagem} download="olefoot-card.png" className="flex min-h-[48px] items-center font-impact text-[15px] uppercase text-rua">{L('Baixar', 'Download')}</a> : null}
+        <button type="button" onClick={() => setMontando(true)} className="min-h-[48px] self-start text-left font-impact text-[15px] uppercase text-suave">{L('Mudar card', 'Change card')}</button>
+        <Link to="/criar-jogador" className="flex min-h-[48px] items-center font-impact text-[15px] uppercase text-suave">{L('Meu rosto 3D', 'My 3D face')}</Link>
       </div>
     </section>
   );
@@ -138,8 +138,8 @@ function Mapa({ h, abrir }: { h: HistoriaState | undefined; abrir: (n: number) =
         <NoveDeRespeito nivel={feitos === 7 ? 9 : feitos + 1} className="h-44 w-auto shrink-0 sm:h-56" />
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <h1 className="font-voz text-[clamp(38px,10vw,68px)] leading-[0.9] text-papel">{L('9 de Respeito', '9 of Respect')}</h1>
-          <p className="text-[15px] leading-snug text-suave">{L('Sete campos, sete donos. Cada vitória pinta um traço do 9 que arrancaram da parede.', 'Seven pitches, seven owners. Each win paints one stroke of the 9 they tore off the wall.')}</p>
-          <span className="font-impact text-[17px] uppercase text-rua">{L(`${feitos} de 7 capítulos · ${h?.missoes.length ?? 0} de 7 missões`, `${feitos} of 7 chapters · ${h?.missoes.length ?? 0} of 7 missions`)}</span>
+          <p className="text-[15px] leading-snug text-suave">{L('Cada vitória pinta um traço do 9.', 'Each win paints a stroke of the 9.')}</p>
+          <span className="font-impact text-[17px] uppercase text-rua">{L(`${feitos}/7 capítulos · ${h?.missoes.length ?? 0}/7 missões`, `${feitos}/7 chapters · ${h?.missoes.length ?? 0}/7 missions`)}</span>
         </div>
       </section>
       {h?.nome9 || feitos ? <MeuCard h={h} /> : null}
@@ -149,14 +149,14 @@ function Mapa({ h, abrir }: { h: HistoriaState | undefined; abrir: (n: number) =
           const v = h?.vencidos[c.n];
           return (
             <li key={c.n}>
-              <button type="button" disabled={!aberto} onClick={() => abrir(c.n)} className={cn('relative flex min-h-[112px] w-full items-end overflow-hidden border-2 p-4 text-left', aberto ? (v ? 'border-linha' : 'border-rua') : 'border-dashed border-linha')}>
+              <button type="button" disabled={!aberto} onClick={() => abrir(c.n)} className={cn('relative flex w-full items-end overflow-hidden border-2 p-4 text-left', aberto ? (v ? 'min-h-[112px] border-linha' : 'min-h-[132px] border-rua') : 'border-dashed border-linha py-3')}>
                 {aberto ? <><img src={arte(`cena-${c.n}`)} alt="" loading="lazy" onError={some} style={{ height: '100%' }} className="absolute inset-0 h-full w-full object-cover" /><span className="absolute inset-0 bg-gradient-to-r from-asfalto-27 via-asfalto-27/70 to-transparent" /></> : null}
                 <span className="relative flex min-w-0 flex-1 flex-col gap-1">
                   <span className={cn('font-impact text-[14px] uppercase', aberto ? 'text-rua' : 'text-mudo')}>{L(`Capítulo ${c.n}`, `Chapter ${c.n}`)}</span>
-                  <span className={cn('font-voz text-[36px] leading-none', aberto ? 'text-papel' : 'text-fio')}>{c.nome}</span>
-                  <span className={cn('font-prova text-[12px]', aberto ? 'text-papel' : 'text-mudo')}>
+                  <span className={cn('font-voz leading-none', aberto ? 'text-[36px] text-papel' : 'text-[26px] text-mudo')}>{c.nome}</span>
+                  <span className={cn('text-[14px] empty:hidden', aberto ? 'text-papel' : 'text-mudo')}>
                     {v ? L(`Vencido por ${v.gf} a ${v.gc}${v.pen ? ' nos pênaltis' : ''}${h!.missoes.includes(String(c.n)) ? ' · missão feita' : ' · missão aberta'}`, `Won ${v.gf}-${v.gc}${v.pen ? ' on penalties' : ''}${h!.missoes.includes(String(c.n)) ? ' · mission done' : ' · mission open'}`)
-                      : aberto ? `${c.lugar} · ${c.chefe}` : L(`Vença o capítulo ${c.n - 1} para abrir`, `Win chapter ${c.n - 1} to open`)}
+                      : aberto ? `${c.lugar} · ${c.chefe}` : null}
                   </span>
                 </span>
               </button>
@@ -165,8 +165,8 @@ function Mapa({ h, abrir }: { h: HistoriaState | undefined; abrir: (n: number) =
         })}
       </ol>
       <div className="grid gap-3 sm:grid-cols-2">
-        <BotaoRua variante="contorno" to="/muro" className="w-full">{L('O Muro: mandar o meu 9', 'The Wall: send my 9')}</BotaoRua>
-        <BotaoRua variante="contorno" to="/segura" className="w-full">{h?.segura != null ? L(`Segura a bronca: ${h.segura} de 20 min`, `Hold the line: ${h.segura} of 20 min`) : L('Segura a bronca', 'Hold the line')}</BotaoRua>
+        <BotaoRua variante="contorno" to="/muro" className="w-full">{L('O Muro', 'The Wall')}</BotaoRua>
+        <BotaoRua variante="contorno" to="/segura" className="w-full">{h?.segura != null ? L(`Segura: ${h.segura} de 20 min`, `Hold on: ${h.segura} of 20 min`) : L('Segura a bronca', 'Hold the line')}</BotaoRua>
       </div>
     </>
   );
@@ -226,7 +226,7 @@ function TelaDoCapitulo({ c, h, voltar }: { c: Capitulo; h: HistoriaState | unde
             {c.n === 1 && card ? <CardDoCraque p={card} feitos={quantosVencidos(h)} className="w-56 self-center" /> : null}
             <section className="flex flex-col gap-4">
               <h2 className="font-voz text-[27px] leading-tight text-papel">{perguntaCom(c, card?.name)}</h2>
-              {c.quando && !escolha ? <p className="font-prova text-[12px] text-rua">{c.quando}</p> : null}
+              {c.quando && !escolha ? <p className="text-[15px] text-rua">{c.quando}</p> : null}
               <Escolha opcoes={c.opcoes} feita={escolha} aoEscolher={(opcao) => dispatch({ type: 'HISTORIA_ESCOLHER', onde: String(c.n), opcao })} />
             </section>
             {escolha ? <BotaoRua onClick={() => setCena('chefe')}>{L(`Encarar ${c.chefe}`, `Face ${c.chefe}`)} →</BotaoRua> : null}
@@ -254,28 +254,28 @@ function TelaDoCapitulo({ c, h, voltar }: { c: Capitulo; h: HistoriaState | unde
             <p className="text-[15px] leading-snug text-suave">{c.estudo}</p>
             {cansaco >= CANSADO ? <AvisoDeCansaco quanto={cansaco} /> : null}
             <div className="flex flex-col gap-2">
-              <BotaoRua variante="contorno" to="/clube/elenco" className="w-full">{L('Mexer na escalação', 'Change the line-up')}</BotaoRua>
+              <BotaoRua variante="contorno" to="/clube/elenco" className="w-full">{L('Escalar', 'Line-up')}</BotaoRua>
               <BotaoRua variante="contorno" to="/clube/treino" className="w-full">{L('Treinar', 'Train')}</BotaoRua>
-              <BotaoRua variante="contorno" to="/clube/elenco-vivo" className="w-full">{L('Ver quem está inteiro', 'See who is fit')}</BotaoRua>
+              <BotaoRua variante="contorno" to="/clube/elenco-vivo" className="w-full">{L('Ver cansaço', 'See fitness')}</BotaoRua>
             </div>
           </section>
           <section className="flex flex-col gap-1 border-l-[5px] border-ouro-27 bg-concreto px-4 py-3">
             <span className="font-impact text-[15px] uppercase text-ouro-27">{h?.missoes.includes(String(c.n)) ? L('Missão feita', 'Mission done') : L('Missão extra', 'Extra mission')}</span>
             <p className="text-[15px] text-papel">{c.missao}</p>
-            {!venceuCapitulo(h, c.n) ? <p className="font-prova text-[12px] text-mudo">{L(`Vencer o capítulo paga ${nf(PREMIO[c.n - 1]!)} EXP, uma vez.`, `Winning the chapter pays ${nf(PREMIO[c.n - 1]!)} EXP, once.`)}</p> : null}
+            {!venceuCapitulo(h, c.n) ? <p className="font-impact text-[19px] text-ouro-27">{L(`Vitória: +${nf(PREMIO[c.n - 1]!)} EXP`, `Win: +${nf(PREMIO[c.n - 1]!)} EXP`)}</p> : null}
           </section>
         </div>
       </div>
       {completo ? (
         <div className="flex flex-col gap-3">
           <BotaoRua className="w-full" onClick={() => jogar('/match/ao-vivo')}>{L('Entrar em campo', 'Take the pitch')} →</BotaoRua>
-          <BotaoRua variante="contorno" className="w-full" onClick={() => jogar('/match/quick')}>{L('Jogar só no painel', 'Play on the panel only')}</BotaoRua>
+          <BotaoRua variante="contorno" className="w-full" onClick={() => jogar('/match/quick')}>{L('Só no painel', 'Panel only')}</BotaoRua>
         </div>
       )
-        : <BotaoRua className="w-full" to="/clube/elenco">{L('Faltam titulares: escale 11', 'Line-up incomplete: pick 11')} →</BotaoRua>}
+        : <BotaoRua className="w-full" to="/clube/elenco">{L('Escalar 11', 'Pick 11')} →</BotaoRua>}
       <div className="flex justify-between gap-4 font-impact text-[15px] uppercase text-suave">
-        <button type="button" className="min-h-[44px] uppercase" onClick={() => { setFicha(false); setCena('abertura'); }}>{L('Rever a cena', 'Watch the scene again')}</button>
-        <button type="button" className="min-h-[44px] uppercase" onClick={voltar}>{L('Todos os capítulos', 'All chapters')}</button>
+        <button type="button" className="min-h-[48px] uppercase" onClick={() => { setFicha(false); setCena('abertura'); }}>{L('Rever cena', 'Replay scene')}</button>
+        <button type="button" className="min-h-[48px] uppercase" onClick={voltar}>{L('Todos os capítulos', 'All chapters')}</button>
       </div>
     </>
   );
@@ -310,7 +310,7 @@ function Resultado({ u, h, fechar }: { u: UltimoJogo; h: HistoriaState; fechar: 
       {!u.venceu ? <p className="border-l-[5px] border-rua bg-concreto px-4 py-3 text-[15px] text-suave">{c.estudo}</p> : null}
       {!u.venceu && cansaco >= CANSADO ? <AvisoDeCansaco quanto={cansaco} /> : null}
       {u.venceu ? (
-        <ul className="flex flex-col font-prova text-[13px] text-papel">
+        <ul className="flex flex-col text-[16px] text-papel">
           {u.primeira ? <li className="flex justify-between border-b-2 border-linha py-2"><span>{L('Prêmio do capítulo', 'Chapter prize')}</span><b>+{nf(PREMIO[c.n - 1]!)} EXP</b></li> : null}
           {u.primeira && card ? <li className="flex justify-between gap-4 border-b-2 border-linha py-2"><span>{L(`${card.name} ficou mais forte`, `${card.name} got stronger`)}</span><b className="shrink-0">{L('Força', 'Strength')} {Math.round(overallFromAttributes(card.attrs, card.pos))}</b></li> : null}
           {u.primeira ? <li className="flex justify-between gap-4 border-b-2 border-linha py-2"><span>{L('O time descansou', 'The team rested')}</span><b className="shrink-0">{L('Inteiro', 'Fresh')}</b></li> : null}
@@ -328,9 +328,9 @@ function Resultado({ u, h, fechar }: { u: UltimoJogo; h: HistoriaState; fechar: 
         {u.venceu
           ? <BotaoRua disabled={escolheFinal} onClick={() => fechar(u.primeira && u.cap < 7 ? u.cap + 1 : null)}>{u.primeira && u.cap < 7 ? L(`Ir para o capítulo ${u.cap + 1}`, `Go to chapter ${u.cap + 1}`) : L('Ver os capítulos', 'See the chapters')} →</BotaoRua>
           : <BotaoRua onClick={() => fechar(u.cap)}>{L('Tentar de novo', 'Try again')} →</BotaoRua>}
-        {u.primeira ? <BotaoRua variante="contorno" busy={mandando} onClick={() => void mandar()}>{L('Mandar a capa pro grupo', 'Send the cover to the group')}</BotaoRua> : null}
+        {u.primeira ? <BotaoRua variante="contorno" busy={mandando} onClick={() => void mandar()}>{L('Mandar capa', 'Send cover')}</BotaoRua> : null}
         {imagem ? <a href={imagem} download={`olefoot-capitulo-${c.n}.png`} className="self-center py-2 font-impact text-[15px] uppercase text-rua">{L('Baixar a capa', 'Download the cover')}</a> : null}
-        {!u.venceu ? <button type="button" onClick={() => fechar(null)} className="min-h-[44px] font-impact text-[15px] uppercase text-suave">{L('Todos os capítulos', 'All chapters')}</button> : null}
+        {!u.venceu ? <button type="button" onClick={() => fechar(null)} className="min-h-[48px] font-impact text-[15px] uppercase text-suave">{L('Todos os capítulos', 'All chapters')}</button> : null}
       </div>
     </>
   );

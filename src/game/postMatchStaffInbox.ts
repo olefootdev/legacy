@@ -33,7 +33,7 @@ export function buildPostMatchStaffInboxItem(
       `staff-gr-${Date.now()}`,
       'STAFF_ADVICE',
       'STAFF',
-      L('Preparador de GR: golos evitáveis na última jornada', 'GK coach: avoidable goals last matchday'),
+      L('Preparador de goleiros: gols evitáveis na última rodada', 'GK coach: avoidable goals last matchday'),
       {
         body: L(`Sugerimos treino mental focado em confiança e reação para **${gkName}** — vamos reforçar a concentração nos próximos dias.`, `We suggest mental training focused on confidence and reactions for **${gkName}** — we'll sharpen concentration over the next few days.`),
         staffRole: 'preparador_goleiros',

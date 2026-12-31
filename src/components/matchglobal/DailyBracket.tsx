@@ -60,8 +60,8 @@ export function DailyBracket({ bracket, myTeamId, championName }: DailyBracketPr
   if (bracket.length === 0) {
     return (
       <div className="border-2 border-dashed border-fio px-4 py-6">
-        <p className="font-voz text-[22px] leading-[1.05] text-suave">
-          {L('Chave ainda não saiu. O mata-mata começa às 19h.', 'Bracket not out yet. The knockout starts at 7pm.')}
+        <p className="text-[16px] leading-snug text-suave">
+          {L('O mata-mata começa às 19h.', 'The knockout starts at 7pm.')}
         </p>
       </div>
     );
@@ -86,23 +86,23 @@ export function DailyBracket({ bracket, myTeamId, championName }: DailyBracketPr
                     {roundLabel(round.size)}
                   </h3>
                   {myAlive && round.status !== 'finished' && (
-                    <span className="font-prova text-[10px] font-bold uppercase tracking-[0.12em] text-rua">
-                      {L('tu tá aqui', 'you are here')}
+                    <span className="text-[14px] text-rua">
+                      {L('você está aqui', 'you are here')}
                     </span>
                   )}
                 </div>
               </div>
               {round.status === 'live' && (
-                <span className="bg-rua px-1.5 py-0.5 font-prova text-[10px] font-bold uppercase text-asfalto-27">● {L('ao vivo', 'live')}</span>
+                <span className="bg-rua px-1.5 py-0.5 text-[14px] text-asfalto-27">● {L('ao vivo', 'live')}</span>
               )}
               {round.status === 'scheduled' && msToKick > 0 && (
                 <span className="font-spray text-[16px] font-black text-suave">{L('em', 'in')} {fmtMs(msToKick)}</span>
               )}
               {round.status === 'scheduled' && msToKick <= 0 && (
-                <span className="font-prova text-[10px] font-bold uppercase text-rua">{L('iniciando…', 'starting…')}</span>
+                <span className="text-[14px] text-rua">{L('iniciando…', 'starting…')}</span>
               )}
               {round.status === 'finished' && (
-                <span className="font-prova text-[10px] font-bold uppercase text-mudo">{L('encerrada', 'finished')}</span>
+                <span className="text-[14px] text-mudo">{L('encerrada', 'finished')}</span>
               )}
             </div>
 
@@ -129,13 +129,13 @@ export function DailyBracket({ bracket, myTeamId, championName }: DailyBracketPr
                         <div
                           key={r.side}
                           className={cn(
-                            'flex min-h-[38px] items-center justify-between gap-2 px-3',
+                            'flex min-h-[44px] items-center justify-between gap-2 px-3',
                             isChampion ? 'bg-ouro-27 text-asfalto-27' : isMe ? 'bg-rua text-asfalto-27' : 'bg-asfalto-27',
                           )}
                         >
                           <span
                             className={cn(
-                              'flex min-w-0 items-center gap-1.5 truncate font-impact text-[15px] uppercase leading-none',
+                              'flex min-w-0 items-center gap-1.5 truncate font-impact text-[17px] uppercase leading-tight',
                               !isChampion && !isMe && (isWinner ? 'text-papel' : 'text-mudo'),
                             )}
                           >
@@ -144,7 +144,7 @@ export function DailyBracket({ bracket, myTeamId, championName }: DailyBracketPr
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             {fx.wentToPenalties && r.pen != null && (
-                              <span className={cn('font-prova text-[10px]', isChampion || isMe ? '' : 'text-mudo')}>({r.pen})</span>
+                              <span className={cn('text-[14px]', isChampion || isMe ? '' : 'text-mudo')}>({r.pen})</span>
                             )}
                             <span
                               className={cn(

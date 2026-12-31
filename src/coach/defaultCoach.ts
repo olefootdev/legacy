@@ -132,7 +132,7 @@ export const COACH_SYSTEM_KNOWLEDGE = {
       defensivo: L('Zagueiros e volantes. Foco em marcação e posicionamento.', 'Centre-backs and defensive mids. Focus on marking and positioning.'),
       criativo: L('Meio-campo. Foco em passes e criação.', 'Midfield. Focus on passing and creativity.'),
       ataque: L('Atacantes. Foco em finalização e movimentação.', 'Forwards. Focus on finishing and movement.'),
-      all: L('Plantel completo. Usa para preparação pré-temporada ou integração.', 'Full squad. Use for pre-season or integration.'),
+      all: L('Elenco completo. Use para preparação pré-temporada ou integração.', 'Full squad. Use for pre-season or integration.'),
     },
     durationGuidelines: {
       short: L('6-12h: Recuperação leve ou ajuste fino pré-jogo.', '6-12h: Light recovery or pre-match fine-tuning.'),

@@ -473,7 +473,7 @@ function RadarWidget() {
       <SectionHeader label={L('PERFORMANCE · XI', 'PERFORMANCE · XI')} icon={Target} />
       {!hasLineup ? (
         <p className="text-fio" style={{ fontFamily: 'var(--font-sans)', fontSize: '11px' }}>
-          {L('Escala o teu plantel para ver o radar.', 'Pick your lineup to see the radar.')}
+          {L('Escale o seu elenco para ver o radar.', 'Pick your lineup to see the radar.')}
         </p>
       ) : (
         <div className="flex items-center gap-3">
@@ -756,13 +756,13 @@ function buildCoachWelcome(coachName: string, ctx: TeamContext): string {
     ctx.averageFatigue > 60
       ? L(`Fadiga média alta (${ctx.averageFatigue}%) — recomendo priorizar recuperação.`, `High average fatigue (${ctx.averageFatigue}%) — I'd prioritise recovery.`)
       : ctx.averageFatigue < 30
-        ? L(`Plantel descansado (${ctx.averageFatigue}%) — bom momento para desenvolvimento.`, `Squad is rested (${ctx.averageFatigue}%) — good time for development.`)
+        ? L(`Elenco descansado (${ctx.averageFatigue}%) — bom momento para desenvolvimento.`, `Squad is rested (${ctx.averageFatigue}%) — good time for development.`)
         : L(`Fadiga média em ${ctx.averageFatigue}% — situação sob controle.`, `Average fatigue at ${ctx.averageFatigue}% — under control.`);
 
   const lines: string[] = [
-    L(`Olá, manager. Sou o ${coachName}, teu assistente técnico.`, `Hi, manager. I'm ${coachName}, your assistant coach.`),
+    L(`Olá, manager. Sou o ${coachName}, seu assistente técnico.`, `Hi, manager. I'm ${coachName}, your assistant coach.`),
     '',
-    L(`Teu plantel tem ${ctx.totalPlayers} jogadores${ctx.injuredPlayers > 0 ? `, ${ctx.injuredPlayers} lesionado(s)` : ''}. ${fatigueNote}`, `Your squad has ${ctx.totalPlayers} players${ctx.injuredPlayers > 0 ? `, ${ctx.injuredPlayers} injured` : ''}. ${fatigueNote}`),
+    L(`Seu elenco tem ${ctx.totalPlayers} jogadores${ctx.injuredPlayers > 0 ? `, ${ctx.injuredPlayers} lesionado(s)` : ''}. ${fatigueNote}`, `Your squad has ${ctx.totalPlayers} players${ctx.injuredPlayers > 0 ? `, ${ctx.injuredPlayers} injured` : ''}. ${fatigueNote}`),
   ];
 
   if (ctx.nextMatch) {
@@ -1399,7 +1399,7 @@ function CoachInlineChat() {
       {!isOnboarding && (
         <div className="flex flex-wrap gap-1">
           {[
-            { label: L('Analisa o time', 'Analyse team'), run: () => sendMessage(L('Analisa a situação atual do plantel', 'Analyse the current state of the squad')), action: false },
+            { label: L('Analisar o time', 'Analyse team'), run: () => sendMessage(L('Analise a situação atual do elenco', 'Analyse the current state of the squad')), action: false },
             { label: L('Sugere treino', 'Suggest training'), run: handleSuggestTraining, action: true },
             { label: L('Prioridades staff', 'Staff priorities'), run: handleSuggestStaff, action: true },
             { label: L('Próximo jogo', 'Next match'), run: () => sendMessage(L('Como preparar para o próximo jogo?', 'How should we prepare for the next match?')), action: false },
@@ -2017,7 +2017,7 @@ function ScoutsStatusWidget() {
               textTransform: 'uppercase',
             }}
           >
-            {L('Scouts · plantel', 'Scouts · squad')}
+            {L('Scouts · elenco', 'Scouts · squad')}
           </span>
         </div>
         <ChevronRight

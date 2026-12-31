@@ -186,10 +186,10 @@ function formDetail(form: readonly FormLetter[]): string {
 }
 
 function moralDetail(v: number): string {
-  if (v >= 70) return L('plantel empolgado', 'squad fired up');
-  if (v >= 55) return L('plantel confiante', 'squad confident');
-  if (v >= 40) return L('plantel morno', 'squad flat');
-  return L('plantel abatido', 'squad downbeat');
+  if (v >= 70) return L('elenco empolgado', 'squad fired up');
+  if (v >= 55) return L('elenco confiante', 'squad confident');
+  if (v >= 40) return L('elenco morno', 'squad flat');
+  return L('elenco abatido', 'squad downbeat');
 }
 
 function engagementDetail(v: number): string {

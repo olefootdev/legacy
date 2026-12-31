@@ -110,6 +110,6 @@ export function dicaDoCoach(e: EntradaDaDica): DicaDoCoach {
   return {
     chave: 'tudo_certo',
     texto: L('Tudo em ordem por aqui. Quer que eu dê uma olhada no time?', 'All good here. Want me to look over the squad?'),
-    acoes: [{ tipo: 'perguntar', rotulo: L('Analisar o time', 'Review the squad'), pergunta: L('Analisa a situação atual do plantel', 'Analyze the current squad situation') }],
+    acoes: [{ tipo: 'perguntar', rotulo: L('Analisar o time', 'Review the squad'), pergunta: L('Analise a situação atual do elenco', 'Analyze the current squad situation') }],
   };
 }

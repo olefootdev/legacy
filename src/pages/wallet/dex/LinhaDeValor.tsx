@@ -19,7 +19,7 @@ export function LinhaDeValor({
 }) {
   return (
     <div className="min-w-0 border-b-2 border-linha px-4 py-3.5 last:border-b-0">
-      <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">{rotulo}</div>
+      <div className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">{rotulo}</div>
       <div
         className={cn(
           'mt-1.5 whitespace-nowrap font-impact leading-none tabular-nums',

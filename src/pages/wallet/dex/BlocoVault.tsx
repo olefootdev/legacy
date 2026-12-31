@@ -27,11 +27,6 @@ export function BlocoVault({
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className="pt-1">
-        <h3 className="font-impact text-[clamp(30px,8.5vw,40px)] uppercase leading-[0.95] text-papel">{L('Sempre na pool', 'Always in the pool')}</h3>
-        <p className="mt-1.5 font-voz text-[22px] leading-[1.05] text-suave">{L('Sem timing, sem chamada. O motor é a taxa.', 'No timing, no calls. The fee is the engine.')}</p>
-      </div>
-
       {/* ── estado do fundo ── */}
       {fundo ? (
         <div className="border-[3px] border-ouro-27 bg-asfalto-27">
@@ -43,35 +38,38 @@ export function BlocoVault({
                  valor={`${emUnidades(fundo.patrimonio, fundo.decimais)} ${fundo.ativo}`} />
         </div>
       ) : (
-        <div className="border-2 border-dashed border-fio px-4 py-3.5">
-          <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Fundo ainda não abriu', 'Fund not open yet')}</div>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-suave">
-            {L('A política abaixo é a definitiva, e está publicada antes do primeiro depósito, não depois.', 'The policy below is final, and is published before the first deposit, not after.')}
-          </p>
-        </div>
+        <p className="font-impact text-[22px] uppercase leading-tight text-papel">{L('O fundo ainda não abriu', 'The fund isn’t open yet')}</p>
       )}
 
       {/* ── a política ── */}
       <div className="bg-concreto px-4 py-4">
         <div className="flex min-w-0 items-baseline justify-between gap-3">
           <span className="min-w-0 truncate font-impact text-[22px] uppercase leading-none text-papel">{regra.par}</span>
-          <span className="shrink-0 font-prova text-[11.5px] text-mudo">{L('faixa', 'range')} {regra.faixa}</span>
+          <span className="shrink-0 font-prova text-[14px] text-mudo">{L('faixa', 'range')} {regra.faixa}</span>
         </div>
         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t-2 border-linha pt-3">
-          <span className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo">
-            {L('Canário', 'Canary')} {regra.canario.nome}
+          <span className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
+            {L('Aviso', 'Warning')} {regra.canario.nome}
           </span>
-          <span className="font-prova text-[12px] text-papel">{L(`piso ${emPorcento(regra.canario.pisoAprBps)} ao ano`, `floor ${emPorcento(regra.canario.pisoAprBps)} per year`)}</span>
+          <span className="font-prova text-[14px] text-papel">{L(`piso ${emPorcento(regra.canario.pisoAprBps)} ao ano`, `floor ${emPorcento(regra.canario.pisoAprBps)} per year`)}</span>
         </div>
-        <p className="mt-2 text-[12.5px] leading-relaxed text-suave">
-          {L('Abaixo do piso o canário acende — ele não vende. Sair da pool é decisão humana, tomada à mão.', 'Below the floor the canary lights up — it doesn\'t sell. Leaving the pool is a human decision, made by hand.')}
+        <p className="mt-2 text-[14px] leading-relaxed text-suave">
+          {L('Abaixo do piso acende um aviso. Quem decide sair é uma pessoa.', 'Below the floor a warning lights up. A person decides whether to leave.')}
+        </p>
+      </div>
+
+      {/* Aviso de risco em placa de papel: é pra ser lido, não pra enfeitar. */}
+      <div className="bg-cal px-4 py-3.5 text-asfalto-27">
+        <div className="font-prova text-[14px] font-bold uppercase tracking-normal">{L('Isto é uma posição em SOL', 'This is a SOL position')}</div>
+        <p className="mt-1.5 text-[14px] font-medium leading-relaxed">
+          {L('O valor sobe e desce com o preço do SOL. Você pode perder dinheiro. Passado não garante futuro.', 'Value rises and falls with the SOL price. You can lose money. The past guarantees nothing.')}
         </p>
       </div>
 
       {/* ── backtest: leitura do passado, rotulada ── */}
       <div className="bg-concreto px-4 py-4">
-        <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-          — Backtest · {anos} {L('anos', 'years')}
+        <div className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
+          {L('Simulação do passado', 'Past simulation')} · {anos} {L('anos', 'years')}
         </div>
         {/* Uma medida por linha. Em três colunas os números não cabiam em
             320px — e o que cortava era o ganho, ficando só a queda inteira. */}
@@ -85,18 +83,10 @@ export function BlocoVault({
           />
         </div>
         {regra.resultadoRealizado == null && (
-          <p className="mt-3 border-t-2 border-linha pt-2.5 font-prova text-[11px] leading-relaxed text-mudo">
-            {L('Resultado realizado: nenhum ainda. O fundo não operou com dinheiro.', 'Realized result: none yet. The fund hasn\'t traded real money.')}
+          <p className="mt-3 border-t-2 border-linha pt-2.5 font-prova text-[14px] leading-relaxed text-mudo">
+            {L('Resultado real: nenhum. O fundo ainda não operou.', 'Real result: none. The fund hasn’t operated yet.')}
           </p>
         )}
-      </div>
-
-      {/* Aviso de risco em placa de papel: é pra ser lido, não pra enfeitar. */}
-      <div className="bg-cal px-4 py-3.5 text-asfalto-27">
-        <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em]">— {L('Isto é uma posição em SOL', 'This is a SOL position')}</div>
-        <p className="mt-1.5 text-[13px] font-medium leading-relaxed">
-          {L('Leituras passadas, não taxa. As cotas andam com o preço do SOL, e um mês ruim aparece aqui igual a um bom.', 'Past readings, not a rate. Shares move with the SOL price, and a bad month shows up here just like a good one.')}
-        </p>
       </div>
 
       <button
@@ -104,7 +94,7 @@ export function BlocoVault({
         onClick={verSplit}
         className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 border-2 border-papel px-4 font-impact text-[18px] uppercase leading-none text-papel transition-colors hover:bg-papel hover:text-asfalto-27"
       >
-        <span className="min-w-0 truncate">{L('Como a colheita se divide', 'How the harvest is split')}</span> <span aria-hidden>→</span>
+        <span className="min-w-0 truncate">{L('Ver divisão', 'See split')}</span> <span aria-hidden>→</span>
       </button>
     </div>
   );
@@ -113,7 +103,7 @@ export function BlocoVault({
 function Medida({ valor, rotulo, tom }: { valor: string; rotulo: string; tom: string }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3 border-t-2 border-linha py-2.5 first:border-t-0">
-      <span className="shrink-0 font-prova text-[11.5px] text-mudo">{rotulo}</span>
+      <span className="shrink-0 font-prova text-[14px] text-mudo">{rotulo}</span>
       <span className={`whitespace-nowrap font-impact text-[20px] leading-none tabular-nums ${tom}`}>{valor}</span>
     </div>
   );

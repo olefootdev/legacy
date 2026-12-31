@@ -38,5 +38,5 @@ export function marcoPendente(alcancados: readonly Marco[], vistos: readonly str
 /** Texto que vai junto do cartão (com o link de convite, se houver). */
 export function textoDoConvite(m: Marco, clube: string, link: string): string {
   const base = L(`${m.titulo} no Olefoot com o ${clube}.`, `${m.titulo} on Olefoot with ${clube}.`);
-  return link ? `${base} ${L('Monta o teu time e vem me enfrentar:', 'Build your team and come face me:')} ${link}` : base;
+  return link ? `${base} ${L('Monte seu time e vem me enfrentar:', 'Build your team and come face me:')} ${link}` : base;
 }

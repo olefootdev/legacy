@@ -4,8 +4,10 @@
  * de IA, relatório semanal do olheiro (cargo Juvenil+) e quem já pendurou as chuteiras.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { BackButton } from '@/components/BackButton';
-import { SecaoRua, UmaLinha } from '@/components/ui';
+import { ChevronDown } from 'lucide-react';
+import { OvrSelo } from '@/components/clube/escada';
+import { Dobra, LinhaPorta, SecaoRua, TopoPagina } from '@/components/ui';
+import { rotuloPosicao } from '@/transfer/marketFilters';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { L } from '@/i18n/L';
 import { cn } from '@/lib/utils';
@@ -30,6 +32,7 @@ export default function ElencoVivo() {
   const moral = moralSalva ?? {};
   const finance = useGameStore((s) => s.finance);
   const olheiro = temVantagem({ finance }, 'olheiro');
+  const temProposta = !!ev?.propostas?.some((p) => p.status === 'aberta');
   const [catalogo, setCatalogo] = useState<PlayerEntity[] | null>(null);
   useEffect(() => {
     if (!olheiro) return;
@@ -40,85 +43,98 @@ export default function ElencoVivo() {
   const daBase = new Set(ev?.daBase ?? []);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-8 px-3 pb-28 sm:px-4 md:pb-12">
-      <BackButton to="/clube/elenco" label={L('Elenco', 'Squad')} />
-      <section className="flex flex-col gap-2">
-        <SecaoRua label={L('Elenco vivo', 'Living squad')} />
-        <h1 className="font-voz text-[clamp(36px,9vw,56px)] leading-[0.9] text-papel">{L('Gente, não cartas', 'People, not cards')}</h1>
-        <span className="font-prova text-[12px] text-mudo">
-          {L(`A cada temporada todos fazem aniversário. A partir de ${IDADE_DO_DECLINIO} o corpo pesa; aos ${IDADE_DA_APOSENTADORIA} penduram as chuteiras e o clube recebe a indenização pelo valor de mercado. O jogador criado pela foto, os Legacy e as lendas da Fundação nunca se aposentam.`,
-            `Every season everyone gets a year older. From ${IDADE_DO_DECLINIO} the body slows down; at ${IDADE_DA_APOSENTADORIA} they retire and the club is paid their market value. Your photo player, Legacy players and Foundation legends never retire.`)}
-        </span>
-      </section>
+    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5 px-3 pb-28 sm:px-4 md:pb-12">
+      <TopoPagina titulo={L('Elenco vivo', 'Living squad')} linha={L('Gente, não cartas.', 'People, not cards.')} arte="craque" foco="50% 18%" voltar="/clube/elenco" className="min-h-[180px]" />
 
-      <section className="flex flex-col gap-3" aria-label={L('Propostas', 'Offers')}>
-        <SecaoRua label={L('Propostas dos clubes', 'Club offers')} />
-        <PropostasDaIA />
-      </section>
+      {temProposta ? (
+        <section className="flex flex-col gap-2" aria-label={L('Propostas', 'Offers')}>
+          <SecaoRua label={L('Propostas', 'Offers')} />
+          <PropostasDaIA />
+        </section>
+      ) : null}
 
-      <section className="flex flex-col gap-3" aria-label={L('Olheiro', 'Scout')}>
-        <SecaoRua label={L('Relatório do olheiro', 'Scout report')} />
-        {!olheiro ? (
-          <span className="font-prova text-[12px] text-mudo">{L('O olheiro chega no cargo Juvenil (100 mil EXP na carreira).', 'The scout arrives at the Youth rank (100k career EXP).')}</span>
-        ) : !relatorio ? (
-          <span className="font-prova text-[12px] text-mudo">{L('O olheiro está fechando o relatório…', 'The scout is finishing the report…')}</span>
-        ) : (
-          <>
-            <span className="font-prova text-[12px] text-mudo">{L(`Ponto fraco do elenco: ${NOME_DA_LINHA[relatorio.linha]}.`, `Squad weak spot: ${NOME_DA_LINHA[relatorio.linha]}.`)}</span>
-            {relatorio.indicados.length ? (
-              <ul className="flex flex-col gap-1">
-                {relatorio.indicados.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 border-b-2 border-linha py-2">
-                    <UmaLinha className="font-impact text-[16px] uppercase text-papel">{p.name} · {p.pos}</UmaLinha>
-                    <span className="font-spray text-[18px] font-black tabular-nums text-ouro-27">{ovrDe(p)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <span className="font-prova text-[12px] text-mudo">{L('Ninguém no mercado reforça essa linha hoje. Novo relatório na semana que vem.', 'Nobody on the market strengthens that line today. New report next week.')}</span>
-            )}
-          </>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-3" aria-label={L('Papéis', 'Roles')}>
+      <section className="flex flex-col gap-2" aria-label={L('Papéis', 'Roles')}>
         <SecaoRua label={L('Papel de cada um', 'Everyone’s role')} />
-        <span className="font-prova text-[12px] text-mudo">{L('Titular que fica fora perde moral; promessa que joga se empolga; rodízio aceita revezar.', 'A starter left out loses morale; a prospect who plays gets fired up; rotation accepts sharing.')}</span>
-        <ul className="flex flex-col">
+        <ul className="flex flex-col gap-px bg-linha">
           {elenco.map((p) => {
             const papel = ev?.papeis[p.id];
             const m = Math.round(moral[p.id]?.moral ?? 50);
+            const veterano = (p.age ?? 0) >= IDADE_DO_DECLINIO && !protegido(p);
             return (
-              <li key={p.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-linha py-2">
-                <span className="w-9 shrink-0 font-spray text-[18px] font-black tabular-nums text-papel">{ovrDe(p)}</span>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <UmaLinha className="font-impact text-[15px] uppercase text-papel">{p.name}{daBase.has(p.id) ? L(' · da base', ' · academy') : ''}</UmaLinha>
-                  <span className={cn('font-prova text-[11px]', (p.age ?? 0) >= IDADE_DO_DECLINIO && !protegido(p) ? 'text-baixa' : 'text-mudo')}>
-                    {p.pos} · {p.age != null ? `${p.age} ${L('anos', 'y/o')}` : '—'} · {L('moral', 'morale')} {m}
-                  </span>
-                </div>
-                <div className="flex shrink-0 gap-1" role="group" aria-label={L(`Papel de ${p.name}`, `${p.name}'s role`)}>
-                  {PAPEIS.map((x) => (
-                    <button key={x} type="button" aria-pressed={papel === x} onClick={() => dispatch({ type: 'DEFINIR_PAPEL', playerId: p.id, papel: papel === x ? null : x })}
-                      className={cn('border-2 px-2 py-1 font-prova text-[11px] font-bold uppercase', papel === x ? 'border-ouro-27 bg-ouro-27 text-asfalto' : 'border-linha text-mudo')}>
-                      {rotuloDoPapel(x)}
-                    </button>
-                  ))}
-                </div>
+              <li key={p.id} className="min-w-0 bg-asfalto-27">
+                <details className="group/papel">
+                  <summary className="flex min-h-[58px] cursor-pointer list-none items-center gap-3 hover:bg-concreto focus-visible:outline-2 focus-visible:outline-rua [&::-webkit-details-marker]:hidden">
+                    <OvrSelo ovr={ovrDe(p)} className="h-10 w-10 text-[20px]" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="truncate font-voz text-[20px] leading-none text-papel">{p.name}</span>
+                      <span className={cn('text-[14px] leading-none', veterano ? 'text-baixa' : 'text-suave')}>
+                        {rotuloPosicao(p.pos)}{p.age != null ? ` · ${p.age} ${L('anos', 'y/o')}` : ''}{daBase.has(p.id) ? L(' · da base', ' · academy') : ''}
+                      </span>
+                    </span>
+                    {papel ? <span className="shrink-0 font-impact text-[17px] uppercase text-ouro-27">{rotuloDoPapel(papel)}</span> : null}
+                    <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-rua group-open/papel:rotate-180" />
+                  </summary>
+                  <div className="flex flex-col gap-2 bg-concreto p-3">
+                    <p className="font-impact text-[17px] uppercase text-papel">{L('Moral', 'Morale')} {m}</p>
+                    <div className="grid grid-cols-3 gap-2" role="group" aria-label={L(`Papel de ${p.name}`, `${p.name}'s role`)}>
+                      {PAPEIS.map((x) => (
+                        <button key={x} type="button" aria-pressed={papel === x} onClick={() => dispatch({ type: 'DEFINIR_PAPEL', playerId: p.id, papel: papel === x ? null : x })}
+                          className={cn('min-h-[48px] min-w-0 border-2 px-1 font-impact text-[16px] uppercase leading-none', papel === x ? 'border-ouro-27 bg-ouro-27 text-asfalto-27' : 'border-linha text-papel hover:border-papel')}>
+                          {rotuloDoPapel(x)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </details>
               </li>
             );
           })}
         </ul>
       </section>
 
-      {ev?.aposentados.length ? (
-        <section className="flex flex-col gap-2" aria-label={L('Aposentados', 'Retired')}>
-          <SecaoRua label={L('Penduraram as chuteiras', 'Hung up their boots')} />
-          {ev.aposentados.slice().reverse().map((a) => (
-            <span key={a.id} className="font-prova text-[12px] text-mudo">{a.nome} · {a.idade} {L('anos', 'y/o')} · {a.temporada} · +{formatExp(a.indenizacao)} EXP</span>
-          ))}
-        </section>
-      ) : null}
+      <div className="flex flex-col">
+        {olheiro ? (
+          <Dobra titulo={L('Olheiro', 'Scout')} valor={relatorio ? NOME_DA_LINHA[relatorio.linha] : undefined}>
+            {!relatorio ? (
+              <p className="text-[16px] text-suave">{L('Procurando…', 'Scouting…')}</p>
+            ) : relatorio.indicados.length ? (
+              <>
+                <ul className="flex flex-col">
+                  {relatorio.indicados.map((p) => (
+                    <li key={p.id} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-linha">
+                      <span className="min-w-0 truncate font-voz text-[20px] text-papel">{p.name}</span>
+                      <span className="shrink-0 font-impact text-[19px] tabular-nums text-ouro-27">{rotuloPosicao(p.pos)} {ovrDe(p)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <LinhaPorta to="/mercado/transfer" titulo={L('Contratar', 'Sign')} />
+              </>
+            ) : (
+              <p className="text-[16px] text-papel">{L('Ninguém melhor hoje. Volte semana que vem.', 'Nobody better today. Back next week.')}</p>
+            )}
+          </Dobra>
+        ) : null}
+        <Dobra titulo={L('Como funciona', 'How it works')}>
+          <ul className="flex flex-col gap-2 text-[16px] leading-snug text-papel">
+            <li>{L('Titular parado perde moral. Promessa que joga se empolga.', 'Benched starters lose morale. Prospects who play get fired up.')}</li>
+            <li>{L(`Aos ${IDADE_DO_DECLINIO} o corpo pesa. Aos ${IDADE_DA_APOSENTADORIA} ele se aposenta e o clube recebe o valor dele.`, `At ${IDADE_DO_DECLINIO} the body slows. At ${IDADE_DA_APOSENTADORIA} he retires and the club gets his value.`)}</li>
+            <li>{L('Seu jogador da foto, os Legacy e as lendas da Fundação nunca se aposentam.', 'Your photo player, Legacy players and Foundation legends never retire.')}</li>
+            {!olheiro ? <li>{L('O olheiro chega no cargo Juvenil: 100 mil EXP na carreira.', 'The scout arrives at Youth rank: 100k career EXP.')}</li> : null}
+          </ul>
+        </Dobra>
+        {ev?.aposentados.length ? (
+          <Dobra titulo={L('Aposentados', 'Retired')} valor={ev.aposentados.length}>
+            <ul className="flex flex-col">
+              {ev.aposentados.slice().reverse().map((a) => (
+                <li key={a.id} className="flex min-h-[44px] items-center justify-between gap-3 border-b border-linha">
+                  <span className="min-w-0 truncate font-voz text-[20px] text-papel">{a.nome}, {a.idade}</span>
+                  <span className="shrink-0 font-impact text-[17px] text-ouro-27">+{formatExp(a.indenizacao)} EXP</span>
+                </li>
+              ))}
+            </ul>
+          </Dobra>
+        ) : null}
+      </div>
     </div>
   );
 }

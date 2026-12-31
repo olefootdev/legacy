@@ -51,7 +51,7 @@ function classifyPlayer(p: PlayerEntity, h: PlayerHealth | undefined): BadgeConf
       label: L('Contrato', 'Contract'),
       detail: L('vencido', 'expired'),
       className: 'bg-asfalto-27 text-suave border-dashed border-fio',
-      tooltip: L('Contrato vencido — jogador não pode entrar em XI oficial. Renove pra reativar.', 'Contract expired — player can’t be in an official XI. Renew to reactivate.'),
+      tooltip: L('Contrato vencido — jogador não pode entrar em XI oficial. Renove para reativar.', 'Contract expired — player can’t be in an official XI. Renew to reactivate.'),
     };
   }
 

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Search, Star, Trophy, TrendingUp, Award, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, Star, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGameStore } from '@/game/store';
 import type { LeagueScopeRankingEntry } from '@/ranking/leagueScopeRanking';
@@ -9,12 +8,11 @@ import { getLeagueScopeRankingEntries } from '@/ranking/leagueScopeRanking';
 import { getGlobalLeagueRankingEntries } from '@/ranking/globalLeagueRanking';
 import { useRankingFavorites } from '@/ranking/useRankingFavorites';
 import { LEAGUE_SCOPE_LABELS } from '@/match/adminLeagues';
-import { BackButton } from '@/components/BackButton';
-import { BotaoRua, FitaRua, SecaoRua, SeloRua } from '@/components/ui/Rua';
-import { AbasRua, CabecalhoRua, FaltaRua, LinhaRua, VazioRua, posRua } from '@/components/leagues/RuaTabela';
+import { BotaoRua, Dobra, TopoPagina } from '@/components/ui';
+import { AbasRua, COLUNA_DA_LIGA, LinhaRua, NumeroRua, RegrasRua } from '@/components/leagues/RuaTabela';
 import { L, LOCALE } from '@/i18n/L';
 
-const PER_PAGE = 25;
+const PER_PAGE = 15;
 
 type RankingTabId = 'mundial' | 'nacional' | 'estadual';
 
@@ -37,24 +35,6 @@ const TAB_OPTIONS: { id: RankingTabId; label: string }[] = [
   { id: 'nacional', label: L(LEAGUE_SCOPE_LABELS.national, 'National') },
   { id: 'estadual', label: L(LEAGUE_SCOPE_LABELS.state, 'State') },
 ];
-
-const TAB_META: Record<RankingTabId, { icon: typeof Trophy; title: string; subtitle: string }> = {
-  mundial: {
-    icon: Trophy,
-    title: L('Mundial', 'World'),
-    subtitle: L('Índice: média de pontos da temporada, força e engajamento', 'Index: average of season points, strength and engagement'),
-  },
-  nacional: {
-    icon: TrendingUp,
-    title: L('Nacional', 'National'),
-    subtitle: L('Soma de pontos nas competições nacionais', 'Total points in national competitions'),
-  },
-  estadual: {
-    icon: Award,
-    title: L('Estadual', 'State'),
-    subtitle: L('Soma de pontos nas competições estaduais', 'Total points in state competitions'),
-  },
-};
 
 /**
  * Formata números grandes de forma inteligente:
@@ -186,8 +166,6 @@ export function RankingFull() {
     setPage(1);
   };
 
-  const meta = TAB_META[tab];
-
   const fmtValor = (n: number) =>
     tab === 'mundial' ? n.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : formatExpSmart(n);
 
@@ -197,235 +175,112 @@ export function RankingFull() {
   const aboveRow = meIdx > 0 ? withGlobalRank[meIdx - 1] : null;
   const gap = meRow && aboveRow ? Math.max(0, Math.round((aboveRow.points - meRow.points) * 10) / 10) : null;
 
+  const paginar = 'grid h-12 w-12 place-items-center border-2 border-papel text-papel hover:bg-papel hover:text-asfalto-27 disabled:pointer-events-none disabled:border-linha disabled:text-fio';
+
   return (
-    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-8 overflow-x-hidden pb-8 px-3 sm:px-4">
-      <BackButton to="/competicao" label={L('Competição', 'Competition')} />
+    <div className={COLUNA_DA_LIGA}>
+      <TopoPagina
+        titulo="Ranking"
+        linha={
+          gap != null && aboveRow ? L(`Faltam ${fmtValor(gap)} para o ${aboveRow.globalRank}º.`, `${fmtValor(gap)} to reach #${aboveRow.globalRank}.`)
+            : meIdx === 0 && withGlobalRank.length > 1 ? L('Ninguém na sua frente.', 'Nobody ahead of you.')
+              : L('Os melhores times do jogo.', 'The best teams in the game.')
+        }
+        arte="manager"
+        foco="70% 40%"
+        voltar="/ligas"
+        aside={meRow && withGlobalRank.length > 1 ? <span className="bg-asfalto-27 px-3 py-2.5 font-impact text-[24px] leading-none text-rua">{L(`${meRow.globalRank}º`, `#${meRow.globalRank}`)}</span> : undefined}
+      />
+      <BotaoRua to="/match/quick" className="min-h-[60px] w-full text-[24px]">{L('Jogar', 'Play')}</BotaoRua>
+      <AbasRua ariaLabel="Ranking" ativa={tab} onChange={setTab} abas={TAB_OPTIONS} />
 
-      <FitaRua tags={['#ranking', '#respeitoéouro']} className="-mx-3 sm:-mx-4" />
-
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex min-w-0 flex-col gap-6">
-        <CabecalhoRua rotulo={`#ranking · ${meta.title}`} titulo={L('Quanto falta pra subir', 'How far to go up')}>
-          <p className="max-w-md font-prova text-[11px] uppercase leading-snug tracking-[0.12em] text-mudo">{meta.subtitle}</p>
-        </CabecalhoRua>
-
-        <AbasRua ariaLabel="Ranking" ativa={tab} onChange={setTab} abas={TAB_OPTIONS} />
-
-        {meRow && (
-          gap != null && aboveRow ? (
-            <FaltaRua
-              valor={gap}
-              unidade={tab === 'mundial' ? L('de índice', 'index') : L('pts', 'pts')}
-              frase={L(`é o que separa tu do ${posRua(aboveRow.globalRank)}.`, `is all that's between you and ${posRua(aboveRow.globalRank)}.`)}
-            />
-          ) : meIdx === 0 && withGlobalRank.length > 1 ? (
-            <div className="flex flex-col gap-1">
-              <span className="font-spray font-black uppercase leading-[0.85] text-ouro-27" style={{ fontSize: 'clamp(60px, 18vw, 104px)' }}>#01</span>
-              <span className="font-impact text-[clamp(17px,4.6vw,24px)] uppercase leading-tight text-papel">
-                {L('Ninguém na frente. Segura.', 'Nobody ahead. Hold it.')}
-              </span>
-            </div>
-          ) : null
-        )}
-
-        {/* Busca — input em concreto, foco em rua. */}
+      {(activeList.length > 5 || search) && (
         <div className="relative">
-          <Search aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mudo" />
+          <Search aria-hidden className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-suave" />
           <input
             value={search}
             onChange={(e) => setSearchAndResetPage(e.target.value)}
             placeholder={L('Buscar time', 'Search team')}
-            className="h-12 w-full border-2 border-linha bg-concreto px-9 font-prova text-[13px] uppercase tracking-[0.08em] text-papel transition-colors placeholder:text-mudo focus:border-rua focus:outline-none"
+            className="h-12 w-full border-2 border-linha bg-concreto pl-11 pr-3 text-[16px] text-papel placeholder:text-suave focus:border-papel focus:outline-none"
             aria-label={L('Buscar time no ranking', 'Search team in ranking')}
           />
         </div>
+      )}
 
-        {/* Tabela — linhas em concreto; líder no fio de ouro; meu time colado torto. */}
-        <div className="flex min-w-0 flex-col gap-3">
-          <SecaoRua
-            label={tab === 'mundial' ? L('Equipe · índice', 'Team · index') : L('Equipe · pontos', 'Team · points')}
-            aside={`${filtered.length}`}
-          />
-          {pageSlice.length === 0 ? (
-            <VazioRua
-              titulo={tab === 'mundial' ? L('Carregando a Liga Global…', 'Loading the Global League…') : L('Nenhuma liga nesta aba', 'No leagues in this tab')}
+      {pageSlice.length === 0 ? (
+        <p className="py-4 text-[16px] text-suave">{search ? L('Nenhum time com esse nome.', 'No team with that name.') : L('Nenhuma liga por aqui ainda.', 'No leagues here yet.')}</p>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {pageSlice.map((row) => (
+            <LinhaRua
+              key={`${row.team}-${row.globalRank}`}
+              pos={row.globalRank}
+              tom={row.isMe ? 'eu' : row.globalRank === 1 ? 'lider' : 'normal'}
+              nome={row.team}
+              onClick={() => setSelectedTeam(row)}
+              ariaLabel={L(`Detalhes de ${row.team}`, `Details for ${row.team}`)}
+              chip={favorites.has(row.team) ? <Star aria-label={L('Favorito', 'Favorite')} className={cn('h-5 w-5 shrink-0', row.isMe ? 'fill-asfalto-27' : 'fill-ouro-27 text-ouro-27')} /> : null}
+              valor={fmtValor(row.points)}
             />
-          ) : (
-            <div className="flex min-w-0 flex-col gap-1.5">
-              {pageSlice.map((row) => {
-                const fav = favorites.has(row.team);
-                return (
-                  <div key={`${row.team}-${row.globalRank}`} className="flex min-w-0 items-center gap-1.5">
-                    <LinhaRua
-                      className="min-w-0 grow"
-                      pos={row.globalRank}
-                      tom={row.isMe ? 'eu' : row.globalRank === 1 ? 'lider' : row.globalRank <= 3 ? 'zona' : meIdx >= 0 && row.globalRank - 1 > meIdx ? 'abaixo' : 'normal'}
-                      nome={row.team}
-                      onClick={() => setSelectedTeam(row)}
-                      ariaLabel={L(`Detalhes de ${row.team}`, `Details for ${row.team}`)}
-                      chip={
-                        'division' in row && row.division ? (
-                          <span className={cn('shrink-0 font-prova text-[10px] font-bold tracking-[0.12em]', row.isMe ? 'text-asfalto-27/70' : 'text-mudo')}>
-                            D{row.division}
-                          </span>
-                        ) : null
-                      }
-                      valor={fmtValor(row.points)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => toggleFavorite(row.team)}
-                      className={cn(
-                        'grid h-[50px] w-11 shrink-0 place-items-center border-2 transition-colors',
-                        fav ? 'border-ouro-27 text-ouro-27' : 'border-linha text-mudo hover:border-papel hover:text-papel',
-                      )}
-                      aria-label={fav ? L('Remover dos favoritos', 'Remove from favorites') : L('Marcar favorito', 'Add to favorites')}
-                    >
-                      <Star className={cn('h-4 w-4', fav && 'fill-ouro-27')} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          ))}
         </div>
+      )}
 
-        {/* Paginação */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between gap-3 border-t-2 border-linha pt-4">
-            <span className="font-spray text-[26px] font-black leading-none text-papel">
-              {safePage}/{totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className={cn(
-                  'inline-flex h-11 items-center gap-1 whitespace-nowrap border-2 px-3 font-impact text-[15px] uppercase transition-colors',
-                  safePage <= 1 ? 'cursor-not-allowed border-linha text-fio' : 'border-papel text-papel hover:bg-papel hover:text-asfalto-27',
-                )}
-              >
-                <ChevronLeft aria-hidden className="h-4 w-4" />
-                {L('Anterior', 'Previous')}
-              </button>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className={cn(
-                  'inline-flex h-11 items-center gap-1 whitespace-nowrap border-2 px-3 font-impact text-[15px] uppercase transition-colors',
-                  safePage >= totalPages ? 'cursor-not-allowed border-linha text-fio' : 'border-papel text-papel hover:bg-papel hover:text-asfalto-27',
-                )}
-              >
-                {L('Próxima', 'Next')}
-                <ChevronRight aria-hidden className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
-      </motion.div>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label={L('Anterior', 'Previous')} className={paginar}>
+            <ChevronLeft aria-hidden className="h-6 w-6" />
+          </button>
+          <span className="font-impact text-[24px] leading-none text-papel tabular-nums">{safePage}/{totalPages}</span>
+          <button type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label={L('Próxima página', 'Next page')} className={paginar}>
+            <ChevronRight aria-hidden className="h-6 w-6" />
+          </button>
+        </div>
+      )}
 
-      {/* Modal de detalhes do time — ficha em concreto. */}
+      <Dobra titulo={L('Como funciona', 'How it works')}>
+        <RegrasRua
+          itens={[
+            tab === 'mundial'
+              ? L('O número vai de 0 a 100: média de pontos, força e quanto você joga.', 'The number runs from 0 to 100: the average of points, strength and how much you play.')
+              : tab === 'nacional'
+                ? L('Soma dos pontos nas ligas nacionais.', 'Total points in national leagues.')
+                : L('Soma dos pontos nas ligas estaduais.', 'Total points in state leagues.'),
+            L('Toque num time para ver os números e favoritar.', 'Tap a team to see its numbers and favorite it.'),
+          ]}
+        />
+      </Dobra>
+
+      {/* Ficha do time */}
       {selectedTeam && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/85 p-4 sm:items-center"
-          onClick={() => setSelectedTeam(null)}
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            onClick={(e) => e.stopPropagation()}
-            className="rua-grao flex w-full max-w-md flex-col gap-5 bg-concreto p-5"
-          >
+        <div role="dialog" aria-modal="true" aria-label={selectedTeam.team} className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3.5" onClick={() => setSelectedTeam(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-md flex-col gap-4 bg-concreto p-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className={cn('font-spray text-[40px] font-black leading-none', selectedTeam.globalRank === 1 ? 'text-ouro-27' : 'text-papel')}>
-                  {posRua(selectedTeam.globalRank)}
-                </span>
-                {selectedTeam.isMe && <SeloRua tom="corre">{L('Teu time', 'Your team')}</SeloRua>}
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTeam(null)}
-                className="grid h-10 w-10 place-items-center text-mudo transition-colors hover:text-papel"
-                aria-label={L('Fechar', 'Close')}
-              >
-                <X className="h-5 w-5" />
+              <span className="min-w-0 font-impact text-[clamp(30px,9vw,44px)] uppercase leading-none text-papel [overflow-wrap:anywhere]">{selectedTeam.team}</span>
+              <button type="button" onClick={() => setSelectedTeam(null)} className="grid h-12 w-12 shrink-0 place-items-center text-papel hover:text-rua" aria-label={L('Fechar', 'Close')}>
+                <X className="h-6 w-6" />
               </button>
             </div>
-            <div className="flex flex-col gap-1">
-              <h2 className="font-impact uppercase leading-[0.9] text-papel [overflow-wrap:anywhere]" style={{ fontSize: 'clamp(30px, 8vw, 42px)' }}>
-                {selectedTeam.team}
-              </h2>
-              <span className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-                — {tab === 'mundial' ? L('Ranking Mundial', 'World Ranking') : tab === 'nacional' ? L('Ranking Nacional', 'National Ranking') : L('Ranking Estadual', 'State Ranking')}
-              </span>
+            <div className="grid grid-cols-2 gap-1.5 [&>div]:bg-asfalto-27">
+              <NumeroRua rotulo={L('posição', 'position')} valor={L(`${selectedTeam.globalRank}º`, `#${selectedTeam.globalRank}`)} />
+              <NumeroRua ouro rotulo={tab === 'mundial' ? L('de 100', 'out of 100') : L('pontos', 'points')} valor={tab === 'mundial' ? fmtValor(selectedTeam.points) : selectedTeam.points.toLocaleString(LOCALE)} />
             </div>
-
-            <div className="flex flex-col gap-3 border-2 border-ouro-27 bg-asfalto-27 p-4">
-              <span className="flex items-center gap-2 font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">
-                <Trophy aria-hidden className="h-4 w-4 text-ouro-27" />
-                {tab === 'mundial' ? L('Índice', 'Index') : L('Pontos', 'Points')}
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="font-spray font-black leading-none text-ouro-27" style={{ fontSize: 'clamp(44px, 12vw, 60px)' }}>
-                  {tab === 'mundial'
-                    ? selectedTeam.points.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-                    : selectedTeam.points.toLocaleString(LOCALE)}
-                </span>
-                <span className="font-prova text-[12px] uppercase tracking-[0.14em] text-mudo">{tab === 'mundial' ? '/ 100' : 'pts'}</span>
-              </div>
-              {/* Componentes do índice (só na aba Mundial). */}
-              {'breakdown' in selectedTeam && selectedTeam.breakdown && (
-                <div className="grid grid-cols-3 gap-1.5 border-t-2 border-linha pt-3">
-                  {([
-                    [L('Pontos', 'Points'), selectedTeam.breakdown.points],
-                    [L('Força', 'Strength'), selectedTeam.breakdown.overall],
-                    [L('Engaj.', 'Engag.'), selectedTeam.breakdown.engagement],
-                  ] as [string, number][]).map(([label, val]) => (
-                    <div key={label} className="flex flex-col">
-                      <span className="font-prova text-[10px] font-bold uppercase tracking-[0.14em] text-mudo">{label}</span>
-                      <span className="font-impact text-[22px] leading-none text-papel">{Math.round(val)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Diferença para o líder (se não for #1) */}
-            {selectedTeam.globalRank > 1 && (
-              <div className="flex flex-col gap-1">
-                <span className="flex items-center gap-2 font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">
-                  <TrendingUp aria-hidden className="h-4 w-4" />
-                  {L('Falta pro líder', 'Gap to leader')}
-                </span>
-                <span className="font-spray text-[34px] font-black leading-none text-rua">
-                  {(() => {
-                    const leader = withGlobalRank[0];
-                    if (!leader) return '—';
-                    const diff = leader.points - selectedTeam.points;
-                    return tab === 'mundial'
-                      ? L(`${diff.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} de índice`, `${diff.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} index`)
-                      : `${diff.toLocaleString(LOCALE)} pts`;
-                  })()}
-                </span>
+            {'breakdown' in selectedTeam && selectedTeam.breakdown && (
+              <div className="grid grid-cols-3 gap-1.5 [&>div]:bg-asfalto-27">
+                <NumeroRua rotulo={L('pontos', 'points')} valor={Math.round(selectedTeam.breakdown.points)} />
+                <NumeroRua rotulo={L('força', 'strength')} valor={Math.round(selectedTeam.breakdown.overall)} />
+                <NumeroRua rotulo={L('presença', 'activity')} valor={Math.round(selectedTeam.breakdown.engagement)} />
               </div>
             )}
-
-            <BotaoRua
-              variante={favorites.has(selectedTeam.team) ? 'ouro' : 'contorno'}
-              onClick={() => toggleFavorite(selectedTeam.team)}
-              className="w-full"
-            >
-              <Star aria-hidden className={cn('h-4 w-4', favorites.has(selectedTeam.team) && 'fill-asfalto-27')} />
-              {favorites.has(selectedTeam.team) ? L('Favoritado', 'Favorited') : L('Favoritar', 'Favorite')}
+            {selectedTeam.globalRank > 1 && withGlobalRank[0] && (
+              <p className="text-[16px] text-papel">{L(`Faltam ${fmtValor(withGlobalRank[0].points - selectedTeam.points)} para o líder.`, `${fmtValor(withGlobalRank[0].points - selectedTeam.points)} behind the leader.`)}</p>
+            )}
+            <BotaoRua variante={favorites.has(selectedTeam.team) ? 'ouro' : 'contorno'} onClick={() => toggleFavorite(selectedTeam.team)} className="w-full">
+              <Star aria-hidden className={cn('h-5 w-5', favorites.has(selectedTeam.team) && 'fill-asfalto-27')} />
+              {favorites.has(selectedTeam.team) ? L('Favorito', 'Favorite') : L('Favoritar', 'Favorite')}
             </BotaoRua>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
     </div>
   );

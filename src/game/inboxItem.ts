@@ -11,6 +11,8 @@ export function makeInboxItem(
 ): InboxItem {
   return {
     ...(extra ?? {}),
+    // O aviso é texto puro: marcação de negrito apareceria como asterisco na tela.
+    ...(extra?.body ? { body: extra.body.replaceAll('**', '') } : {}),
     id,
     messageType,
     category,

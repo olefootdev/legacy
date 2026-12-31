@@ -98,7 +98,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     ],
     action: {
       label: L('Explorar mercado', 'Explore Market'),
-      href: '/market/transfer',
+      href: '/mercado/transfer',
     },
   },
   {

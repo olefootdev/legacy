@@ -32,14 +32,14 @@ const nf = (n: number) => Math.round(n).toLocaleString(LOCALE);
 function Secao({ label, aside }: { label: string; aside?: ReactNode }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3">
-      <h2 className="min-w-0 truncate font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {label}</h2>
-      {aside != null && <span className="shrink-0 font-prova text-[11px] font-bold tracking-[0.14em] text-mudo">{aside}</span>}
+      <h2 className="min-w-0 font-impact text-[22px] uppercase leading-none text-papel">{label}</h2>
+      {aside != null && <span className="shrink-0 font-impact text-[18px] leading-none text-ouro-27 tabular-nums">{aside}</span>}
     </div>
   );
 }
 
 const BTN_LINHA =
-  'inline-flex min-h-[40px] shrink-0 items-center gap-1 border-2 border-rua px-2.5 font-impact text-[14px] uppercase leading-none text-rua transition-colors hover:bg-rua hover:text-asfalto-27 disabled:opacity-40';
+  'inline-flex min-h-[44px] shrink-0 items-center gap-1 border-2 border-rua px-2.5 font-impact text-[14px] uppercase leading-none text-rua transition-colors hover:bg-rua hover:text-asfalto-27 disabled:opacity-40';
 
 function Atalhos({ itens, pagina }: { itens: { to: string; label: string }[]; pagina: string }) {
   return (
@@ -86,19 +86,19 @@ function CabineClube() {
   return (
     <>
       <section className="flex flex-col gap-2.5" aria-label={L('O XI', 'The XI')}>
-        <Secao label={L('O XI', 'The XI')} aside={xi.ovr ? `OVR ${xi.ovr}` : undefined} />
+        <Secao label={L('Seu time', 'Your team')} aside={xi.ovr ? `OVR ${xi.ovr}` : undefined} />
         <div className={cn('flex flex-col gap-2 p-4', pronto ? 'bg-rua text-asfalto-27' : 'border-2 border-fio')}>
           <span className={cn('font-impact text-[26px] uppercase leading-[0.9]', pronto ? '' : 'text-papel')}>
-            {pronto ? L('Pronto pra jogar', 'Ready to play') : L(`${xi.escalados}/11 escalados`, `${xi.escalados}/11 picked`)}
+            {pronto ? L('Pronto', 'Ready') : L(`${xi.escalados}/11 escalados`, `${xi.escalados}/11 picked`)}
           </span>
           {xi.fora.length > 0 && (
-            <span className="font-prova text-[12px] text-baixa">
+            <span className="font-prova text-[14px] text-baixa">
               {L('Fora do jogo:', 'Unavailable:')} {xi.fora.join(', ')}
             </span>
           )}
           {!pronto && (
             <Link to="/clube/elenco" className={cn(BTN_LINHA, 'self-start')} onClick={() => track('cabine_acao', { pagina: 'clube', acao: 'escalar' })}>
-              {L('Acertar o XI', 'Fix the XI')} <span aria-hidden>→</span>
+              {L('Escalar', 'Pick XI')} <span aria-hidden>→</span>
             </Link>
           )}
         </div>
@@ -128,7 +128,7 @@ function CabineClube() {
       )}
 
       <section className="flex flex-col gap-2.5" aria-label={L('Atalhos do clube', 'Club shortcuts')}>
-        <Secao label={L('Mexer no clube', 'Run the club')} />
+        <Secao label={L('Clube', 'Club')} />
         <Atalhos
           pagina="clube"
           itens={[
@@ -186,7 +186,7 @@ function CabineMercado() {
       await respond(o, acao);
       setConfirmando(null);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : L('Não deu certo. Tenta de novo.', 'That failed. Try again.'));
+      setErro(e instanceof Error ? e.message : L('Não deu certo. Tente de novo.', 'That failed. Try again.'));
     } finally {
       setOcupado(null);
     }
@@ -195,18 +195,18 @@ function CabineMercado() {
   return (
     <>
       <section className="flex flex-col gap-2.5" aria-label={L('Saldo', 'Balance')}>
-        <Secao label={L('No bolso', 'In the pocket')} />
+        <Secao label={L('Saldo', 'Balance')} />
         <div className="flex items-baseline gap-2 bg-concreto px-4 py-3">
           <span className="font-spray text-[34px] font-black leading-none text-rua tabular-nums">{nf(ole)}</span>
-          <span className="font-prova text-[12px] font-bold text-mudo">EXP</span>
+          <span className="font-prova text-[14px] font-bold text-mudo">EXP</span>
         </div>
       </section>
 
       <section className="flex flex-col gap-2.5" aria-label={L('Propostas recebidas', 'Offers received')}>
-        <Secao label={L('Propostas na mesa', 'Offers on the table')} aside={abertas.length || undefined} />
+        <Secao label={L('Propostas', 'Offers')} aside={abertas.length || undefined} />
         {abertas.length === 0 ? (
-          <p className="border-2 border-linha px-4 py-3 font-prova text-[12px] text-suave">
-            {L('Nenhuma proposta pelos seus jogadores agora.', 'No offers for your players right now.')}
+          <p className="border-2 border-linha px-4 py-3 text-[16px] text-suave">
+            {L('Nenhuma agora.', 'None right now.')}
           </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
@@ -217,9 +217,9 @@ function CabineMercado() {
                 <li key={o.offerId} className="flex flex-col gap-2 bg-concreto p-3">
                   <span className="flex min-w-0 items-baseline justify-between gap-2">
                     <span className="min-w-0 truncate font-impact text-[17px] uppercase leading-none text-papel">{o.playerName}</span>
-                    <span className="shrink-0 font-prova text-[13px] font-bold text-rua tabular-nums">{nf(valor)} EXP</span>
+                    <span className="shrink-0 font-prova text-[14px] font-bold text-rua tabular-nums">{nf(valor)} EXP</span>
                   </span>
-                  <span className="font-prova text-[11px] text-mudo">
+                  <span className="font-prova text-[14px] text-mudo">
                     {o.buyerClubName} · OVR {o.playerOverall}
                     {o.status === 'countered' ? L(' · contraproposta sua', ' · your counter') : ''}
                   </span>
@@ -238,7 +238,7 @@ function CabineMercado() {
                         type="button"
                         disabled={!!ocupado}
                         onClick={() => (conf ? setConfirmando(null) : void agir(o, 'reject'))}
-                        className="inline-flex min-h-[40px] items-center border-2 border-linha px-2.5 font-impact text-[14px] uppercase leading-none text-mudo transition-colors hover:text-papel disabled:opacity-40"
+                        className="inline-flex min-h-[44px] items-center border-2 border-linha px-2.5 font-impact text-[14px] uppercase leading-none text-mudo transition-colors hover:text-papel disabled:opacity-40"
                       >
                         {conf ? L('Voltar', 'Back') : L('Recusar', 'Decline')}
                       </button>
@@ -249,20 +249,19 @@ function CabineMercado() {
             })}
           </ul>
         )}
-        {erro && <p className="font-prova text-[11px] text-baixa">{erro}</p>}
-        <Link to="/mercado/transfer" className="font-prova text-[11px] text-rua hover:text-papel">
-          {L('Contrapropor e ver enviadas →', 'Counter and see sent offers →')}
+        {erro && <p className="font-prova text-[14px] text-baixa">{erro}</p>}
+        <Link to="/mercado/transfer" className="font-prova text-[14px] text-rua hover:text-papel">
+          {L('Ver todas →', 'See all →')}
         </Link>
       </section>
 
       <section className="flex flex-col gap-2.5">
-        <Secao label={L('Onde comprar', 'Where to buy')} />
+        <Secao label={L('Mercado', 'Market')} />
         <Atalhos
           pagina="mercado"
           itens={[
-            { to: '/mercado/transfer', label: L('Transferências', 'Transfers') },
-            { to: '/mercado/leiloes', label: L('Leilões', 'Auctions') },
-            { to: '/mercado/vivo', label: L('Ao vivo', 'Live') },
+            { to: '/mercado/transfer', label: L('Comprar', 'Buy') },
+            { to: '/mercado/vivo', label: L('Bolsa', 'Exchange') },
             { to: '/mercado/loja', label: L('Loja', 'Store') },
           ]}
         />
@@ -293,8 +292,8 @@ function CabineWallet() {
   const listados = useMemo(() => Object.values(players).filter((p) => p.listedOnMarket).length, [players]);
 
   const abas: { id: AbaWallet; label: string }[] = [
-    { id: 'veio', label: L('De onde veio', 'Where from') },
-    { id: 'rende', label: L('Rende', 'Earns') },
+    { id: 'veio', label: L('Extrato', 'History') },
+    { id: 'rende', label: L('Ganhos', 'Earned') },
     { id: 'convite', label: L('Convite', 'Invite') },
   ];
 
@@ -315,9 +314,9 @@ function CabineWallet() {
         <div className="flex flex-col gap-1 bg-concreto px-4 py-3">
           <span className="flex items-baseline gap-2">
             <span className="font-spray text-[34px] font-black leading-none text-rua tabular-nums">{nf(finance.ole)}</span>
-            <span className="font-prova text-[12px] font-bold text-mudo">EXP</span>
+            <span className="font-prova text-[14px] font-bold text-mudo">EXP</span>
           </span>
-          {finance.broCents > 0 && <span className="font-prova text-[12px] text-suave">{(finance.broCents / 100).toLocaleString(LOCALE, { minimumFractionDigits: 2 })} BRO</span>}
+          {finance.broCents > 0 && <span className="text-[16px] text-suave">{(finance.broCents / 100).toLocaleString(LOCALE, { minimumFractionDigits: 2 })} BRO</span>}
         </div>
       </section>
 
@@ -329,7 +328,7 @@ function CabineWallet() {
             role="tab"
             aria-selected={aba === a.id}
             onClick={() => { setAba(a.id); track('cabine_acao', { pagina: 'wallet', acao: `aba:${a.id}` }); }}
-            className={cn('min-w-0 truncate px-1 py-2 font-impact text-[13px] uppercase leading-none', aba === a.id ? 'bg-rua text-asfalto-27' : 'border border-linha bg-concreto text-mudo hover:text-papel')}
+            className={cn('min-h-[44px] min-w-0 truncate px-1 py-2 font-impact text-[15px] uppercase leading-none', aba === a.id ? 'bg-rua text-asfalto-27' : 'border border-linha bg-concreto text-mudo hover:text-papel')}
           >
             {a.label}
           </button>
@@ -338,18 +337,18 @@ function CabineWallet() {
 
       {aba === 'veio' && (
         <section className="flex flex-col gap-2" aria-label={L('De onde veio', 'Where it came from')}>
-          {historico.length > 0 && <div className="grid grid-cols-2 gap-1.5 font-prova text-[11px]">
+          {historico.length > 0 && <div className="grid grid-cols-2 gap-1.5 font-prova text-[14px]">
             <span className="bg-concreto px-3 py-2 text-alta">+{nf(entrou)} {L('entrou', 'in')}</span>
             <span className="bg-concreto px-3 py-2 text-baixa">−{nf(saiu)} {L('saiu', 'out')}</span>
           </div>}
           {historico.length === 0 ? (
-            <p className="border-2 border-linha px-4 py-3 font-prova text-[12px] text-suave">{L('Nada movimentado ainda. Jogue e o extrato aparece aqui.', 'Nothing moved yet. Play and it shows up here.')}</p>
+            <p className="border-2 border-linha px-4 py-3 text-[16px] text-suave">{L('Jogue para ganhar EXP.', 'Play to earn EXP.')}</p>
           ) : (
             <ul className="bg-concreto">
               {historico.slice(0, 8).map((h) => (
                 <li key={h.id} className="flex min-w-0 items-center gap-3 border-b border-linha px-3 py-2 last:border-b-0">
-                  <span className="block min-w-0 grow truncate text-[12px] text-suave">{h.source}</span>
-                  <span className={cn('shrink-0 font-prova text-[12px] font-bold tabular-nums', h.amount >= 0 ? 'text-alta' : 'text-baixa')}>
+                  <span className="block min-w-0 grow truncate text-[14px] text-suave">{h.source}</span>
+                  <span className={cn('shrink-0 font-prova text-[14px] font-bold tabular-nums', h.amount >= 0 ? 'text-alta' : 'text-baixa')}>
                     {h.amount >= 0 ? '+' : '−'}{nf(Math.abs(h.amount))}
                   </span>
                 </li>
@@ -361,7 +360,7 @@ function CabineWallet() {
 
       {aba === 'rende' && (
         <section className="flex flex-col gap-2" aria-label={L('O que rende', 'What earns')}>
-          <ul className="bg-concreto font-prova text-[12px]">
+          <ul className="bg-concreto font-prova text-[14px]">
             <li className="flex items-center justify-between gap-2 border-b border-linha px-3 py-2.5">
               <span className="text-suave">{L('Ganho na carreira', 'Lifetime earned')}</span>
               <span className="font-bold text-papel tabular-nums">{nf(finance.expLifetimeEarned ?? entrou)} EXP</span>
@@ -371,14 +370,11 @@ function CabineWallet() {
               <span className="font-bold text-papel tabular-nums">{listados}</span>
             </li>
           </ul>
-          <p className="font-prova text-[11px] leading-[1.5] text-mudo">
-            {L('EXP entra jogando (vitória, missão, lance decisivo) e vendendo no mercado.', 'EXP comes in by playing (wins, missions, decisive moments) and by selling on the market.')}
-          </p>
           <Atalhos
             pagina="wallet"
             itens={[
               { to: '/manager/missoes', label: L('Missões', 'Missions') },
-              { to: '/mercado/transfer', label: L('Vender', 'Sell') },
+              { to: '/clube/valores', label: L('Vender', 'Sell') },
             ]}
           />
         </section>
@@ -388,14 +384,14 @@ function CabineWallet() {
         <section className="flex flex-col gap-2" aria-label={L('Convite', 'Invite')}>
           {code ? (
             <>
-              <p className="font-voz text-[24px] leading-[1] text-papel">{L('Traz a rua pro seu time.', 'Bring the street to your team.')}</p>
-              <span className="break-all border-2 border-dashed border-fio px-3 py-2 font-prova text-[11px] text-suave">{inviteLinkForCode(code)}</span>
+              <p className="font-voz text-[24px] leading-[1] text-papel">{L('Traga seus amigos.', 'Bring your friends.')}</p>
+              <span className="break-all border-2 border-dashed border-fio px-3 py-2 font-prova text-[14px] text-suave">{inviteLinkForCode(code)}</span>
               <button type="button" onClick={() => void copiar()} className="inline-flex min-h-[44px] items-center justify-between bg-rua px-4 font-impact text-[17px] uppercase leading-none text-asfalto-27">
-                {copiado ? L('Copiado!', 'Copied!') : L('Copiar meu convite', 'Copy my invite')} <span aria-hidden>→</span>
+                {copiado ? L('Copiado!', 'Copied!') : L('Copiar convite', 'Copy invite')} <span aria-hidden>→</span>
               </button>
             </>
           ) : (
-            <p className="border-2 border-linha px-4 py-3 font-prova text-[12px] text-suave">{L('O convite aparece quando a sua conta estiver conectada.', 'Your invite shows once your account is connected.')}</p>
+            <p className="border-2 border-linha px-4 py-3 text-[16px] text-suave">{L('Entre na conta para convidar.', 'Sign in to invite.')}</p>
           )}
         </section>
       )}
@@ -410,29 +406,29 @@ function CabineManager() {
   return (
     <>
       <section className="flex flex-col gap-2.5" aria-label={L('Pontuação', 'Score')}>
-        <Secao label={L('Pontuação da temporada', 'Season score')} />
+        <Secao label={L('Pontos', 'Points')} />
         <div className="flex items-baseline justify-between gap-2 bg-concreto px-4 py-3">
           <span className="font-spray text-[34px] font-black leading-none text-ouro-27 tabular-nums">{nf(score?.total ?? 0)}</span>
-          {(score?.today ?? 0) > 0 && <span className="font-prova text-[12px] font-bold text-alta">+{nf(score!.today)} {L('hoje', 'today')}</span>}
+          {(score?.today ?? 0) > 0 && <span className="font-prova text-[14px] font-bold text-alta">+{nf(score!.today)} {L('hoje', 'today')}</span>}
         </div>
       </section>
       <section className="flex flex-col gap-2.5" aria-label={L('De onde veio', 'Where it came from')}>
-        <Secao label={L('De onde veio', 'Where it came from')} />
+        <Secao label={L('Últimos pontos', 'Latest points')} />
         {log.length === 0 ? (
-          <p className="border-2 border-linha px-4 py-3 font-prova text-[12px] text-suave">{L('Cada decisão boa vira ponto aqui.', 'Every good call turns into points here.')}</p>
+          <p className="border-2 border-linha px-4 py-3 text-[16px] text-suave">{L('Boas decisões viram ponto.', 'Good calls earn points.')}</p>
         ) : (
           <ul className="bg-concreto">
             {log.slice(0, 8).map((e, i) => (
               <li key={`${e.atMs}-${i}`} className="flex min-w-0 items-center gap-3 border-b border-linha px-3 py-2 last:border-b-0">
-                <span className="block min-w-0 grow truncate text-[12px] text-suave">{e.label}</span>
-                <span className="shrink-0 font-prova text-[12px] font-bold text-ouro-27 tabular-nums">+{nf(e.points)}</span>
+                <span className="block min-w-0 grow truncate text-[14px] text-suave">{e.label}</span>
+                <span className="shrink-0 font-prova text-[14px] font-bold text-ouro-27 tabular-nums">+{nf(e.points)}</span>
               </li>
             ))}
           </ul>
         )}
       </section>
       <section className="flex flex-col gap-2.5">
-        <Secao label={L('Escritório', 'Office')} />
+        <Secao label={L('Manager', 'Manager')} />
         <Atalhos
           pagina="manager"
           itens={[

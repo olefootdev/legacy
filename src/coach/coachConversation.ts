@@ -203,7 +203,7 @@ Squad average fatigue: ${Math.round(context.averageFatigue)}%`);
 
 ${guia}
 
-${context.nextMatch ? `Próximo jogo em ${context.nextMatch.daysUntil} dias. Recomendo treinos de ${horas}.` : 'Sem jogos agendados. Podes fazer treinos longos (48-72h) para desenvolvimento.'}`, `**Training duration guide:**
+${context.nextMatch ? `Próximo jogo em ${context.nextMatch.daysUntil} dias. Recomendo treinos de ${horas}.` : 'Sem jogos agendados. Você pode fazer treinos longos (48-72h) para desenvolvimento.'}`, `**Training duration guide:**
 
 ${guia}
 
@@ -213,7 +213,7 @@ ${context.nextMatch ? `Next game in ${context.nextMatch.daysUntil} days. I recom
     return L(`Sobre treinos: temos ${context.totalPlayers} jogadores disponíveis (${context.injuredPlayers} lesionados).
 Fadiga média: ${Math.round(context.averageFatigue)}%.
 
-Posso sugerir um plano de treino específico se quiseres. Basta pedir "sugere um treino".`, `On training: we have ${context.totalPlayers} players available (${context.injuredPlayers} injured).
+Posso sugerir um plano de treino específico se quiser. Basta pedir "sugere um treino".`, `On training: we have ${context.totalPlayers} players available (${context.injuredPlayers} injured).
 Average fatigue: ${Math.round(context.averageFatigue)}%.
 
 I can suggest a specific training plan if you like. Just ask "suggest a training session".`);
@@ -273,9 +273,9 @@ Why? ${porque}
 After that: fitness coach, nutrition, tactics, mental, scout, goalkeeping coach (in that order).`);
     }
 
-    return L(`Sobre staff: tens ${Object.keys(context.staffLevels).length} profissionais contratados.
+    return L(`Sobre comissão: você tem ${Object.keys(context.staffLevels).length} profissionais contratados.
 
-Posso explicar prioridades de upgrade, estratégia de atribuição ou analisar teu staff atual. O que preferes?`, `On staff: you have ${Object.keys(context.staffLevels).length} professionals hired.
+Posso explicar prioridades de upgrade, estratégia de atribuição ou analisar seu staff atual. O que prefere?`, `On staff: you have ${Object.keys(context.staffLevels).length} professionals hired.
 
 I can explain upgrade priorities, assignment strategy or analyse your current staff. What would you like?`);
   }
@@ -294,7 +294,7 @@ I can explain upgrade priorities, assignment strategy or analyse your current st
     if (highFatigue) {
       suggestion += L(`⚠️ Fadiga média alta (${Math.round(context.averageFatigue)}%). Recomendo:\n`, `⚠️ High average fatigue (${Math.round(context.averageFatigue)}%). I recommend:\n`);
       suggestion += L(`• Treino **físico individual** de 12-24h para recuperação\n`, `• **Individual physical** training of 12-24h for recovery\n`);
-      suggestion += L(`• Ou treino **coletivo físico** leve (6-12h) para todo o plantel\n`, `• Or light **team physical** training (6-12h) for the whole squad\n`);
+      suggestion += L(`• Ou treino **coletivo físico** leve (6-12h) para todo o elenco\n`, `• Or light **team physical** training (6-12h) for the whole squad\n`);
       suggestion += L(`• Evitar treinos intensos até fadiga baixar para <50%\n`, `• Avoid intense sessions until fatigue drops below 50%\n`);
     } else if (hasNextMatch) {
       suggestion += L(`🎯 Jogo contra ${context.nextMatch!.opponent} em ${context.nextMatch!.daysUntil} dias.\n`, `🎯 Game vs ${context.nextMatch!.opponent} in ${context.nextMatch!.daysUntil} days.\n`);
@@ -302,7 +302,7 @@ I can explain upgrade priorities, assignment strategy or analyse your current st
       suggestion += L(`• Foco em **formação** para ajustar posicionamento\n`, `• Focus on **shape** to fine-tune positioning\n`);
       suggestion += L(`• Treino **mental individual** para titulares (confiança)\n`, `• **Individual mental** training for starters (confidence)\n`);
     } else if (lowFatigue) {
-      suggestion += L(`✅ Plantel descansado (fadiga ${Math.round(context.averageFatigue)}%). Momento ideal para desenvolvimento:\n`, `✅ Squad rested (fatigue ${Math.round(context.averageFatigue)}%). Ideal time for development:\n`);
+      suggestion += L(`✅ Elenco descansado (fadiga ${Math.round(context.averageFatigue)}%). Momento ideal para desenvolvimento:\n`, `✅ Squad rested (fatigue ${Math.round(context.averageFatigue)}%). Ideal time for development:\n`);
       if (personality === 'Developer' || personality === 'Visionary') {
         suggestion += L(`• Treino **atributos individual** de 48h (passe, drible, finalização)\n`, `• 48h **individual attributes** training (passing, dribbling, finishing)\n`);
         suggestion += L(`• Treino **coletivo formação** de 36h (grupo: all)\n`, `• 36h **team shape** training (group: all)\n`);
@@ -341,7 +341,7 @@ I can explain upgrade priorities, assignment strategy or analyse your current st
     const prepFisicoLevel = context.staffLevels.preparador_fisico ?? 1;
     if (prepFisicoLevel < 3 && context.averageFatigue > 50) {
       suggestions.push(
-        L(`⚡ Plantel cansado. Upgrade Preparador Físico para acelerar recuperação.`, `⚡ Squad tired. Upgrade the Fitness Coach to speed up recovery.`),
+        L(`⚡ Elenco cansado. Upgrade Preparador Físico para acelerar recuperação.`, `⚡ Squad tired. Upgrade the Fitness Coach to speed up recovery.`),
       );
     }
 
@@ -431,7 +431,7 @@ ${this.getQuickRecommendation(context)}`;
 
   private getQuickRecommendation(context: TeamContext): string {
     if (context.averageFatigue > 65) {
-      return L(`\n💡 **Recomendação:** Plantel muito cansado. Priorize recuperação (treino físico leve ou descanso).`, `\n💡 **Recommendation:** Squad very tired. Prioritise recovery (light physical training or rest).`);
+      return L(`\n💡 **Recomendação:** Elenco muito cansado. Priorize recuperação (treino físico leve ou descanso).`, `\n💡 **Recommendation:** Squad very tired. Prioritise recovery (light physical training or rest).`);
     }
     if (context.injuredPlayers > 3) {
       return L(`\n💡 **Recomendação:** Muitos lesionados. Considere upgrade do Departamento Médico.`, `\n💡 **Recommendation:** Many injured. Consider upgrading the Medical Department.`);
@@ -532,7 +532,7 @@ ${this.coach.memory.managerInstructions.length} active instructions in total.`);
 • **Treinos**: sugestões, tipos, duração
 • **Staff**: upgrades, atribuições, prioridades
 • **Análise**: status do plantel, condição física
-• **Aprendizado**: ensina-me tuas preferências (ex: "sempre priorize treino tático")
+• **Aprendizado**: me ensine suas preferências (ex: "sempre priorize treino tático")
 
 O que precisas?`, `Got it. I can help with:
 

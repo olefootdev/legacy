@@ -70,7 +70,7 @@ export async function uploadStoryAudio(blob: Blob): Promise<{ path?: string; err
   });
   if (error) {
     console.warn('[legendContributions] upload:', error.message);
-    return { error: L('Não conseguimos guardar o áudio. Tente de novo.', 'We couldn\'t save the audio. Try again.') };
+    return { error: L('Não conseguimos salvar o áudio. Tente de novo.', 'We couldn\'t save the audio. Try again.') };
   }
   return { path };
 }

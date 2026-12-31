@@ -81,6 +81,7 @@ export function ResultadoRua({
   mvp,
   exp,
   minhaCasa = true,
+  fita = true,
   className,
   children,
 }: {
@@ -100,6 +101,8 @@ export function ResultadoRua({
   exp?: number | null;
   /** O manager é o mandante? (padrão sim). */
   minhaCasa?: boolean;
+  /** A fita de hashtags no pé (o pós-jogo simplificado vai sem). */
+  fita?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
@@ -150,7 +153,7 @@ export function ResultadoRua({
         {children}
       </div>
 
-      <FitaRua tags={tags} inclinacao={-2} className="-mt-1 pb-4" />
+      {fita ? <FitaRua tags={tags} inclinacao={-2} className="-mt-1 pb-4" /> : null}
     </section>
   );
 }

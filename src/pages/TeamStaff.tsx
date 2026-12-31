@@ -1,17 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Crosshair, Lightbulb, MessageCircle, Shield, TrendingUp, UserCog, Users, Zap, Bot } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { EditorialHero } from '@/components/EditorialHero';
+import { ChevronDown, Crosshair, Lightbulb, Shield } from 'lucide-react';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { getStaffUpgradeCost, maxStaffSlotsByLevel, STAFF_LABELS, STAFF_ROLE_IDS } from '@/systems/staff';
 import type { StaffRoleId } from '@/game/types';
 import { cn } from '@/lib/utils';
 import { overallFromAttributes } from '@/entities/player';
-import { BackButton } from '@/components/BackButton';
 import { useTrackScreen } from '@/progression/trackEvent';
-import { BarraSegmentos, SecaoRua, SeloRua } from '@/components/ui/Rua';
-import { OvrSelo, PlacarRua, VazioRua } from '@/components/clube/escada';
+import { BarraSegmentos, BotaoRua, Dobra, TopoPagina } from '@/components/ui';
+import { OvrSelo, VazioRua } from '@/components/clube/escada';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { rotuloPosicao } from '@/transfer/marketFilters';
 import { L, LOCALE } from '@/i18n/L';
@@ -19,9 +15,9 @@ import { L, LOCALE } from '@/i18n/L';
 const COLLECTIVE_GROUPS = ['defensivo', 'criativo', 'ataque'] as const;
 /** Rótulo de TELA do grupo — o valor continua o mesmo. */
 const ROTULO_GRUPO: Record<(typeof COLLECTIVE_GROUPS)[number], string> = {
-  defensivo: L('defensivo', 'defensive'),
-  criativo: L('criativo', 'creative'),
-  ataque: L('ataque', 'attack'),
+  defensivo: L('Defesa', 'Defence'),
+  criativo: L('Meio', 'Midfield'),
+  ataque: L('Ataque', 'Attack'),
 };
 
 function collectiveGroupIcon(g: (typeof COLLECTIVE_GROUPS)[number]) {
@@ -32,13 +28,13 @@ function collectiveGroupIcon(g: (typeof COLLECTIVE_GROUPS)[number]) {
 
 /** Descrição HONESTA do que cada role faz HOJE (treino / scouting / fadiga). Efeito em partida ao vivo é wiring futuro. */
 const ROLE_ONELINER: Record<StaffRoleId, string> = {
-  preparador_fisico: L('Energia em jogo e fadiga', 'Match energy and fatigue'),
-  mental: L('Reforça treino mental', 'Boosts mental training'),
-  nutricao: L('Fadiga e risco de lesão', 'Fatigue and injury risk'),
-  tatico: L('Reforça treino tático', 'Boosts tactical training'),
-  treinador: L('Mais slots, todo treino', 'More slots, all training'),
-  olheiro: L('Desconto no scouting', 'Scouting discount'),
-  preparador_goleiros: L('Reforça treino de goleiros', 'Boosts goalkeeper training'),
+  preparador_fisico: L('Menos cansaço', 'Less fatigue'),
+  mental: L('Melhora o treino mental', 'Boosts mental training'),
+  nutricao: L('Menos lesão', 'Fewer injuries'),
+  tatico: L('Melhora o treino tático', 'Boosts tactical training'),
+  treinador: L('Melhora todo treino', 'Boosts all training'),
+  olheiro: L('Desconto na busca de jogador', 'Scouting discount'),
+  preparador_goleiros: L('Melhora o treino do goleiro', 'Boosts goalkeeper training'),
 };
 
 function formatCost(cost: { currency: 'exp' | 'bro'; amount: number }): string {
@@ -50,7 +46,6 @@ function formatCost(cost: { currency: 'exp' | 'bro'; amount: number }): string {
 export function TeamStaff() {
   useTrackScreen('screen_team');
   const dispatch = useGameDispatch();
-  const navigate = useNavigate();
   const manager = useGameStore((s) => s.manager);
   const players = useGameStore((s) => s.players);
   const finance = useGameStore((s) => s.finance);
@@ -83,9 +78,9 @@ export function TeamStaff() {
 
   if (!coach || !manager) {
     return (
-      <div className="w-full max-w-4xl mx-auto px-4 py-8">
-        <BackButton to="/clube" label={L('Clube', 'Club')} />
-        <VazioRua className="mt-6" frase={L('Coach não disponível.', 'Coach unavailable.')} />
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 pb-8 sm:px-4">
+        <TopoPagina titulo="Staff" arte="staff" voltar="/clube" />
+        <VazioRua frase={L('Ninguém por aqui.', 'Nobody here.')} acao={{ label: L('Voltar', 'Back'), to: '/clube' }} />
       </div>
     );
   }
@@ -123,8 +118,6 @@ export function TeamStaff() {
     dispatch({ type: 'ASSIGN_STAFF_TO_COLLECTIVE', group, roleIds: next });
   };
 
-  const activeInstr = coach.memory.managerInstructions.filter((i) => i.active).length;
-
   // ── Dados do modal de confirmação ──
   const confirmCost = confirmRole ? getStaffUpgradeCost(manager.staff.roles[confirmRole] ?? 1) : null;
   const confirmCanAfford = confirmCost
@@ -141,229 +134,150 @@ export function TeamStaff() {
 
   return (
     <div className="w-full max-w-[100vw] min-w-0 mx-auto overflow-x-hidden pb-8">
-      <div className="w-full max-w-6xl min-w-0 mx-auto px-3 sm:px-4 lg:px-8 space-y-8">
-        <BackButton to="/clube" label={L('Clube', 'Club')} />
+      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5 px-3 sm:px-4">
+        <TopoPagina titulo="Staff" arte="staff" foco="50% 30%" voltar="/clube">
+          <BotaoRua to="/coach/chat" className="mr-1 mt-1 self-start">{L('Conversar', 'Chat')}</BotaoRua>
+        </TopoPagina>
 
-        <EditorialHero
-          eyebrow={L('Gestão do clube · Profissionais', 'Club management · Professionals')}
-          title="Staff"
-          subtitle={coach.name}
-          stats={L(`${activeInstr} instruções ativas · reputação ${coach.reputation}/100`, `${activeInstr} active instructions · reputation ${coach.reputation}/100`)}
-          icon={<Bot aria-hidden />}
-          lambe={{ rotulo: L('Reputação', 'Reputation'), valor: coach.reputation }}
-        />
+        {/* Profissionais: toca pra evoluir; preço e efeito na confirmação. */}
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={L('Profissionais', 'Professionals')}>
+          {STAFF_ROLE_IDS.map((id) => {
+            const level = manager.staff.roles[id] ?? 1;
+            const cost = getStaffUpgradeCost(level);
+            return (
+              <li key={id} className="min-w-0">
+                <button
+                  type="button"
+                  disabled={!cost}
+                  onClick={() => cost && setConfirmRole(id)}
+                  aria-label={L(`${STAFF_LABELS[id]}, nível ${level}. Evoluir`, `${STAFF_LABELS[id]}, level ${level}. Upgrade`)}
+                  className="group flex min-h-[66px] w-full min-w-0 items-center justify-between gap-3 bg-concreto px-3 text-left hover:bg-linha focus-visible:outline-2 focus-visible:outline-rua"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-2">
+                    <span className="font-impact text-[20px] uppercase leading-none text-papel">{STAFF_LABELS[id]}</span>
+                    <BarraSegmentos valor={level} max={5} segmentos={5} className="h-2 max-w-[180px]" />
+                  </span>
+                  <span className={cn('shrink-0 border-2 px-3 py-2.5 font-impact text-[17px] uppercase leading-none', cost ? 'border-papel text-papel group-hover:bg-papel group-hover:text-asfalto-27' : 'border-ouro-27 text-ouro-27')}>
+                    {cost ? L('Evoluir', 'Upgrade') : L('Máximo', 'Max')}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
 
-        {/* ── Assistente IA (compacto) ── */}
-        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-4 bg-concreto p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-[3px] border-rua">
-                <Bot className="h-6 w-6 text-rua" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="truncate font-voz text-[28px] leading-none text-papel">{coach.name}</h3>
-                <p className="mt-1 font-prova text-[11px] font-bold uppercase tracking-[0.08em] text-mudo">{coach.personality} · {L('assistente técnico IA', 'AI assistant coach')} · rep {coach.reputation}/100</p>
-              </div>
-            </div>
-            <button onClick={() => navigate('/coach/chat')}
-              className="mb-1 mr-1 inline-flex min-h-[52px] items-center gap-2 bg-rua px-5 font-impact text-[19px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-papel)]">
-              <MessageCircle className="h-5 w-5" /> {L('Conversar', 'Chat')} <span aria-hidden>→</span>
-            </button>
-          </div>
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 min-[420px]:grid-cols-2 md:grid-cols-5">
-            {[
-              [L('Tático', 'Tactical'), coach.tactical],
-              [L('Motivação', 'Motivation'), coach.motivation],
-              [L('Disciplina', 'Discipline'), coach.discipline],
-              [L('Ataque', 'Attack'), coach.attacking],
-              [L('Defesa', 'Defence'), coach.defending],
-            ].map(([label, v]) => (
-              <div key={label as string} className="min-w-0">
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">{label}</dt>
-                  <dd className="font-impact text-[22px] leading-none text-papel tabular-nums">{v}<span className="font-prova text-[10px] text-mudo">/20</span></dd>
-                </div>
-                <BarraSegmentos valor={Number(v)} max={20} className="mt-1.5 h-2 gap-[3px]" />
-              </div>
-            ))}
-          </dl>
-        </motion.section>
-
-        {/* ── Placar ── */}
-        <PlacarRua
-          className="sm:grid-cols-3"
-          itens={[
-            { label: L('Slots por role', 'Slots per role'), value: perRoleCap, hint: L(`Treinador nível ${treinadorLvl}`, `Head Coach level ${treinadorLvl}`) },
-            { label: L('EXP disponível', 'EXP available'), value: Math.round(finance.ole).toLocaleString(LOCALE) },
-            { label: L('BRO disponível', 'BRO available'), value: (finance.broCents / 100).toFixed(2) },
-          ]}
-        />
-
-        {/* ── Profissionais — evoluir com confirmação ── */}
-        <section className="flex flex-col gap-3">
-          <SecaoRua label={L('Profissionais', 'Professionals')} aside={STAFF_ROLE_IDS.length} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {STAFF_ROLE_IDS.map((id) => {
-              const level = manager.staff.roles[id] ?? 1;
-              const cost = getStaffUpgradeCost(level);
-              return (
-                <div key={id} className="flex min-w-0 flex-col gap-3 bg-concreto p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-impact text-[22px] uppercase leading-none text-papel">{STAFF_LABELS[id]}</div>
-                      <p className="mt-1.5 truncate text-[12px] leading-snug text-suave">{ROLE_ONELINER[id]}</p>
-                    </div>
-                    <div className="flex shrink-0 items-baseline gap-1">
-                      <span className="font-prova text-[9px] font-bold uppercase tracking-[0.12em] text-mudo">{L('Nível', 'Level')}</span>
-                      <span className="font-impact text-[30px] leading-none text-papel tabular-nums">{level}</span>
-                      <span className="font-prova text-[11px] text-mudo">/5</span>
-                    </div>
-                  </div>
-                  <BarraSegmentos valor={level} max={5} segmentos={5} className="h-2.5" />
-                  <button
-                    disabled={!cost}
-                    onClick={() => cost && setConfirmRole(id)}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 border-2 border-rua font-impact text-[16px] uppercase leading-none text-rua transition-colors hover:bg-rua hover:text-asfalto-27 disabled:cursor-not-allowed disabled:border-dashed disabled:border-fio disabled:text-mudo disabled:hover:bg-transparent"
-                  >
-                    {cost ? <><TrendingUp className="h-4 w-4" /> {L('Evoluir', 'Upgrade')} · {formatCost(cost)} <span aria-hidden>→</span></> : L('Nível máximo', 'Max level')}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ── Buff de treino por jogador ── */}
-        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h3 className="flex items-center gap-2 font-impact text-[26px] uppercase leading-none text-papel">
-              <UserCog className="h-5 w-5 text-rua" /> {L('Buff de treino por jogador', 'Training buff per player')}
-            </h3>
-            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.1em] text-mudo">{L(`Só jogadores da academia · cada role aceita ${perRoleCap} atleta(s)`, `Academy players only · each role takes ${perRoleCap} player(s)`)}</span>
-          </div>
-
-          {academyRoster.length === 0 ? (
-            <VazioRua
-              frase={L('Nenhum jogador da academia.', 'No academy players.')}
-              detalhe={L('Crie o primeiro na Academia.', 'Create the first one in the Academy.')}
-              acao={{ label: L('Academia', 'Academy'), to: '/clube/academia' }}
-            />
-          ) : (
-            <div className="flex flex-col gap-px bg-linha">
-              {academyRoster.map((p) => {
-                const savedAssigned = manager.staff.assignedByPlayer[p.id] ?? [];
-                const pending = draftFor(p.id);
-                const isOpen = expandedPlayerId === p.id;
-                const dirty = JSON.stringify([...pending].sort()) !== JSON.stringify([...savedAssigned].sort());
-                const showFlash = appliedFlash === p.id;
-                const isGoalkeeper = p.pos === 'GK' || p.pos === 'GOL';
-                const ovr = Math.round(overallFromAttributes(p.attrs, p.pos));
+        <div className="flex flex-col">
+          <Dobra titulo={L('Treino por setor', 'Training by unit')}>
+            <div className="grid grid-cols-3 gap-2">
+              {COLLECTIVE_GROUPS.map((g) => {
+                const GIcon = collectiveGroupIcon(g);
                 return (
-                  <div key={p.id} className="bg-asfalto-27">
-                    <button type="button" onClick={() => { setExpandedPlayerId(isOpen ? null : p.id); setAppliedFlash(null); }}
-                      aria-expanded={isOpen}
-                      className="flex min-h-[64px] w-full items-center justify-between gap-3 px-3 py-2.5 hover:bg-concreto">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <OvrSelo ovr={ovr} className="h-11 w-11 text-[22px]" />
-                        <div className="min-w-0 text-left">
-                          <div className="truncate font-voz text-[22px] leading-none text-papel">{p.name}</div>
-                          <div className="mt-1 font-prova text-[10px] font-bold uppercase tracking-[0.1em] text-mudo">#{p.num} · {rotuloPosicao(p.pos)} · OVR {ovr}</div>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <SeloRua tom={savedAssigned.length === 0 ? 'mudo' : 'corre-contorno'} className="text-[10px]">
-                          {savedAssigned.length} {L('no treino', 'in training')}
-                        </SeloRua>
-                        <ChevronDown className={cn('h-4 w-4 text-mudo transition-transform', isOpen && 'rotate-180 text-papel')} />
-                      </div>
-                    </button>
-                    {isOpen && (
-                      <div className="space-y-3 border-t-2 border-linha bg-concreto p-3">
-                        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-                          {STAFF_ROLE_IDS.map((id) => {
-                            const selected = pending.includes(id);
-                            const gkLocked = id === 'preparador_goleiros' && !isGoalkeeper;
-                            const otherUsers = roleUsage[id] - (savedAssigned.includes(id) ? 1 : 0);
-                            const roleFull = !selected && otherUsers >= perRoleCap;
-                            const disabled = gkLocked || roleFull;
-                            return (
-                              <button key={id} type="button" disabled={disabled} onClick={() => togglePending(p.id, id)}
-                                aria-pressed={selected}
-                                className={cn('min-w-0 px-2 py-2 text-left transition-colors',
-                                  selected ? 'bg-rua text-asfalto-27' : 'border-2 border-linha bg-asfalto-27 text-papel hover:border-fio',
-                                  disabled && 'pointer-events-none border-dashed opacity-35')}
-                                title={gkLocked ? L('Só para goleiros', 'Goalkeepers only') : roleFull ? L('Slots da role cheios', 'Role slots full') : undefined}>
-                                <div className="truncate font-impact text-[14px] uppercase leading-tight">{STAFF_LABELS[id]}</div>
-                                <div className="mt-0.5 font-prova text-[9px] opacity-70">{roleUsage[id]}/{perRoleCap} slot(s){gkLocked ? ' · GK' : ''}</div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="flex items-center gap-3 pb-1 pr-1">
-                          <button type="button" onClick={() => applyDraft(p.id)} disabled={!dirty}
-                            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 bg-rua px-4 font-impact text-[16px] uppercase leading-none text-asfalto-27 shadow-[3px_3px_0_var(--color-papel)] disabled:opacity-40 disabled:shadow-none sm:flex-none">
-                            <Zap className="h-3.5 w-3.5" aria-hidden /> {L('Aplicar', 'Apply')} <span aria-hidden>→</span>
-                          </button>
-                          {dirty && (
-                            <button type="button" onClick={() => resetDraft(p.id)}
-                              className="inline-flex min-h-[44px] items-center border-2 border-linha px-3 font-impact text-[15px] uppercase leading-none text-mudo hover:border-papel hover:text-papel">{L('Cancelar', 'Cancel')}</button>
-                          )}
-                        </div>
-                        {showFlash && savedAssigned.length > 0 && (
-                          <div className="border-l-[3px] border-rua bg-asfalto-27 p-3">
-                            <div className="flex items-center gap-2 font-prova text-[11px] font-bold uppercase tracking-[0.1em] text-rua">
-                              <Check className="h-3.5 w-3.5" /> {L('Buff de treino aplicado', 'Training buff applied')}
-                            </div>
-                            <ul className="mt-2 space-y-0.5 text-[12px] text-suave">
-                              {savedAssigned.map((r) => (
-                                <li key={r}><span className="font-bold text-papel">{STAFF_LABELS[r]}</span> — N{manager.staff.roles[r] ?? 1} {L(`reforça o treino de ${p.name}.`, `boosts ${p.name}'s training.`)}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g}
+                    className={cn('inline-flex min-h-[48px] items-center justify-center gap-1.5 border-2 px-1 font-impact text-[17px] uppercase leading-none', group === g ? 'border-papel bg-papel text-asfalto-27' : 'border-linha text-papel hover:border-fio')}>
+                    <GIcon className="h-4 w-4 shrink-0" aria-hidden /> {ROTULO_GRUPO[g]}
+                  </button>
                 );
               })}
             </div>
-          )}
-        </motion.section>
+            <div className="grid grid-cols-2 gap-2">
+              {STAFF_ROLE_IDS.map((id) => {
+                const selected = (manager.staff.assignedCollective[group] ?? []).includes(id);
+                return (
+                  <button key={id} type="button" onClick={() => toggleCollectiveRole(id)} aria-pressed={selected}
+                    className={cn('min-h-[52px] border-2 px-2 text-left font-impact text-[16px] uppercase leading-tight', selected ? 'border-rua text-rua' : 'border-linha text-papel hover:border-fio')}>
+                    {STAFF_LABELS[id]}
+                  </button>
+                );
+              })}
+            </div>
+          </Dobra>
 
-        {/* ── Orientação de treino coletivo ── */}
-        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-4">
-          <h3 className="flex items-center gap-2 font-impact text-[26px] uppercase leading-none text-papel">
-            <Users className="h-5 w-5 text-rua" /> {L('Orientação de treino coletivo', 'Team training guidance')}
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {COLLECTIVE_GROUPS.map((g) => {
-              const GIcon = collectiveGroupIcon(g);
-              return (
-                <button key={g} type="button" onClick={() => setGroup(g)}
-                  aria-pressed={group === g}
-                  className={group === g
-                    ? 'inline-flex min-h-[44px] items-center gap-1.5 bg-rua px-4 font-impact text-[16px] uppercase leading-none text-asfalto-27'
-                    : 'inline-flex min-h-[44px] items-center gap-1.5 border-2 border-linha px-4 font-impact text-[16px] uppercase leading-none text-papel hover:border-fio'}>
-                  <GIcon className="h-3.5 w-3.5 shrink-0" aria-hidden /> {ROTULO_GRUPO[g]}
-                </button>
-              );
-            })}
-          </div>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            {STAFF_ROLE_IDS.map((id) => {
-              const selected = (manager.staff.assignedCollective[group] ?? []).includes(id);
-              return (
-                <button key={id} onClick={() => toggleCollectiveRole(id)}
-                  aria-pressed={selected}
-                  className={selected
-                    ? 'min-h-[44px] px-2 text-left font-impact text-[14px] uppercase leading-tight text-asfalto-27 bg-rua'
-                    : 'min-h-[44px] border-2 border-linha px-2 text-left font-impact text-[14px] uppercase leading-tight text-papel hover:border-fio'}>
-                  {STAFF_LABELS[id]}
-                </button>
-              );
-            })}
-          </div>
-        </motion.section>
+          <Dobra titulo={L('Treino por jogador', 'Training by player')} valor={academyRoster.length || undefined}>
+            {academyRoster.length === 0 ? (
+              <>
+                <p className="text-[16px] text-papel">{L('Só para jogadores criados por você.', 'Only for players you created.')}</p>
+                <BotaoRua variante="contorno" to="/clube/elenco?criar=1">{L('Criar jogador', 'Create player')}</BotaoRua>
+              </>
+            ) : (
+              <div className="flex flex-col gap-px bg-linha">
+                {academyRoster.map((p) => {
+                  const savedAssigned = manager.staff.assignedByPlayer[p.id] ?? [];
+                  const pending = draftFor(p.id);
+                  const isOpen = expandedPlayerId === p.id;
+                  const dirty = JSON.stringify([...pending].sort()) !== JSON.stringify([...savedAssigned].sort());
+                  const isGoalkeeper = p.pos === 'GK' || p.pos === 'GOL';
+                  const ovr = Math.round(overallFromAttributes(p.attrs, p.pos));
+                  return (
+                    <div key={p.id} className="bg-asfalto-27">
+                      <button type="button" onClick={() => { setExpandedPlayerId(isOpen ? null : p.id); setAppliedFlash(null); }}
+                        aria-expanded={isOpen}
+                        className="flex min-h-[64px] w-full items-center justify-between gap-3 px-2 hover:bg-concreto">
+                        <span className="flex min-w-0 items-center gap-3">
+                          <OvrSelo ovr={ovr} className="h-11 w-11 text-[22px]" />
+                          <span className="min-w-0 truncate font-voz text-[22px] leading-none text-papel">{p.name}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="font-impact text-[18px] text-ouro-27 tabular-nums">{savedAssigned.length}</span>
+                          <ChevronDown className={cn('h-6 w-6 text-rua transition-transform', isOpen && 'rotate-180')} aria-hidden />
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div className="flex flex-col gap-3 bg-concreto p-3">
+                          <div className="grid grid-cols-2 gap-2">
+                            {STAFF_ROLE_IDS.map((id) => {
+                              const selected = pending.includes(id);
+                              const gkLocked = id === 'preparador_goleiros' && !isGoalkeeper;
+                              const otherUsers = roleUsage[id] - (savedAssigned.includes(id) ? 1 : 0);
+                              const roleFull = !selected && otherUsers >= perRoleCap;
+                              const disabled = gkLocked || roleFull;
+                              return (
+                                <button key={id} type="button" disabled={disabled} onClick={() => togglePending(p.id, id)}
+                                  aria-pressed={selected}
+                                  className={cn('min-h-[52px] min-w-0 border-2 px-2 py-1.5 text-left',
+                                    selected ? 'border-rua text-rua' : 'border-linha text-papel hover:border-fio',
+                                    disabled && 'border-dashed opacity-45')}>
+                                  <span className="block font-impact text-[16px] uppercase leading-tight">{STAFF_LABELS[id]}</span>
+                                  {disabled ? <span className="block text-[14px] leading-tight">{gkLocked ? L('Só goleiro', 'Keepers only') : L('Ocupado', 'Busy')}</span> : null}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {dirty ? (
+                            <div className="flex gap-2">
+                              <button type="button" onClick={() => applyDraft(p.id)} className="min-h-[50px] flex-1 border-2 border-papel bg-papel font-impact text-[18px] uppercase leading-none text-asfalto-27">{L('Aplicar', 'Apply')}</button>
+                              <button type="button" onClick={() => resetDraft(p.id)} className="min-h-[50px] border-2 border-linha px-4 font-impact text-[18px] uppercase leading-none text-papel hover:border-papel">{L('Cancelar', 'Cancel')}</button>
+                            </div>
+                          ) : null}
+                          {appliedFlash === p.id && savedAssigned.length > 0 ? <p role="status" className="font-impact text-[17px] uppercase text-alta">{L('Aplicado', 'Applied')}</p> : null}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Dobra>
+
+          <Dobra titulo={coach.name} valor={coach.reputation}>
+            <dl className="flex flex-col gap-3">
+              {([
+                [L('Tático', 'Tactical'), coach.tactical],
+                [L('Motivação', 'Motivation'), coach.motivation],
+                [L('Disciplina', 'Discipline'), coach.discipline],
+                [L('Ataque', 'Attack'), coach.attacking],
+                [L('Defesa', 'Defence'), coach.defending],
+              ] as const).map(([label, v]) => (
+                <div key={label} className="grid grid-cols-[92px_minmax(0,1fr)_32px] items-center gap-3">
+                  <dt className="text-[16px] text-papel">{label}</dt>
+                  <dd className="contents">
+                    <BarraSegmentos valor={Number(v)} max={20} className="h-2.5" />
+                    <span className="text-right font-impact text-[20px] leading-none text-papel tabular-nums">{v}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Dobra>
+        </div>
       </div>
 
       {/* ── MODAL DE CONFIRMAÇÃO (evoluir profissional) ── */}
@@ -371,22 +285,23 @@ export function TeamStaff() {
         open={!!(confirmRole && confirmCost)}
         onClose={() => setConfirmRole(null)}
         onConfirm={doUpgrade}
-        eyebrow={L('Confirmar evolução', 'Confirm upgrade')}
+        eyebrow={L('Evoluir', 'Upgrade')}
         title={confirmRole ? STAFF_LABELS[confirmRole] : ''}
         confirmDisabled={!confirmCanAfford}
       >
         {confirmRole && confirmCost && (
           <>
+            <p className="mt-2 text-[16px] text-papel">{ROLE_ONELINER[confirmRole]}</p>
             <div className="mt-4 flex items-center gap-3">
               <span className="font-spray text-[40px] font-black leading-none text-transparent [-webkit-text-stroke:1.5px_var(--color-papel)] tabular-nums">{manager.staff.roles[confirmRole] ?? 1}</span>
               <span aria-hidden className="font-impact text-[28px] text-rua">→</span>
               <span className="font-spray text-[40px] font-black leading-none text-papel tabular-nums">{(manager.staff.roles[confirmRole] ?? 1) + 1}</span>
             </div>
-            <div className="mt-4 space-y-1.5 font-prova text-[12px]">
-              <div className="flex justify-between"><span className="text-mudo">{L('Custo', 'Cost')}</span><span className="font-bold text-papel">{formatCost(confirmCost)}</span></div>
-              <div className="flex justify-between"><span className="text-mudo">{L('Teu saldo', 'Your balance')}</span><span className={confirmCanAfford ? 'text-papel' : 'text-baixa'}>{confirmCost.currency === 'exp' ? `${Math.round(finance.ole).toLocaleString(LOCALE)} EXP` : `${(finance.broCents / 100).toFixed(2)} BRO`}</span></div>
+            <div className="mt-4 space-y-1.5 text-[16px]">
+              <div className="flex justify-between"><span className="text-suave">{L('Custo', 'Cost')}</span><span className="font-bold text-papel">{formatCost(confirmCost)}</span></div>
+              <div className="flex justify-between"><span className="text-suave">{L('Seu saldo', 'Your balance')}</span><span className={confirmCanAfford ? 'text-papel' : 'text-baixa'}>{confirmCost.currency === 'exp' ? `${Math.round(finance.ole).toLocaleString(LOCALE)} EXP` : `${(finance.broCents / 100).toFixed(2)} BRO`}</span></div>
             </div>
-            {!confirmCanAfford && <p className="mt-3 text-[12px] text-baixa">{L('Saldo insuficiente para esta evolução.', 'Insufficient balance for this upgrade.')}</p>}
+            {!confirmCanAfford && <p className="mt-3 text-[16px] text-baixa">{L('Falta saldo.', 'Not enough balance.')}</p>}
           </>
         )}
       </ConfirmDialog>

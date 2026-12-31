@@ -5,7 +5,6 @@
  * desgaste pesa menos). Nada de regra nova aqui.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { decreeForWeek, isoWeekKey, type DecreeOption } from '@/systems/weeklyDecree';
@@ -41,10 +40,6 @@ export function DecretoHub() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 font-prova text-[10px] font-bold uppercase tracking-[0.2em] text-mudo">
-        <span>{decree.title}</span>
-        <span>{weekKey}</span>
-      </div>
       <p className="font-voz text-[26px] leading-[1] text-papel">{decree.question}</p>
       {(Object.entries(decree.options) as [DecreeOption, { label: string; effectText: string }][]).map(([key, opt]) => {
         const escolhido = vote === key;
@@ -68,26 +63,20 @@ export function DecretoHub() {
               </span>
               {pct != null && <span className="shrink-0 font-prova text-[11px] font-bold text-mudo">{pct}%</span>}
             </span>
-            <span className="text-[12px] leading-snug text-suave">{opt.effectText}</span>
+            <span className="text-[15px] leading-snug text-suave">{opt.effectText}</span>
             {pct != null && (
               <span aria-hidden className="block h-1 bg-linha">
                 <span className={cn('block h-full', reina ? 'bg-ouro-27' : 'bg-rua')} style={{ width: `${pct}%` }} />
               </span>
             )}
             {(reina || escolhido) && (
-              <span className={cn('font-prova text-[10px] font-bold uppercase tracking-[0.14em]', reina ? 'text-ouro-27' : 'text-rua')}>
-                {reina ? L('Decreto do reino · até domingo', 'Kingdom decree · until Sunday') : L('Seu voto', 'Your vote')}
+              <span className={cn('font-impact text-[15px] uppercase', reina ? 'text-ouro-27' : 'text-rua')}>
+                {reina ? L('Vale até domingo', 'Valid until Sunday') : L('Seu voto', 'Your vote')}
               </span>
             )}
           </button>
         );
       })}
-      <p className="font-prova text-[11px] leading-[1.5] text-mudo">
-        {vote
-          ? L('Voto dado. O reino decide e vale nos jogos da semana.', 'Vote cast. The kingdom decides; it applies to this week’s matches.')
-          : L('Um voto por semana. O vencedor muda como todos os jogos da semana rolam.', 'One vote a week. The winner changes how every match this week plays.')}{' '}
-        <Link to="/liga-global/hoje" className="text-rua hover:text-papel">{L('Liga diária →', 'Daily league →')}</Link>
-      </p>
     </div>
   );
 }

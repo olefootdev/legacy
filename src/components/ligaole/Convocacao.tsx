@@ -1,82 +1,45 @@
 /**
- * CONVOCAÇÃO — o confronto do mata-mata como cartaz de rodada (DS 2027,
- * peça 2a "convocação de rodada"). Metade de cima em rua com alambrado e
- * retícula (é ação: o jogo vai rolar), corte diagonal, o "x" na VOZ em papel
- * em cima do corte, e o adversário em rua sobre asfalto, alinhado à direita.
- *
- * Usado pela Liga Ole e pela Legends Cup. Presentational puro: recebe nomes e
- * meta já resolvidos — nenhum dado é inventado aqui.
+ * CONVOCAÇÃO — o confronto numa peça só: dois nomes, duas forças e o "x" na voz.
+ * Liga Olé, Legends Cup e Calendário. Presentational puro: recebe tudo resolvido.
  */
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+import { L } from '@/i18n/L';
 
-const NOME = 'block font-impact uppercase leading-[0.86] [overflow-wrap:anywhere]';
-const NOME_SIZE = { fontSize: 'clamp(40px, 12vw, 76px)' } as const;
+function Lado({ nome, forca, meu, direita }: { nome: string; forca?: number | null; meu?: boolean; direita?: boolean }) {
+  return (
+    <span className={cn('flex min-w-0 flex-col gap-1.5', direita && 'items-end text-right')}>
+      {forca != null && <span className="font-impact text-[clamp(44px,13vw,64px)] leading-none text-papel tabular-nums">{forca}</span>}
+      <span className={cn('max-w-full font-impact text-[clamp(20px,6vw,34px)] uppercase leading-[1.02] [overflow-wrap:anywhere]', meu ? 'text-rua' : 'text-papel')}>{nome}</span>
+    </span>
+  );
+}
 
-export function Convocacao({
-  kicker,
-  aside,
-  home,
-  homeMeta,
-  away,
-  awayMeta,
-  tag,
-  ariaLabel,
-  children,
-}: {
-  /** Rótulo do topo esquerdo — "Liga Ole · Oitavas". */
-  kicker: string;
-  /** Rótulo do topo direito — "Rodada 2 de 3", "Força 82". */
-  aside?: string | null;
+export function Convocacao({ home, homeForca, away, awayForca, foraDeCasa, tag, ariaLabel, children }: {
   home: string;
-  homeMeta?: string | null;
+  homeForca?: number | null;
   away: string;
-  awayMeta?: string | null;
-  /** Adesivo extra colado no corte (ex.: "Revanche"). */
+  awayForca?: number | null;
+  /** O manager é o visitante: o nome dele é o da direita. */
+  foraDeCasa?: boolean;
+  /** Adesivo (ex.: "Revanche"). */
   tag?: ReactNode;
   ariaLabel: string;
-  /** Rodapé do cartaz (frase do técnico rival, prêmio…). */
+  /** A provocação do técnico rival, uma linha. */
   children?: ReactNode;
 }) {
   return (
-    <section aria-label={ariaLabel} className="flex min-w-0 flex-col overflow-hidden bg-concreto">
-      {/* Metade de cima: rua chapada, corte diagonal embaixo. */}
-      <div className="relative flex min-w-0 flex-col gap-4 overflow-hidden bg-rua px-5 pb-14 pt-5 text-asfalto-27 [clip-path:polygon(0_0,100%_0,100%_calc(100%-44px),0_100%)] sm:px-7">
-        <span aria-hidden className="rua-alambrado absolute inset-x-0 top-0 h-32 [--alambrado:rgba(13,13,12,0.28)]" />
-        <span
-          aria-hidden
-          className="rua-reticula absolute -bottom-2 right-0 h-40 w-48 [--reticula:rgba(13,13,12,0.45)]"
-          style={{
-            WebkitMaskImage: 'radial-gradient(circle at 100% 100%, #000 0%, transparent 70%)',
-            maskImage: 'radial-gradient(circle at 100% 100%, #000 0%, transparent 70%)',
-          }}
-        />
-        <div className="relative flex min-w-0 items-center justify-between gap-3 font-prova text-[11.5px] font-bold uppercase tracking-[0.2em]">
-          <span className="min-w-0 truncate">{kicker}</span>
-          {aside && <span className="shrink-0">{aside}</span>}
-        </div>
-        <div className="relative flex min-w-0 flex-col gap-1.5">
-          <span className={NOME} style={NOME_SIZE}>
-            {home}
-          </span>
-          {homeMeta && <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.16em]">{homeMeta}</span>}
-        </div>
-      </div>
-
-      {/* Metade de baixo: asfalto, o "x" em cima do corte e o adversário em rua. */}
-      <div className="rua-grao relative flex min-w-0 flex-col items-end gap-1.5 px-5 pb-5 text-right sm:px-7">
-        <span
-          aria-hidden
-          className="-mt-14 mr-auto block font-voz text-[clamp(64px,17vw,96px)] leading-none text-papel [text-shadow:4px_4px_0_var(--color-asfalto-27)]"
-        >
-          x
+    <section aria-label={ariaLabel} className="flex min-w-0 flex-col gap-3 bg-concreto p-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
+        <Lado nome={home} forca={homeForca} meu={!foraDeCasa} />
+        <span className="flex flex-col items-center gap-1 pt-1">
+          <span aria-hidden className="font-voz text-[40px] leading-none text-papel">x</span>
+          {homeForca != null && awayForca != null && <span className="text-[14px] leading-none text-suave">{L('força', 'strength')}</span>}
         </span>
-        {tag && <div className="-mt-6 mb-1">{tag}</div>}
-        <span className={`${NOME} max-w-full text-rua`} style={NOME_SIZE}>
-          {away}
-        </span>
-        {awayMeta && <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.16em] text-mudo">{awayMeta}</span>}
-        {children && <div className="mt-4 w-full text-left">{children}</div>}
+        <Lado nome={away} forca={awayForca} meu={foraDeCasa} direita />
       </div>
+      {tag}
+      {children}
     </section>
   );
 }

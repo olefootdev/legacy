@@ -31,4 +31,4 @@ export async function desenharCard(p: PlayerEntity, clube: string, feitos: numbe
   g.strokeStyle = cor; g.lineWidth = 16; g.strokeRect(8, 8, W - 16, H - 16);
   return cv.toDataURL('image/png');
 }
-export const textoDoCard = (p: PlayerEntity) => L(`${p.name} entrou no 9 de Respeito. Monta o teu card: https://game.olefoot.ai`, `${p.name} joined 9 of Respect. Make your card: https://game.olefoot.ai`);
+export const textoDoCard = (p: PlayerEntity) => L(`${p.name} entrou no 9 de Respeito. Monta o seu card: https://game.olefoot.ai`, `${p.name} joined 9 of Respect. Make your card: https://game.olefoot.ai`);

@@ -1,21 +1,17 @@
-/**
- * Aba PLANTEL do SCOUTS — Legacy Tech.
- *
- * Cabeçalho editorial: eyebrow + headline em Anton + régua amarela (VOLT2).
- * Filtros como pílulas (DS §7.6): bg neon/[0.08] quando ativo + glow.
- * Lista com `view-player-card` (cada ScoutPlayerCard).
- */
-import { L, emIngles } from '@/i18n/L';
+/** Aba ELENCO dos olheiros: busca, filtro por setor e uma linha por jogador. */
+import { L } from '@/i18n/L';
 import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import { Search, Users } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useGameStore } from '@/game/store';
 import { overallFromAttributes } from '@/entities/player';
 import type { PlayerEntity } from '@/entities/types';
 import { useClubConsequences } from '@/hooks/useConsequences';
 import { buildSquadOverview } from '@/systems/consequenceViews';
 import { cn } from '@/lib/utils';
+import { BotaoRua } from '@/components/ui';
 import { ScoutPlayerCard } from './ScoutPlayerCard';
+
+const NA_ABERTURA = 8;
 
 type PosFilter = 'all' | 'GK' | 'DEF' | 'MID' | 'ATK';
 
@@ -42,38 +38,17 @@ function FilterChip({
   count?: number;
 }) {
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={{ scale: 0.96 }}
+      aria-pressed={active}
       onClick={onClick}
-      className={cn(
-        'inline-flex items-center gap-1.5 px-3 py-1.5 border transition-colors whitespace-nowrap',
-        active
-          ? 'bg-neon-yellow text-black border-neon-yellow'
-          : 'bg-deep-black/40 text-white/65 border-white/12 hover:border-neon-yellow/30 hover:text-white',
-      )}
-      style={{
-        fontFamily: 'var(--font-display)',
-        fontWeight: 800,
-        fontSize: '10px',
-        letterSpacing: '0.22em',
-        textTransform: 'uppercase',
-        borderRadius: 'var(--radius-sm)',
-      }}
+      className={cn('inline-flex min-h-[48px] shrink-0 items-center gap-2 border-2 px-3.5 font-impact text-[17px] uppercase whitespace-nowrap', active ? 'border-papel text-papel' : 'border-linha text-mudo hover:text-papel')}
     >
       {children}
       {count !== undefined && (
-        <span
-          className={cn(
-            'tabular-nums',
-            active ? 'text-neon-yellow/80' : 'text-white/40',
-          )}
-          style={{ fontSize: '9px', letterSpacing: '0.16em' }}
-        >
-          {count}
-        </span>
+        <span className="text-suave tabular-nums">{count}</span>
       )}
-    </motion.button>
+    </button>
   );
 }
 
@@ -85,6 +60,7 @@ export function ScoutsPlantelTab() {
   const playerHealth = useGameStore((s) => s.playerHealth);
   const [search, setSearch] = useState('');
   const [posFilter, setPosFilter] = useState<PosFilter>('all');
+  const [todos, setTodos] = useState(false);
   const [hideHealthy, setHideHealthy] = useState(false);
 
   const entriesById = useMemo(() => {
@@ -127,8 +103,6 @@ export function ScoutsPlantelTab() {
   }, [players, search, posFilter, hideHealthy, entriesById, playerHealth]);
 
   const totalCount = players ? Object.keys(players).length : 0;
-  const affectedCount = overview.total_players_affected;
-  const unavailableCount = overview.total_unavailable;
 
   // Counters por grupo
   const groupCounts = useMemo(() => {
@@ -144,97 +118,25 @@ export function ScoutsPlantelTab() {
 
   if (totalCount === 0) {
     return (
-      <div
-        className="text-center py-12 px-4 bg-[var(--color-card)] border border-dashed border-white/15"
-        style={{ borderRadius: 'var(--radius-md)' }}
-      >
-        <Users size={28} className="text-white/30 mx-auto mb-3" />
-        <p
-          className="text-white/70"
-          style={{ fontFamily: 'var(--font-ui)', fontSize: '14px' }}
-        >
-          {L('Plantel vazio.', 'Empty squad.')}
-        </p>
-        <p
-          className="text-white/45 mt-1"
-          style={{ fontFamily: 'var(--font-ui)', fontSize: '12px' }}
-        >
-          {L('Compre jogadores no Mercado pra começar.', 'Buy players in the Market to get started.')}
-        </p>
+      <div className="flex flex-col items-start gap-4 py-2">
+        <p className="font-voz text-[26px] leading-none text-papel">{L('Elenco vazio.', 'Empty squad.')}</p>
+        <BotaoRua to="/mercado">{L('Contratar', 'Sign players')}</BotaoRua>
       </div>
     );
   }
 
   return (
-    <section aria-label={L('Plantel completo', 'Full squad')} className="space-y-4">
-      {/* ── Header editorial (DS §7.4) ────────────────────────── */}
-      <header className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <span aria-hidden className="block h-px w-8 bg-neon-yellow/55" />
-          <span
-            className="text-neon-yellow"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 800,
-              fontSize: '10px',
-              letterSpacing: '0.32em',
-              textTransform: 'uppercase',
-            }}
-          >
-            {L(`Plantel · ${totalCount} jogadores`, `Squad · ${totalCount} players`)}
-          </span>
-        </div>
-        <h2
-          className="font-impact uppercase text-white leading-[1.1]"
-          style={{ fontSize: 'clamp(22px, 3.5vw, 30px)' }}
-        >
-          {L('Quem está em campo', 'Who takes the field')}
-        </h2>
-        <span aria-hidden className="block w-12 h-[3px] bg-neon-yellow mt-2" />
-      </header>
-
-      {/* ── Status agregado ───────────────────────────────────── */}
-      {(affectedCount > 0 || unavailableCount > 0) && (
-        <div
-          className="flex items-center gap-4 px-3 py-2 bg-[var(--color-card)] border border-white/8"
-          style={{
-            borderRadius: 'var(--radius-sm)',
-            fontFamily: 'var(--font-ui)',
-            fontSize: '11px',
-          }}
-        >
-          {affectedCount > 0 && (
-            <span className="text-white/65">
-              <span className="text-white tabular-nums font-bold">{affectedCount}</span>{' '}
-              {L('com efeitos ativos', 'with active effects')}
-            </span>
-          )}
-          {unavailableCount > 0 && (
-            <span className="text-[var(--color-danger)]">
-              <span className="font-bold tabular-nums">{unavailableCount}</span>{' '}
-              {emIngles() ? 'unavailable' : <>indisponível{unavailableCount === 1 ? '' : 'is'}</>}
-            </span>
-          )}
-        </div>
-      )}
-
+    <section aria-label={L('Elenco completo', 'Full squad')} className="space-y-4">
       {/* ── Busca ─────────────────────────────────────────────── */}
       <div className="relative">
-        <Search
-          size={13}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none"
-        />
+        <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-mudo" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={L('Buscar jogador…', 'Search player…')}
-          className="w-full bg-deep-black/60 border border-white/15 pl-9 pr-3 py-2.5 text-white placeholder:text-white/35 focus:border-neon-yellow/55 focus:outline-none transition-colors"
-          style={{
-            fontFamily: 'var(--font-ui)',
-            fontSize: '13px',
-            borderRadius: 'var(--radius-sm)',
-          }}
+          placeholder={L('Buscar jogador', 'Search player')}
+          aria-label={L('Buscar jogador', 'Search player')}
+          className="min-h-[52px] w-full border-2 border-linha bg-concreto pl-11 pr-3 text-[17px] text-papel outline-none placeholder:text-mudo focus:border-rua"
         />
       </div>
 
@@ -244,7 +146,7 @@ export function ScoutsPlantelTab() {
           {L('Todos', 'All')}
         </FilterChip>
         <FilterChip active={posFilter === 'GK'} onClick={() => setPosFilter('GK')} count={groupCounts.GK}>
-          GK
+          {L('Gol', 'GK')}
         </FilterChip>
         <FilterChip active={posFilter === 'DEF'} onClick={() => setPosFilter('DEF')} count={groupCounts.DEF}>
           {L('Defesa', 'Defence')}
@@ -255,32 +157,21 @@ export function ScoutsPlantelTab() {
         <FilterChip active={posFilter === 'ATK'} onClick={() => setPosFilter('ATK')} count={groupCounts.ATK}>
           {L('Ataque', 'Attack')}
         </FilterChip>
-        <span className="w-px h-5 bg-white/10 mx-1 shrink-0" />
         <FilterChip active={hideHealthy} onClick={() => setHideHealthy(!hideHealthy)}>
-          {L('Só afetados', 'Affected only')}
+          {L('Com efeito', 'Affected')}
         </FilterChip>
       </div>
 
       {/* ── Lista ─────────────────────────────────────────────── */}
-      <motion.div
-        className="grid grid-cols-1 md:grid-cols-2 gap-3"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.2 }}
-      >
-        {sortedIds.map((id) => (
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        {sortedIds.slice(0, todos ? undefined : NA_ABERTURA).map((id) => (
           <ScoutPlayerCard key={id} playerId={id} squadEntry={entriesById.get(id)} />
         ))}
-      </motion.div>
-
-      {sortedIds.length === 0 && (
-        <div
-          className="text-center py-6 text-white/45"
-          style={{ fontFamily: 'var(--font-ui)', fontSize: '12px' }}
-        >
-          {L('Nenhum jogador corresponde ao filtro.', 'No player matches the filter.')}
-        </div>
-      )}
+      </div>
+      {!todos && sortedIds.length > NA_ABERTURA ? (
+        <BotaoRua variante="contorno" className="w-full" onClick={() => setTodos(true)}>{L(`Ver todos (${sortedIds.length})`, `See all (${sortedIds.length})`)}</BotaoRua>
+      ) : null}
+      {sortedIds.length === 0 ? <p className="py-3 text-[16px] text-suave">{L('Ninguém nesse filtro.', 'Nobody in this filter.')}</p> : null}
     </section>
   );
 }

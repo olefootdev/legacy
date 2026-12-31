@@ -7,15 +7,7 @@ import { moedaDoJogo } from '@/wallet/constants';
 import { L, LOCALE } from '@/i18n/L';
 import { posLabel } from '@/components/matchquick/posLabel';
 import { DEGRAU_CLASSES, MarcaRua } from '@/components/ui/Rua';
-import {
-  DEGRAU_INFO,
-  Segmentos,
-  ctaCartaClasses,
-  degrauDe,
-  faixaClasses,
-  fotoFundo,
-  ovrClasses,
-} from '@/components/market/rua/escada';
+import { Segmentos, ctaCartaClasses, degrauDe, fotoFundo, ovrClasses } from '@/components/market/rua/escada';
 
 /**
  * LegacyMarketCard — carta colecionável do mercado de lendas, na ESCADA do
@@ -83,7 +75,6 @@ export function LegacyMarketCard({
 }) {
   const tier = tierOf(row, ovr);
   const d = degrauDe(ovr);
-  const info = DEGRAU_INFO[d];
   const [flipped, setFlipped] = useState(false);
 
   const flip = () => setFlipped((f) => !f);
@@ -103,7 +94,7 @@ export function LegacyMarketCard({
   const fio = d === 'respeito' ? 'border-linha' : 'border-asfalto-27/25';
   // Selo de cima da foto sempre em asfalto: lê em qualquer retrato.
   const seloFoto =
-    'inline-flex max-w-full items-center truncate whitespace-nowrap bg-asfalto-27 px-1.5 py-0.5 font-prova text-[9.5px] font-bold uppercase tracking-[0.08em]';
+    'inline-flex max-w-full items-center truncate whitespace-nowrap bg-asfalto-27 px-1.5 py-0.5 font-prova text-[14px] font-bold uppercase tracking-normal';
 
   return (
     <div
@@ -144,7 +135,7 @@ export function LegacyMarketCard({
             }}
             aria-label={L(`Ver ficha de ${row.name}`, `View ${row.name}'s profile`)}
             className={cn(
-              'relative aspect-[4/5] w-full cursor-pointer overflow-hidden outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-asfalto-27',
+              'relative aspect-square w-full cursor-pointer overflow-hidden outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-asfalto-27',
               fotoFundo(d),
             )}
           >
@@ -170,7 +161,7 @@ export function LegacyMarketCard({
 
           <div className="min-w-0">
             <h3 className="truncate font-voz text-[24px] leading-[0.95] sm:text-[26px]">{row.name}</h3>
-            <p className="mt-1 truncate font-prova text-[10px] font-bold uppercase tracking-[0.14em] opacity-75">
+            <p className="mt-1 truncate font-prova text-[14px] font-bold uppercase tracking-normal opacity-75">
               {row.country ?? '—'}
               {tag ? <span className="normal-case tracking-normal"> · {tag}</span> : null}
             </p>
@@ -186,7 +177,7 @@ export function LegacyMarketCard({
                 vazio={d === 'respeito' ? 'bg-linha' : 'bg-asfalto-27/20'}
                 className="h-2"
               />
-              <div className="flex items-center justify-between font-prova text-[10px] font-bold uppercase tracking-[0.08em]">
+              <div className="flex items-center justify-between font-prova text-[14px] font-bold uppercase tracking-normal">
                 <span>
                   {L('restam', 'left')} <b className={cn('tabular-nums', destaque)}>{lot.restam.toLocaleString(LOCALE)}</b>
                 </span>
@@ -194,12 +185,6 @@ export function LegacyMarketCard({
               </div>
             </div>
           )}
-
-          <div className={faixaClasses(d)}>
-            <span className="truncate">
-              {info.n} · {info.nome}
-            </span>
-          </div>
 
           <div className="mt-auto flex min-w-0 flex-col gap-2">
             {owned ? (
@@ -223,7 +208,7 @@ export function LegacyMarketCard({
                   </span>
                   <span
                     className={cn(
-                      'shrink-0 px-1.5 py-0.5 font-prova text-[9.5px] font-bold uppercase tracking-[0.08em]',
+                      'shrink-0 px-1.5 py-0.5 font-prova text-[14px] font-bold uppercase tracking-normal',
                       d === 'respeito' ? 'border-2 border-ouro-27 text-ouro-27' : 'bg-asfalto-27 text-papel',
                     )}
                   >
@@ -262,7 +247,7 @@ export function LegacyMarketCard({
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className={cn('font-impact text-[18px] uppercase leading-none', destaque)}>{L('Ficha', 'Profile')}</span>
-              <span className="font-prova text-[9px] uppercase tracking-[0.14em] opacity-70">{L('toque p/ voltar', 'tap to go back')}</span>
+              <span className="font-prova text-[14px] uppercase tracking-normal opacity-70">{L('Voltar', 'Back')}</span>
             </div>
             <p className="truncate font-voz text-[22px] leading-none">{row.name}</p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -276,25 +261,25 @@ export function LegacyMarketCard({
                   >
                     {attrs[a.key] ?? '—'}
                   </b>
-                  <span className="mt-0.5 block font-prova text-[9px] font-bold uppercase tracking-[0.12em] opacity-70">{a.label}</span>
+                  <span className="mt-0.5 block font-prova text-[14px] font-bold uppercase tracking-normal opacity-70">{a.label}</span>
                 </div>
               ))}
             </div>
             {taught.length > 0 && (
-              <div className={cn('flex flex-col gap-0.5 border-t-2 pt-1.5 text-[11px]', fio)}>
-                <span className="font-prova text-[9.5px] font-bold uppercase tracking-[0.12em] opacity-70">{L('Ensina no time', 'Teaches the team')}</span>
+              <div className={cn('flex flex-col gap-0.5 border-t-2 pt-1.5 text-[14px]', fio)}>
+                <span className="font-prova text-[14px] font-bold uppercase tracking-normal opacity-70">{L('Ensina no time', 'Teaches the team')}</span>
                 <b className="font-medium">{taught.join(' · ')}</b>
               </div>
             )}
             {boosterEntries.length > 0 && (
-              <div className={cn('flex flex-col gap-0.5 border-t-2 pt-1.5 text-[11px]', fio)}>
-                <span className="font-prova text-[9.5px] font-bold uppercase tracking-[0.12em] opacity-70">{L('Bônus de time', 'Team bonus')}</span>
+              <div className={cn('flex flex-col gap-0.5 border-t-2 pt-1.5 text-[14px]', fio)}>
+                <span className="font-prova text-[14px] font-bold uppercase tracking-normal opacity-70">{L('Bônus de time', 'Team bonus')}</span>
                 <b className="font-medium">
                   {boosterEntries.map(([k, v]) => `${k} +${v}${k.includes('pct') ? '%' : ''}`).join(' · ')}
                 </b>
               </div>
             )}
-            <div className={cn('mt-auto flex items-center justify-between border-t-2 pt-1.5 font-prova text-[10px] font-bold uppercase tracking-[0.1em]', fio)}>
+            <div className={cn('mt-auto flex items-center justify-between border-t-2 pt-1.5 font-prova text-[14px] font-bold uppercase tracking-[0.1em]', fio)}>
               <span className="opacity-70">{L('Edição', 'Edition')}</span>
               <span className="tabular-nums">
                 {(lot?.supply ?? row.card_supply ?? 0).toLocaleString(LOCALE)} {L('cópias', 'copies')}

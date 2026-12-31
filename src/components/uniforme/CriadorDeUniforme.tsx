@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { L } from '@/i18n/L';
 import { cn } from '@/lib/utils';
-import { SecaoRua } from '@/components/ui/Rua';
+import { Dobra } from '@/components/ui';
 import {
   CORES_DE_CAMISA, GOLAS, PADROES, corDaManga, corDoMeiao, golaDe, temPunho,
   type CamisaDoClube,
@@ -53,109 +53,100 @@ export function CriadorDeUniforme({ camisa, onChange, iniciais, nome, numero }: 
           aria-pressed={atual.toLowerCase() === c.toLowerCase()}
           aria-label={`${rotulo} ${c}`}
           onClick={() => escolher(c)}
-          className={cn('h-9 w-9 border-2 border-linha', atual.toLowerCase() === c.toLowerCase() && 'outline outline-[3px] outline-offset-2 outline-rua')}
+          className={cn('h-11 w-11 border-2 border-linha', atual.toLowerCase() === c.toLowerCase() && 'outline outline-[3px] outline-offset-2 outline-rua')}
           style={{ background: c }}
         />
       ))}
-      <label className="flex h-9 items-center gap-1.5 border-2 border-linha bg-concreto px-1.5 font-prova text-[10px] uppercase tracking-[0.1em] text-mudo">
-        <input id={id} type="color" value={atual} onChange={(e) => escolher(e.target.value.toUpperCase())} className="h-6 w-7 cursor-pointer border-0 bg-transparent p-0" aria-label={L(`${rotulo}: cor livre`, `${rotulo}: any colour`)} />
-        {L('Livre', 'Any')}
+      <label className="flex h-11 items-center gap-2 border-2 border-linha bg-concreto px-2 font-impact text-[16px] uppercase text-papel">
+        <input id={id} type="color" value={atual} onChange={(e) => escolher(e.target.value.toUpperCase())} className="h-8 w-8 cursor-pointer border-0 bg-transparent p-0" aria-label={L(`${rotulo}: cor livre`, `${rotulo}: any colour`)} />
+        {L('Outra', 'Other')}
       </label>
     </div>
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 items-end gap-3 bg-concreto px-3 py-4">
-        <figure className="m-0 flex flex-col items-center gap-1">
-          <UniformeSVG camisa={camisa} iniciais={iniciais} nome={nome} numero={numero} largura={150} rotulo={L('Uniforme: frente', 'Kit: front')} />
-          <figcaption className="font-prova text-[10px] uppercase tracking-[0.16em] text-mudo">{L('Frente', 'Front')}</figcaption>
-        </figure>
-        <figure className="m-0 flex flex-col items-center gap-1">
-          <UniformeSVG camisa={camisa} vista="costas" iniciais={iniciais} nome={nome} numero={numero} largura={150} rotulo={L('Uniforme: costas', 'Kit: back')} />
-          <figcaption className="font-prova text-[10px] uppercase tracking-[0.16em] text-mudo">{L('Costas', 'Back')}</figcaption>
-        </figure>
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 items-end justify-items-center gap-3 bg-concreto px-3 py-3">
+        <UniformeSVG camisa={camisa} iniciais={iniciais} nome={nome} numero={numero} largura={150} rotulo={L('Uniforme: frente', 'Kit: front')} />
+        <UniformeSVG camisa={camisa} vista="costas" iniciais={iniciais} nome={nome} numero={numero} largura={150} rotulo={L('Uniforme: costas', 'Kit: back')} />
       </div>
 
-      <div className="flex flex-col gap-2.5">
-        <SecaoRua label={L('Peça', 'Piece')} />
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label={L('Peça que você está pintando', 'Piece you are painting')}>
-          {PECAS.map((p) => (
-            <button
-              key={p.k}
-              type="button"
-              aria-pressed={peca === p.k}
-              onClick={() => setPeca(p.k)}
-              className={cn('flex min-h-[48px] flex-col items-center justify-center gap-1 border-[3px] bg-concreto px-1 py-1.5 font-prova text-[10px] font-bold uppercase tracking-[0.08em]', peca === p.k ? 'border-rua text-papel' : 'border-transparent text-mudo')}
-            >
-              <span aria-hidden className="h-3 w-full border border-asfalto-27" style={{ background: p.cor }} />
-              {p.nome}
-            </button>
-          ))}
-        </div>
+      {/* Toque na peça, toque na cor. */}
+      <div className="grid grid-cols-4 gap-2" role="group" aria-label={L('Peça que você está pintando', 'Piece you are painting')}>
+        {PECAS.map((p) => (
+          <button
+            key={p.k}
+            type="button"
+            aria-pressed={peca === p.k}
+            onClick={() => setPeca(p.k)}
+            className={cn('flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-1.5 border-[3px] bg-concreto px-1 py-1.5 font-impact text-[17px] uppercase leading-none text-papel', peca === p.k ? 'border-rua' : 'border-transparent')}
+          >
+            <span aria-hidden className="h-4 w-full border border-asfalto-27" style={{ background: p.cor }} />
+            {p.nome}
+          </button>
+        ))}
       </div>
+      <Paleta atual={corDaPeca} escolher={pintar} rotulo={PECAS.find((p) => p.k === peca)!.nome} id={`uni-cor-${peca}`} />
 
-      <div className="flex flex-col gap-2.5">
-        <SecaoRua label={L(`Cor — ${PECAS.find((p) => p.k === peca)!.nome}`, `Colour — ${PECAS.find((p) => p.k === peca)!.nome}`)} />
-        <Paleta atual={corDaPeca} escolher={pintar} rotulo={PECAS.find((p) => p.k === peca)!.nome} id={`uni-cor-${peca}`} />
-      </div>
+      <div className="flex flex-col">
+        <Dobra titulo={L('Estampa', 'Pattern')} valor={(() => { const x = PADROES.find(({ k }) => k === camisa.padrao); return x ? L(x.pt, x.en) : undefined; })()}>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+            {PADROES.map(({ k, pt, en }) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={camisa.padrao === k}
+                aria-label={L(pt, en)}
+                onClick={() => muda({ padrao: k })}
+                className={cn('flex min-h-[72px] min-w-0 items-center justify-center border-[3px] bg-concreto p-1', camisa.padrao === k ? 'border-rua' : 'border-transparent')}
+              >
+                <UniformeSVG camisa={{ ...camisa, padrao: k }} iniciais="" largura={58} soCamisa />
+              </button>
+            ))}
+          </div>
+        </Dobra>
 
-      <div className="flex flex-col gap-2.5">
-        <SecaoRua label={L('Cor do detalhe (padrão, gola, punho, número do calção)', 'Detail colour (pattern, collar, cuffs)')} />
-        <Paleta atual={camisa.secundaria} escolher={(c) => muda({ secundaria: c })} rotulo={L('Cor do detalhe', 'Detail colour')} id="uni-cor-detalhe" />
-      </div>
+        <Dobra titulo={L('Cor do detalhe', 'Detail colour')} valor={<span aria-hidden className="block h-6 w-6 border-2 border-papel" style={{ background: camisa.secundaria }} />}>
+          <Paleta atual={camisa.secundaria} escolher={(c) => muda({ secundaria: c })} rotulo={L('Cor do detalhe', 'Detail colour')} id="uni-cor-detalhe" />
+        </Dobra>
 
-      <div className="flex flex-col gap-2.5">
-        <SecaoRua label={L('Padrão do corpo', 'Body pattern')} />
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-          {PADROES.map(({ k, pt, en }) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={camisa.padrao === k}
-              onClick={() => muda({ padrao: k })}
-              className={cn('flex min-w-0 flex-col items-center gap-0.5 border-[3px] bg-concreto px-1 pb-1 pt-1.5', camisa.padrao === k ? 'border-rua' : 'border-transparent')}
-            >
-              <UniformeSVG camisa={{ ...camisa, padrao: k }} iniciais="" largura={46} soCamisa />
-              <span className="font-prova text-[9.5px] font-bold uppercase tracking-[0.06em] text-mudo">{L(pt, en)}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+        <Dobra titulo={L('Gola e mangas', 'Collar & sleeves')}>
+          <div className="flex flex-wrap gap-2">
+            {GOLAS.map(({ k, pt, en }) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={golaDe(camisa) === k}
+                onClick={() => muda({ gola: k })}
+                className={cn('min-h-[48px] border-2 px-4 font-impact text-[17px] uppercase', golaDe(camisa) === k ? 'border-rua text-rua' : 'border-linha text-papel')}
+              >
+                {L(pt, en)}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col text-[16px] text-papel">
+            {([
+              [L('Manga longa', 'Long sleeves'), !!camisa.mangaLonga, (v: boolean) => muda({ mangaLonga: v })],
+              [L('Punho colorido', 'Contrast cuffs'), temPunho(camisa), (v: boolean) => muda({ punho: v })],
+              [L('Estampa nas mangas', 'Pattern on sleeves'), !!camisa.padraoNasMangas, (v: boolean) => muda({ padraoNasMangas: v })],
+            ] as const).map(([rotulo, v, por]) => (
+              <label key={rotulo} className="flex min-h-[48px] cursor-pointer items-center gap-3"><input type="checkbox" className="h-6 w-6 accent-[var(--color-rua)]" checked={v} onChange={(e) => por(e.target.checked)} />{rotulo}</label>
+            ))}
+          </div>
+        </Dobra>
 
-      <div className="flex flex-col gap-2.5">
-        <SecaoRua label={L('Gola e mangas', 'Collar and sleeves')} />
-        <div className="flex flex-wrap gap-2">
-          {GOLAS.map(({ k, pt, en }) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={golaDe(camisa) === k}
-              onClick={() => muda({ gola: k })}
-              className={cn('min-h-[40px] border-2 px-3 font-prova text-[12px]', golaDe(camisa) === k ? 'border-rua text-rua' : 'border-linha text-papel')}
-            >
-              {L(pt, en)}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 font-prova text-[12px]">
-          <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[var(--color-rua)]" checked={!!camisa.mangaLonga} onChange={(e) => muda({ mangaLonga: e.target.checked })} />{L('Manga longa', 'Long sleeves')}</label>
-          <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[var(--color-rua)]" checked={temPunho(camisa)} onChange={(e) => muda({ punho: e.target.checked })} />{L('Punho no detalhe', 'Contrast cuffs')}</label>
-          <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[var(--color-rua)]" checked={!!camisa.padraoNasMangas} onChange={(e) => muda({ padraoNasMangas: e.target.checked })} />{L('Padrão nas mangas', 'Pattern on sleeves')}</label>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2.5">
-        <SecaoRua label={L('Texto do peito', 'Chest text')} />
-        <input
-          id="uni-peito"
-          value={camisa.peito ?? iniciais}
-          maxLength={12}
-          onChange={(e) => muda({ peito: e.target.value.toUpperCase().replace(/[^A-Z0-9À-Ú '!.-]/gi, '').slice(0, 12) })}
-          placeholder={iniciais}
-          className="min-h-[44px] w-full border-2 border-linha bg-concreto px-3 font-impact text-[20px] uppercase tracking-wide text-papel focus:border-rua focus:outline-none"
-        />
-        <span className="font-prova text-[11px] text-mudo">{L('No lugar do patrocínio. Até 12 letras; vazio deixa o peito limpo.', 'Where a sponsor would go. Up to 12 letters; empty leaves it clean.')}</span>
+        <Dobra titulo={L('Texto do peito', 'Chest text')} valor={camisa.peito ?? iniciais}>
+          <input
+            id="uni-peito"
+            aria-label={L('Texto do peito', 'Chest text')}
+            value={camisa.peito ?? iniciais}
+            maxLength={12}
+            onChange={(e) => muda({ peito: e.target.value.toUpperCase().replace(/[^A-Z0-9À-Ú '!.-]/gi, '').slice(0, 12) })}
+            placeholder={iniciais}
+            className="min-h-[52px] w-full border-2 border-linha bg-concreto px-3 font-impact text-[22px] uppercase tracking-wide text-papel focus:border-rua focus:outline-none"
+          />
+          <p className="text-[15px] text-suave">{L('Até 12 letras. Vazio deixa limpo.', 'Up to 12 letters. Empty leaves it clean.')}</p>
+        </Dobra>
       </div>
     </div>
   );

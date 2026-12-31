@@ -26,7 +26,6 @@ import { loadGlobalLeagueFromSupabase } from './supabase/globalLeague';
 import { subscribeGlobalLeagueChanges } from './supabase/globalLeagueRealtime';
 import { GenesisCatalogPortraitsHydrate } from './game/GenesisCatalogPortraitsHydrate';
 import { GenesisTestSquadsHydrate } from './game/GenesisTestSquadsHydrate';
-import { AnnouncementsHydrate } from './game/AnnouncementsHydrate';
 import { LevaDoMuro } from './historia/LevaDoMuro';
 import { CerimoniaDaMedalha } from './respeito/CerimoniaDaMedalha';
 import { OnboardingCeremony } from './onboarding/OnboardingCeremony';
@@ -549,7 +548,6 @@ as a nice MVP. Let's Play Together! ⚽
         <PlatformDataHydrator />
         <GenesisCatalogPortraitsHydrate />
         <GenesisTestSquadsHydrate />
-        <AnnouncementsHydrate />
         <EmergencyTransferWindow />
         <ScrollToTop />
         <Routes>
@@ -1010,6 +1008,8 @@ as a nice MVP. Let's Play Together! ⚽
               </Suspense>
             }
           />
+          {/* Endereço que não existe volta para o início: sem isto a tela ficava preta. */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Router>
       </GameProvider>

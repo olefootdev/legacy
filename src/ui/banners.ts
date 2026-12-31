@@ -31,7 +31,7 @@ export const BANNER_SLOT_META: Record<BannerSlotId, { label: string; hint: strin
   city_youth: { label: 'Clube — Categoria de base', hint: 'Cabeçalho do painel Base.' },
   city_store: { label: 'Clube — Megaloja', hint: 'Cabeçalho do painel Megaloja.' },
   home_matchday: { label: 'Home — bloco Matchday', hint: 'Área grande do próximo jogo na Home.' },
-  team_header: { label: 'Plantel — cabeçalho', hint: 'Zona do título «Plantel Principal» e separadores.' },
+  team_header: { label: 'Elenco — cabeçalho', hint: 'Zona do título «Elenco Principal» e separadores.' },
   wallet_spot: { label: 'Wallet — topo', hint: 'Cabeçalho das páginas SPOT / Coleção da carteira.' },
   leagues_header: { label: 'Ligas — topo', hint: 'Zona do título na página Ligas.' },
 };

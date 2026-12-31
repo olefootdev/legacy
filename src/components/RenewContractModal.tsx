@@ -160,7 +160,7 @@ export function RenewContractModal({ open, onClose, player }: Props) {
                   <div className="min-w-0 flex-1">
                     <p className="font-impact text-[17px] uppercase leading-none text-papel">{L('Contrato expirado', 'Contract expired')}</p>
                     <p className="mt-1.5 text-[12px] leading-relaxed text-suave">
-                      {L('Este jogador não pode entrar em XI oficial. Renove pra reativar no plantel.', 'This player can’t be in an official XI. Renew to reactivate him in the squad.')}
+                      {L('Este jogador não pode entrar em XI oficial. Renove para reativar no elenco.', 'This player can’t be in an official XI. Renew to reactivate him in the squad.')}
                     </p>
                   </div>
                 </div>

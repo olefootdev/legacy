@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { User, Shield, Heart, ArrowRight, ArrowLeft, Check, Sparkles, Trophy, Users, Briefcase, Mic, Star } from 'lucide-react';
+import { Heart, Sparkles, Trophy, Briefcase, Mic, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BarraAcao } from '@/components/ui/BarraAcao';
-import { Hashtag, MarcaRua } from '@/components/ui';
-import { COUNTRY_DIAL_OPTIONS, isoToFlag, type CountryDialOption } from '@/lib/countryDialCodes';
+import { Dobra, MarcaRua, TopoPagina, type ArteDaPagina } from '@/components/ui';
+import { COUNTRY_DIAL_OPTIONS, type CountryDialOption } from '@/lib/countryDialCodes';
 import type { FormationSchemeId } from '@/match-engine/types';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { FORMATION_TACTICAL_DEFAULTS } from '@/tactics/formationDefaults';
@@ -13,7 +13,6 @@ import {
   readPendingReferrerCode,
   normalizeReferralCode,
 } from '@/wallet/referralCode';
-import { PRESET_LABEL_PT } from '@/tactics/playingStyle';
 import { syncProfileManagerFirstName } from '@/supabase/profileDisplayName';
 import { LEAGUE_BUCKETS, SELECAO_BRASIL } from '@/settings/worldClubs';
 import type { FavoriteRealTeamRef } from '@/game/types';
@@ -274,12 +273,13 @@ const BRAZIL_STATES_DDD = [
   },
 ];
 
-/** `supabase/auth.ts` é compartilhado com o REVELA e fica em PT; o inglês sai aqui, na tela. */
+/** `supabase/auth.ts` é compartilhado com o REVELA e fica em PT; o texto de tela sai aqui. */
 const ERRO_AUTH_EN: Record<string, string> = {
   'Supabase não configurado.': 'Supabase not configured.',
-  'Conta criada, confirma teu e-mail e tenta login.': 'Account created — confirm your email and sign in.',
+  'Conta criada, confirme seu e-mail e entre.': 'Account created — confirm your email and sign in.',
 };
 function traduzErroAuth(msg: string | undefined): string | undefined {
+  if (msg === 'Conta criada, confirma teu e-mail e tenta login.') return L('Conta criada. Confirme seu e-mail e entre.', ERRO_AUTH_EN[msg]!);
   return msg ? L(msg, ERRO_AUTH_EN[msg] ?? msg) : msg;
 }
 
@@ -302,13 +302,13 @@ function simpleEmailOk(email: string): boolean {
 }
 
 const inputClass =
-  'w-full min-h-[48px] border-2 border-linha bg-concreto px-3.5 py-2.5 text-[15px] text-papel placeholder:text-fio focus:border-rua focus:outline-none';
+  'w-full min-h-[54px] border-2 border-linha bg-concreto px-3.5 py-2.5 text-[18px] text-papel placeholder:text-fio focus:border-rua focus:outline-none';
 
 /** Rótulo de campo DS 2027 (A PROVA: Geist Mono, mudo). */
-const labelClass = 'mb-1.5 block font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-mudo';
+const labelClass = 'mb-1.5 block text-[16px] text-suave';
 /** Aviso inline de limite/caractere — mono, cor de atenção. */
-const warnClass = 'font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-rua';
-const hintClass = 'font-prova text-[11px] text-mudo';
+const warnClass = 'text-[15px] text-rua';
+const hintClass = 'text-[15px] text-mudo';
 /** Opção selecionável (perfil, clube): card chapado; selecionado = borda volt. */
 const opcao = (selected: boolean) =>
   cn(
@@ -316,12 +316,23 @@ const opcao = (selected: boolean) =>
     selected ? 'border-rua' : 'border-linha hover:border-fio',
   );
 
+const TELAS: { titulo: string; arte: ArteDaPagina; foco?: string }[] = [
+  { titulo: L('Seu nome', 'Your name'), arte: 'manager', foco: '78% 50%' },
+  { titulo: L('Seu acesso', 'Your login'), arte: 'cabine' },
+  { titulo: L('Telefone', 'Phone'), arte: 'amigo' },
+  { titulo: L('Seu clube', 'Your club'), arte: 'uniforme' },
+  { titulo: L('Seu perfil', 'Your profile'), arte: 'craque', foco: '50% 20%' },
+  { titulo: L('Seu time', 'Your team'), arte: 'ligas', foco: '75% 50%' },
+];
+
 export function Cadastro() {
   const navigate = useNavigate();
   const dispatch = useGameDispatch();
   const lineup = useGameStore((s) => s.lineup);
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  /** Seis telas curtas: nome, acesso, telefone, clube, perfil e time do coração. */
+  const [tela, setTela] = useState(1);
+  useEffect(() => { window.scrollTo(0, 0); }, [tela]);
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -419,9 +430,16 @@ export function Cadastro() {
   const step2Valid = clubName.trim().length > 0 && initials.trim().length > 0 && !initialsTaken && !initialsChecking;
   const step3Valid = !!favoriteTeam && !!userProfile;
 
+  const telaValida =
+    tela === 1 ? firstName.trim().length > 0 && lastName.trim().length > 0
+      : tela === 2 ? simpleEmailOk(email) && !emailTaken && !emailChecking && password.length >= 6
+        : tela === 3 ? step1Valid
+          : tela === 4 ? step2Valid
+            : tela === 5 ? !!userProfile
+              : step3Valid;
+
   const goNext = () => {
-    if (step === 1 && step1Valid) setStep(2);
-    else if (step === 2 && step2Valid) setStep(3);
+    if (telaValida && tela < 6) setTela(tela + 1);
   };
 
   const [finishError, setFinishError] = useState<string | null>(null);
@@ -511,89 +529,21 @@ export function Cadastro() {
       {/* Quem veio de um convite de expansão precisa ver isso aqui — senão a
           tela de venda apaga o motivo pelo qual a pessoa clicou. */}
       <div className="relative z-20"><FaixaConvitePendente /></div>
-      {/* Background layers */}
-      {/* Foto do muro só no topo, apagada; o scrim preto → transparente é o
-          único degradê do DS (escurecer foto pra leitura). */}
-      <div
-        className="absolute inset-x-0 top-0 z-0 h-[48svh] bg-cover bg-[center_22%] bg-no-repeat opacity-35 grayscale sm:bg-center"
-        style={{ backgroundImage: 'url(/login-hero.png)' }}
-        aria-hidden
-      />
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 z-0 h-[48svh]"
-        style={{ background: 'linear-gradient(180deg, rgba(13,13,12,0.55) 0%, rgba(13,13,12,0.8) 50%, #0D0D0C 100%)' }}
-      />
-
-      {/* Header */}
-      <header role="banner" className="relative z-[100] w-full shrink-0 bg-transparent px-4 pb-2 pt-5 sm:px-6 sm:pb-3 sm:pt-6 md:px-8">
-        <div className="mx-auto flex w-full min-w-0 max-w-6xl items-center justify-between gap-3">
-          <Link to="/login" className="flex min-w-0 flex-1 items-center gap-3" aria-label="Olefoot">
-            <MarcaRua tipo="wordmark" label="Olefoot" className="h-[22px] bg-rua sm:h-[26px]" />
-          </Link>
-          <Hashtag className="shrink-0 text-[12px] text-suave">{L('#cadastro', '#signup')}</Hashtag>
+      <header role="banner" className="mx-auto flex w-full max-w-lg flex-col gap-3 px-3.5 pb-3 pt-4">
+        <Link to="/login" aria-label="Olefoot" className="flex min-h-[32px] items-center self-start"><MarcaRua tipo="wordmark" label="Olefoot" className="h-[22px] bg-rua" /></Link>
+        <div className="grid grid-cols-6 gap-1" role="img" aria-label={L(`Passo ${tela} de 6`, `Step ${tela} of 6`)}>
+          {[1, 2, 3, 4, 5, 6].map((n) => <span key={n} className={cn('h-2', tela >= n ? 'bg-rua' : 'bg-linha')} />)}
         </div>
       </header>
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col px-5 pb-6 sm:px-8 sm:pb-8 md:px-10">
-        <div className="min-h-[4vh] shrink-0 sm:min-h-[8vh]" aria-hidden />
-
-        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center">
+      <div className="flex min-h-0 flex-1 flex-col px-3.5 pb-6">
+        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
           <div className="flex flex-col">
+            <TopoPagina key={tela} titulo={TELAS[tela - 1]!.titulo} arte={TELAS[tela - 1]!.arte} foco={TELAS[tela - 1]!.foco} className="min-h-[150px]" />
 
-            {/* Passos: 3 segmentos de rua + contagem em spray. */}
-            <div className="mb-6 flex flex-col gap-2.5" aria-label={L(`Passo ${step} de 3`, `Step ${step} of 3`)}>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.22em] text-mudo">
-                  — {L('Cadastro', 'Sign-up')}
-                </span>
-                <span className="font-spray text-[30px] font-black leading-none text-rua">
-                  0{step}<span className="text-fio">/03</span>
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {([1, 2, 3] as const).map((n) => {
-                  const Icon = step > n ? Check : n === 1 ? User : n === 2 ? Shield : Heart;
-                  return (
-                    <div key={n} className="flex min-w-0 flex-col gap-1.5">
-                      <span aria-hidden className={cn('h-2', step >= n ? 'bg-rua' : 'bg-linha')} />
-                      <span
-                        className={cn(
-                          'flex min-w-0 items-center gap-1 font-prova text-[10.5px] font-bold uppercase tracking-[0.12em]',
-                          step === n ? 'text-papel' : step > n ? 'text-suave' : 'text-fio',
-                        )}
-                      >
-                        <Icon aria-hidden className="h-3 w-3 shrink-0" />
-                        <span className="truncate">
-                          {n === 1 ? L('Conta', 'Account') : n === 2 ? L('Clube', 'Club') : L('Coração', 'Heart')}
-                        </span>
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Step title */}
-            <div className="mb-2 border-t-2 border-papel pt-5">
-              <h1
-                className="font-impact uppercase leading-[0.92] text-papel"
-                style={{ fontSize: 'clamp(40px, 12vw, 58px)' }}
-              >
-                {step === 1 && L('Crie sua conta', 'Create your account')}
-                {step === 2 && L('Monte seu clube', 'Build your club')}
-                {step === 3 && L('Escolha seu time', 'Pick your team')}
-              </h1>
-              <Hashtag className="mt-2 text-[12px]">
-                {step === 1 && L('#passo1 · dados e acesso', '#step1 · details & access')}
-                {step === 2 && L('#passo2 · clube e formação', '#step2 · club & formation')}
-                {step === 3 && L('#passo3 · time do coração', '#step3 · team you support')}
-              </Hashtag>
-            </div>
-
-        {step === 1 && (
-          <div className="mt-8 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+        {tela === 1 && (
+          <div className="mt-6 flex flex-col gap-4">
+            <div className="grid gap-4">
               <label className="block sm:col-span-1">
                 <span className={labelClass}>{L('Nome', 'First name')}</span>
                 <input
@@ -613,6 +563,11 @@ export function Cadastro() {
                 />
               </label>
             </div>
+          </div>
+        )}
+
+        {tela === 2 && (
+          <div className="mt-6 flex flex-col gap-4">
             <label className="block">
               <span className={labelClass}>{L('E-mail', 'Email')}</span>
               <input
@@ -624,11 +579,11 @@ export function Cadastro() {
                 aria-invalid={emailTaken || undefined}
               />
               {simpleEmailOk(email) && emailChecking ? (
-                <p className="mt-1 text-[11px] text-mudo">{L('Verificando…', 'Checking…')}</p>
+                <p className="mt-1 text-[15px] text-mudo">{L('Verificando…', 'Checking…')}</p>
               ) : null}
               {emailTaken ? (
-                <p className="mt-1 text-[11px] text-baixa">
-                  ✗ {L('E-mail já cadastrado.', 'Email already registered.')}{' '}
+                <p className="mt-1 text-[15px] text-baixa">
+                  {L('E-mail já cadastrado.', 'Email already registered.')}{' '}
                   <Link to="/login" className="underline decoration-baixa/50 hover:text-papel">
                     {L('Fazer login', 'Sign in')}
                   </Link>
@@ -636,10 +591,7 @@ export function Cadastro() {
               ) : null}
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11px] text-mudo">
-                <span className="font-prova text-[10.5px] font-medium uppercase tracking-[0.14em]">{L('Senha', 'Password')}</span>{' '}
-                <span className="text-mudo">{L('(mín. 6 chars — usada pra entrar de qualquer dispositivo)', '(min. 6 chars — used to sign in on any device)')}</span>
-              </span>
+              <span className={labelClass}>{L('Senha (6 letras ou mais)', 'Password (6 characters or more)')}</span>
               <input
                 type="password"
                 className={inputClass}
@@ -649,17 +601,12 @@ export function Cadastro() {
                 minLength={6}
               />
             </label>
-            <label className="block">
-              <span className="mb-1 flex items-center justify-between gap-2">
-                <span className="font-prova text-[10.5px] font-medium uppercase tracking-[0.14em] text-mudo">
-                  {L('Código de indicação', 'Referral code')} <span className="normal-case tracking-normal text-mudo">{L('(opcional)', '(optional)')}</span>
-                </span>
-                {referrerFromInvite && normalizeReferralCode(referrerCode) ? (
-                  <span className="shrink-0 bg-rua px-2 py-0.5 font-prova text-[10.5px] font-bold uppercase tracking-[0.1em] text-asfalto-27">
-                    ✓ {L('Convite aplicado', 'Invite applied')}
-                  </span>
-                ) : null}
-              </span>
+            <Dobra
+              titulo={L('Tem convite?', 'Got an invite?')}
+              valor={referrerFromInvite && normalizeReferralCode(referrerCode) ? L('Aplicado', 'Applied') : undefined}
+            >
+              <label className="block">
+              <span className={labelClass}>{L('Código de indicação', 'Referral code')}</span>
               <input
                 className={inputClass}
                 value={referrerCode}
@@ -671,17 +618,20 @@ export function Cadastro() {
                 maxLength={8}
                 autoComplete="off"
               />
-              <p className="mt-1 text-[10.5px] text-mudo">
-                {L('Se você tiver um link de convite, o código já vem preenchido. Não dá pra alterar depois de concluir o cadastro.', "If you have an invite link, the code is already filled in. It can't be changed after you finish signing up.")}
-              </p>
-            </label>
+              </label>
+              <p className="text-[15px] text-suave">{L('Não dá pra mudar depois.', "It can't be changed later.")}</p>
+            </Dobra>
+          </div>
+        )}
+
+        {tela === 3 && (
+          <div className="mt-6 flex flex-col gap-4">
             <div>
-              <span className={cn(labelClass, 'mb-2')}>{L('Telefone', 'Phone')}</span>
               <div className="space-y-2.5">
                 {/* Linha 1: DDI + DDD */}
                 <div className="flex gap-2">
                   <div className="flex-1">
-                    <label className="mb-1 block text-[10.5px] text-mudo">{L('DDI (País)', 'Country code')}</label>
+                    <label className="mb-1.5 block text-[16px] text-suave">{L('País', 'Country')}</label>
                     <select
                       className={inputClass}
                       value={dialOption.iso2}
@@ -698,14 +648,14 @@ export function Cadastro() {
                     >
                       {COUNTRY_DIAL_OPTIONS.map((c) => (
                         <option key={c.iso2} value={c.iso2}>
-                          {isoToFlag(c.iso2)} {c.name} {c.dial}
+                          {c.name} {c.dial}
                         </option>
                       ))}
                     </select>
                   </div>
                   {dialOption.iso2 === 'OTHER' && (
                     <div className="w-28">
-                      <label className="mb-1 block text-[10.5px] text-mudo">{L('Código', 'Code')}</label>
+                      <label className="mb-1.5 block text-[16px] text-suave">{L('Código', 'Code')}</label>
                       <input
                         className={inputClass}
                         placeholder={L('ex. 352', 'e.g. 352')}
@@ -717,7 +667,7 @@ export function Cadastro() {
                   )}
                   {dialOption.iso2 === 'BR' ? (
                     <div className="w-20">
-                      <label className="mb-1 block text-[10.5px] text-mudo">{L('UF', 'State')}</label>
+                      <label className="mb-1.5 block text-[16px] text-suave">{L('UF', 'State')}</label>
                       <select
                         className={inputClass}
                         value={brazilState}
@@ -737,7 +687,7 @@ export function Cadastro() {
                     </div>
                   ) : dialOption.iso2 !== 'OTHER' ? (
                     <div className="w-28">
-                      <label className="mb-1 block text-[10.5px] text-mudo">{L('Código de área (opcional)', 'Area code (optional)')}</label>
+                      <label className="mb-1.5 block text-[16px] text-suave">{L('Área', 'Area')}</label>
                       <input
                         className={inputClass}
                         placeholder={L('Opcional', 'Optional')}
@@ -753,7 +703,7 @@ export function Cadastro() {
                 <div className="flex gap-2">
                   {dialOption.iso2 === 'BR' && brazilState ? (
                     <div className="flex-1">
-                      <label className="mb-1 block text-[10.5px] text-mudo">{L('Cidade/Região', 'City/Region')}</label>
+                      <label className="mb-1.5 block text-[16px] text-suave">{L('Cidade', 'City')}</label>
                       <select
                         className={inputClass}
                         value={brazilCity}
@@ -776,7 +726,7 @@ export function Cadastro() {
                     </div>
                   ) : null}
                   <div className={dialOption.iso2 === 'BR' && brazilState ? 'flex-1' : 'w-full'}>
-                    <label className="mb-1 block text-[10.5px] text-mudo">{L('Número', 'Number')}</label>
+                    <label className="mb-1.5 block text-[16px] text-suave">{L('Número', 'Number')}</label>
                     <input
                       className={inputClass}
                       placeholder={L('Número do telefone', 'Phone number')}
@@ -789,24 +739,20 @@ export function Cadastro() {
                 </div>
               </div>
               {phoneE164 ? (
-                <p className="mt-1.5 font-prova text-[10.5px] text-mudo">{L('Seu telefone é', 'Your phone is')} {phoneE164}</p>
+                <p className="mt-2 text-[17px] text-papel">{phoneE164}</p>
               ) : null}
             </div>
           </div>
         )}
 
-        {step === 3 && (
-          <div className="mt-8 space-y-6">
-            {/* Seleção de perfil */}
+        {tela === 5 && (
+          <div className="mt-6 flex flex-col gap-4">
             <div>
-              <p className="mb-3 font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-                — {L('Qual seu perfil?', "What's your profile?")}
-              </p>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {[
-                  { id: 'apaixonado' as const, label: L('Apaixonado por futebol', 'Football lover'), icon: Heart, color: 'rose' },
+                  { id: 'apaixonado' as const, label: L('Apaixonado', 'Football lover'), icon: Heart, color: 'rose' },
                   { id: 'novo_talento' as const, label: L('Novo talento', 'New talent'), icon: Sparkles, color: 'cyan' },
-                  { id: 'atleta_atuacao' as const, label: L('Atleta em atuação', 'Active athlete'), icon: Trophy, color: 'amber' },
+                  { id: 'atleta_atuacao' as const, label: L('Atleta', 'Athlete'), icon: Trophy, color: 'amber' },
                   { id: 'profissional' as const, label: L('Profissional', 'Professional'), icon: Briefcase, color: 'blue' },
                   { id: 'midia' as const, label: L('Mídia', 'Media'), icon: Mic, color: 'purple' },
                   { id: 'ex_jogador' as const, label: L('Ex-Jogador', 'Former player'), icon: Star, color: 'yellow' },
@@ -828,7 +774,7 @@ export function Cadastro() {
                         <Icon className="h-5 w-5" />
                       </div>
                       <span className={cn(
-                        'text-center font-impact text-[14px] uppercase leading-tight',
+                        'text-center font-impact text-[17px] uppercase leading-tight',
                         selected ? 'text-rua' : 'text-papel',
                       )}>
                         {profile.label}
@@ -838,24 +784,19 @@ export function Cadastro() {
                 })}
               </div>
               {userProfile === 'ex_jogador' && (
-                <div className="mt-3 -rotate-1 bg-cal px-3.5 py-2.5">
-                  <p className="text-center text-[12px] text-asfalto-27">
-                    {L('Entraremos em contato para validar seu perfil de ex-jogador', "We'll contact you to verify your former-player profile")}
+                <div className="mt-3 bg-cal px-3.5 py-2.5">
+                  <p className="text-center text-[16px] text-asfalto-27">
+                    {L('Vamos falar com você pra confirmar.', "We'll contact you to confirm.")}
                   </p>
                 </div>
               )}
             </div>
 
-            {/* Divisor */}
-            <div className="border-t-2 border-dashed border-linha" />
+          </div>
+        )}
 
-            <div>
-              <p className="mb-1 font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-                — {L('Time do coração', 'Team you support')}
-              </p>
-              <Hashtag>{L(`#${LEAGUE_BUCKETS.length}ligas`, `#${LEAGUE_BUCKETS.length}leagues`)}</Hashtag>
-            </div>
-
+        {tela === 6 && (
+          <div className="mt-6 flex flex-col gap-4">
             {/* Seleção Brasil em destaque (1 card cheio no topo) */}
             <button
               type="button"
@@ -876,8 +817,7 @@ export function Cadastro() {
                 ) : null}
               </div>
               <div className="min-w-0 flex-1 text-left">
-                <p className="truncate font-voz text-[22px] leading-[1.05] text-papel">🇧🇷 {L('Seleção Brasil', 'Brazil National Team')}</p>
-                <Hashtag className="text-[11px]">{L('#seleção', '#nationalteam')}</Hashtag>
+                <p className="truncate font-voz text-[22px] leading-[1.05] text-papel">{L('Seleção Brasil', 'Brazil National Team')}</p>
               </div>
             </button>
 
@@ -889,14 +829,13 @@ export function Cadastro() {
                   type="button"
                   onClick={() => setLeagueBucketId(b.id)}
                   className={cn(
-                    'min-h-[34px] border-2 px-2.5 py-1 font-prova text-[11px] font-bold uppercase tracking-[0.08em] transition-colors',
+                    'min-h-[48px] border-2 px-3 py-1 font-impact text-[16px] uppercase transition-colors',
                     leagueBucketId === b.id
                       ? 'border-rua bg-rua text-asfalto-27'
                       : 'border-linha text-mudo hover:border-fio hover:text-papel',
                   )}
                 >
-                  <span className="mr-1">{b.flag}</span>
-                  {b.label.split(' — ')[1] ?? b.label}
+                  {b.label.split(' — ')[0]}
                 </button>
               ))}
             </div>
@@ -929,7 +868,7 @@ export function Cadastro() {
                       ) : null}
                     </div>
                     <span className={cn(
-                      'line-clamp-2 text-center text-[11px] font-semibold leading-tight',
+                      'line-clamp-2 text-center text-[14px] font-semibold leading-tight',
                       selected ? 'text-rua' : 'text-papel',
                     )}>
                       {c.name}
@@ -941,14 +880,14 @@ export function Cadastro() {
 
             {favoriteTeam ? (
               <p className="text-center font-voz text-[22px] leading-none text-rua">
-                ✓ {favoriteTeam.name} {L('selecionado', 'selected')}
+                {favoriteTeam.name}
               </p>
             ) : null}
           </div>
         )}
 
-        {step === 2 && (
-          <div className="mt-8 space-y-5">
+        {tela === 4 && (
+          <div className="mt-6 flex flex-col gap-5">
             {/* Nome do clube — limite 10 caracteres com aviso inline */}
             <label className="block">
               <span className={cn(labelClass, 'mb-2')}>
@@ -993,14 +932,14 @@ export function Cadastro() {
                     role="status"
                     aria-live="polite"
                   >
-                    ⚠ {clubNameWarn}
+                    {clubNameWarn}
                   </p>
                 ) : (
                   <p className={hintClass}>
-                    {L('Máximo 10 caracteres', 'Max 10 characters')}
+                    {L('Até 10 letras', 'Up to 10 letters')}
                   </p>
                 )}
-                <span className="ole-num text-[10.5px] text-mudo">
+                <span className="ole-num text-[14px] text-mudo">
                   {clubName.length}/10
                 </span>
               </div>
@@ -1049,14 +988,14 @@ export function Cadastro() {
                     role="status"
                     aria-live="polite"
                   >
-                    ⚠ {initialsWarn}
+                    {initialsWarn}
                   </p>
                 ) : (
                   <p className={hintClass}>
-                    {L('3 letras (sem pontos ou números)', '3 letters (no dots or numbers)')}
+                    {L('Até 3 letras', 'Up to 3 letters')}
                   </p>
                 )}
-                <span className="ole-num text-[10.5px] text-mudo">
+                <span className="ole-num text-[14px] text-mudo">
                   {initials.length}/3
                 </span>
               </div>
@@ -1067,12 +1006,12 @@ export function Cadastro() {
                   {initialsChecking ? (
                     <p className={hintClass}>{L('Verificando…', 'Checking…')}</p>
                   ) : initialsTaken ? (
-                    <p className="font-prova text-[10px] font-medium uppercase tracking-[0.14em] text-baixa">
-                      ✗ {L('Iniciais já em uso — escolha outras', 'Initials taken — pick others')}
+                    <p className="text-[15px] text-baixa">
+                      {L('Já em uso. Escolha outras.', 'Taken. Pick others.')}
                     </p>
                   ) : (
-                    <p className="font-prova text-[10px] font-medium uppercase tracking-[0.14em] text-alta">
-                      ✓ {L('DISPONÍVEL', 'AVAILABLE')}
+                    <p className="text-[15px] text-alta">
+                      {L('Disponível', 'Available')}
                     </p>
                   )}
                 </div>
@@ -1081,10 +1020,10 @@ export function Cadastro() {
               {/* Preview do @username */}
               {previewUsername && !initialsTaken && !initialsChecking && (
                 <div className="mt-2 flex min-w-0 items-center gap-1.5 border border-linha bg-concreto px-3 py-1.5">
-                  <span className="shrink-0 font-prova text-[10px] font-medium uppercase tracking-[0.14em] text-mudo">
-                    {L('Seu username:', 'Your username:')}
+                  <span className="shrink-0 text-[15px] text-suave">
+                    {L('Você será', 'You will be')}
                   </span>
-                  <span className="min-w-0 truncate font-prova text-[12px] font-medium text-rua">
+                  <span className="min-w-0 truncate text-[17px] text-rua">
                     @{previewUsername}
                   </span>
                 </div>
@@ -1107,19 +1046,12 @@ export function Cadastro() {
                   </option>
                 ))}
               </select>
-              <p className="mt-1.5 text-[10.5px] text-mudo">
-                {L('Estilo tático:', 'Tactical style:')}{' '}
-                <span className="font-prova font-medium uppercase tracking-[0.14em] text-rua">
-                  {PRESET_LABEL_PT[FORMATION_TACTICAL_DEFAULTS[formationScheme].presetId]}
-                </span>
-              </p>
             </label>
           </div>
         )}
 
         {finishError ? (
-          <div role="alert" className="mt-6 flex items-start gap-2.5 border-l-[5px] border-baixa bg-concreto px-4 py-3 text-[13px] text-papel">
-            <span aria-hidden className="font-impact text-baixa">✗</span>
+          <div role="alert" className="mt-6 flex items-start gap-2.5 border-l-[5px] border-baixa bg-concreto px-4 py-3 text-[16px] text-papel">
             <span>{finishError}</span>
           </div>
         ) : null}
@@ -1132,21 +1064,21 @@ export function Cadastro() {
           fixaAte="sm"
           espacador={false}
           ajuda={
-            step === 1 && !step1Valid
-              ? L('Preencha seus dados para continuar', 'Fill in your details to continue')
-              : step === 2 && !step2Valid
-                ? L('Dê nome e sigla ao clube', 'Name your club and pick initials')
-                : step === 3 && !step3Valid
-                  ? L('Escolha o time do coração e o perfil', 'Pick your heart team and profile')
-                  : undefined
+            telaValida || tela === 1
+              ? undefined
+              : tela === 5
+                ? L('Escolha um', 'Pick one')
+                : tela === 6
+                  ? L('Escolha o time do coração', 'Pick the team you support')
+                  : L('Preencha os campos', 'Fill in the fields')
           }
           className="sm:[&>div:last-child]:max-w-none sm:[&>div:last-child]:justify-between"
         >
-          {step > 1 ? (
+          {tela > 1 ? (
             <button
               type="button"
               className="btn-secondary flex min-h-[52px] basis-2/5 items-center justify-center text-[19px] sm:basis-auto"
-              onClick={() => setStep((step - 1) as 1 | 2 | 3)}
+              onClick={() => setTela(tela - 1)}
             >
               {L('Voltar', 'Back')}
             </button>
@@ -1158,14 +1090,14 @@ export function Cadastro() {
               {L('Cancelar', 'Cancel')}
             </Link>
           )}
-          {step < 3 ? (
+          {tela < 6 ? (
             <button
               type="button"
               className="btn-primary flex min-h-[52px] flex-1 items-center justify-center text-[20px] disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
-              disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid)}
+              disabled={!telaValida}
               onClick={goNext}
             >
-              <>{L('Continuar', 'Continue')} <span aria-hidden>→</span></>
+              {L('Continuar', 'Continue')}
             </button>
           ) : (
             <button
@@ -1174,7 +1106,7 @@ export function Cadastro() {
               disabled={!step3Valid || finishBusy}
               onClick={() => void finish()}
             >
-              {finishBusy ? L('Preparando plantel…', 'Preparing squad…') : <>{L('Concluir', 'Finish')} <span aria-hidden>→</span></>}
+              {finishBusy ? L('Montando time…', 'Building team…') : L('Concluir', 'Finish')}
             </button>
           )}
         </BarraAcao>
@@ -1183,9 +1115,6 @@ export function Cadastro() {
       </div>
     </div>
 
-    <footer className="relative z-10 mx-auto mt-8 w-full max-w-md pb-6 text-center font-prova text-[11px] uppercase tracking-[0.14em] text-fio">
-      Olefoot © 2026 · {L('Todos os direitos reservados', 'All rights reserved')}
-    </footer>
   </div>
 );
 }

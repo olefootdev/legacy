@@ -44,7 +44,7 @@ export function UserSettingsEffects() {
       if (s === 'banned') {
         const sb = getSupabase();
         try { void sb?.auth.signOut(); } catch { /* noop */ }
-        window.alert(L('A tua conta foi banida. Se acreditas que é um erro, contacta o suporte.', 'Your account has been banned. If you think this is a mistake, contact support.'));
+        window.alert(L('A sua conta foi banida. Se for um erro, fale com o suporte.', 'Your account has been banned. If you think this is a mistake, contact support.'));
         window.location.href = '/';
       }
     });

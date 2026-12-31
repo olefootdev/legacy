@@ -138,7 +138,7 @@ export interface InboxItem {
 }
 
 export const INBOX_CATEGORY_LABELS: Record<InboxCategory, string> = {
-  PLANTEL: L('Plantel', 'Squad'),
+  PLANTEL: L('Elenco', 'Squad'),
   TREINO: L('Treino', 'Training'),
   STAFF: 'Staff',
   FINANCEIRO: L('Financeiro', 'Finance'),

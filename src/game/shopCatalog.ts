@@ -212,7 +212,7 @@ export function defaultShopCatalog(): ShopCatalogItem[] {
     {
       id: 'booster-fatigue',
       title: L('Booster Fadiga Zero', 'Zero Fatigue Booster'),
-      blurb: L('Zera fadiga de todo o plantel ao ativar.', 'Resets fatigue for the whole squad.'),
+      blurb: L('Zera fadiga de todo o elenco ao ativar.', 'Resets fatigue for the whole squad.'),
       tab: 'boosters',
       rarity: 'raro',
       priceBroCents: null,

@@ -6,7 +6,9 @@
  *
  *   · Na HOME a direita é a Ole Smart Hub (decisão do fundador: a Smart Hub
  *     abre só na home). Nas outras páginas, esta cabine.
- *   · Aparece a partir de 1024 px (lg), 320 px; 360 px a partir de 1280 (xl).
+ *   · Desde 31/12 só em tela larga (2xl, 1536 px): no notebook a página fica com a
+ *     largura toda, como na Home aprovada. Nada mora só aqui: o plano de jogo está em
+ *     CLUBE, o voto da semana em LIGAS e o coach em /coach/chat.
  *   · Cada seção do menu tem a sua cabine (F3, components/cabine/CabinesDaRota.tsx);
  *     uma página ainda pode pôr o próprio assunto com <NaCabine>. Sem nada disso,
  *     entra a cabine padrão: o próximo jogo e as pendências reais do clube.
@@ -53,7 +55,7 @@ export function CabineProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** Põe o conteúdo da página na cabine da direita (só aparece em 1024 px+). */
+/** Põe o conteúdo da página na cabine da direita (só aparece em 1536 px+). */
 export function NaCabine({ children }: { children: ReactNode }) {
   const ctx = useContext(Ctx);
   const registrar = ctx?.registrar;
@@ -62,12 +64,12 @@ export function NaCabine({ children }: { children: ReactNode }) {
   return createPortal(children, ctx.alvo);
 }
 
-/** Rótulo de seção da cabine: "— PRÓXIMO JOGO". */
+/** Título de seção da cabine. */
 function Secao({ label, aside }: { label: string; aside?: ReactNode }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3">
-      <h2 className="min-w-0 truncate font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {label}</h2>
-      {aside != null && <span className="shrink-0 font-prova text-[11px] font-bold tracking-[0.14em] text-mudo">{aside}</span>}
+      <h2 className="min-w-0 font-impact text-[22px] uppercase leading-none text-papel">{label}</h2>
+      {aside != null && <span className="shrink-0 font-impact text-[18px] leading-none text-ouro-27 tabular-nums">{aside}</span>}
     </div>
   );
 }
@@ -100,7 +102,7 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
         <Secao label={L('Próximo jogo', 'Next match')} aside={next ? `#${next.roundNumber}` : undefined} />
         {next ? (
           <div className="flex flex-col gap-3 bg-rua p-4 text-asfalto-27">
-            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em]">
+            <span className="font-prova text-[14px] font-bold uppercase">
               {L('Liga Global', 'Global League')} · {kickoffLabel(next.scheduledKickoffMs, nowMs)}
             </span>
             <span className="block font-impact text-[28px] uppercase leading-[0.9] [overflow-wrap:anywhere]">
@@ -111,12 +113,12 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
               onClick={() => track('cabine_acao', { pagina: 'padrao', acao: 'escalar_proximo_jogo' })}
               className="inline-flex min-h-[44px] items-center justify-between gap-2 bg-asfalto-27 px-4 font-impact text-[18px] uppercase leading-none text-rua transition-colors hover:bg-concreto"
             >
-              {L('Escalar time', 'Pick XI')} <span aria-hidden>→</span>
+              {L('Escalar', 'Pick XI')} <span aria-hidden>→</span>
             </Link>
           </div>
         ) : (
           <div className="flex flex-col gap-3 border-2 border-dashed border-fio p-4">
-            <span className="font-prova text-[12px] text-suave">{L('Sem jogo marcado na Liga Global.', 'No Global League match scheduled.')}</span>
+            <span className="text-[16px] text-suave">{L('Nenhum jogo marcado.', 'No match scheduled.')}</span>
             <button
               type="button"
               onClick={() => {
@@ -125,16 +127,16 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
               }}
               className="inline-flex min-h-[44px] items-center justify-between gap-2 bg-rua px-4 font-impact text-[18px] uppercase leading-none text-asfalto-27"
             >
-              {L('Bora jogar', "Let's play")} <span aria-hidden>→</span>
+              {L('Jogar', 'Play')} <span aria-hidden>→</span>
             </button>
           </div>
         )}
       </section>
 
       <section aria-label={L('Mesa do manager', 'Manager desk')} className="flex flex-col gap-2.5">
-        <Secao label={L('Mesa do manager', 'Manager desk')} aside={linhas.length || undefined} />
+        <Secao label={L('Pendências', 'To do')} aside={linhas.length || undefined} />
         {linhas.length === 0 ? (
-          <p className="border-2 border-linha px-4 py-3 font-prova text-[12px] text-suave">{L('Mesa limpa. Nada esperando você.', 'Desk clear. Nothing waiting on you.')}</p>
+          <p className="border-2 border-linha px-4 py-3 text-[16px] text-suave">{L('Tudo em dia.', 'All clear.')}</p>
         ) : (
           <ul className="bg-concreto">
             {linhas.map((r) => (
@@ -144,7 +146,7 @@ function CabinePadrao({ pendencias, nowMs, onJogar }: { pendencias: Pendencias; 
                 <Link
                   to={r.to}
                   onClick={() => track('cabine_acao', { pagina: 'padrao', acao: r.key })}
-                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1 border-2 border-rua px-2.5 font-impact text-[14px] uppercase leading-none text-rua transition-colors hover:bg-rua hover:text-asfalto-27"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1 border-2 border-rua px-2.5 font-impact text-[14px] uppercase leading-none text-rua transition-colors hover:bg-rua hover:text-asfalto-27"
                 >
                   {r.cta} <span aria-hidden>→</span>
                 </Link>
@@ -166,13 +168,13 @@ export function Cabine({ pendencias, nowMs, onJogar }: { pendencias: Pendencias;
   return (
     <aside
       aria-label={L('Cabine do manager', 'Manager booth')}
-      className="rua-grao fixed bottom-0 right-0 top-0 z-40 hidden w-80 flex-col border-l-2 border-linha bg-asfalto-27 lg:flex xl:w-[360px]"
+      className="rua-grao fixed bottom-0 right-0 top-0 z-40 hidden w-[340px] flex-col border-l-2 border-linha bg-asfalto-27 2xl:flex"
     >
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-5">
-        <span className="font-voz text-[30px] leading-none text-papel">{L('A cabine', 'The booth')}</span>
+        <span className="font-voz text-[30px] leading-none text-papel">{L('Cabine', 'Booth')}</span>
         {pendencias.diaDeJogo && (
-          <span className="shrink-0 whitespace-nowrap bg-rua px-2 py-0.5 font-prova text-[10px] font-bold uppercase tracking-[0.16em] text-asfalto-27">
-            ● {L('Dia de jogo', 'Matchday')}
+          <span className="shrink-0 whitespace-nowrap bg-rua px-2 py-0.5 font-impact text-[14px] uppercase text-asfalto-27">
+            {L('Dia de jogo', 'Matchday')}
           </span>
         )}
       </div>

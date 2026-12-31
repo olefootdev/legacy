@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { cn } from '@/lib/utils';
 import { moedaDoJogo } from '@/wallet/constants';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { overallFromAttributes } from '@/entities/player';
@@ -13,8 +12,8 @@ import {
   type LegacyLotInfo,
 } from '@/supabase/legacyPlayers';
 import { LegacyMarketCard } from '@/components/legacy/LegacyMarketCard';
-import { SecaoRua } from '@/components/ui/Rua';
-import { TORTO, VazioRua } from '@/components/market/rua/escada';
+import { BotaoRua } from '@/components/ui/Rua';
+import { TORTO } from '@/components/market/rua/escada';
 import { recordMarketActivity } from '@/supabase/marketActivities';
 import { getSupabase } from '@/supabase/client';
 import { useOlefootUsdBrlQuote } from '@/wallet/useOlefootUsdBrlQuote';
@@ -22,8 +21,6 @@ import { fetchMyOlefootBalance } from '@/wallet/olefoot';
 import { PixCheckoutModal } from '@/components/PixCheckoutModal';
 import { LegacyPlayerDetailModal } from '@/components/legacy/LegacyPlayerDetailModal';
 import { PurchaseReceiptModal } from '@/components/legacy/PurchaseReceiptModal';
-import { TransferRowCard } from '@/pages/Transfer';
-import type { MockAuctionPlayer } from '@/transfer/mockAuctionPlayer';
 import type { SortKey } from '@/transfer/marketFilters';
 import { L, LOCALE } from '@/i18n/L';
 
@@ -49,7 +46,6 @@ export function TransferLegaciesTab({
   const [rows, setRows] = useState<LegacyPlayerRow[]>([]);
   const [lots, setLots] = useState<Map<string, LegacyLotInfo>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<'grid' | 'list'>('grid');
   const [pixRow, setPixRow] = useState<LegacyPlayerRow | null>(null);
   const [detailRow, setDetailRow] = useState<LegacyPlayerRow | null>(null);
   // Saldo OLEFOOT real (server-authoritative) — é a moeda que paga os legacies.
@@ -292,42 +288,8 @@ export function TransferLegaciesTab({
     return code ? `#${code.toLowerCase().replace(/\s+/g, '')}` : null;
   };
 
-  // Conta o que está na tela agora (com filtro do hero aplicado), não o catálogo.
-  const atletas = new Set(
-    ordenada.map((r) => r.collection_id?.trim() || r.id.replace(/-(revelacao|consolidacao|expansao)$/i, '')),
-  ).size;
-
   const fmtBrl = (cents: number) =>
     `R$ ${(cents / 100).toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-  // Legacy → MockAuctionPlayer (reusa o card Genesis: PlayerCard / TransferRowCard).
-  const toAuction = (row: LegacyPlayerRow, idx: number): MockAuctionPlayer => {
-    const entity = legacyRowToPlayerEntity(row);
-    const ovr = overallFromAttributes(entity.attrs, entity.pos);
-    return {
-      id: idx + 1,
-      name: entity.name,
-      pos: entity.pos,
-      nat: row.country ?? '—',
-      ovr,
-      style: ovr >= 80 ? 'neon-yellow' : ovr >= 70 ? 'white' : 'gray-400',
-      pac: entity.attrs.velocidade,
-      sho: entity.attrs.finalizacao,
-      pas: entity.attrs.passe,
-      dri: entity.attrs.drible,
-      def: entity.attrs.marcacao,
-      phy: entity.attrs.fisico,
-      auctionCurrency: 'EXP',
-      currentBid: 0,
-      buyNow: 0,
-      timeLeft: '',
-      history: [],
-      category: ovr >= 80 ? 'gold' : undefined,
-      bio: row.bio ?? undefined,
-      portraitSrc: legacyPortraitImageUrl(row),
-      marketKind: 'mock',
-    };
-  };
 
   // Venda de preço fixo (PIX se USDT, senão OLE) — troca o rodapé de leilão.
   const fixedSaleFor = (row: LegacyPlayerRow): { price: string; cta: string; badge: string } => {
@@ -347,57 +309,18 @@ export function TransferLegaciesTab({
       {/* Vazio SEM early-return: o modal de detalhe (deep-link do Legends Cup
           pra lenda fora de catálogo) precisa renderizar mesmo sem listados. */}
       {rows.length === 0 && (
-        <VazioRua
-          titulo={L('Muro vazio por enquanto.', 'Empty wall for now.')}
-          linha={L('Nenhum Legacy à venda agora', 'No Legacy for sale right now')}
-        />
-      )}
-
-      {/* Cabeçalho da parede: quantas cartas e como ver. Ordenar/buscar é no hero. */}
-      {rows.length > 0 && (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <SecaoRua
-              label={L('Lendas à venda', 'Legends for sale')}
-              aside={L(
-                `${ordenada.length} ${ordenada.length === 1 ? 'carta' : 'cartas'} · ${atletas} ${atletas === 1 ? 'atleta' : 'atletas'}`,
-                `${ordenada.length} ${ordenada.length === 1 ? 'card' : 'cards'} · ${atletas} ${atletas === 1 ? 'athlete' : 'athletes'}`,
-              )}
-            />
-            <h2 className="flex flex-col font-impact uppercase leading-[0.92]" style={{ fontSize: 'clamp(30px, 8.4vw, 50px)' }}>
-              <span className="font-voz text-[1.2em] normal-case leading-[0.9] text-papel">{L('Lenda', 'Legends')}</span>
-              <span className="text-ouro-27">{L('tem história.', 'carry history.')}</span>
-            </h2>
-          </div>
-          <div className="flex items-center gap-1 border-2 border-linha p-1">
-            {(['grid', 'list'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setView(m)}
-                aria-pressed={view === m}
-                className={cn(
-                  'inline-flex min-h-9 items-center px-4 font-impact text-[15px] uppercase leading-none transition-colors',
-                  view === m ? 'bg-rua text-asfalto-27' : 'text-mudo hover:text-papel',
-                )}
-              >
-                {m === 'grid' ? L('Grade', 'Grid') : L('Lista', 'List')}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-col gap-3 py-2">
+          <p className="font-voz text-[32px] leading-none text-papel">{L('Nenhuma lenda à venda agora.', 'No legends for sale now.')}</p>
+          <BotaoRua variante="contorno" to="/legend">{L('Conhecer lendas', 'Meet the legends')}</BotaoRua>
         </div>
       )}
 
       {/* Busca sem resultado: diz o que aconteceu, não some com a tela. */}
       {rows.length > 0 && ordenada.length === 0 && (
-        <VazioRua
-          titulo={L('Nenhuma lenda com esse filtro.', 'No legend with that filter.')}
-          linha={L('Afrouxa a busca ali em cima', 'Loosen the search above')}
-        />
+        <p className="py-2 font-voz text-[32px] leading-none text-papel">{L('Nenhuma lenda com esse filtro.', 'No legend with that filter.')}</p>
       )}
 
-      {view === 'grid' ? (
-        /* A parede de lambes: cartas coladas tortas (até 2,5°), o hover endireita. */
+      {/* A parede de lambes: cartas coladas tortas, o hover endireita. */}
         <div className="grid grid-cols-2 gap-x-3 gap-y-5 py-2 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-4">
           {ordenada.map((row, i) => {
             const entity = legacyRowToPlayerEntity(row);
@@ -419,20 +342,6 @@ export function TransferLegaciesTab({
             );
           })}
         </div>
-      ) : (
-        <div className="space-y-3">
-          {ordenada.map((row, i) => (
-            <TransferRowCard
-              key={row.id}
-              player={toAuction(row, i)}
-              onSelect={() => setDetailRow(row)}
-              fixedSale={fixedSaleFor(row)}
-              portraitClassName=""
-              delay={Math.min(i, 8) * 0.03}
-            />
-          ))}
-        </div>
-      )}
 
       {pixRow && brlCentsFor(pixRow) != null && (
         <PixCheckoutModal
@@ -455,7 +364,7 @@ export function TransferLegaciesTab({
               // Entrega o player no estado local NA HORA (espelha a compra por
               // OLE, linha ~151). O servidor já entregou via confirm_payment_intent;
               // sem isto, o próximo save do cliente (snapshot completo de players[])
-              // apagaria o jogador recém-comprado do plantel. `ole` inalterado —
+              // apagaria o jogador recém-comprado do elenco. `ole` inalterado —
               // PIX paga em R$, não mexe no saldo OLE.
               dispatch({ type: 'CONFIRM_LEGACY_PURCHASE', player: entity, ole: oleBal });
               setReceipt({

@@ -260,10 +260,10 @@ export function MatchPenaltyV2() {
             // Mostra CTA pra criar/recrutar jogadores no clube.
             <div className="mb-8 border-[3px] border-dashed border-fio bg-cal px-5 py-8 text-center text-asfalto-27">
               <p className="mb-2 font-prova text-[11px] font-bold uppercase tracking-[0.22em]">
-                {L('Plantel vazio', 'Empty squad')}
+                {L('Elenco vazio', 'Empty squad')}
               </p>
               <p className="mb-5 font-voz text-[22px] leading-[1.05]">
-                {L(`Você precisa de pelo menos ${REGULAR_KICKS} jogadores no plantel pra montar a disputa.`, `You need at least ${REGULAR_KICKS} players in the squad to set up the shootout.`)}
+                {L(`Você precisa de pelo menos ${REGULAR_KICKS} jogadores no elenco pra montar a disputa.`, `You need at least ${REGULAR_KICKS} players in the squad to set up the shootout.`)}
               </p>
               <button
                 type="button"

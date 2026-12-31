@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { SecaoRua } from '@/components/ui/Rua';
 import { useEarnings } from './useEarnings';
 import { BlocoVault } from './BlocoVault';
 import { BlocoProducao } from './BlocoProducao';
@@ -22,8 +21,8 @@ import { L } from '@/i18n/L';
 type Qual = 'vault' | 'producao' | 'stake';
 
 const ABAS: ReadonlyArray<{ readonly id: Qual; readonly rotulo: string }> = [
-  { id: 'vault', rotulo: 'Vault' },
-  { id: 'producao', rotulo: L('Produção', 'Production') },
+  { id: 'vault', rotulo: L('Fundo', 'Fund') },
+  { id: 'producao', rotulo: L('Divisão', 'Split') },
   { id: 'stake', rotulo: 'Stake' },
 ];
 
@@ -33,10 +32,8 @@ export function Earnings() {
 
   return (
     <section className="min-w-0 space-y-3">
-      <SecaoRua label="Earnings" aside={L('#vault #producao #stake', '#vault #production #stake')} />
-
       {/* DS 2027: o mesmo segmento do SPOT | DEX — Anton, a aba aberta em rua. */}
-      <div className="grid grid-cols-3 border-2 border-linha p-0.5" role="tablist" aria-label="Earnings">
+      <div className="grid grid-cols-3 border-2 border-linha p-0.5" role="tablist" aria-label={L('Fundo e regras', 'Fund and rules')}>
         {ABAS.map((a) => (
           <button
             key={a.id}
@@ -55,15 +52,10 @@ export function Earnings() {
       </div>
 
       {e.status === 'carregando' && (
-        <p className="py-4 font-prova text-[12px] uppercase tracking-[0.16em] text-mudo">{L('Carregando…', 'Loading…')}</p>
+        <p className="py-4 font-prova text-[14px] uppercase tracking-normal text-mudo">{L('Carregando…', 'Loading…')}</p>
       )}
       {e.status === 'erro' && (
-        <div className="border-2 border-dashed border-fio px-4 py-4">
-          <p className="font-voz text-[24px] leading-none text-papel">{L('Deu ruim aqui.', 'Something broke.')}</p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-suave">
-            {L('Não deu para carregar as regras agora. Tente de novo em instantes.', 'Couldn\'t load the rules right now. Try again in a moment.')}
-          </p>
-        </div>
+        <p className="text-[16px] text-papel">{L('Não carregou. Tente daqui a pouco.', 'Didn’t load. Try again shortly.')}</p>
       )}
       {e.status === 'ok' && qual === 'vault' && (
         <BlocoVault regra={e.regras.vault} fundo={e.fundo} meu={e.meu} verSplit={() => setQual('producao')} />

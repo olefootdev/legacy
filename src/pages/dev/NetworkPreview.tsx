@@ -13,7 +13,6 @@
 import { WalletShell } from '@/pages/wallet/WalletShell';
 import { PainelExpansao } from '@/pages/wallet/network/PainelExpansao';
 import type { MinhaExpansao } from '@/pages/wallet/network/useMinhaExpansao';
-import { SecaoVolt, Hashtag } from '@/components/ui';
 
 const NOMES = ['', 'tiago_tri', 'carla_fc', 'beto_10', 'derramou', 'lu_gol', 'derramou', 'derramou', 'rafa_9', 'nina'];
 const no = (i: number, nivel: number, perna: 1 | 2, pai: number | null, minha = true) => ({
@@ -65,13 +64,8 @@ export default function NetworkPreview() {
   const dados = qual === 'falta' ? FALTA_ATIVAR : qual === 'semativacao' ? SEM_ATIVACAO
     : qual === 'fora' ? FORA : EXEMPLO;
   return (
-    <WalletShell title="Network" hashtag="#network · exemplo" heroVariant="compact" voltar>
-      <section className="min-w-0 space-y-3">
-        <SecaoVolt label="Expansão">
-          <Hashtag>#equiparacao #time1 #time2</Hashtag>
-        </SecaoVolt>
-        <PainelExpansao dados={dados} />
-      </section>
+    <WalletShell title="Network">
+      <PainelExpansao dados={dados} />
     </WalletShell>
   );
 }

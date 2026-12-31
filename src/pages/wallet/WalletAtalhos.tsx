@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowDown, Layers, Menu, Network } from 'lucide-react';
 import { AdicionarModal, type PedidoOlefoot, type Produto } from './adicionar/AdicionarModal';
 import { PixCheckoutModal } from '@/components/PixCheckoutModal';
-import { WalletQuickActions, type QuickAction } from './WalletQuickActions';
+import { BotaoRua, LinhaPorta } from '@/components/ui';
 import { useOlefootUsdBrlQuote } from '@/wallet/useOlefootUsdBrlQuote';
 import { applyPendingCredits } from '@/wallet/applyPendingCredits';
 import { avisarQueAPosicaoMudou } from '@/wallet/eventosDaCarteira';
@@ -11,10 +10,7 @@ import { esquecerConviteVisto } from '@/wallet/conviteVisto';
 import { L, LOCALE } from '@/i18n/L';
 
 /**
- * Os quatro atalhos da carteira — os mesmos em SPOT e em DEX.
- *
- * São da CARTEIRA, não de uma das contas: adicionar, coleção, network e
- * extrato valem dos dois lados. Por isso a gaveta mora aqui dentro, com o
+ * O botão Adicionar e as portas da carteira. Valem pras duas contas; por isso a gaveta mora aqui dentro, com o
  * checkout, em vez de cada tela carregar o seu estado.
  *
  * 🔑 A gaveta abre por TRÊS portas, e as três passam pelo mesmo lugar:
@@ -31,7 +27,7 @@ const dolar = (cents: number) =>
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2,
   })}`;
 
-export function WalletAtalhos() {
+export function WalletAtalhos({ somenteGaveta }: { somenteGaveta?: boolean }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
@@ -39,8 +35,8 @@ export function WalletAtalhos() {
   const [pixBro, setPixBro] = useState<number | null>(null);
   const [pixOlefoot, setPixOlefoot] = useState<PedidoOlefoot | null>(null);
 
-  // A cotação só é buscada com a gaveta aberta — o atalho aparece em duas
-  // telas e nenhuma delas precisa do dólar pra desenhar quatro botões.
+  // A cotação só é buscada com a gaveta aberta — nenhuma
+  // das telas precisa do dólar pra desenhar o botão.
   const usdBrlQuote = useOlefootUsdBrlQuote(gaveta !== null);
 
   // Porta 2 e porta 3: o pedido veio no endereço. Abre e LIMPA o endereço —
@@ -56,13 +52,6 @@ export function WalletAtalhos() {
     resto.delete('pack');
     setParams(resto, { replace: true });
   }, [params, setParams]);
-
-  const atalhos: QuickAction[] = [
-    { key: 'add', label: L('Adicionar', 'Add'), icon: <ArrowDown className="h-5 w-5" strokeWidth={2.2} />, accent: 'green', onClick: () => setGaveta({ produto: 'bro' }) },
-    { key: 'collection', label: L('Coleção', 'Collection'), icon: <Layers className="h-5 w-5" strokeWidth={2.2} />, onClick: () => navigate('/wallet/colecao') },
-    { key: 'network', label: 'Network', icon: <Network className="h-5 w-5" strokeWidth={2.2} />, onClick: () => navigate('/wallet/network') },
-    { key: 'extract', label: L('Extrato', 'Statement'), icon: <Menu className="h-5 w-5" strokeWidth={2.2} />, onClick: () => navigate('/wallet/extract') },
-  ];
 
   return (
     <>
@@ -122,7 +111,18 @@ export function WalletAtalhos() {
         }}
       />
 
-      <WalletQuickActions actions={atalhos} />
+      {somenteGaveta ? null : (
+        <>
+          <BotaoRua onClick={() => setGaveta({ produto: 'bro' })} className="min-h-[58px] w-full text-[24px]">
+            {L('Adicionar', 'Add')} <span aria-hidden>+</span>
+          </BotaoRua>
+          <nav className="flex flex-col">
+            <LinhaPorta titulo={L('Coleção', 'Collection')} to="/wallet/colecao" />
+            <LinhaPorta titulo={L('Convidar amigos', 'Invite friends')} to="/wallet/network" />
+            <LinhaPorta titulo={L('Extrato', 'Statement')} to="/wallet/extract" />
+          </nav>
+        </>
+      )}
     </>
   );
 }

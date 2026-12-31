@@ -22,7 +22,7 @@ import { track } from '@/analytics/track';
 import { L } from '@/i18n/L';
 import { cn } from '@/lib/utils';
 import { BarraAcao, BotaoBarra } from '@/components/ui/BarraAcao';
-import { BarraSegmentos, BotaoRua, DEGRAU_CLASSES, FitaRua, MarcaRua, SecaoRua, SeloRua, degrauDe } from '@/components/ui/Rua';
+import { BarraSegmentos, BotaoRua, DEGRAU_CLASSES, Dobra, MarcaRua, SeloRua, TopoPagina, degrauDe } from '@/components/ui';
 import { EscudoSVG } from '@/components/fundacao/Camisa';
 import { PITCH_SLOT_ORDER } from '@/entities/lineup';
 import type { PlayerEntity } from '@/entities/types';
@@ -51,10 +51,9 @@ const NOME_DO_EIXO: Record<EixoDna, string> = {
 
 const fmtExp = (n: number) => n.toLocaleString('pt-BR');
 
-function Cabecalho({ rotulo, titulo, destaque, voz }: { rotulo: string; titulo: string; destaque: string; voz?: string }) {
+function Cabecalho({ titulo, destaque, voz }: { titulo: string; destaque: string; voz?: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <SecaoRua label={rotulo} />
       <h1 className="font-impact text-[clamp(40px,11vw,56px)] uppercase leading-[0.9] text-papel [text-wrap:balance]">
         {titulo} <span className="block text-rua">{destaque}</span>
       </h1>
@@ -71,7 +70,7 @@ function Carta({ p, enc, virada = true, chance, pequena }: { p: PlayerEntity; en
       <div className={cn('flex aspect-[2/3] flex-col items-center justify-center gap-2 border-[3px] border-dashed border-ouro-27 bg-asfalto-27 p-2 text-center', pequena && 'aspect-auto py-4')}>
         <span className="font-impact text-[32px] leading-none text-ouro-27">?</span>
         {chance != null && (
-          <span className="font-prova text-[11px] font-bold uppercase tracking-[0.12em] text-ouro-27">
+          <span className="text-[14px] font-bold uppercase text-ouro-27">
             {Math.round(chance * 100)}% {L('de lenda', 'legend')}
           </span>
         )}
@@ -82,14 +81,14 @@ function Carta({ p, enc, virada = true, chance, pequena }: { p: PlayerEntity; en
     <div className={cn('flex aspect-[2/3] flex-col justify-between p-2', DEGRAU_CLASSES[degrauDe(ovr)], pequena && 'aspect-auto gap-2 py-3')}>
       <div className="flex items-start justify-between gap-1">
         <span className="font-impact text-[30px] leading-none">{ovr}</span>
-        <span className="font-prova text-[11px] font-bold uppercase">{p.pos}</span>
+        <span className="text-[14px] font-bold uppercase">{p.pos}</span>
       </div>
       {p.portraitUrl && !pequena ? (
         <img src={p.portraitUrl} alt="" className="mx-auto h-[44%] w-auto object-cover" loading="lazy" />
       ) : null}
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate font-impact text-[15px] uppercase leading-none">{p.name}</span>
-        <span className="font-prova text-[10px] font-bold uppercase tracking-[0.1em] opacity-80">
+        <span className="text-[14px] font-bold uppercase opacity-80">
           {p.edicaoFundacao ? L('Lenda · Ed. Fundação', 'Legend · Founding Ed.') : `${L('Encaixe', 'Fit')} ${enc}`}
         </span>
       </div>
@@ -132,7 +131,7 @@ export default function FundacaoElenco() {
       const r = await pedirSorteio();
       if (r.ok === false) return setEtapa({ k: 'erro', msg: r.erro });
       const elenco = await montarElencoDaFundacao(r.sorteio);
-      if (!elenco) return setEtapa({ k: 'erro', msg: L('Não deu pra montar o elenco agora: o catálogo não carregou ou um jogador saiu dele. Tenta de novo.', "Couldn't build the squad right now: the catalogue didn't load or a player left it. Try again.") });
+      if (!elenco) return setEtapa({ k: 'erro', msg: L('Não deu pra montar o elenco agora.', "Couldn't build the squad right now.") });
       // Outra aba pode ter feito o grant nesse meio tempo: não duplica.
       if (Object.keys(getGameState().players ?? {}).length === 0) {
         const xi = escalarPeloEncaixe(elenco.players, dna);
@@ -180,9 +179,6 @@ export default function FundacaoElenco() {
               return <span key={k} className={i < atual ? 'bg-papel' : i === atual ? 'bg-rua' : 'bg-linha'} />;
             })}
           </div>
-          <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-            {L('Ato', 'Act')} 4 · <b className="text-rua">{L('O elenco', 'The squad')}</b>
-          </div>
         </header>
 
         <main className="flex flex-1 flex-col gap-6 px-4 pb-6 pt-5">
@@ -195,9 +191,9 @@ export default function FundacaoElenco() {
 
           {etapa.k === 'erro' && (
             <div className="flex flex-1 flex-col justify-center gap-4">
-              <Cabecalho rotulo={L('Sorteio', 'Draw')} titulo={L('Deu ruim', 'Something broke')} destaque={L('no sorteio.', 'in the draw.')} />
-              <p className="border-l-[5px] border-rua bg-concreto p-4 text-[15px]">{etapa.msg}</p>
-              <p className="font-prova text-[12px] text-mudo">{L('Teu sorteio fica guardado: tentar de novo traz o mesmo elenco.', 'Your draw is saved: retrying brings the same squad.')}</p>
+              <Cabecalho titulo={L('Deu ruim', 'Something broke')} destaque={L('no sorteio.', 'in the draw.')} />
+              <p className="border-l-[5px] border-rua bg-concreto p-4 text-[17px]">{etapa.msg}</p>
+              <p className="text-[16px] text-suave">{L('Seu sorteio está salvo.', 'Your draw is saved.')}</p>
             </div>
           )}
 
@@ -235,7 +231,7 @@ export default function FundacaoElenco() {
             etapas a barra existe sempre — inclusive sorteando e no erro,
             onde antes não havia botão nenhum na tela. */}
         {etapa.k !== 'escalar' && (
-          <BarraAcao ajuda={etapa.k === 'sorteando' ? L('Sorteando teus 15 jogadores…', 'Drawing your 15 players…') : undefined}>
+          <BarraAcao ajuda={etapa.k === 'sorteando' ? L('Sorteando seus 15 jogadores…', 'Drawing your 15 players…') : undefined}>
             <BotaoBarra
               disabled={etapa.k === 'sorteando'}
               onClick={() => {
@@ -254,9 +250,9 @@ export default function FundacaoElenco() {
                   ? L('Tentar de novo', 'Try again')
                   : etapa.k === 'revelando'
                     ? etapa.viradas < etapa.cartas.length
-                      ? L('Revelar tudo', 'Reveal all')
-                      : L('Abrir a Janela →', 'Open the window →')
-                    : L('Escalar o time →', 'Pick the XI →')}
+                      ? L('Revelar', 'Reveal')
+                      : L('Continuar', 'Continue')
+                    : L('Escalar', 'Pick XI')}
             </BotaoBarra>
           </BarraAcao>
         )}
@@ -293,20 +289,14 @@ function Revelacao({
 
   return (
     <>
-      <FitaRua className="-mx-4 -mt-3 py-2" />
-      <Cabecalho
-        rotulo={L('Ato 4 · o elenco', 'Act 4 · the squad')}
-        titulo={L('Teu', 'Your')}
-        destaque={L('elenco.', 'squad.')}
-        voz={L('Doze da base. Três cards podem ser lenda.', 'Twelve core players. Three cards may be legends.')}
-      />
+      <div className="-mx-4 -mt-5 w-[calc(100%+2rem)] max-w-none"><TopoPagina titulo={L('Seu elenco', 'Your squad')} arte="elenco" foco="80% 40%" className="min-h-[150px]" /></div>
       <div className="grid grid-cols-4 gap-1.5">
         {base.map((c, i) => {
           const p = players[c.playerId];
           return p ? <Carta key={c.playerId} p={p} enc={encaixe(p, dna)} virada={i < viradas} pequena /> : null;
         })}
       </div>
-      <SecaoRua label={L('Cards premium', 'Premium cards')} />
+      <h2 className="font-impact text-[24px] uppercase leading-none">{L('Cards premium', 'Premium cards')}</h2>
       <div className="grid grid-cols-3 gap-2">
         {premium.map((c, i) => {
           const p = players[c.playerId];
@@ -334,15 +324,11 @@ function Revelacao({
               ? L(`${lendas} lenda${lendas > 1 ? 's' : ''} no elenco.`, `${lendas} legend${lendas > 1 ? 's' : ''} in the squad.`)
               : L('Sem lenda dessa vez.', 'No legend this time.')}
           </p>
-          <p className="mt-1.5 text-[14px] leading-snug">
-            {lendas > 0
-              ? L('Edição Fundação: joga por ti a vida inteira, não se vende nem se empresta.', 'Founding Edition: plays for you for life, cannot be sold or loaned.')
-              : L('Os cards premium vieram do topo do catálogo Genesis. A Janela da Estreia abre agora.', 'The premium cards came from the top of the Genesis catalogue. The debut window opens now.')}
-          </p>
+          {lendas > 0 ? <p className="mt-1.5 text-[16px] leading-snug">{L('Sua pra sempre. Não vende nem empresta.', 'Yours for life. No selling or loaning.')}</p> : null}
         </div>
       )}
       {!tudo && viradas >= base.length && (
-        <p className="text-center font-prova text-[12px] font-bold uppercase tracking-[0.16em] text-rua">{L('Toca no card pra virar', 'Tap the card to flip')}</p>
+        <p className="text-center text-[16px] text-rua">{L('Toque no card pra virar', 'Tap the card to flip')}</p>
       )}
     </>
   );
@@ -379,32 +365,27 @@ function Janela({
   return (
     <>
       <Cabecalho
-        rotulo={L(`Janela da estreia · ${diasRestantes} dia${diasRestantes === 1 ? '' : 's'}`, `Debut window · ${diasRestantes} day${diasRestantes === 1 ? '' : 's'}`)}
-        titulo={L('Ajusta', 'Tune')}
+        titulo={L('Ajuste', 'Tune')}
         destaque={L('o elenco.', 'the squad.')}
-        voz={L('A Liga Global já começou. Teu time está inscrito.', 'The Global League has started. Your team is in.')}
+        voz={L(`Você tem ${diasRestantes} dia${diasRestantes === 1 ? '' : 's'} pra mexer.`, `You have ${diasRestantes} day${diasRestantes === 1 ? '' : 's'} to change it.`)}
       />
       <div className="flex flex-col gap-2 border-l-[5px] border-rua bg-concreto p-4">
-        <span className="font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">{L('Diretor de futebol', 'Director of football')}</span>
-        <p className="text-[15px] leading-snug">
-          {L('Teu time pede', 'Your team asks for')} <b className="text-rua">{NOME_DO_EIXO[fortes[0]!]}</b> {L('e', 'and')}{' '}
+        <p className="text-[17px] leading-snug">
+          {L('Seu time pede', 'Your team asks for')} <b className="text-rua">{NOME_DO_EIXO[fortes[0]!]}</b> {L('e', 'and')}{' '}
           <b className="text-rua">{NOME_DO_EIXO[fortes[1]!]}</b>.{' '}
           {sugestao && podeVender
             ? L(
-                `${sugestao.name} é quem menos encaixa fora do XI: a várzea paga ${fmtExp(valorNaVarzea(sugestao))} EXP.`,
-                `${sugestao.name} is the worst fit outside the XI: the várzea pays ${fmtExp(valorNaVarzea(sugestao))} EXP.`,
+                `${sugestao.name} pode sair: +${fmtExp(valorNaVarzea(sugestao))} EXP.`,
+                `${sugestao.name} can go: +${fmtExp(valorNaVarzea(sugestao))} EXP.`,
               )
-            : L('O elenco está no mínimo pra temporada. Reforço, só pelo mercado.', 'The squad is at the minimum for the season. Signings only via the market.')}
+            : L('Elenco no mínimo: não dá pra vender.', 'Squad at the minimum: no more sales.')}
         </p>
         <BotaoRua variante="contorno" to="/mercado" className="self-start">
-          {L('Ver o mercado Genesis', 'See the Genesis market')}
+          {L('Contratar', 'Sign players')}
         </BotaoRua>
       </div>
 
-      <div className="flex items-center justify-between">
-        <SecaoRua label={L(`Elenco · ${elenco.length}`, `Squad · ${elenco.length}`)} />
-        <span className="font-prova text-[11px] text-mudo">{L(`mínimo ${JANELA_ELENCO_MINIMO}`, `minimum ${JANELA_ELENCO_MINIMO}`)}</span>
-      </div>
+      <Dobra titulo={L('Vender', 'Sell')} valor={L(`${elenco.length} jogadores`, `${elenco.length} players`)}>
       <ul className="flex flex-col gap-1.5">
         {ordenado.map((p) => {
           const enc = encaixe(p, dna);
@@ -417,20 +398,20 @@ function Janela({
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-impact text-[17px] uppercase leading-none">{p.name}</span>
-                    {titulares.has(p.id) && <SeloRua tom="mudo" className="text-[10px]">XI</SeloRua>}
-                    {p.edicaoFundacao && <SeloRua tom="ouro" className="text-[10px]">{L('Lenda', 'Legend')}</SeloRua>}
+                    {titulares.has(p.id) && <SeloRua tom="mudo" className="text-[14px]">XI</SeloRua>}
+                    {p.edicaoFundacao && <SeloRua tom="ouro" className="text-[14px]">{L('Lenda', 'Legend')}</SeloRua>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="w-8 font-prova text-[11px] font-bold text-mudo">{p.pos}</span>
+                    <span className="w-8 text-[14px] font-bold text-mudo">{p.pos}</span>
                     <BarraSegmentos valor={enc} max={100} className="h-2 flex-1" />
-                    <span className="w-7 text-right font-prova text-[11px] font-bold">{enc}</span>
+                    <span className="w-7 text-right text-[14px] font-bold">{enc}</span>
                   </div>
                 </div>
                 {vendivel && confirmando !== p.id && (
                   <button
                     type="button"
                     onClick={() => setConfirmando(p.id)}
-                    className="min-h-[36px] shrink-0 border-2 border-linha px-2.5 font-prova text-[11px] font-bold uppercase tracking-[0.1em] text-mudo hover:border-papel hover:text-papel"
+                    className="min-h-[48px] shrink-0 border-2 border-linha px-3 font-impact text-[16px] uppercase text-suave hover:border-papel hover:text-papel"
                   >
                     {L('Vender', 'Sell')}
                   </button>
@@ -438,11 +419,11 @@ function Janela({
               </div>
               {confirmando === p.id && (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-linha pt-2">
-                  <span className="text-[13px]">
-                    {L('Várzea paga', 'Várzea pays')} <b className="font-impact text-[17px] text-rua">{fmtExp(valorNaVarzea(p))} EXP</b>
+                  <span className="text-[16px]">
+                    {L('Você recebe', 'You get')} <b className="font-impact text-[17px] text-rua">{fmtExp(valorNaVarzea(p))} EXP</b>
                   </span>
                   <div className="flex gap-2">
-                    <BotaoRua variante="vazio" onClick={() => setConfirmando(null)}>{L('Não', 'No')}</BotaoRua>
+                    <BotaoRua variante="contorno" onClick={() => setConfirmando(null)}>{L('Não', 'No')}</BotaoRua>
                     <BotaoRua
                       onClick={() => {
                         onVender(p);
@@ -458,6 +439,7 @@ function Janela({
           );
         })}
       </ul>
+      </Dobra>
     </>
   );
 }
@@ -523,29 +505,27 @@ function Escalar({
   return (
     <>
       <Cabecalho
-        rotulo={L(`Escalar · ${formacao}`, `Pick the XI · ${formacao}`)}
-        titulo={L('Teu', 'Your')}
+        titulo={L('Seu', 'Your')}
         destaque={L('onze.', 'eleven.')}
-        voz={L('Sugerido pelo encaixe no teu DNA.', 'Suggested by fit with your DNA.')}
       />
       <div className="grid grid-cols-2 gap-2">
         <div className="bg-concreto p-3">
-          <span className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo">{L('OVR médio', 'Avg OVR')}</span>
+          <span className="text-[16px] text-suave">{L('Força', 'Strength')}</span>
           <p className="font-impact text-[34px] leading-none">{media(ovrDe)}</p>
         </div>
         <div className="bg-concreto p-3">
-          <span className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo">{L('Encaixe', 'Fit')}</span>
+          <span className="text-[16px] text-suave">{L('Encaixe', 'Fit')}</span>
           <p className="font-impact text-[34px] leading-none text-rua">{media((p) => encaixe(p, dna))}</p>
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <SecaoRua label={L('Titulares', 'Starters')} />
+        <h2 className="font-impact text-[24px] uppercase leading-none">{L(`Titulares · ${formacao}`, `Starters · ${formacao}`)}</h2>
         <button
           type="button"
           onClick={() => { setXi(escalarPeloEncaixe(players, dna)); setSlotSel(null); }}
-          className="min-h-[36px] border-2 border-linha px-2.5 font-prova text-[11px] font-bold uppercase tracking-[0.1em] text-mudo hover:border-papel hover:text-papel"
+          className="min-h-[48px] border-2 border-linha px-3 font-impact text-[16px] uppercase text-suave hover:border-papel hover:text-papel"
         >
-          {L('Refazer pelo encaixe', 'Redo by fit')}
+          {L('Refazer', 'Redo')}
         </button>
       </div>
       <ul className="flex flex-col gap-1">
@@ -560,13 +540,13 @@ function Escalar({
                 onClick={() => setSlotSel(sel ? null : slot.id)}
                 className={cn('flex w-full items-center gap-3 border-2 bg-concreto p-2 text-left', sel ? 'border-rua' : 'border-linha')}
               >
-                <span className="w-9 font-prova text-[11px] font-bold text-mudo">{slot.label}</span>
+                <span className="w-9 text-[14px] font-bold text-mudo">{slot.label}</span>
                 {p ? (
                   <>
                     <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center font-impact text-[18px]', DEGRAU_CLASSES[degrauDe(ovrDe(p))])}>{ovrDe(p)}</span>
                     <span className="min-w-0 flex-1 truncate font-impact text-[16px] uppercase">{p.name}</span>
-                    {p.pos !== slot.label && <SeloRua tom="corre-contorno" className="text-[10px]">{L('improviso', 'out of pos.')}</SeloRua>}
-                    <span className="font-prova text-[11px] font-bold">{encaixe(p, dna)}</span>
+                    {p.pos !== slot.label && <SeloRua tom="corre-contorno" className="text-[14px]">{L('fora', 'off')}</SeloRua>}
+                    <span className="text-[14px] font-bold">{encaixe(p, dna)}</span>
                   </>
                 ) : (
                   <span className="text-mudo">{L('vazio', 'empty')}</span>
@@ -576,7 +556,7 @@ function Escalar({
           );
         })}
       </ul>
-      <SecaoRua label={slotSel ? L('Toca no reserva que entra', 'Tap the sub coming in') : L('Reservas', 'Bench')} />
+      <h2 className="font-impact text-[24px] uppercase leading-none">{slotSel ? L('Quem entra?', 'Who comes in?') : L('Reservas', 'Bench')}</h2>
       <ul className="flex flex-col gap-1">
         {reservas.map((p) => {
           const repetido = pessoasNoXi.has(samePersonKey(p));
@@ -589,11 +569,11 @@ function Escalar({
                 onClick={() => trocar(p.id)}
                 className={cn('flex w-full items-center gap-3 border-2 border-dashed bg-asfalto-27 p-2 text-left disabled:cursor-not-allowed', pode ? 'border-rua' : 'border-linha', repetido && 'opacity-60')}
               >
-                <span className="w-9 font-prova text-[11px] font-bold text-mudo">{p.pos}</span>
+                <span className="w-9 text-[14px] font-bold text-mudo">{p.pos}</span>
                 <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center font-impact text-[18px]', DEGRAU_CLASSES[degrauDe(ovrDe(p))])}>{ovrDe(p)}</span>
                 <span className="min-w-0 flex-1 truncate font-impact text-[16px] uppercase">{p.name}</span>
-                {repetido && <SeloRua tom="mudo" className="text-[10px]">{L('já é titular', 'already starting')}</SeloRua>}
-                <span className="font-prova text-[11px] font-bold">{encaixe(p, dna)}</span>
+                {repetido && <SeloRua tom="mudo" className="text-[14px]">{L('já é titular', 'already starting')}</SeloRua>}
+                <span className="text-[14px] font-bold">{encaixe(p, dna)}</span>
               </button>
             </li>
           );
@@ -607,7 +587,7 @@ function Escalar({
         }
       >
         <BotaoBarra onClick={() => void confirmar()} disabled={salvando || Object.keys(xi).length < 11}>
-          {salvando ? L('Salvando…', 'Saving…') : L('Fechar o elenco →', 'Lock the squad →')}
+          {salvando ? L('Salvando…', 'Saving…') : L('Confirmar', 'Confirm')}
         </BotaoBarra>
       </BarraAcao>
     </>

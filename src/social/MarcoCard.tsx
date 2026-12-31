@@ -7,7 +7,7 @@ import { marcoPendente, marcosAlcancados, textoDoConvite } from './marcos';
 import { desenharCartao } from './cartao';
 
 /**
- * Home: o marco mais novo vira um cartão pra compartilhar com o link de convite.
+ * Perfil: o marco mais novo vira um cartão pra compartilhar com o link de convite.
  * Aparece uma vez por marco (compartilhar ou fechar marca como visto).
  */
 export function MarcoCard() {
@@ -32,13 +32,12 @@ export function MarcoCard() {
   };
   return (
     <section aria-label={L('Conquista', 'Achievement')} className="flex flex-col gap-3 border-2 border-ouro-27 bg-ouro-27/10 px-4 py-4">
-      <span className="font-prova text-[11.5px] font-bold uppercase tracking-[0.2em] text-ouro-27">{L('Conquista nova', 'New achievement')}</span>
-      <span className="font-voz text-[30px] leading-none text-papel">{marco.titulo}</span>
-      <span className="font-prova text-[12px] text-mudo">{L('Mostre pros amigos e chame eles pro jogo. O cartão usa só a arte do jogo, nunca a sua foto.', 'Show your friends and bring them in. The card uses only game art, never your photo.')}</span>
+      <span className="font-impact text-[18px] uppercase leading-none text-ouro-27">{L('Conquista nova', 'New achievement')}</span>
+      <span className="font-voz text-[34px] leading-none text-papel">{marco.titulo}</span>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void compartilhar()} className="bg-ouro-27 px-4 py-2 font-impact text-[16px] uppercase text-asfalto">{L('Compartilhar e convidar', 'Share and invite')}</button>
+        <button type="button" onClick={() => void compartilhar()} className="min-h-[50px] bg-ouro-27 px-5 font-impact text-[19px] uppercase text-asfalto-27">{L('Mostrar', 'Share')}</button>
         {imagem ? <a href={imagem} download={`olefoot-${marco.id}.png`} onClick={visto} className="font-impact text-[14px] uppercase text-rua">{L('Baixar imagem', 'Download image')}</a> : null}
-        <button type="button" onClick={visto} className="font-prova text-[12px] font-bold uppercase text-mudo">{L('Agora não', 'Not now')}</button>
+        <button type="button" onClick={visto} className="min-h-[48px] px-2 font-impact text-[17px] uppercase text-suave">{L('Agora não', 'Not now')}</button>
       </div>
     </section>
   );

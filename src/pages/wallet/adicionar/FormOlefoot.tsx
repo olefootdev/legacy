@@ -115,13 +115,13 @@ export function FormOlefoot({
   }, [estado, escolhido, outroCents]);
 
   if (carga.status === 'carregando' || naArvore === null) {
-    return <p className="py-6 font-prova text-[12px] uppercase tracking-[0.16em] text-mudo">{L('Carregando a pré-venda…', 'Loading the presale…')}</p>;
+    return <p className="py-6 font-prova text-[14px] uppercase tracking-normal text-mudo">{L('Carregando a pré-venda…', 'Loading the presale…')}</p>;
   }
   if (carga.status === 'erro' || !estado) {
     return (
       <div className="border-2 border-dashed border-fio px-4 py-4">
-        <p className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Pré-venda', 'Presale')}</p>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-suave">{L('Não deu para carregar os packs agora. Tente de novo em instantes.', 'Couldn\'t load the packs right now. Try again in a moment.')}</p>
+        <p className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">{L('Pré-venda', 'Presale')}</p>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-suave">{L('Não deu para carregar os packs agora. Tente de novo em instantes.', 'Couldn\'t load the packs right now. Try again in a moment.')}</p>
       </div>
     );
   }
@@ -170,19 +170,19 @@ export function FormOlefoot({
               className="w-full min-w-0 border-2 border-linha bg-asfalto-27 py-3 pl-8 pr-3 font-prova text-[16px] font-bold text-papel placeholder:text-fio transition-colors focus:border-rua focus:outline-none disabled:opacity-40"
             />
           </div>
-          <label className="mt-2.5 flex min-h-[44px] cursor-pointer items-center gap-2.5 font-prova text-[12px] text-suave">
+          <label className="mt-2.5 flex min-h-[44px] cursor-pointer items-center gap-2.5 font-prova text-[14px] text-suave">
             <input className="h-4 w-4 accent-[var(--color-rua)]" type="checkbox" checked={ninguem}
               onChange={(e) => { setNinguem(e.target.checked); setErroIndicador(null); }} />
             {L('Ninguém me indicou', 'No one referred me')}
           </label>
-          <p className="font-prova text-[11px] leading-relaxed text-mudo">
+          <p className="font-prova text-[14px] leading-relaxed text-mudo">
             {L('Você entra no time de quem te indicou. A posição na rede é definitiva.', 'You join the team of whoever referred you. Your network position is permanent.')}
           </p>
-          {erroIndicador && <p role="alert" className="mt-2 font-prova text-[12px] text-atencao">{erroIndicador}</p>}
+          {erroIndicador && <p role="alert" className="mt-2 font-prova text-[14px] text-atencao">{erroIndicador}</p>}
         </div>
       )}
 
-      <p className="min-w-0 truncate font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">— {emIngles() ? `#presale · $${estado.preco} per OLEFOOT` : `#prevenda · $${estado.preco.replace('.', ',')} por OLEFOOT`}</p>
+      <p className="min-w-0 truncate font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">— {emIngles() ? `#presale · $${estado.preco} per OLEFOOT` : `#prevenda · $${estado.preco.replace('.', ',')} por OLEFOOT`}</p>
 
       <div className="border-2 border-linha">
         {estado.packs.map((p) => {
@@ -202,11 +202,11 @@ export function FormOlefoot({
               {/* Tokens em cima, reais embaixo. Numa linha só os três números
                   não cabem em 320px, e o que cortava era justamente o dado. */}
               <span className="flex min-w-0 flex-col items-end gap-0.5">
-                <span className="whitespace-nowrap font-prova text-[12px] font-bold tabular-nums">
+                <span className="whitespace-nowrap font-prova text-[14px] font-bold tabular-nums">
                   {p.disponivel ? `${br(p.recebe)} OLEFOOT` : FECHADO[p.motivo ?? 'cotacao_invalida']}
                 </span>
                 {p.disponivel && (
-                  <span className={cn('whitespace-nowrap font-prova text-[11px] tabular-nums', ativo ? 'text-asfalto-27' : 'text-mudo')}>
+                  <span className={cn('whitespace-nowrap font-prova text-[14px] tabular-nums', ativo ? 'text-asfalto-27' : 'text-mudo')}>
                     R$ {reais(p.brlCents)}
                   </span>
                 )}
@@ -234,11 +234,11 @@ export function FormOlefoot({
           >
             <span className="flex items-center justify-between gap-3">
               <span className="min-w-0 font-impact text-[20px] uppercase leading-none">{L('Ativação 3×', '3× Activation')} · {dolar(plano.usdCents)}</span>
-              <span className="shrink-0 whitespace-nowrap font-prova text-[11.5px] font-bold tabular-nums">
+              <span className="shrink-0 whitespace-nowrap font-prova text-[14px] font-bold tabular-nums">
                 {plano.disponivel ? `R$ ${reais(plano.brlCents)}` : FECHADO[plano.motivo ?? 'cotacao_invalida']}
               </span>
             </span>
-            <span className={cn('mt-2 block text-[12.5px] leading-relaxed', ativo ? 'text-asfalto-27' : 'text-suave')}>
+            <span className={cn('mt-2 block text-[14px] leading-relaxed', ativo ? 'text-asfalto-27' : 'text-suave')}>
               {L('Seu pack de $10 + 1 conta de $10 no Time 1 e no Time 2 — as duas são suas. Ativa o bônus na hora, com 1 em cada time.', 'Your $10 pack + one $10 account on Team 1 and on Team 2 — both are yours. Activates the bonus instantly, with 1 on each team.')}
             </span>
           </button>
@@ -246,7 +246,7 @@ export function FormOlefoot({
       })}
 
       <div>
-        <label className="mb-2 block font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
+        <label className="mb-2 block font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
           — {L('Ou outro valor, em dólar', 'Or another amount, in USD')}
         </label>
         <div className="relative">
@@ -260,13 +260,13 @@ export function FormOlefoot({
           />
         </div>
         {outroCents != null && outroCents < estado.minimoUsdCents && (
-          <p className="mt-1.5 font-prova text-[11px] text-baixa">{L('Mínimo de', 'Minimum')} {dolar(estado.minimoUsdCents)}</p>
+          <p className="mt-1.5 font-prova text-[14px] text-baixa">{L('Mínimo de', 'Minimum')} {dolar(estado.minimoUsdCents)}</p>
         )}
       </div>
 
       {pedido && (
         <div className="flex min-w-0 items-baseline justify-between gap-3 border-b-2 border-linha pb-3">
-          <span className="shrink-0 font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
+          <span className="shrink-0 font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
             {L('Você recebe', 'You get')}
           </span>
           <span className="min-w-0 truncate font-impact text-[22px] leading-none text-papel tabular-nums">
@@ -291,7 +291,7 @@ export function FormOlefoot({
 
       {/* Texto de custódia e de trava: a pessoa precisa saber ANTES de pagar
           que o token entra travado e ainda não está na carteira dela. */}
-      <p className="bg-cal px-4 py-3.5 text-[13px] font-medium leading-relaxed text-asfalto-27">
+      <p className="bg-cal px-4 py-3.5 text-[14px] font-medium leading-relaxed text-asfalto-27">
         {L('O OLEFOOT entra travado na sua posição e libera com o tempo ou com nova compra. O que for liberado vai para a sua carteira Solana vinculada.', 'OLEFOOT enters your position locked and unlocks over time or with a new buy. What unlocks goes to your linked Solana wallet.')}
       </p>
     </div>

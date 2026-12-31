@@ -32,7 +32,7 @@ export function DesignSystemShowcase() {
         <section className="flex flex-col gap-4">
           <LegacyHeader
             eyebrow="Variante · Internal Page"
-            title="Plantel"
+            title="Elenco"
             subtitle="Principal"
             align="start"
             size="lg"
@@ -72,7 +72,7 @@ export function DesignSystemShowcase() {
           <DataCard
             eyebrow="Jogadores"
             title="Transfer Market"
-            description="Comprar e vender jogadores no mercado global. Negocia com outros clubes e monta o plantel ideal."
+            description="Comprar e vender jogadores no mercado global. Negocia com outros clubes e monta o elenco ideal."
             actions={
               <>
                 <Button variant="primary" size="md">Explorar Mercado</Button>
@@ -127,14 +127,14 @@ export function DesignSystemShowcase() {
         <section className="flex flex-col gap-4">
           <LegacyHeader
             eyebrow="Composição · Tela Real"
-            title="Plantel Reescrito"
+            title="Elenco Reescrito"
             subtitle="exemplo"
             align="start"
             size="md"
           />
           <DataCard
             eyebrow="Ole Football · Meu Time"
-            title="Plantel Principal"
+            title="Elenco Principal"
             description="Temporada 2026 · 4-3-3 tático"
             actions={
               <>

@@ -18,7 +18,7 @@ import { flushAllPersistence } from '@/game/flushPersistence';
 import { track } from '@/analytics/track';
 import { L } from '@/i18n/L';
 import { cn } from '@/lib/utils';
-import { BotaoRua, FitaRua, MarcaRua, SecaoRua, SeloRua } from '@/components/ui/Rua';
+import { BotaoRua, Dobra, MarcaRua, SeloRua, TopoPagina } from '@/components/ui';
 import { EscudoSVG } from '@/components/fundacao/Camisa';
 import { UniformeSVG } from '@/components/uniforme/UniformeSVG';
 import { normalizarCamisa } from '@/club/camisa';
@@ -103,7 +103,7 @@ export default function FundacaoEstreia() {
     setErro(null);
     void Promise.all([fetchQuickPlan(montagem.input), fetchAnaliseDeIdentidade(montagem.input)]).then(([p, a]) => {
       if (!vivo) return;
-      if (!p) setErro(L('O motor não respondeu. Tenta de novo.', "The engine didn't respond. Try again."));
+      if (!p) setErro(L('Sem conexão agora.', 'No connection right now.'));
       setPlano(p);
       setAnalise(a);
     });
@@ -184,25 +184,13 @@ export default function FundacaoEstreia() {
               return <span key={k} className={i < atual ? 'bg-papel' : i === atual ? 'bg-rua' : 'bg-linha'} />;
             })}
           </div>
-          <div className="font-prova text-[11px] font-bold uppercase tracking-[0.2em] text-mudo">
-            {L('Ato', 'Act')} 5 · <b className="text-rua">{L('A estreia', 'The debut')}</b>
-          </div>
         </header>
 
         <main className="flex flex-1 flex-col gap-6 px-4 pb-6 pt-5">
           {/* ── 1 · Túnel ── */}
           {etapa === 'tunel' && (
             <>
-              <FitaRua className="-mx-4 -mt-3 py-2" />
-              <div className="flex flex-col gap-1.5">
-                <SecaoRua label={L('Jogo da fundação', 'Founding match')} />
-                <h1 className="font-impact text-[clamp(40px,11vw,56px)] uppercase leading-[0.9] [text-wrap:balance]">
-                  {L('Contra o', 'Against the')} <span className="block text-rua">{L('fantasma.', 'ghost.')}</span>
-                </h1>
-                <p className="font-voz text-[24px] leading-[1.05]">
-                  {L(`${fantasma.nome} ${fantasma.temporada}, com a força do teu time.`, `${fantasma.nome} ${fantasma.temporada}, at your team's strength.`)}
-                </p>
-              </div>
+              <div className="-mx-4 -mt-5 w-[calc(100%+2rem)] max-w-none"><TopoPagina titulo={L('A estreia', 'The debut')} linha={L('Amistoso. Veja seu time jogar.', 'Friendly. Watch your team play.')} arte="partida" className="min-h-[190px]" /></div>
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-concreto p-4">
                 <div className="flex flex-col items-center gap-2 text-center">
                   <EscudoSVG primaria={identidade.camisa.primaria} secundaria={identidade.camisa.secundaria} iniciais={iniciais} largura={64} />
@@ -212,16 +200,12 @@ export default function FundacaoEstreia() {
                 <div className="flex flex-col items-center gap-2 text-center">
                   <span className="flex h-[74px] w-[64px] items-center justify-center border-[3px] border-dashed border-mudo font-impact text-[22px] text-mudo">{fantasma.sigla}</span>
                   <span className="font-impact text-[18px] uppercase leading-none text-mudo">{fantasma.nome}</span>
-                  <span className="font-prova text-[11px] text-fio">{fantasma.temporada}</span>
+                  <span className="text-[14px] text-mudo">{fantasma.temporada}</span>
                 </div>
               </div>
               <div aria-hidden className="-rotate-1 bg-rua px-4 py-4 text-asfalto-27 shadow-[6px_6px_0_var(--color-papel)]">
-                <span className="font-prova text-[11px] font-bold uppercase tracking-[0.2em]">{L('Túnel', 'Tunnel')} · {club.name}</span>
-                <p className="mt-1.5 break-words font-voz text-[30px] leading-[1.02]">{identidade.frase}</p>
+                <p className="break-words font-voz text-[30px] leading-[1.02]">{identidade.frase}</p>
               </div>
-              <p className="font-prova text-[12px] leading-relaxed text-mudo">
-                {L('Amistoso: não vale ponto nem prêmio. Vale ver se o time joga do jeito que tu pediste.', "Friendly: no points, no prize. It shows whether your team plays the way you asked.")}
-              </p>
               {erro && (
                 <div className="flex flex-col gap-2 border-l-[5px] border-rua bg-concreto p-4">
                   <p className="text-[15px]">{erro}</p>
@@ -261,7 +245,6 @@ export default function FundacaoEstreia() {
           {etapa === 'relatorio' && plano && (
             <>
               <div className="flex flex-col gap-1.5">
-                <SecaoRua label={L('Apito final', 'Full time')} />
                 <h1 className="font-impact text-[clamp(40px,11vw,56px)] uppercase leading-[0.9]">
                   {iniciais} {plano.home_score}–{plano.away_score} <span className="block text-rua">{fantasma.sigla}</span>
                 </h1>
@@ -273,15 +256,21 @@ export default function FundacaoEstreia() {
                       : L('O fantasma levou essa.', 'The ghost took this one.')}
                 </p>
               </div>
-              <SecaoRua label={L('Relatório de identidade', 'Identity report')} />
               {relatorio ? (
                 <>
-                  <p className="text-[14px] leading-snug text-suave">
-                    {L(
-                      `Um jogo só é sorte. O motor jogou este confronto ${relatorio.n} vezes com a tua identidade e ${relatorio.n} sem ela — a diferença é o que tu pediste chegando em campo.`,
-                      `One match is luck. The engine played this matchup ${relatorio.n} times with your identity and ${relatorio.n} without it — the difference is what you asked for reaching the pitch.`,
-                    )}
-                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-concreto p-3">
+                      <span className="font-impact text-[16px] uppercase text-mudo">{L('Seu estilo', 'Your style')}</span>
+                      <p className="font-impact text-[34px] leading-none text-rua">{relatorio.fidelidade}%</p>
+                    </div>
+                    <div className="bg-concreto p-3">
+                      <span className="font-impact text-[16px] uppercase text-mudo">{L('Chance de vencer', 'Win chance')}</span>
+                      <p className="font-impact text-[34px] leading-none">{Math.round(relatorio.vitorias.com * 100)}%</p>
+                      <span className="text-[14px] text-mudo">{L(`sem estilo: ${Math.round(relatorio.vitorias.sem * 100)}%`, `no style: ${Math.round(relatorio.vitorias.sem * 100)}%`)}</span>
+                    </div>
+                  </div>
+                  <Dobra titulo={L('O que apareceu', 'What showed up')}>
+                  <p className="text-[15px] text-suave">{L(`Média de ${relatorio.n} jogos com e sem o seu estilo.`, `Average of ${relatorio.n} matches with and without your style.`)}</p>
                   <ul className="flex flex-col gap-2">
                     {relatorio.linhas.map((l) => (
                       <li key={l.eixo} className="flex flex-col gap-1.5 border-2 border-linha bg-concreto p-3">
@@ -289,32 +278,22 @@ export default function FundacaoEstreia() {
                           <span className="font-impact text-[20px] uppercase leading-none">
                             {NOME_DO_EIXO[l.eixo]} <span className="text-rua">{l.direcao > 0 ? '↑' : '↓'}</span>
                           </span>
-                          <SeloRua tom={l.veredito === 'apareceu' ? 'corre' : l.veredito === 'discreto' ? 'mudo' : 'cal'} className="text-[10px]">
+                          <SeloRua tom={l.veredito === 'apareceu' ? 'corre' : l.veredito === 'discreto' ? 'mudo' : 'cal'} className="text-[14px]">
                             {l.veredito === 'apareceu' ? L('apareceu', 'showed up') : l.veredito === 'discreto' ? L('discreto', 'subtle') : L('foi contra', 'went against')}
                           </SeloRua>
                         </div>
-                        <span className="font-prova text-[11px] uppercase tracking-[0.1em] text-mudo">
-                          {l.direcao > 0 ? L('Tu pediste mais', 'You asked for more') : L('Tu pediste menos', 'You asked for less')}
+                        <span className="font-impact text-[16px] uppercase text-mudo">
+                          {l.direcao > 0 ? L('Você pediu mais', 'You asked for more') : L('Você pediu menos', 'You asked for less')}
                         </span>
                         <span className="text-[14px] leading-snug">{l.prova}</span>
                       </li>
                     ))}
                   </ul>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-concreto p-3">
-                      <span className="font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">{L('Fidelidade', 'Fidelity')}</span>
-                      <p className="font-impact text-[34px] leading-none text-rua">{relatorio.fidelidade}%</p>
-                    </div>
-                    <div className="bg-concreto p-3">
-                      <span className="font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">{L('Vitórias × fantasma', 'Wins vs ghost')}</span>
-                      <p className="font-impact text-[34px] leading-none">{Math.round(relatorio.vitorias.com * 100)}%</p>
-                      <span className="font-prova text-[11px] text-mudo">{L(`sem identidade: ${Math.round(relatorio.vitorias.sem * 100)}%`, `without identity: ${Math.round(relatorio.vitorias.sem * 100)}%`)}</span>
-                    </div>
-                  </div>
+                  </Dobra>
                 </>
               ) : (
                 <p className="border-l-[5px] border-rua bg-concreto p-4 text-[15px]">
-                  {L('A análise do motor não respondeu agora. O jogo valeu; o relatório aparece na próxima.', "The engine analysis didn't respond now. The match counted; the report shows up next time.")}
+                  {L('Relatório indisponível agora.', 'Report unavailable right now.')}
                 </p>
               )}
             </>
@@ -325,7 +304,7 @@ export default function FundacaoEstreia() {
             <article className="flex flex-col gap-4 bg-papel p-5 text-asfalto-27 shadow-[6px_6px_0_var(--color-rua)]">
               <div className="flex items-start justify-between gap-3 border-b-2 border-asfalto-27 pb-3">
                 <div className="flex flex-col">
-                  <span className="font-prova text-[11px] font-bold uppercase tracking-[0.2em]">{L('Ata de fundação', 'Founding charter')}</span>
+                  <span className="font-impact text-[16px] uppercase">{L('Ata de fundação', 'Founding charter')}</span>
                   <span className="font-voz text-[34px] leading-none">{club.name}</span>
                 </div>
                 <EscudoSVG primaria={identidade.camisa.primaria} secundaria={identidade.camisa.secundaria} iniciais={iniciais} largura={56} />
@@ -336,28 +315,28 @@ export default function FundacaoEstreia() {
                   `On ${fundadoEm.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}, ${identidade.estado ? `in ${identidade.estado}, ` : ''}${identidade.pais}, ${club.name} is founded.`,
                 )}
               </p>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 font-prova text-[12px]">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[14px]">
                 <ItemAta rotulo={L('Treinador', 'Coach')} valor={nomeTreinador || '—'} />
                 <ItemAta rotulo={L('Formação', 'Formation')} valor={identidade.formacao} />
                 <ItemAta rotulo={L('Estilo', 'Style')} valor={estilo?.nome ?? identidade.estilo} />
                 <ItemAta rotulo={L('Inspiração', 'Inspiration')} valor={tecnico?.nome ?? '—'} />
                 <ItemAta rotulo={L('Estreia', 'Debut')} valor={`${plano.home_score}–${plano.away_score} × ${fantasma.nome} ${fantasma.temporada}`} />
-                <ItemAta rotulo={L('Fidelidade', 'Fidelity')} valor={relatorio ? `${relatorio.fidelidade}%` : '—'} />
+                <ItemAta rotulo={L('Seu estilo', 'Your style')} valor={relatorio ? `${relatorio.fidelidade}%` : '—'} />
               </dl>
               <div className="flex items-end justify-between gap-3">
                 <UniformeSVG camisa={normalizarCamisa(identidade.camisa)} iniciais={iniciais} largura={92} />
                 <blockquote className="flex-1 border-l-[5px] border-asfalto-27 pl-3 font-voz text-[22px] leading-[1.05]">“{identidade.frase}”</blockquote>
               </div>
-              <div className="border-t-2 border-dashed border-asfalto-27 pt-2 font-prova text-[11px] uppercase tracking-[0.14em]">
+              <div className="border-t-2 border-dashed border-asfalto-27 pt-2 font-impact text-[16px] uppercase">
                 {L('Assinatura do fundador', "Founder's signature")} · <span className="font-voz text-[20px] normal-case tracking-normal">{nomeTreinador || club.name}</span>
               </div>
             </article>
           )}
         </main>
 
-        <BarraAcao ajuda={etapa === 'tunel' && !plano ? L('O motor está preparando a partida…', 'The engine is preparing the match…') : undefined}>
+        <BarraAcao ajuda={etapa === 'tunel' && !plano && !erro ? L('Preparando a partida…', 'Preparing the match…') : undefined}>
           {etapa === 'jogo' ? (
-            <BotaoBarraSecundario onClick={() => setMinuto(90)}>{L('Pular pro apito final', 'Skip to full time')}</BotaoBarraSecundario>
+            <BotaoBarraSecundario onClick={() => setMinuto(90)}>{L('Pular', 'Skip')}</BotaoBarraSecundario>
           ) : (
             <BotaoBarra
               disabled={(etapa === 'tunel' && !plano) || assinando}
@@ -371,13 +350,13 @@ export default function FundacaoEstreia() {
             >
               {etapa === 'tunel'
                 ? plano
-                  ? L('Apita o juiz →', 'Kick off →')
-                  : L('Aquecendo…', 'Warming up…')
+                  ? L('Jogar', 'Play')
+                  : erro ? L('Jogar', 'Play') : L('Aquecendo…', 'Warming up…')
                 : etapa === 'relatorio'
-                  ? L('Lavrar a ata →', 'Draw up the charter →')
+                  ? L('Ver ata', 'See charter')
                   : assinando
                     ? L('Assinando…', 'Signing…')
-                    : L('Assinar e entrar no clube →', 'Sign and enter the club →')}
+                    : L('Assinar', 'Sign')}
             </BotaoBarra>
           )}
         </BarraAcao>
@@ -406,8 +385,8 @@ function Lance({ e, recente }: { e: MatchPlanEvent; recente: boolean }) {
 function ItemAta({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <dt className="text-[10px] font-bold uppercase tracking-[0.16em] opacity-70">{rotulo}</dt>
-      <dd className="truncate text-[13px] font-bold">{valor}</dd>
+      <dt className="text-[14px] opacity-80">{rotulo}</dt>
+      <dd className="text-[16px] font-bold leading-tight">{valor}</dd>
     </div>
   );
 }

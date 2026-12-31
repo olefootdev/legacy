@@ -14,7 +14,7 @@
  */
 import { WalletShell } from './WalletShell';
 import type { WalletCollectible } from '@/wallet/types';
-import { BotaoRua, DEGRAU_CLASSES, MarcaRua, SecaoRua, degrauDe } from '@/components/ui';
+import { BotaoRua, DEGRAU_CLASSES, MarcaRua, degrauDe } from '@/components/ui';
 
 /** Inclinações de lambe colado (até 2°, pra grade não cortar a carta). */
 const TORTO = [-2, 1.5, -1, 2, -1.5, 1];
@@ -25,36 +25,9 @@ import { L } from '@/i18n/L';
  * DS 2027: a carta mora na ESCADA pelo OVR (<70 chão · 70–79 corre · 80–89
  * respeito · 90+ lenda), colada torta como lambe. O contrato de hoje não traz
  * OVR; quando a fonte plugar e trouxer, a carta sobe o degrau sozinha. Sem OVR,
- * carta que é TUA fica em RESPEITO — valor que já existe.
+ * carta que é SUA fica em RESPEITO — valor que já existe.
  */
 type ItemDaColecao = WalletCollectible & { ovr?: number };
-
-/** Vazio com saída: tracejado, frase na voz, e o caminho pro mercado. */
-function EmptyShelf() {
-  return (
-    <div className="flex flex-col items-start gap-4 border-2 border-dashed border-fio px-5 py-7">
-      {/* Três vagas de carta, tracejadas e tortas: a prateleira esperando. */}
-      <div aria-hidden className="flex gap-3 pb-1 pt-2">
-        {[-3, 2, -1.5].map((r, i) => (
-          <span key={i} className="flex h-[84px] w-[60px] items-center justify-center border-2 border-dashed border-fio" style={{ transform: `rotate(${r}deg)` }}>
-            <MarcaRua tipo="escudo" className="h-6 bg-linha" />
-          </span>
-        ))}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <h3 className="font-voz text-[clamp(32px,9vw,44px)] leading-[0.95] text-papel">
-          {L('Sua coleção está vazia', 'Your collection is empty')}
-        </h3>
-        <p className="max-w-sm text-[13.5px] leading-relaxed text-suave">
-          {L('Os cards que você comprar aparecem aqui.', 'Cards you buy show up here.')}
-        </p>
-      </div>
-      <BotaoRua to="/mercado/transfer">
-        {L('Ver o mercado', 'See the market')} <span aria-hidden>→</span>
-      </BotaoRua>
-    </div>
-  );
-}
 
 function CollectibleCard({ item, torto }: { item: ItemDaColecao; torto: number }) {
   const d = typeof item.ovr === 'number' ? degrauDe(item.ovr) : 'respeito';
@@ -93,12 +66,12 @@ function CollectibleCard({ item, torto }: { item: ItemDaColecao; torto: number }
       </div>
       <h4 className="block min-w-0 truncate font-voz text-[clamp(20px,5.5vw,24px)] leading-none">{item.name}</h4>
       {item.collectionTitle && (
-        <p className="min-w-0 truncate font-prova text-[10.5px] uppercase tracking-[0.06em] opacity-80">{item.collectionTitle}</p>
+        <p className="min-w-0 truncate font-prova text-[14px] uppercase tracking-[0.06em] opacity-80">{item.collectionTitle}</p>
       )}
       {item.rarityLabel && (
         <span
           className={cn(
-            'block min-w-0 truncate px-2 py-1 font-prova text-[10.5px] font-bold uppercase tracking-[0.14em]',
+            'block min-w-0 truncate px-2 py-1 font-prova text-[14px] font-bold uppercase tracking-normal',
             d === 'chao' && 'border-t-2 border-dashed border-asfalto-27 px-0',
             d === 'corre' && 'bg-asfalto-27 text-rua',
             d === 'respeito' && 'border-2 border-ouro-27 text-ouro-27',
@@ -117,26 +90,19 @@ export function CollectionTab() {
   const items: ItemDaColecao[] = [];
 
   return (
-    <WalletShell
-      title={L('Coleção', 'Collection')}
-      hashtag={L('#colecao', '#collection')}
-      heroVariant="compact"
-      voltar
-      heroStats={[{ label: 'Cards', value: String(items.length) }]}
-    >
-      <section className="space-y-4">
-        <SecaoRua label={L('Tuas cartas', 'Your cards')} aside={items.length > 0 ? String(items.length) : undefined} />
-        {items.length === 0 ? (
-          <EmptyShelf />
-        ) : (
-          // Folga em volta pra inclinação não cortar a carta.
-          <div className="grid grid-cols-2 gap-x-4 gap-y-6 px-1 py-2 sm:grid-cols-3 lg:grid-cols-4">
-            {items.map((item, i) => (
-              <CollectibleCard key={item.id} item={item} torto={TORTO[i % TORTO.length]!} />
-            ))}
-          </div>
-        )}
-      </section>
+    <WalletShell title={L('Coleção', 'Collection')} linha={items.length ? undefined : L('Seus craques moram aqui.', 'Your stars live here.')} arte="craque" foco="50% 20%">
+      {items.length === 0 ? (
+        <BotaoRua to="/mercado/transfer" className="min-h-[58px] w-full text-[24px]">
+          {L('Buscar craques', 'Find stars')} <span aria-hidden>→</span>
+        </BotaoRua>
+      ) : (
+        // Folga em volta pra inclinação não cortar a carta.
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 px-1 py-2 sm:grid-cols-3 lg:grid-cols-4">
+          {items.map((item, i) => (
+            <CollectibleCard key={item.id} item={item} torto={TORTO[i % TORTO.length]!} />
+          ))}
+        </div>
+      )}
     </WalletShell>
   );
 }

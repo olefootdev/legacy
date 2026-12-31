@@ -38,7 +38,7 @@ export const CAPITULOS: readonly Capitulo[] = [
     sinais: [L('Ganha no corpo', 'Wins with strength'), L('Fecha a área com três zagueiros', 'Packs the box with three centre-backs'), L('Tem dificuldade com quem dribla', 'Struggles against dribblers')],
     missao: L('Vencer de virada', 'Win after going behind'), estudo: L('No corpo ele ganha. Descanse o time antes e use quem dribla.', 'He wins on strength. Rest the team first and use your dribblers.'),
     perdeu: L('Ele senta do seu lado na chuva. "Você não saiu. É só isso que eu olho."', 'He sits next to you in the rain. "You didn’t walk off. That’s all I look at."'),
-    venceu: L('O menino devolve a chuteira. O Capitão empurra de volta: "Agora é tua."', 'The boy hands the boots back. The Captain pushes them away: "They’re yours now."') },
+    venceu: L('O menino devolve a chuteira. O Capitão empurra de volta: "Agora é sua."', 'The boy hands the boots back. The Captain pushes them away: "They’re yours now."') },
   { n: 4, nome: 'Correloko', lugar: L('O Viaduto', 'The Overpass'), chefe: L('Os Gêmeos Faísca', 'The Spark Twins'), medalha: 'dono-do-viaduto',
     quem: L('Tita e Teco, dois técnicos, um time só', 'Tita and Teco, two coaches, one team'), capa: L('A CIDADE NÃO DORMIU', 'THE CITY DIDN’T SLEEP'),
     frase: L('Meia-noite. Farol de carro como refletor.', 'Midnight. Car headlights for floodlights.'),

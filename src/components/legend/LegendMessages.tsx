@@ -1,12 +1,10 @@
 /**
- * LegendMessages — feed de mensagens dos managers para a lenda.
+ * LegendMessages — os recados que o manager guarda sobre a lenda (só neste aparelho).
  *
- * Composer + lista. Reaproveitável: passa o slug + nome.
- * O state vive no hook `useLegendSocial(slug)` (localStorage hoje;
+ * Composer + lista.  * O state vive no hook `useLegendSocial(slug)` (localStorage hoje;
  * Supabase quando as tabelas existirem).
  */
 import { useMemo, useState, type FormEvent } from 'react';
-import { Send } from 'lucide-react';
 import type { LegendMessage } from '@/hooks/useLegendSocial';
 import { useGameStore } from '@/game/store';
 import { L, LOCALE } from '@/i18n/L';
@@ -60,93 +58,52 @@ export function LegendMessages({ legendName, messages, onPost, onRemove }: Legen
   const tooLong = remaining < 0;
 
   return (
-    <section
-      aria-label={L(`Mural de mensagens para ${legendName}`, `Message wall for ${legendName}`)}
-      className="relative py-10 sm:py-14"
-    >
-      <div className="mx-auto max-w-3xl px-5 sm:px-8">
-        {/* DS 2027: o mural é o muro — recado vira lambe de papel. */}
-        <p className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {L('Mural dos managers', 'Managers wall')}</p>
-        <h2 className="mt-1.5 font-voz leading-none text-papel" style={{ fontSize: 'clamp(40px, 10vw, 60px)' }}>
-          {L('Deixa teu recado.', 'Leave your mark.')}
-        </h2>
-        <p className="mb-5 mt-2 truncate font-prova text-[12px] text-mudo">
-          {L(`Recado pra ${legendName} · visível pra todos os managers`, `Message for ${legendName} · visible to all managers`)}
-        </p>
-
-        {/* Composer */}
-        <form
-          onSubmit={handleSubmit}
-          className="mb-8 border-l-[5px] border-rua bg-concreto p-4 sm:p-5"
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <div
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-[3px] border-rua font-impact uppercase text-rua"
-              style={{ fontSize: '14px' }}
-              aria-hidden
-            >
-              {managerInitials}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate font-voz text-[22px] leading-none text-papel">{managerName}</p>
-              <p className="mt-1 font-prova text-[11px] text-mudo">
-                {L('Postando como você', 'Posting as you')}
-              </p>
-            </div>
-          </div>
+    <div className="flex min-w-0 flex-col gap-4" aria-label={L(`Seus recados para ${legendName}`, `Your notes to ${legendName}`)}>
+        <form onSubmit={handleSubmit} className="bg-concreto p-4">
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value.slice(0, 180))}
             rows={3}
-            placeholder={L(`Manda um recado pra ${legendName.split(' ')[0]}...`, `Send ${legendName.split(' ')[0]} a message...`)}
-            className="w-full resize-none border-2 border-linha bg-black px-3 py-2.5 text-[15px] text-papel placeholder:text-fio focus:border-rua focus:outline-none"
+            placeholder={L('Escreva aqui. Só você vê.', 'Write here. Only you see it.')}
+            aria-label={L(`Recado para ${legendName}`, `Note to ${legendName}`)}
+            className="w-full resize-none border-2 border-linha bg-black px-3 py-2.5 text-[16px] text-papel placeholder:text-mudo focus:border-rua focus:outline-none"
           />
           <div className="mt-2.5 flex items-center justify-between gap-3">
             <span
               className={`font-prova font-bold tabular-nums ${tooLong ? 'text-baixa' : 'text-mudo'}`}
-              style={{ fontSize: '11.5px' }}
+              style={{ fontSize: '14px' }}
             >
               {remaining}/150
             </span>
             <button
               type="submit"
               disabled={!draft.trim() || tooLong}
-              className="inline-flex min-h-[46px] items-center gap-2 bg-rua px-5 font-impact uppercase text-asfalto-27 shadow-[4px_4px_0_var(--color-papel)] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+              className="inline-flex min-h-[48px] items-center gap-2 border-2 border-papel px-5 font-impact uppercase text-papel hover:bg-papel hover:text-asfalto-27 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
               style={{ fontSize: '18px' }}
             >
-              <Send className="w-3.5 h-3.5" strokeWidth={2.5} />
-              {L('Publicar', 'Post')}
+              {L('Salvar', 'Save')}
             </button>
           </div>
         </form>
 
-        {/* Lista */}
-        {messages.length === 0 ? (
-          <div className="border-2 border-dashed border-fio px-5 py-7">
-            <p className="font-voz text-[28px] leading-none text-papel">{L('Muro limpo.', 'Clean wall.')}</p>
-            <p className="mt-1.5 font-prova text-[12px] text-mudo">
-              {L('Seja o primeiro a deixar uma mensagem.', 'Be the first to leave a message.')}
-            </p>
-          </div>
-        ) : (
+        {messages.length === 0 ? null : (
           <ul className="flex flex-col gap-5">
-            {messages.map((msg, i) => (
+            {messages.map((msg) => (
               <li
                 key={msg.id}
                 className="bg-cal p-4 text-asfalto-27 shadow-[5px_5px_0_rgba(0,0,0,0.6)]"
-                style={{ transform: `rotate(${[-1, 0.8, -0.4, 1.2][i % 4]}deg)` }}
               >
                 <div className="flex items-center gap-3 mb-2">
                   <div
                     className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-asfalto-27 font-impact uppercase text-rua"
-                    style={{ fontSize: '12px' }}
+                    style={{ fontSize: '14px' }}
                     aria-hidden
                   >
                     {msg.managerInitials}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-voz text-[20px] leading-none">{msg.managerName}</p>
-                    <p className="mt-1 font-prova font-bold uppercase tracking-[0.1em]" style={{ fontSize: '10px' }}>
+                    <p className="mt-1 font-prova font-bold uppercase" style={{ fontSize: '14px' }}>
                       {timeAgo(msg.createdAt)}
                     </p>
                   </div>
@@ -171,7 +128,6 @@ export function LegendMessages({ legendName, messages, onPost, onRemove }: Legen
             ))}
           </ul>
         )}
-      </div>
-    </section>
+    </div>
   );
 }

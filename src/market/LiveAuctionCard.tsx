@@ -118,7 +118,7 @@ export function LiveAuctionCard({ auction, userId, userName, userBalance }: Live
           <span aria-hidden className="font-impact text-[64px] uppercase leading-none opacity-25">{iniciais}</span>
           <MarcaRua tipo="escudo" className={cn('absolute bottom-2 right-2 h-7', degrau === 'respeito' ? 'bg-ouro-27' : 'bg-asfalto-27')} />
           {isEnding && auction.status === 'active' && (
-            <span className="absolute left-0 top-2 bg-rua px-2 py-0.5 font-impact text-[13px] uppercase text-asfalto-27">
+            <span className="absolute left-0 top-2 bg-rua px-2 py-0.5 font-impact text-[14px] uppercase text-asfalto-27">
               {L('Acabando', 'Ending')}
             </span>
           )}
@@ -136,11 +136,11 @@ export function LiveAuctionCard({ auction, userId, userName, userBalance }: Live
           )}
         >
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-prova text-[10.5px] font-bold uppercase tracking-[0.16em] opacity-80">{L('Lance atual', 'Current bid')}</span>
+            <span className="font-prova text-[14px] font-bold uppercase tracking-normal opacity-80">{L('Lance atual', 'Current bid')}</span>
             <span className="block min-w-0 truncate font-impact text-[26px] leading-none tabular-nums">{formatPrice(auction.currentBid, 'EXP')}</span>
           </div>
           {auction.currentBidderName && (
-            <span className="min-w-0 max-w-[45%] truncate text-right font-prova text-[11px] font-bold uppercase tracking-[0.08em]">
+            <span className="min-w-0 max-w-[45%] truncate text-right font-prova text-[14px] font-bold uppercase tracking-normal">
               {isAIWinning && <Crown className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden />}
               {auction.currentBidderName}
             </span>
@@ -160,7 +160,7 @@ export function LiveAuctionCard({ auction, userId, userName, userBalance }: Live
                 exit={{ opacity: 0, y: 6 }}
                 className="self-start"
               >
-                <SeloRua tom="cal">{L('Teu lance manda', 'Your bid leads')}</SeloRua>
+                <SeloRua tom="cal">{L('Seu lance lidera', 'Your bid leads')}</SeloRua>
               </motion.div>
             ) : (
               <motion.p
@@ -168,30 +168,12 @@ export function LiveAuctionCard({ auction, userId, userName, userBalance }: Live
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 6 }}
-                className="font-prova text-[11px] font-bold uppercase tracking-[0.16em] text-mudo"
+                className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo"
               >
                 {L('Mínimo', 'Minimum')} · <span className="text-papel">{formatPrice(minBid, 'EXP')}</span>
               </motion.p>
             )}
           </AnimatePresence>
-
-          {auction.bids.length > 0 && (
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="font-prova text-[10.5px] font-bold uppercase tracking-[0.2em] text-mudo">— {L('Últimos lances', 'Latest bids')}</span>
-              {auction.bids.slice(0, 3).map((bid) => (
-                <div
-                  key={`${bid.bidderId}-${bid.timestamp.getTime()}`}
-                  className="flex min-w-0 items-center justify-between gap-2 border-b border-linha py-1.5 last:border-b-0"
-                >
-                  <span className="flex min-w-0 items-center gap-1 truncate font-sans text-[13px] text-suave">
-                    {bid.isAI && <Crown className="h-3 w-3 shrink-0 text-mudo" aria-hidden />}
-                    {bid.bidderName}
-                  </span>
-                  <span className="shrink-0 font-impact text-[15px] leading-none tabular-nums text-papel">{formatPrice(bid.amount, 'EXP')}</span>
-                </div>
-              ))}
-            </div>
-          )}
 
           {!showBidForm ? (
             <BotaoRua
@@ -200,7 +182,7 @@ export function LiveAuctionCard({ auction, userId, userName, userBalance }: Live
               disabled={isWinning}
               className={cn('mt-auto w-full', isWinning && 'opacity-100')}
             >
-              {isWinning ? L('Tu tá na frente', "You're ahead") : <>{L('Dar lance', 'Place bid')} <span aria-hidden>→</span></>}
+              {isWinning ? L('Você lidera', "You're ahead") : <>{L('Dar lance', 'Place bid')} <span aria-hidden>→</span></>}
             </BotaoRua>
           ) : (
             <motion.div
@@ -218,7 +200,7 @@ export function LiveAuctionCard({ auction, userId, userName, userBalance }: Live
                 placeholder={L(`Mínimo: ${minBid.toLocaleString(LOCALE)}`, `Minimum: ${minBid.toLocaleString(LOCALE)}`)}
                 className={CAMPO_RUA}
               />
-              {bidError && <p className="font-sans text-[13px] font-semibold text-baixa">{bidError}</p>}
+              {bidError && <p className="font-sans text-[14px] font-semibold text-baixa">{bidError}</p>}
               <div className="flex min-w-0 gap-2">
                 <BotaoRua
                   variante="contorno"
@@ -248,7 +230,7 @@ export function LiveAuctionCard({ auction, userId, userName, userBalance }: Live
         <div className="-mt-1 flex min-w-0 grow flex-col gap-1 border-2 border-dashed border-fio px-4 pb-4 pt-5">
           <span className="font-voz text-[24px] leading-none text-papel">{L('Martelo batido.', 'Hammer down.')}</span>
           {auction.currentBidderName && (
-            <span className="font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">
+            <span className="font-prova text-[14px] font-bold uppercase tracking-normal text-mudo">
               {L('Levou', 'Won by')} · <span className="text-papel">{auction.currentBidderName}</span>
             </span>
           )}

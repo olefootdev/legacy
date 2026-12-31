@@ -1,13 +1,12 @@
 import { useMemo, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowRight, Megaphone, Share2, Check } from 'lucide-react';
+import { Share2, Check } from 'lucide-react';
 import { getGameState, useGameDispatch, useGameStore } from '@/game/store';
 import { trackMissionEvent } from '@/progression/trackEvent';
 import { syncMyExpLifetime } from '@/supabase/referrals';
 import { recordPvpMatchResult } from '@/supabase/pvpMatches';
-import { Hashtag } from '@/components/ui';
-import { SecaoRua } from '@/components/ui/Rua';
+import { BotaoRua, Dobra, TopoPagina } from '@/components/ui';
 import { ResultadoRua, type ResultadoTipo } from '@/components/match/ResultadoRua';
 import { L, emIngles } from '@/i18n/L';
 
@@ -35,13 +34,6 @@ function formatPct(ok: number, attempts: number): string {
   if (attempts <= 0) return '—';
   return `${Math.round((ok / attempts) * 100)}%`;
 }
-
-/** Tier de atributo (Football Manager). Aplica via data-tier no .ole-attr. */
-const attrTier = (n: number): 'elite' | 'good' | 'avg' | 'weak' =>
-  n >= 80 ? 'elite' : n >= 65 ? 'good' : n >= 50 ? 'avg' : 'weak';
-
-/** Rating 0–10 mapeado para tier (10→elite, 7→good, 5→avg, <5→weak). */
-const ratingTier = (r: number) => attrTier(r * 10);
 
 export default function Postgame() {
   const navigate = useNavigate();
@@ -191,153 +183,84 @@ export default function Postgame() {
   const passAcc = formatPct(teamStats.passesOk, teamStats.passesAttempt);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-8">
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="space-y-6"
-      >
-        <Hashtag className="font-prova text-mudo">{L('#posjogo', '#postmatch')}</Hashtag>
+    <motion.div
+      initial={{ opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3.5 px-3.5 pb-8"
+    >
+      <TopoPagina
+        titulo={homeWin ? L('Vitória', 'Win') : draw ? L('Empate', 'Draw') : L('Derrota', 'Defeat')}
+        arte={homeWin ? 'copa' : 'estadio'}
+        className="min-h-[140px] sm:min-h-[180px]"
+      />
+      {/* O placar é a estrela da tela; o craque vem no post-it. */}
+      <ResultadoRua
+        homeName={clubName}
+        awayName={live.awayShort ?? L('Visitante', 'Away')}
+        homeScore={homeScore}
+        awayScore={awayScore}
+        resultado={resultado}
+        mvp={mvp ? { name: mvp.name, rating: mvp.rating } : null}
+        fita={false}
+      />
+      <BotaoRua onClick={() => navigate('/')} className="min-h-[58px] w-full text-[24px]">{L('Continuar', 'Continue')} <span aria-hidden>→</span></BotaoRua>
+        <button
+          type="button"
+          onClick={async () => {
+            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://game.olefoot.ai';
+            const text = emIngles()
+              ? `${resultLabel} ${clubName} ${homeScore}×${awayScore} ${live.awayShort ?? ''} — on Olefoot. Build your team and join: ${origin}`
+              : `${resultLabel} ${clubName} ${homeScore}×${awayScore} ${live.awayShort ?? ''} — no Olefoot. Monte seu time e venha: ${origin}`;
+            try {
+              if (navigator.share) await navigator.share({ text });
+              else await navigator.clipboard?.writeText(text);
+              setShareState('done');
+              setTimeout(() => setShareState('idle'), 2200);
+            } catch { /* usuário cancelou o share — sem ação */ }
+          }}
+          className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 border-2 border-papel px-6 font-impact text-[18px] uppercase leading-none text-papel transition-colors hover:bg-papel hover:text-asfalto-27"
+        >
+          {shareState === 'done' ? <><Check className="h-4 w-4" aria-hidden /> {L('Copiado', 'Copied')}</> : <><Share2 className="h-4 w-4" aria-hidden /> {L('Enviar', 'Share')}</>}
+        </button>
 
-        {/* O RESULTADO (DS 2027, PDF pág. 6): spray, voz, MVP em post-it, fita. */}
-        <ResultadoRua
-          homeName={clubName}
-          awayName={live.awayShort ?? L('Visitante', 'Away')}
-          homeScore={homeScore}
-          awayScore={awayScore}
-          resultado={resultado}
-          rotuloDir={`${live.homeShort} × ${live.awayShort} · ${Math.max(90, live.minute ?? 0)}′`}
-          mvp={mvp ? { name: mvp.name, rating: mvp.rating } : null}
-        />
-
-        {/* MVP — os números do craque */}
-        <section className="bg-concreto px-5 py-4">
-          <SecaoRua label={L('Prêmio MVP', 'MVP award')} className="mb-3" />
-          {mvp ? (
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="truncate font-voz text-[30px] leading-none text-papel">{mvp.name}</p>
-                <p className="mt-1.5 font-prova text-[11px] font-bold uppercase tracking-[0.14em] text-mudo">
-                  {mvp.pos} · {L('nota', 'rating')}{' '}
-                  <span className="ole-attr text-base" data-tier={ratingTier(mvp.rating)}>
-                    {mvp.rating.toFixed(1)}
-                  </span>
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-px bg-linha text-center">
-                <MvpNum valor={String(mvp.stats.shotsOn)} tier={attrTier(mvp.stats.shotsOn * 20)} label={L('No alvo', 'On target')} />
-                <MvpNum valor={String(mvp.stats.tackles)} tier={attrTier(mvp.stats.tackles * 15)} label={L('Desarmes', 'Tackles')} />
-                <MvpNum
-                  valor={`${mvp.stats.passesOk}/${mvp.stats.passesAttempt || '—'}`}
-                  tier={mvp.stats.passesAttempt > 0 ? attrTier((mvp.stats.passesOk / mvp.stats.passesAttempt) * 100) : 'avg'}
-                  label="Passes"
-                />
-              </div>
-            </div>
-          ) : (
-            <p className="text-[13px] text-mudo">{L('Sem dados suficientes para eleger o MVP.', 'Not enough data to pick the MVP.')}</p>
-          )}
-        </section>
-
-        {/* Estatísticas do time */}
-        <section>
-          <SecaoRua label={L('Estatísticas do time', 'Team stats')} className="mb-3" />
-          <div className="grid grid-cols-2 gap-px bg-linha sm:grid-cols-4">
-            <StatTile label={L('Passes certos', 'Passes completed')} value={teamStats.passesOk.toString()} />
-            <StatTile
-              label={L('Passes errados', 'Passes missed')}
-              value={(teamStats.passesAttempt - teamStats.passesOk).toString()}
-              sub={passAcc}
-            />
-            <StatTile label={L('Chutes no alvo', 'Shots on target')} value={teamStats.shotsOn.toString()} sub={`${shotsTotal} total`} />
-            <StatTile label={L('Chutes pra fora', 'Shots off target')} value={teamStats.shotsOff.toString()} />
+      <div className="flex min-w-0 flex-col">
+        <Dobra titulo={L('Números do time', 'Team stats')}>
+          <div className="grid grid-cols-2 gap-px bg-linha sm:grid-cols-3">
+            <StatTile label={L('Passes certos', 'Passes completed')} value={`${teamStats.passesOk}/${teamStats.passesAttempt}`} sub={passAcc} />
+            <StatTile label={L('Chutes no gol', 'Shots on target')} value={`${teamStats.shotsOn}/${shotsTotal}`} />
             <StatTile label={L('Desarmes', 'Tackles')} value={teamStats.tackles.toString()} />
-            <StatTile label={L('Defesas (GK)', 'Saves (GK)')} value={teamStats.saves.toString()} />
-            <StatTile label={L('Dribles certos', 'Dribbles completed')} value={teamStats.dribblesOk.toString()} />
-            <StatTile label={L('Gols', 'Goals')} value={homeScore.toString()} highlight />
+            <StatTile label={L('Defesas', 'Saves')} value={teamStats.saves.toString()} />
+            <StatTile label={L('Dribles', 'Dribbles')} value={teamStats.dribblesOk.toString()} />
           </div>
-        </section>
-
-        {voiceStats.total > 0 ? (
-          <section className="border-l-[3px] border-papel bg-concreto px-5 py-4">
-            <header className="mb-3 flex items-center gap-2">
-              <Megaphone className="h-4 w-4 text-papel" aria-hidden />
-              <h2 className="font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">
-                {L('Comandos de voz', 'Voice commands')}
-              </h2>
-            </header>
+        </Dobra>
+        {mvp ? (
+          <Dobra titulo={L('Números do craque', 'Star stats')} valor={mvp.rating.toFixed(1)}>
             <div className="grid grid-cols-3 gap-px bg-linha">
-              <StatTile label={L('Emitidos', 'Issued')} value={voiceStats.total.toString()} />
+              <StatTile label={L('Chutes no gol', 'On target')} value={String(mvp.stats.shotsOn)} />
+              <StatTile label={L('Desarmes', 'Tackles')} value={String(mvp.stats.tackles)} />
+              <StatTile label={L('Passes', 'Passes')} value={`${mvp.stats.passesOk}/${mvp.stats.passesAttempt}`} />
+            </div>
+          </Dobra>
+        ) : null}
+        {voiceStats.total > 0 ? (
+          <Dobra titulo={L('Comandos de voz', 'Voice commands')} valor={voiceStats.total}>
+            <div className="grid grid-cols-2 gap-px bg-linha">
               <StatTile label={L('Aceitos', 'Accepted')} value={voiceStats.accepted.toString()} />
               <StatTile label={L('Recusados', 'Refused')} value={voiceStats.refused.toString()} />
             </div>
-          </section>
+          </Dobra>
         ) : null}
-
-        {/* CTA */}
-        <div className="flex flex-col gap-3 pt-2 sm:flex-row-reverse sm:items-center sm:justify-start">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="inline-flex min-h-[54px] items-center justify-center gap-2 bg-rua px-7 font-impact text-[20px] uppercase leading-none text-asfalto-27 shadow-[5px_5px_0_var(--color-papel)] transition-[transform,box-shadow] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_var(--color-papel)]"
-          >
-            {L('Continuar', 'Continue')}
-            <ArrowRight className="h-5 w-5" strokeWidth={2.5} aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              const origin = typeof window !== 'undefined' ? window.location.origin : 'https://game.olefoot.ai';
-              const text = emIngles()
-                ? `${resultLabel} ${clubName} ${homeScore}×${awayScore} ${live.awayShort ?? ''} — on Olefoot. Build your team and join: ${origin}`
-                : `${resultLabel} ${clubName} ${homeScore}×${awayScore} ${live.awayShort ?? ''} — no Olefoot. Monta teu time e vem: ${origin}`;
-              try {
-                if (navigator.share) await navigator.share({ text });
-                else await navigator.clipboard?.writeText(text);
-                setShareState('done');
-                setTimeout(() => setShareState('idle'), 2200);
-              } catch { /* usuário cancelou o share — sem ação */ }
-            }}
-            className="inline-flex min-h-[52px] items-center justify-center gap-2 border-2 border-papel px-6 font-impact text-[18px] uppercase leading-none text-papel transition-colors hover:bg-papel hover:text-asfalto-27"
-          >
-            {shareState === 'done' ? <><Check className="h-4 w-4" aria-hidden /> {L('Copiado', 'Copied')}</> : <><Share2 className="h-4 w-4" aria-hidden /> {L('Compartilhar', 'Share')}</>}
-          </button>
-        </div>
-      </motion.div>
-    </div>
+      </div>
+    </motion.div>
   );
 }
 
-function MvpNum({ valor, tier, label }: { valor: string; tier: 'elite' | 'good' | 'avg' | 'weak'; label: string }) {
+function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="min-w-[5.5rem] bg-asfalto-27 px-2 py-2.5">
-      <p className="ole-attr text-2xl" data-tier={tier}>
-        {valor}
-      </p>
-      <p className="mt-1 font-prova text-[9.5px] font-bold uppercase tracking-[0.12em] text-mudo">{label}</p>
-    </div>
-  );
-}
-
-function StatTile({
-  label,
-  value,
-  sub,
-  highlight = false,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div className="bg-concreto px-3 py-3 text-center">
-      <p className={`font-spray font-black text-[34px] leading-none tabular-nums ${highlight ? 'text-rua' : 'text-papel'}`}>
-        {value}
-      </p>
-      <p className="mt-1.5 font-prova text-[9.5px] font-bold uppercase tracking-[0.12em] text-mudo">{label}</p>
-      {sub ? <p className="mt-0.5 font-prova text-[10px] text-fio">{sub}</p> : null}
+    <div className="bg-concreto px-2 py-3 text-center">
+      <p className="font-impact text-[30px] leading-none text-papel tabular-nums">{value}</p>
+      <p className="mt-1.5 text-[14px] leading-tight text-suave">{label}{sub ? ` · ${sub}` : ''}</p>
     </div>
   );
 }

@@ -183,31 +183,25 @@ export function PranchetaViva({
   }, []);
 
   return (
-    <section aria-label={L('Prancheta viva: teu time jogando com as escolhas atuais', 'Live board: your team playing with the current choices')} className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-2 font-prova text-[11px] font-bold uppercase tracking-[0.18em] text-mudo">
-        <span>
-          {L('Prancheta viva', 'Live board')} · <b className="font-bold text-rua">{formacao}</b>
-        </span>
-        <span aria-live="off">{posse != null ? L(`posse ${posse}%`, `possession ${posse}%`) : '—'}</span>
+    <section aria-label={L('Prancheta viva: seu time jogando com as escolhas atuais', 'Live board: your team playing with the current choices')} className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2 font-impact text-[17px] uppercase leading-none text-suave">
+        <b className="font-normal text-rua">{formacao}</b>
+        {posse != null ? <span aria-live="off">{L(`posse ${posse}%`, `possession ${posse}%`)}</span> : null}
       </div>
       <canvas ref={canvasRef} width={800} height={400} className="block aspect-[2/1] w-full max-w-full bg-concreto" aria-hidden />
-      <div className="grid grid-cols-7 gap-1" aria-label={L('DNA do clube', 'Club DNA')}>
+      <div className="grid grid-cols-4 gap-x-2 gap-y-1.5" aria-label={L('DNA do clube', 'Club DNA')}>
         {EIXOS_DNA.map((k) => (
           <div key={k} className="flex min-w-0 flex-col gap-1">
-            <div className="relative h-6 bg-linha" aria-hidden>
-              <i className="absolute inset-x-0 bottom-0 bg-rua transition-[height] duration-300" style={{ height: `${Math.round(dna[k] * 100)}%` }} />
+            <div className="relative h-1.5 bg-linha" aria-hidden>
+              <i className="absolute inset-y-0 left-0 bg-rua transition-[width] duration-300" style={{ width: `${Math.round(dna[k] * 100)}%` }} />
             </div>
-            <span className="truncate text-center font-prova text-[9px] font-bold uppercase tracking-[0.04em] text-mudo">
+            <span className="truncate text-[14px] leading-none text-suave">
               {NOME_EIXO[k]}
               <span className="sr-only"> {Math.round(dna[k] * 100)}</span>
             </span>
           </div>
         ))}
       </div>
-      <p className="font-prova text-[10.5px] leading-snug text-fio">
-        → {L('motor', 'engine')}:{' '}
-        {EIXOS_DNA.map((k) => `${NOME_EIXO[k].toLowerCase()} ${motor[k].toFixed(2)}`).join(' · ')}
-      </p>
     </section>
   );
 }

@@ -135,7 +135,7 @@ export function GachaCreatePlayerModal({ open, onClose }: { open: boolean; onClo
         ),
       );
     } else if (res.code === 'ALREADY_DREW') {
-      setError(L('Já fizeste o teu sorteio — é único por manager.', 'You already made your draw — one per manager.'));
+      setError(L('Você já fez o seu sorteio, é um por manager.', 'You already made your draw — one per manager.'));
     } else {
       setError(res.error ?? L('Falha no sorteio. Tenta novamente.', 'Draw failed. Try again.'));
     }
@@ -214,13 +214,13 @@ export function GachaCreatePlayerModal({ open, onClose }: { open: boolean; onClo
                     <>
                       Escolhe a posição e o <strong className="text-papel">ano de atuação</strong>. O sorteio puxa um
                       craque real daquela época — do obscuro ao lendário — e aplica o <strong className="text-papel">DNA
-                      de atributos</strong> dele no teu jogador.
+                      de atributos</strong> dele no seu jogador.
                     </>
                   )}
                 </p>
 
                 <label className="block">
-                  <span className={ROTULO}>{L('Nome do teu jogador', 'Your player\'s name')}</span>
+                  <span className={ROTULO}>{L('Nome do seu jogador', 'Your player\'s name')}</span>
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value.slice(0, 24))}
@@ -374,7 +374,7 @@ export function GachaCreatePlayerModal({ open, onClose }: { open: boolean; onClo
             {step === 'done' && result && (
               <div className="space-y-5 py-2">
                 <div className="flex flex-col gap-2">
-                  <SeloRua tom="corre" className="self-start">{L('No plantel', 'In the squad')}</SeloRua>
+                  <SeloRua tom="corre" className="self-start">{L('No elenco', 'In the squad')}</SeloRua>
                   <p className="font-voz text-[34px] leading-none text-papel [overflow-wrap:anywhere]">{L(`${trimmed} chegou.`, `${trimmed} is in.`)}</p>
                   <p className="font-prova text-[12px] text-mudo">
                     {L('Jogou como', 'Played as')} {result.playerName} ({result.year}) · {RARITY[result.rarity].label} · OVR {result.overall}

@@ -38,7 +38,7 @@ export function registerSponsor(
   }
   const myCode = state.myReferralCode ? normalizeReferralCode(state.myReferralCode) : null;
   if (myCode && sponsorCode === myCode) {
-    return { ok: false, error: L('Não podes usar o teu próprio código de indicação.', "You can't use your own referral code."), code: 'REFERRAL_SELF' };
+    return { ok: false, error: L('Você não pode usar o seu próprio código de indicação.', "You can't use your own referral code."), code: 'REFERRAL_SELF' };
   }
 
   return {

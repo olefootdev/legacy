@@ -13,6 +13,9 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { L, LOCALE } from '@/i18n/L';
 
+/** A coluna das telas de liga: a mesma em todas. */
+export const COLUNA_DA_LIGA = 'mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3.5 px-3.5 pb-8';
+
 /** "#01", "#18" — posição sempre com dois dígitos. */
 export function posRua(pos: number): string {
   return `#${String(pos).padStart(2, '0')}`;
@@ -66,8 +69,8 @@ export function LinhaRua({
         <span className="w-12 shrink-0 font-impact text-[24px] leading-none sm:text-[26px]">{posTxt}</span>
         {avatar}
         <span className="flex min-w-0 grow flex-col gap-1">
-          <span className="block min-w-0 truncate font-impact text-[22px] uppercase leading-none sm:text-[26px]">{nome}</span>
-          {sub != null && <span className="block min-w-0 truncate font-prova text-[10.5px] font-bold uppercase tracking-[0.12em] text-asfalto-27/70">{sub}</span>}
+          <span className="block min-w-0 truncate font-impact text-[22px] uppercase leading-tight sm:text-[26px]">{nome}</span>
+          {sub != null && <span className="block min-w-0 truncate text-[14px] leading-tight text-asfalto-27">{sub}</span>}
         </span>
         {chip}
         <span className="shrink-0 font-impact text-[24px] leading-none sm:text-[28px]">{valor}</span>
@@ -92,9 +95,9 @@ export function LinhaRua({
       <span className={cn('w-12 shrink-0 font-impact text-[20px] leading-none sm:text-[21px]', tom === 'zona' && 'text-rua')}>{posTxt}</span>
       {avatar}
       <span className="flex min-w-0 grow flex-col gap-1">
-        <span className="block min-w-0 truncate font-impact text-[19px] uppercase leading-none sm:text-[21px]">{nome}</span>
+        <span className="block min-w-0 truncate font-impact text-[19px] uppercase leading-tight sm:text-[21px]">{nome}</span>
         {sub != null && (
-          <span className={cn('block min-w-0 truncate font-prova text-[10.5px] font-bold uppercase tracking-[0.12em]', lider ? 'text-ouro-27/80' : 'text-mudo')}>
+          <span className={cn('block min-w-0 truncate text-[14px] leading-tight', lider ? 'text-ouro-27' : 'text-suave')}>
             {sub}
           </span>
         )}
@@ -111,7 +114,7 @@ export function ZonaRua({ label, tom = 'rua' }: { label: string; tom?: 'rua' | '
   return (
     <div className="flex h-6 items-center gap-2" role="separator" aria-label={label}>
       <span className={cn('block h-0 grow border-t-2 border-dashed', linha)} />
-      <span className={cn('shrink-0 font-prova text-[11px] font-bold uppercase tracking-[0.2em]', tom === 'rua' ? 'text-rua' : 'text-mudo')}>{label}</span>
+      <span className={cn('shrink-0 font-impact text-[15px] uppercase', tom === 'rua' ? 'text-rua' : 'text-mudo')}>{label}</span>
       <span className={cn('block h-0 grow border-t-2 border-dashed', linha)} />
     </div>
   );
@@ -130,7 +133,7 @@ export function SaltoRua() {
 export function FaltaRua({ valor, unidade, frase }: { valor: number; unidade: string; frase: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-spray font-black uppercase leading-[0.85] text-rua" style={{ fontSize: 'clamp(60px, 18vw, 104px)' }}>
+      <span className="font-spray font-black uppercase leading-[0.85] text-rua" style={{ fontSize: 'clamp(44px, 13vw, 76px)' }}>
         {valor.toLocaleString(LOCALE)} {unidade}
       </span>
       <span className="font-impact text-[clamp(17px,4.6vw,24px)] uppercase leading-tight text-papel">{frase}</span>
@@ -159,36 +162,7 @@ export function FormaRua({ form, className }: { form: ReadonlyArray<'W' | 'D' | 
   );
 }
 
-/** Cabeçalho de tela da Competição: rótulo "— X", título no grito, frase na voz. */
-export function CabecalhoRua({
-  rotulo,
-  titulo,
-  voz,
-  aside,
-  children,
-}: {
-  rotulo: string;
-  titulo: ReactNode;
-  voz?: ReactNode;
-  aside?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <header className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate font-prova text-[12px] font-bold uppercase tracking-[0.22em] text-mudo">— {rotulo}</span>
-        {aside != null && <span className="shrink-0 font-prova text-[12px] font-bold uppercase tracking-[0.14em] text-mudo">{aside}</span>}
-      </div>
-      <h1 className="min-w-0 font-impact uppercase leading-[0.86] text-papel [overflow-wrap:anywhere]" style={{ fontSize: 'clamp(42px, 12vw, 84px)' }}>
-        {titulo}
-      </h1>
-      {voz != null && <p className="font-voz text-[clamp(22px,6vw,30px)] leading-[1.05] text-suave">{voz}</p>}
-      {children}
-    </header>
-  );
-}
-
-/** Abas em rua: a ativa é bloco amarelo, as outras contorno de linha. */
+/** Abas em rua: a ativa é bloco de papel (o amarelo é da ação), as outras contorno de linha. */
 export function AbasRua<T extends string>({
   abas,
   ativa,
@@ -212,8 +186,8 @@ export function AbasRua<T extends string>({
             aria-selected={on}
             onClick={() => onChange(a.id)}
             className={cn(
-              'inline-flex min-h-[44px] items-center px-4 font-impact text-[16px] uppercase leading-none transition-colors',
-              on ? 'bg-rua text-asfalto-27' : 'border-2 border-linha text-suave hover:border-papel hover:text-papel',
+              'inline-flex min-h-[48px] items-center px-4 font-impact text-[17px] uppercase leading-none transition-colors',
+              on ? 'bg-papel text-asfalto-27' : 'border-2 border-linha text-suave hover:border-papel hover:text-papel',
             )}
           >
             {a.label}
@@ -227,10 +201,42 @@ export function AbasRua<T extends string>({
 /** Estado vazio no degrau CHÃO: contorno tracejado + frase na voz. */
 export function VazioRua({ titulo, frase, children }: { titulo: ReactNode; frase?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 border-2 border-dashed border-fio px-5 py-8">
+    <div className="flex flex-col items-start gap-3 border-2 border-dashed border-fio px-4 py-5">
       <span className="font-impact text-[24px] uppercase leading-none text-papel">{titulo}</span>
-      {frase != null && <p className="font-voz text-[22px] leading-[1.05] text-suave">{frase}</p>}
+      {frase != null && <p className="text-[15px] leading-snug text-suave">{frase}</p>}
       {children}
+    </div>
+  );
+}
+
+/** O prêmio da liga: um nome e um número grande em ouro. */
+export function PremioRua({ rotulo, valor, sub }: { rotulo: ReactNode; valor: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="flex min-h-[64px] min-w-0 items-center justify-between gap-3 border-l-[5px] border-ouro-27 bg-concreto px-4 py-2.5">
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-impact text-[20px] uppercase leading-tight text-papel">{rotulo}</span>
+        {sub != null && <span className="text-[14px] leading-tight text-suave">{sub}</span>}
+      </span>
+      <span className="shrink-0 whitespace-nowrap font-impact text-[clamp(26px,7.5vw,38px)] leading-none text-ouro-27 tabular-nums">{valor}</span>
+    </div>
+  );
+}
+
+/** Regras curtas, uma por linha. Mora dentro da `Dobra` "Como funciona". */
+export function RegrasRua({ itens }: { itens: ReadonlyArray<ReactNode> }) {
+  return (
+    <ul className="flex flex-col gap-2.5 px-1 text-[16px] leading-snug text-papel">
+      {itens.map((r, i) => <li key={i} className="border-l-[3px] border-linha pl-3">{r}</li>)}
+    </ul>
+  );
+}
+
+/** Um número e o nome dele. */
+export function NumeroRua({ rotulo, valor, ouro }: { rotulo: ReactNode; valor: ReactNode; ouro?: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 bg-concreto px-3 py-3">
+      <span className={cn('truncate font-impact text-[30px] leading-tight tabular-nums', ouro ? 'text-ouro-27' : 'text-papel')}>{valor}</span>
+      <span className="text-[14px] leading-tight text-suave">{rotulo}</span>
     </div>
   );
 }

@@ -16,15 +16,15 @@ export function BotaoDeAvisos() {
   return (
     <div className="flex min-w-0 items-center justify-between gap-3 border-2 border-linha px-4 py-3">
       <div className="flex min-w-0 flex-col">
-        <span className="font-impact text-[16px] uppercase text-papel">{L('Avisos no celular', 'Phone alerts')}</span>
-        <span className="font-prova text-[11.5px] text-mudo">
+        <span className="font-impact text-[20px] uppercase leading-tight text-papel">{L('Avisos no celular', 'Phone alerts')}</span>
+        <span className="text-[14px] text-suave">
           {estado === 'negado'
-            ? L('Bloqueados no navegador. Libere nas configurações do site.', 'Blocked in the browser. Allow them in site settings.')
-            : L('Mata-mata às 19h e um lembrete se você ainda não jogou no dia.', '7pm knockout and a reminder if you have not played today.')}
+            ? L('Libere no navegador.', 'Allow in the browser.')
+            : L('Mata-mata às 19h e lembrete do dia.', '7pm knockout and a daily reminder.')}
         </span>
       </div>
       {estado !== 'negado' ? (
-        <button type="button" disabled={ocupado} onClick={() => void alternar()} className={estado === 'ligado' ? 'shrink-0 border-2 border-linha px-3 py-1.5 font-impact text-[14px] uppercase text-papel' : 'shrink-0 bg-ouro-27 px-3 py-1.5 font-impact text-[14px] uppercase text-asfalto'}>
+        <button type="button" disabled={ocupado} onClick={() => void alternar()} className={estado === 'ligado' ? 'shrink-0 min-h-[48px] border-2 border-linha px-4 font-impact text-[18px] uppercase text-papel' : 'shrink-0 min-h-[48px] border-2 border-papel px-4 font-impact text-[18px] uppercase text-papel'}>
           {estado === 'ligado' ? L('Desligar', 'Turn off') : L('Ligar', 'Turn on')}
         </button>
       ) : null}

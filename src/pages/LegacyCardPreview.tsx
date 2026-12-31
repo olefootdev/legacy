@@ -156,7 +156,7 @@ export function LegacyCardPreview() {
               className="font-display uppercase text-white/40"
               style={{ fontSize: 10, letterSpacing: '0.3em' }}
             >
-              {L('Médio (Plantel)', 'Medium (Squad)')}
+              {L('Médio (Elenco)', 'Medium (Squad)')}
             </div>
             <LegacyPlayerCard
               name={variant.name}
