@@ -215,6 +215,7 @@ const ElencoVivo = lazy(() => import('./pages/ElencoVivo'));
 const Carreira = lazy(() => import('./pages/Carreira'));
 const Medalhas = lazy(() => import('./pages/Medalhas'));
 const Historia = lazy(() => import('./pages/Historia'));
+const Album = lazy(() => import('./pages/Album'));
 const Missions = lazy(() => import('./pages/Missions').then((m) => ({ default: m.Missions })));
 const CalendarPage = lazy(() => import('./pages/Calendar').then((m) => ({ default: m.Calendar })));
 const Leagues = lazy(() => import('./pages/Leagues').then((m) => ({ default: m.Leagues })));
@@ -767,6 +768,7 @@ as a nice MVP. Let's Play Together! ⚽
             <Route path="/manager/carreira" element={<Carreira />} />
             <Route path="/manager/medalhas" element={<Medalhas />} />
             <Route path="/historia" element={<Historia />} />
+            <Route path="/album" element={<Album />} />
             <Route path="/clube/elenco-vivo" element={<ElencoVivo />} />
             <Route path="/clube/conselho" element={<Conselho />} />
             <Route path="/eventos" element={<PasseEEventos />} />

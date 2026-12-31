@@ -4,6 +4,7 @@ import { Camera, ChevronRight, Crown, Lock, Trophy, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CartaoDoRespeito } from '@/respeito/CartaoDoRespeito';
 import { MarcoCard } from '@/social/MarcoCard';
+import { PortaDoAlbum } from '@/album/PortaDoAlbum';
 import { arteDaCara, cardDe } from '@/historia/card';
 import { signOutGame } from '@/supabase/auth';
 import { useTrainerAvatarUpload } from '@/hooks/useTrainerAvatarUpload';
@@ -146,6 +147,7 @@ export function Manager() {
 
       <MarcoCard />
       <CartaoDoRespeito />
+      <PortaDoAlbum />
 
       {social.incoming.length > 0 ? (
         <button type="button" onClick={() => setDrawer('network')} className="flex min-h-[64px] items-center justify-between gap-3 border-l-[5px] border-rua bg-concreto px-4 text-left font-impact text-[20px] uppercase text-papel">

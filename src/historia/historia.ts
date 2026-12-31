@@ -25,6 +25,8 @@ export interface HistoriaState {
   tentativas: Record<string, number>;
   /** Segura a bronca (/segura): o recorde em minutos, de 0 a 20. */
   segura?: number;
+  /** Álbum: o nível (1 Prata, 2 Ouro) em que a pessoa já virou cada card. */
+  cards?: Record<string, 1 | 2>;
   /** Resultado que a tela da história ainda não contou. */
   ultimo?: UltimoJogo;
 }
@@ -115,6 +117,8 @@ export function hidratarHistoria(raw: unknown): HistoriaState | undefined {
   for (const [k, v] of Object.entries(rec(r.escolhas))) if (typeof v === 'string' && ESCOLHAS[k]?.includes(v)) out.escolhas[k] = v;
   for (const c of CAPS) if (num(rec(r.tentativas)[c])) out.tentativas[c] = num(rec(r.tentativas)[c]);
   if (limparMinutos(r.segura) >= 0) out.segura = limparMinutos(r.segura);
+  const cards = Object.fromEntries(CAPS.flatMap((c) => { const v = rec(r.cards)[c]; return out.vencidos[c] && (v === 1 || (v === 2 && out.missoes.includes(c))) ? [[c, v as 1 | 2]] : []; }));
+  if (Object.keys(cards).length) out.cards = cards;
   const u = rec(r.ultimo);
   if (CAPS.includes(String(u.cap))) out.ultimo = { cap: Number(u.cap), venceu: u.venceu === true, gf: num(u.gf), gc: num(u.gc), primeira: u.primeira === true, missao: u.missao === true, ...(u.pen === true ? { pen: true } : {}) };
   return out;
@@ -127,11 +131,14 @@ export function juntarHistoria(local: HistoriaState | undefined, nuvem: Historia
   for (const [c, v] of Object.entries(local.vencidos)) if (!vencidos[c] || v.dia <= vencidos[c]!.dia) vencidos[c] = v;
   const tentativas = { ...nuvem.tentativas };
   for (const [c, n] of Object.entries(local.tentativas)) tentativas[c] = Math.max(n, tentativas[c] ?? 0);
+  const cards: Record<string, 1 | 2> = { ...nuvem.cards };
+  for (const [c, n] of Object.entries(local.cards ?? {})) if (n > (cards[c] ?? 0)) cards[c] = n;
   return {
     nome9: local.nome9 ?? nuvem.nome9, vencidos, tentativas,
     missoes: [...new Set([...nuvem.missoes, ...local.missoes])],
     escolhas: { ...nuvem.escolhas, ...local.escolhas },
     ...(local.segura != null || nuvem.segura != null ? { segura: Math.max(local.segura ?? 0, nuvem.segura ?? 0) } : {}),
+    ...(Object.keys(cards).length ? { cards } : {}),
     ultimo: local.ultimo,
   };
 }

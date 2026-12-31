@@ -16,6 +16,7 @@
  */
 
 import { ENVELOPE_DO_ICARO, PREMIO, depoisDaPartida, escolher, historiaVazia, limparMinutos, limparNome, quantosVencidos, venceuCapitulo } from '@/historia/historia';
+import { virarCard } from '@/album/album';
 import { cardDe, comCapitulos, escalarCard, montarCard } from '@/historia/card';
 import { comRespeito } from '@/respeito/conferir';
 import { DO_SERVIDOR } from '@/respeito/medalhas';
@@ -3299,6 +3300,10 @@ function gameReducerBase(state: OlefootGameState, action: GameAction): OlefootGa
       // O envelope é presente: entra na carteira, não conta como carreira.
       if (action.onde !== '2' || action.opcao !== 'aceitar') return { ...state, historia };
       return { ...state, historia, finance: withExpHistory(grantGiftExp(state.finance, ENVELOPE_DO_ICARO), ENVELOPE_DO_ICARO, L('História: o envelope do Ícaro', 'Story: Ícaro’s envelope')) };
+    }
+    case 'ALBUM_VIRAR': {
+      const historia = virarCard(state.historia, action.n);
+      return historia === state.historia ? state : { ...state, historia };
     }
     case 'HISTORIA_CONTADA':
       return state.historia?.ultimo ? { ...state, historia: { ...state.historia, ultimo: undefined } } : state;

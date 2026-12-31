@@ -971,6 +971,8 @@ export type GameAction =
   | ({ type: 'HISTORIA_CARD' } & import('@/historia/card').PedidoDeCard)
   | { type: 'HISTORIA_SEGUROU'; minutos: number }
   | { type: 'HISTORIA_ESCOLHER'; onde: string; opcao: string }
+  /** Álbum: virou o card deste chefe pela primeira vez (ou de novo, quando subiu para Ouro). */
+  | { type: 'ALBUM_VIRAR'; n: number }
   | { type: 'HISTORIA_CONTADA' }
   /** História: tira o chefe do próximo jogo (a Partida Rápida volta a achar adversário). */
   | { type: 'HISTORIA_SAIR' }

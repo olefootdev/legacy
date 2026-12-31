@@ -12,6 +12,7 @@ import { naoSaiDoClube as naoSaiNoServidor } from '../server/src/routes/squadMar
 import { naoSaiDoClube } from '../src/onboarding/sorteioFundacao';
 import { TIMES, adversarioDoCapitulo, capituloDoAdversario, elencoDoChefe } from '../src/historia/chefes';
 import { ESCOLHAS, PREMIO, ajusteDoChefe, hidratarHistoria, juntarHistoria, limparNome, venceuCapitulo } from '../src/historia/historia';
+import { CARDS, cardFechado, nivelDoCard, quantosCards } from '../src/album/album';
 import { medalhaPorId } from '../src/respeito/medalhas';
 
 let ok = 0, ruim = 0;
@@ -119,6 +120,26 @@ const a1 = hidratarHistoria({ nome9: 'Vó', vencidos: { 1: { dia: '2027-01-01' }
 const b1 = hidratarHistoria({ vencidos: { 1: { dia: '2027-01-02' } }, missoes: [], escolhas: { 1: 'joga', 2: 'aceitar' }, tentativas: { 1: 4 } });
 const j1 = juntarHistoria(b1, a1)!;
 check('dois aparelhos: soma tudo', Object.keys(j1.vencidos).length === 2 && j1.vencidos[1]!.dia === '2027-01-01' && j1.nome9 === 'Vó' && j1.missoes.length === 1 && j1.tentativas[1] === 4 && j1.escolhas[1] === 'joga');
+
+console.log('\n══ álbum de cards');
+{
+  let s = base();
+  check('começa vazio, e virar card que não se tem não faz nada', quantosCards(s.historia) === 0 && gameReducer(s, { type: 'ALBUM_VIRAR', n: 1 }) === s);
+  s = jogo(s, 1, 2, 1);
+  check('vencer o chefe dá o card de Prata, de costas', nivelDoCard(s.historia, 1) === 1 && cardFechado(s.historia, 1) && nivelDoCard(s.historia, 2) === 0);
+  const antes = s;
+  s = gameReducer(s, { type: 'ALBUM_VIRAR', n: 1 });
+  check('virar vale uma vez e não mexe em EXP nem no elenco', !cardFechado(s.historia, 1) && gameReducer(s, { type: 'ALBUM_VIRAR', n: 1 }) === s && s.finance === antes.finance && s.players === antes.players);
+  s = jogo(s, 1, 0, 1);
+  check('perder a revanche não tira o card', nivelDoCard(s.historia, 1) === 1 && !cardFechado(s.historia, 1));
+  s = jogo(s, 1, 2, 0);
+  check('cumprir a missão depois passa para Ouro, e ele volta de costas', nivelDoCard(s.historia, 1) === 2 && cardFechado(s.historia, 1));
+  s = gameReducer(s, { type: 'ALBUM_VIRAR', n: 1 });
+  check('o save guarda o que já foi virado', rehydrateGameState(JSON.parse(JSON.stringify(s)))?.historia?.cards?.[1] === 2);
+  check('save mexido não inventa card', !hidratarHistoria({ cards: { 1: 2, 7: 2 } })?.cards && !hidratarHistoria({ vencidos: { 1: { dia: 'x', gf: 1, gc: 0 } }, cards: { 1: 2, 2: 1 } })?.cards);
+  check('dois aparelhos: fica o nível mais alto já virado', juntarHistoria(s.historia, antes.historia)?.cards?.[1] === 2 && juntarHistoria(antes.historia, s.historia)?.cards?.[1] === 2);
+  check('arte dos cards presente, ou fora do git', !existsSync('public/historia-arte') || CARDS.every((n) => existsSync(`public/historia-arte/card-${n}.webp`)));
+}
 
 console.log(`\n${ok} ok, ${ruim} com problema\n`);
 process.exit(ruim ? 1 : 0);

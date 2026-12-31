@@ -34,7 +34,7 @@ function rotaAtiva(pathname: string, path: string): boolean {
   const dentro = (rotas: string[]) => rotas.some((r) => pathname === r || pathname.startsWith(r + '/'));
   if (path === '/ligas') return dentro(ROTAS_DAS_LIGAS);
   if (path === '/mercado') return dentro(['/legend']);
-  return path === '/manager' && dentro(['/wallet', '/ajuda', '/eventos']);
+  return path === '/manager' && dentro(['/wallet', '/ajuda', '/eventos', '/album']);
 }
 
 function SeloNav({ texto, ativo, calmo }: { texto: string; ativo: boolean; /** Progresso, não pendência. */ calmo?: boolean }) {
