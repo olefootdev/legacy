@@ -12,6 +12,11 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
+// A ficha é em português, seja qual for o idioma da máquina de quem sobe.
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'pt-BR', languages: ['pt-BR'] }, configurable: true });
+const { nomeDaHabilidade, nomeDoAtributo, versoDoLugano } = await import('../src/album/lugano');
+const EDICAO = { Prata: 1, Ouro: 2, Celeste: 3, Rara: 4 } as const;
+
 const args = process.argv.slice(2), deVerdade = args.includes('--de-verdade');
 const [pasta, arqChave] = args.filter((a) => !a.startsWith('--'));
 if (!pasta) { console.error('falta a pasta das mídias'); process.exit(1); }
@@ -21,8 +26,8 @@ const legenda = JSON.parse(readFileSync('legends/lugano/legend.json', 'utf8')).p
   phase: string; title: string; initialSupply: number; entity: { name: string; pos: string; bio: string };
 }[];
 
-function ficha(fase: string, edicao: string, imagem: string, video: string) {
-  const f = legenda.find((x) => x.phase === fase)!;
+function ficha(fase: string, edicao: keyof typeof EDICAO, imagem: string, video: string) {
+  const f = legenda.find((x) => x.phase === fase)!, v = versoDoLugano(EDICAO[edicao]);
   return {
     name: f.entity.name,
     symbol: 'OLECARTA',
@@ -33,6 +38,11 @@ function ficha(fase: string, edicao: string, imagem: string, video: string) {
     attributes: [
       { trait_type: 'Edição', value: edicao }, { trait_type: 'Fase', value: f.title },
       { trait_type: 'Posição', value: f.entity.pos }, { trait_type: 'Total', value: String(f.initialSupply) },
+      // O jogador: os mesmos números do verso da carta (npm run test:verso-lugano).
+      { trait_type: 'Camisa', value: String(v.camisa) }, { trait_type: 'Estilo', value: v.tipo }, { trait_type: 'Força inicial', value: String(v.forca) },
+      { trait_type: 'Bônus no time', value: `${v.time[0]} +${v.time[1]}` },
+      ...v.habilidades.map((h) => ({ trait_type: 'Habilidade', value: nomeDaHabilidade(h) })),
+      ...(Object.keys(v.attrs) as (keyof typeof v.attrs)[]).map((a) => ({ trait_type: nomeDoAtributo(a), value: String(v.attrs[a]) })),
     ],
     properties: { category: 'video', files: [{ uri: imagem, type: 'image/jpeg' }, { uri: video, type: 'video/mp4' }] },
   };

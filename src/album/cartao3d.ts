@@ -2,8 +2,9 @@
 import { L, LOCALE } from '@/i18n/L';
 import { TOTAL, type VitoriaDoCapitulo } from '@/historia/historia';
 import { arte } from '@/historia/Palco';
-import { edicaoDe, type Edicao } from './album';
+import { edicaoDe, LUGANO, type Edicao } from './album';
 import { fichaDoCard } from './ficha';
+import { nomeDaHabilidade, nomeDoAtributo, versoDoLugano, type Atributo } from './lugano';
 import { CARD, VERTICE } from './shader';
 
 export interface CardPraPintar { n: number; nivel: 1 | 2 | 3 | 4; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; /** Carta VENDIDA, numerada (docs/CARTAS-NA-SOLANA.md): ela joga, então o verso não diz que é lembrança. */ edicao?: { total: number; linha: string }; }
@@ -98,7 +99,60 @@ function quebrar(x: Ctx, texto: string, max: number): string[] {
   return [...linhas, atual];
 }
 
-function costas({ n, nivel, vitoria, missao, fechado, edicao }: CardPraPintar, marca: HTMLImageElement, img9: HTMLImageElement): HTMLCanvasElement {
+/** O desenho do fundo do verso, um por fase: a faixa do São Paulo, as listras do Fenerbahçe, o raio do Xerife, o sol do Uruguai. */
+function estampa(x: Ctx, ed: Edicao) {
+  x.save(); caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.clip(); x.fillStyle = PRETO; x.globalAlpha = 0.09;
+  if (ed === 1) { x.fillRect(0, 196, W, 70); x.fillRect(0, 292, W, 130); }
+  else if (ed === 4) for (let i = 0; i < 5; i++) x.fillRect(40 + i * 216, 0, 108, H);
+  else if (ed === 2) for (const d of [0, 420, 840]) poli(x, [[620, d - 120], [1000, d - 120], [760, d + 190], [980, d + 190], [430, d + 700], [610, d + 290], [420, d + 290]], PRETO);
+  else for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, b = a + Math.PI / 16; poli(x, [[790, 250], [790 + 2000 * Math.cos(a), 250 + 2000 * Math.sin(a)], [790 + 2000 * Math.cos(b), 250 + 2000 * Math.sin(b)]], PRETO); }
+  x.restore();
+}
+
+/** O verso do Lugano: o que aquela fase É no jogo. Na carta vendida e na lembrança do Álbum, só muda o rodapé. */
+function costasDoLugano({ n, nivel, edicao }: CardPraPintar, marca: HTMLImageElement): HTMLCanvasElement {
+  const x = tela(), ed = edicaoDe(n, nivel), v = versoDoLugano(ed), cor = PALETA[ed].costas;
+  const escreve = (s: string, px: number, max: number, a: number, b: number, c = PRETO, fonte = IMPACTO, lado: CanvasTextAlign = 'left') => { x.fillStyle = c; x.textAlign = lado; caber(x, s, fonte, px, max); x.fillText(s, a, b); };
+  x.fillStyle = cor; x.fillRect(0, 0, W, H); estampa(x, ed);
+  x.strokeStyle = PRETO; x.lineWidth = 8; caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.stroke();
+  x.drawImage(marcaDe(marca, PRETO, 52), 110, 104);
+  escreve(nomeDoNivelDoCard(n, nivel).toUpperCase(), 52, 300, W - 110, 152, PRETO, IMPACTO, 'right');
+  // Quem ele é nesta fase, com a camisa dela.
+  escreve(fichaDoCard(n, nivel).linha, 168, 620, 106, 322, PRETO, VOZ);
+  escreve(v.onde.toUpperCase(), 50, 620, 110, 396);
+  escreve(String(v.camisa), 250, 200, W - 110, 396, PRETO, IMPACTO, 'right');
+  // Força e estilo.
+  poli(x, chanfro(100, 436, 850, 186, 30), PRETO); poli(x, [[130, 446], [330, 446], [330, 612], [130, 612], [110, 592], [110, 466]], cor);
+  escreve(String(v.forca), 128, 200, 220, 568, PRETO, IMPACTO, 'center'); escreve(L('FORÇA INICIAL', 'STARTING RATING'), 28, 184, 220, 602, PRETO, IMPACTO, 'center');
+  escreve(v.tipo, 92, 570, 358, 530, cor, VOZ); escreve(v.feito.toUpperCase(), 40, 570, 360, 590, PAPEL);
+  // Os três atributos que definem a fase.
+  v.marca.forEach((a, i) => {
+    const q = 100 + i * 290; x.strokeStyle = PRETO; x.lineWidth = 6; caminho(x, chanfro(q + 3, 651, 264, 164, 24)); x.stroke();
+    escreve(String(v.attrs[a]), 108, 240, q + 135, 758, PRETO, IMPACTO, 'center'); escreve(nomeDoAtributo(a).toUpperCase(), 38, 240, q + 135, 802, PRETO, IMPACTO, 'center');
+  });
+  // Os outros dez, em barras.
+  (Object.keys(v.attrs) as Atributo[]).filter((a) => !v.marca.includes(a)).forEach((a, i) => {
+    const q = i % 2 ? 545 : 110, y = 876 + Math.floor(i / 2) * 62;
+    escreve(nomeDoAtributo(a).toUpperCase(), 40, 300, q, y); escreve(String(v.attrs[a]), 46, 80, q + 395, y, PRETO, IMPACTO, 'right');
+    x.globalAlpha = 0.2; x.fillRect(q, y + 9, 395, 8); x.globalAlpha = 1; x.fillRect(q, y + 9, 395 * (v.attrs[a] / 100), 8);
+  });
+  // Habilidades que disparam na partida, e o que ele dá ao time.
+  escreve(L('HABILIDADES', 'SKILLS'), 30, 300, 110, 1196);
+  const bonus = `${v.time[0]} +${v.time[1]}`.toUpperCase();
+  x.font = `400 42px ${IMPACTO}`;
+  const lb = x.measureText(bonus).width + 44, nomes = v.habilidades.map((h) => nomeDaHabilidade(h).toUpperCase());
+  let px = 46; do { px -= 2; x.font = `400 ${px}px ${IMPACTO}`; } while (nomes.reduce((t, s) => t + x.measureText(s).width + 44, 0) > 830 - lb - 24 && px > 20);
+  let q = 110;
+  for (const s of nomes) { x.font = `400 ${px}px ${IMPACTO}`; const l = x.measureText(s).width + 32; poli(x, chanfro(q, 1208, l, 66, 14), PRETO); x.fillStyle = cor; x.textAlign = 'center'; x.fillText(s, q + l / 2, 1241 + px * 0.37); q += l + 12; }
+  escreve(L('NO TIME', 'FOR THE TEAM'), 30, lb, 940 - lb, 1196);
+  x.strokeStyle = PRETO; x.lineWidth = 5; caminho(x, chanfro(940 - lb, 1210, lb, 62, 14)); x.stroke(); escreve(bonus, 42, lb, 940 - lb / 2, 1257, PRETO, IMPACTO, 'center');
+  escreve(v.frase, 64, 830, 110, 1352, PRETO, VOZ);
+  const total = edicao?.total.toLocaleString(LOCALE);
+  escreve(edicao ? L(`${total} CARTAS NUMERADAS. NUNCA MAIS QUE ISSO.`, `${total} NUMBERED CARDS. NEVER MORE.`) : L('LEMBRANÇA DO ÁLBUM. ESTA NÃO ENTRA EM CAMPO.', 'ALBUM KEEPSAKE. THIS ONE DOES NOT PLAY.'), 34, 800, 525, 1420, PRETO, IMPACTO, 'center');
+  return x.canvas;
+}
+
+function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HTMLImageElement, img9: HTMLImageElement): HTMLCanvasElement {
   const x = tela(), c = fichaDoCard(n, nivel);
   x.fillStyle = PALETA[edicaoDe(n, nivel)].costas; x.fillRect(0, 0, W, H);
   x.strokeStyle = PRETO; x.lineWidth = 8; caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.stroke();
@@ -113,13 +167,7 @@ function costas({ n, nivel, vitoria, missao, fechado, edicao }: CardPraPintar, m
   x.font = `400 50px ${IMPACTO}`;
   let y = 520;
   for (const l of quebrar(x, c.quem.toUpperCase(), 830)) { x.fillText(l, 112, y); y += 64; }
-  const fim = edicao ? L(`${edicao.total.toLocaleString(LOCALE)} CARTAS NUMERADAS. NUNCA MAIS QUE ISSO.`, `${edicao.total.toLocaleString(LOCALE)} NUMBERED CARDS. NEVER MORE.`) : L('LEMBRANÇA. NÃO MUDA A FORÇA DO TIME.', 'A KEEPSAKE. IT DOES NOT CHANGE TEAM STRENGTH.');
-  if (c.fatos) {
-    x.font = `400 86px ${VOZ}`; x.fillText(edicao?.linha ?? c.linha, 110, 690); y = 810;
-    for (const f of c.fatos) { caber(x, f.toUpperCase(), IMPACTO, 54, 830); x.fillText(f.toUpperCase(), 110, y); x.fillRect(110, y + 26, 830, 4); y += 110; }
-    caber(x, fim, IMPACTO, 40, 830); x.fillText(fim, 110, 1370);
-    return x.canvas;
-  }
+  const fim = L('LEMBRANÇA. NÃO MUDA A FORÇA DO TIME.', 'A KEEPSAKE. IT DOES NOT CHANGE TEAM STRENGTH.');
   x.font = `400 86px ${VOZ}`; y = Math.max(y + 90, 760);
   for (const l of quebrar(x, c.capa.charAt(0) + c.capa.slice(1).toLocaleLowerCase(LOCALE), 830)) { x.fillText(l, 110, y); y += 88; }
   x.fillRect(110, 1050, 830, 6);
@@ -180,7 +228,7 @@ export function criarMotor(canvas: HTMLCanvasElement, guardarQuadro = false): Mo
       if (morto || vez !== pedido) return false;
       texturas.forEach((t) => gl.deleteTexture(t));
       const [fr, fo] = moldura(ed, marca);
-      texturas = [cenario(cena, f.foco), pessoa, nove(img9, '#fff'), fr, fo, placa(c), costas(c, marca, img9)].map(textura);
+      texturas = [cenario(cena, f.foco), pessoa, nove(img9, '#fff'), fr, fo, placa(c), c.n === LUGANO && !c.fechado ? costasDoLugano(c, marca) : costas(c, marca, img9)].map(textura);
       const b = PALETA[ed].base;
       gl.uniform1f(u.tier, ed); gl.uniform1f(u.solto, f.solto ? 1 : 0); gl.uniform3f(u.base, ...([1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16) / 255) as [number, number, number]));
       pronto = true;

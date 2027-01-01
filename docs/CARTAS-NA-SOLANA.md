@@ -40,16 +40,11 @@ A Solana guarda dono, número e total. A ficha com nome, história, imagem e ví
 
 Sem o passo 4 a rede de verdade não emite: o botão não aparece. O envio usa o Turbo, da ArDrive, pago em SOL. O Irys, dos tutoriais antigos, parou de gravar no Arweave em 01/11/2026.
 
+### O verso
+Cada fase mostra o que ela É no jogo: camisa, força inicial, os 13 atributos, as habilidades que disparam na partida, o bônus do time e uma estampa própria. Os dados moram em `src/album/lugano.ts`; `npm run test:verso-lugano` confere com o `legend.json` e com `skills.py`. Mudou atributo? Gerar as mídias de novo **antes** de subir no Arweave.
+
 ### Aprovação
-Fundador: aprovou arte e textos em 01/01/2027. **Lugano: falta, por escrito.** Os arquivos aprovados estão no repositório privado, em `solana/lugano/`; subir exatamente estes (sha256), sem gerar de novo:
-- `prata.jpg` `56bccc8ff8146f394bef431c7f1938bce6458c9e6ab693b51475f5f804a24c26`
-- `prata.mp4` `d05f2360b5a06d97dab174c487f00b418811707317005d789bc283dfc94c1e14`
-- `rara.jpg` `cac0af087e52f397304d4460b5225e8027d3566fe5d224548a31d78cf1fc3d29`
-- `rara.mp4` `5d729f8fe038ac3b5426c486eba248d7322a66ef1c69b0e8018396c211b20e35`
-- `ouro.jpg` `39cb9e0b5c70c6e5df02f468ff3ac7e8dcf7e17b6a4f9565770553797b34f812`
-- `ouro.mp4` `50237181147ad88fc3d0a73d9c08cf8de2043319c9db7721dd7ae279ade04fc3`
-- `celeste.jpg` `fd7c0c1ebd5cc973d248ae5d80d6a62de44e7b8b4628403ccacbd7ef17ace6fb`
-- `celeste.mp4` `fc173baa4752321629c9b527980ff002f26806bc31d8e3e36910ccad290ffe68`
+**Verso novo (01/01/2027): falta aprovar.** O fundador aprovou a frente em 01/01/2027 e pediu verso próprio por fase. Lugano: falta, por escrito. Subir só os arquivos de `solana/lugano/`, no repositório privado, depois dos dois sins.
 
 ## Custo medido
 Solana local, com o programa oficial: 0,0024 SOL por carta, 0,0012 por coleção. As 3.600 cartas, perto de 9 SOL.
