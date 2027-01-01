@@ -5,7 +5,7 @@ import { BotaoRua } from '@/components/ui';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { L } from '@/i18n/L';
 import { shareImageWithText } from '@/lib/shareImage';
-import { cardFechado, nivelDoCard } from './album';
+import { cardFechado, LUGANO, nivelDoCard } from './album';
 import { fichaDoCard } from './ficha';
 import { Cartao3D } from './Cartao3D';
 import { imagemDoCard, nomeDoNivelDoCard } from './cartao3d';
@@ -21,7 +21,7 @@ export function CardAberto({ n, aoFechar }: { n: number; aoFechar: () => void })
   const nivel = nivelDoCard(h, n);
   if (!nivel) return null;
   const c = fichaDoCard(n, nivel);
-  const fechado = cardFechado(h, n);
+  const fechado = cardFechado(h, n), proximo = nomeDoNivelDoCard(nivel === 1 ? 2 : 3);
   const card = { n, nivel, vitoria: h!.vencidos[n], missao: nivel === 2 };
   const mandar = async () => {
     setMandando(true); setFalhou(false);
@@ -39,13 +39,13 @@ export function CardAberto({ n, aoFechar }: { n: number; aoFechar: () => void })
         <button type="button" onClick={() => janela.current?.close()} aria-label={L('Fechar', 'Close')} className="flex h-12 w-12 shrink-0 items-center justify-center self-end text-papel hover:text-rua focus-visible:outline-2 focus-visible:outline-rua"><X className="h-7 w-7" aria-hidden /></button>
         <Cartao3D card={{ ...card, fechado }} virar={giros} aoVirar={() => dispatch({ type: 'ALBUM_VIRAR', n })} className="min-h-0 w-full flex-1" />
         <p aria-live="polite" className="min-h-[34px] shrink-0 text-center font-voz text-[28px] leading-tight">
-          {fechado ? (nivel === 2 && h?.cards?.[n] ? L('Seu card virou Ouro', 'Your card turned Gold') : L('Card novo', 'New card')) : `${c.nome} · ${nomeDoNivelDoCard(nivel)}`}
+          {fechado ? (nivel > 1 && h?.cards?.[n] ? L(`Seu card virou ${nomeDoNivelDoCard(nivel)}`, `Your card turned ${nomeDoNivelDoCard(nivel)}`) : L('Card novo', 'New card')) : `${c.nome} · ${nomeDoNivelDoCard(nivel)}`}
         </p>
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:[&>*]:flex-1">
           <BotaoRua variante={fechado ? undefined : 'contorno'} className="w-full" onClick={() => setGiros((v) => v + 1)}>{L('Virar', 'Flip')}</BotaoRua>
           {fechado ? null : <BotaoRua className="w-full" busy={mandando} onClick={() => void mandar()}>{L('Mandar', 'Send')}</BotaoRua>}
         </div>
-        {!fechado && nivel === 1 ? <p className="shrink-0 text-center text-[15px] text-suave">{L(`Para virar Ouro: ${c.paraOuro}.`, `To turn it Gold: ${c.paraOuro}.`)}</p> : null}
+        {!fechado && nivel < (n === LUGANO ? 3 : 2) ? <p className="shrink-0 text-center text-[15px] text-suave">{L(`Para virar ${proximo}: ${c.paraSubir}.`, `To turn it ${proximo}: ${c.paraSubir}.`)}</p> : null}
         {falhou ? <p role="alert" className="shrink-0 text-center text-[15px] text-baixa">{L('Não deu para montar a imagem. Tente de novo.', 'Could not make the image. Try again.')}</p> : null}
       </div>
     </dialog>

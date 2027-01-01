@@ -144,8 +144,11 @@ console.log('\n══ álbum de cards');
   check('Lugano: virar não mexe em EXP nem no elenco, e o save guarda', virado.finance === antes.finance && virado.players === antes.players && rehydrateGameState(JSON.parse(JSON.stringify(virado)))?.historia?.cards?.[LUGANO] === 1);
   const sete = { ...virado.historia!, vencidos: Object.fromEntries(CHEFES.map((n) => [n, { dia: '2027-01-03', gf: 1, gc: 0 }])) };
   check('Lugano: os sete vencidos passam para Ouro, e ele volta de costas', nivelDoCard(sete, LUGANO) === 2 && cardFechado(sete, LUGANO) && quantosCards(sete) === CARDS.length);
+  const tudo = { ...sete, missoes: CHEFES.map(String), cards: { [LUGANO]: 2 as const } };
+  check('Lugano: com as sete missões vira Celeste, volta de costas, e o save guarda', nivelDoCard(tudo, LUGANO) === 3 && cardFechado(tudo, LUGANO) && hidratarHistoria(gameReducer({ ...virado, historia: tudo }, { type: 'ALBUM_VIRAR', n: LUGANO }).historia)?.cards?.[LUGANO] === 3);
+  check('Lugano: seis missões não bastam, e nenhum chefe passa de Ouro', nivelDoCard({ ...tudo, missoes: ['1', '2', '3', '4', '5', '6'] }, LUGANO) === 2 && CHEFES.every((n) => nivelDoCard(tudo, n) === 2) && !hidratarHistoria({ ...sete, cards: { 8: 3 } })?.cards?.[LUGANO]);
   check('Lugano: save mexido não inventa Ouro', !hidratarHistoria({ vencidos: { 1: { dia: 'x', gf: 1, gc: 0 } }, cards: { 8: 2 } })?.cards && !hidratarHistoria({ cards: { 8: 1 } })?.cards);
-  check('arte dos cards presente, ou fora do git', !existsSync('public/historia-arte') || [...CHEFES.map((n) => `card-${n}`), 'card-lugano', 'cena-lugano-1', 'cena-lugano-2'].every((a) => existsSync(`public/historia-arte/${a}.webp`)));
+  check('arte dos cards presente, ou fora do git', !existsSync('public/historia-arte') || [...CHEFES.map((n) => `card-${n}`), ...[1, 2, 3].flatMap((n) => [`card-lugano-${n}`, `cena-lugano-${n}`, `busto-lugano-${n}`])].every((a) => existsSync(`public/historia-arte/${a}.webp`)));
 }
 
 console.log(`\n${ok} ok, ${ruim} com problema\n`);

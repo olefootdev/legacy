@@ -25,17 +25,17 @@ export interface HistoriaState {
   tentativas: Record<string, number>;
   /** Segura a bronca (/segura): o recorde em minutos, de 0 a 20. */
   segura?: number;
-  /** Álbum: o nível (1 Prata, 2 Ouro) em que a pessoa já virou cada card. */
-  cards?: Record<string, 1 | 2>;
+  /** Álbum: o nível (1 Prata, 2 Ouro, 3 Celeste) em que a pessoa já virou cada card. */
+  cards?: Record<string, 1 | 2 | 3>;
   /** Resultado que a tela da história ainda não contou. */
   ultimo?: UltimoJogo;
 }
 export const historiaVazia = (): HistoriaState => ({ vencidos: {}, missoes: [], escolhas: {}, tentativas: {} });
 
 export const venceuCapitulo = (h: HistoriaState | undefined, n: number) => !!h?.vencidos[n];
-/** O card do embaixador Diego Lugano no Álbum: Prata com o primeiro chefe, Ouro com os sete. */
+/** O card do embaixador Diego Lugano no Álbum: Prata com o primeiro chefe, Ouro com os sete, Celeste com os sete e as sete missões. */
 export const CARD_DO_LUGANO = 8;
-export const nivelDoLugano = (h: HistoriaState | undefined): 0 | 1 | 2 => (venceuCapitulo(h, TOTAL) ? 2 : venceuCapitulo(h, 1) ? 1 : 0);
+export const nivelDoLugano = (h: HistoriaState | undefined): 0 | 1 | 2 | 3 => (venceuCapitulo(h, TOTAL) ? (h!.missoes.length >= TOTAL ? 3 : 2) : venceuCapitulo(h, 1) ? 1 : 0);
 export const capituloAberto = (h: HistoriaState | undefined, n: number) => n === 1 || venceuCapitulo(h, n - 1);
 export const quantosVencidos = (h: HistoriaState | undefined) => Object.keys(h?.vencidos ?? {}).length;
 export const capituloAtual = (h: HistoriaState | undefined) => Math.min(TOTAL, quantosVencidos(h) + 1);
@@ -120,9 +120,9 @@ export function hidratarHistoria(raw: unknown): HistoriaState | undefined {
   for (const [k, v] of Object.entries(rec(r.escolhas))) if (typeof v === 'string' && ESCOLHAS[k]?.includes(v)) out.escolhas[k] = v;
   for (const c of CAPS) if (num(rec(r.tentativas)[c])) out.tentativas[c] = num(rec(r.tentativas)[c]);
   if (limparMinutos(r.segura) >= 0) out.segura = limparMinutos(r.segura);
-  const cards = Object.fromEntries(CAPS.flatMap((c) => { const v = rec(r.cards)[c]; return out.vencidos[c] && (v === 1 || (v === 2 && out.missoes.includes(c))) ? [[c, v as 1 | 2]] : []; }));
+  const cards: Record<string, 1 | 2 | 3> = Object.fromEntries(CAPS.flatMap((c) => { const v = rec(r.cards)[c]; return out.vencidos[c] && (v === 1 || (v === 2 && out.missoes.includes(c))) ? [[c, v as 1 | 2]] : []; }));
   const lugano = rec(r.cards)[CARD_DO_LUGANO];
-  if ((lugano === 1 || lugano === 2) && lugano <= nivelDoLugano(out)) cards[CARD_DO_LUGANO] = lugano;
+  if ((lugano === 1 || lugano === 2 || lugano === 3) && lugano <= nivelDoLugano(out)) cards[CARD_DO_LUGANO] = lugano;
   if (Object.keys(cards).length) out.cards = cards;
   const u = rec(r.ultimo);
   if (CAPS.includes(String(u.cap))) out.ultimo = { cap: Number(u.cap), venceu: u.venceu === true, gf: num(u.gf), gc: num(u.gc), primeira: u.primeira === true, missao: u.missao === true, ...(u.pen === true ? { pen: true } : {}) };
@@ -136,7 +136,7 @@ export function juntarHistoria(local: HistoriaState | undefined, nuvem: Historia
   for (const [c, v] of Object.entries(local.vencidos)) if (!vencidos[c] || v.dia <= vencidos[c]!.dia) vencidos[c] = v;
   const tentativas = { ...nuvem.tentativas };
   for (const [c, n] of Object.entries(local.tentativas)) tentativas[c] = Math.max(n, tentativas[c] ?? 0);
-  const cards: Record<string, 1 | 2> = { ...nuvem.cards };
+  const cards: Record<string, 1 | 2 | 3> = { ...nuvem.cards };
   for (const [c, n] of Object.entries(local.cards ?? {})) if (n > (cards[c] ?? 0)) cards[c] = n;
   return {
     nome9: local.nome9 ?? nuvem.nome9, vencidos, tentativas,

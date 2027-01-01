@@ -31,7 +31,7 @@ function Embaixador({ aoAbrir }: { aoAbrir: () => void }) {
     <span className="flex min-w-0 flex-1 flex-col gap-1.5 text-left">
       <span className="font-impact text-[15px] uppercase text-rua">{f.quem}</span>
       <span className="font-voz text-[clamp(30px,9vw,48px)] leading-none text-papel">{f.nome}</span>
-      <span className="text-[15px] leading-snug text-suave">{fechado ? L('Card novo. Toque para virar.', 'New card. Tap to flip.') : !nivel ? L('Vença o primeiro chefe e ele é seu. Vença os sete e ele vira Ouro.', 'Beat the first boss and he is yours. Beat all seven and he turns Gold.') : nivel === 1 ? L(`Card de Prata. Para virar Ouro: ${f.paraOuro}.`, `Silver card. To turn it Gold: ${f.paraOuro}.`) : L('Card de Ouro. Os sete caíram.', 'Gold card. All seven fell.')}</span>
+      <span className="text-[15px] leading-snug text-suave">{fechado ? L('Card novo. Toque para virar.', 'New card. Tap to flip.') : !nivel ? L('Vença o primeiro chefe e ele é seu. Os sete dão o Ouro. Com as sete missões, a Celeste.', 'Beat the first boss and he is yours. All seven give you Gold. With all seven missions, the Celeste.') : nivel === 1 ? L(`Prata. Para virar Ouro: ${f.paraSubir}.`, `Silver. To turn it Gold: ${f.paraSubir}.`) : nivel === 2 ? L(`Ouro. Para virar Celeste: ${f.paraSubir}.`, `Gold. To turn it Celeste: ${f.paraSubir}.`) : L('Celeste, o card mais raro do álbum.', 'Celeste, the rarest card in the album.')}</span>
     </span>
   );
   const caixa = 'group flex w-full min-w-0 items-center gap-3 border-2 bg-concreto p-3 sm:gap-5 sm:p-5';
@@ -46,8 +46,8 @@ function Embaixador({ aoAbrir }: { aoAbrir: () => void }) {
     );
   }
   return (
-    <button type="button" onClick={aoAbrir} className={`${caixa} hover:border-papel focus-visible:outline-2 focus-visible:outline-rua ${fechado ? 'border-rua' : nivel === 2 ? 'border-ouro-27' : 'border-linha'}`}>
-      <span className="relative block aspect-[12/17] w-[42%] max-w-[240px] shrink-0"><Foto card={{ n: LUGANO, nivel, missao: nivel === 2, ...(fechado ? { fechado } : {}) }} /></span>
+    <button type="button" onClick={aoAbrir} className={`${caixa} hover:border-papel focus-visible:outline-2 focus-visible:outline-rua ${fechado ? 'border-rua' : nivel === 3 ? 'border-[#8fcbf7]' : nivel === 2 ? 'border-ouro-27' : 'border-linha'}`}>
+      <span className="relative block aspect-[12/17] w-[42%] max-w-[240px] shrink-0"><Foto card={{ n: LUGANO, nivel, missao: nivel > 1, ...(fechado ? { fechado } : {}) }} /></span>
       {texto}
     </button>
   );

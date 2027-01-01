@@ -143,7 +143,8 @@ export function LegacyMarketCard({
               <img
                 src={portrait}
                 alt={row.name}
-                className="ole-player-photo-bw h-full w-full object-cover transition-[filter] duration-500 group-hover:[filter:grayscale(0)_contrast(1.03)]"
+                // Busto desenhado (figurinha) fica sempre em cor; foto segue P&B→cor.
+                className={cn('h-full w-full object-cover', !portrait.includes('/historia-arte/busto-') && 'ole-player-photo-bw transition-[filter] duration-500 group-hover:[filter:grayscale(0)_contrast(1.03)]')}
                 // Foco que o admin definiu (portrait_focus_x/y/zoom). Ver AdminLegendCreatorPanel.
                 style={legacyPortraitFocusStyle(row)}
                 referrerPolicy="no-referrer"

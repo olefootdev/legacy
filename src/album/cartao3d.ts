@@ -5,15 +5,16 @@ import { arte } from '@/historia/Palco';
 import { fichaDoCard } from './ficha';
 import { CARD, VERTICE } from './shader';
 
-export interface CardPraPintar { n: number; nivel: 1 | 2; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; }
+export interface CardPraPintar { n: number; nivel: 1 | 2 | 3; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; }
 export interface Pose { ry: number; rx: number; t: number; brilho?: number; }
 export interface Motor { mostrar(c: CardPraPintar): Promise<boolean>; pintar(p: Pose, larg: number, alt: number): void; destruir(): void; }
 
-export const nomeDoNivelDoCard = (nivel: 1 | 2) => (nivel === 2 ? L('Ouro', 'Gold') : L('Prata', 'Silver'));
+export const nomeDoNivelDoCard = (nivel: 1 | 2 | 3) => [L('Prata', 'Silver'), L('Ouro', 'Gold'), 'Celeste'][nivel - 1]!;
 
 const PALETA = {
   1: { base: '#c9cbd0', risco: '#f4f5f7', faceta: '255,255,255', placa: '#eee9df', topo: '#eee9df', costas: '#d5d7dc' },
   2: { base: '#c9a13b', risco: '#f7dc8c', faceta: '0,0,0', placa: '#e0b440', topo: '#f2d27a', costas: '#d8ad3f' },
+  3: { base: '#4f9edb', risco: '#dff1ff', faceta: '255,255,255', placa: '#8fcbf7', topo: '#eaf6ff', costas: '#86c3ee' },
 } as const;
 const PRETO = '#0d0d0c', PAPEL = '#eee9df', W = 1050, H = 1500;
 type P2 = readonly [number, number];
@@ -47,7 +48,7 @@ const nove = (img: HTMLImageElement, cor: string) => tinta(img, 386, 577, cor, [
 const marcaDe = (img: HTMLImageElement, cor: string, h: number) => tinta(img, Math.round(h * 947.9 / 178.6), h, cor);
 
 /** Devolve a moldura e o mapa de metal dela (r = brilha, g = ângulo da faceta, b = inclinação). */
-function moldura(nivel: 1 | 2, marca: HTMLImageElement): [HTMLCanvasElement, HTMLCanvasElement] {
+function moldura(nivel: 1 | 2 | 3, marca: HTMLImageElement): [HTMLCanvasElement, HTMLCanvasElement] {
   const cor = PALETA[nivel], x = tela(), y = tela();
   x.fillStyle = cor.base; x.fillRect(0, 0, W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
   const J: P2[] = [[109, 190], [109, 330], [109, 640], [109, 950], [109, 1090], [230, 1190], [525, 1190], [820, 1190], [941, 1090], [941, 950], [941, 640], [941, 330], [941, 190], [820, 112], [525, 112], [230, 112]];
@@ -151,7 +152,7 @@ export function criarMotor(canvas: HTMLCanvasElement, guardarQuadro = false): Mo
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   const U = (n: string) => gl.getUniformLocation(prog, n);
-  const u = { R: U('R'), T: U('T'), tier: U('tier'), M: U('M'), base: U('base'), brilho: U('brilho') };
+  const u = { R: U('R'), T: U('T'), tier: U('tier'), M: U('M'), base: U('base'), brilho: U('brilho'), solto: U('solto') };
   ['bg', 'pl', 'nv', 'fr', 'fo', 'pt', 'bk'].forEach((n, i) => gl.uniform1i(U(n), i));
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   let texturas: WebGLTexture[] = [], pedido = 0, pronto = false, morto = false;
@@ -179,7 +180,7 @@ export function criarMotor(canvas: HTMLCanvasElement, guardarQuadro = false): Mo
       const [fr, fo] = moldura(c.nivel, marca);
       texturas = [cenario(cena, f.foco), pessoa, nove(img9, '#fff'), fr, fo, placa(c), costas(c, marca, img9)].map(textura);
       const b = PALETA[c.nivel].base;
-      gl.uniform1f(u.tier, c.nivel); gl.uniform3f(u.base, ...([1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16) / 255) as [number, number, number]));
+      gl.uniform1f(u.tier, c.nivel); gl.uniform1f(u.solto, f.solto ? 1 : 0); gl.uniform3f(u.base, ...([1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16) / 255) as [number, number, number]));
       pronto = true;
       return true;
     },

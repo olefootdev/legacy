@@ -315,7 +315,7 @@ function Resultado({ u, h, fechar }: { u: UltimoJogo; h: HistoriaState; fechar: 
       <p className="text-[18px] leading-relaxed text-papel">{u.venceu ? c.venceu : c.perdeu}</p>
       {!u.venceu ? <p className="border-l-[5px] border-rua bg-concreto px-4 py-3 text-[15px] text-suave">{c.estudo}</p> : null}
       {!u.venceu && cansaco >= CANSADO ? <AvisoDeCansaco quanto={cansaco} /> : null}
-      {cardNovo ? <BotaoRua variante="contorno" className="w-full" onClick={() => setCardAberto(cardNovo)}>{h.cards?.[cardNovo] ? L('Seu card virou Ouro', 'Your card turned Gold') : L('Card novo: virar', 'New card: flip it')}</BotaoRua> : null}
+      {cardNovo ? <BotaoRua variante="contorno" className="w-full" onClick={() => setCardAberto(cardNovo)}>{h.cards?.[cardNovo] ? L('Seu card subiu: virar', 'Your card went up: flip it') : L('Card novo: virar', 'New card: flip it')}</BotaoRua> : null}
       {cardAberto ? <CardAberto key={cardAberto} n={cardAberto} aoFechar={() => setCardAberto(null)} /> : null}
       {u.venceu ? (
         <ul className="flex flex-col text-[16px] text-papel">
