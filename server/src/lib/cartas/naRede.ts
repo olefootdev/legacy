@@ -14,7 +14,7 @@
 import { createHmac } from 'node:crypto';
 import { create, createCollection, fetchCollection, mplCore } from '@metaplex-foundation/mpl-core';
 import {
-  createSignerFromKeypair, publicKey, signerIdentity, type KeypairSigner, type Umi,
+  createSignerFromKeypair, publicKey, signerIdentity, type KeypairSigner, type TransactionBuilder, type Umi,
 } from '@metaplex-foundation/umi';
 import { base58 } from '@metaplex-foundation/umi/serializers';
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
@@ -70,6 +70,22 @@ function enderecoDe(e: Emissor, rotulo: string): KeypairSigner {
 export const enderecoDaColecao = (e: Emissor, carta: string) => enderecoDe(e, `colecao:${carta}`);
 export const enderecoDaCarta = (e: Emissor, carta: string, numero: number) => enderecoDe(e, `carta:${carta}:${numero}`);
 
+/**
+ * Manda e espera PERGUNTANDO pela assinatura, não pelo websocket: na rede de teste (01/01/2027) a
+ * transação entrou e o websocket caído fez a espera estourar como se tivesse falhado.
+ */
+async function enviar(e: Emissor, tx: TransactionBuilder, limiteMs = 40_000): Promise<string> {
+  const assinatura = await tx.send(e.umi);
+  const fim = Date.now() + limiteMs;
+  while (Date.now() < fim) {
+    const [st] = await e.umi.rpc.getSignatureStatuses([assinatura]).catch(() => [null]);
+    if (st?.error) throw new Error(`a rede recusou: ${JSON.stringify(st.error)}`);
+    if (st?.commitment === 'confirmed' || st?.commitment === 'finalized') return base58.deserialize(assinatura)[0];
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  throw new Error('a rede não confirmou a tempo');
+}
+
 const uriDe = (carta: string) => `${SITE}/cartas/${carta}.json`;
 
 /** Cria a coleção da edição, uma vez. Devolve o endereço. */
@@ -77,7 +93,7 @@ export async function garantirColecao(e: Emissor, ed: Edicao): Promise<string> {
   const colecao = enderecoDaColecao(e, ed.carta);
   if (!(await e.umi.rpc.accountExists(colecao.publicKey))) {
     const dono = { type: 'Address' as const, address: e.umi.identity.publicKey };
-    await createCollection(e.umi, {
+    await enviar(e, createCollection(e.umi, {
       collection: colecao,
       name: ed.nome,
       uri: uriDe(ed.carta),
@@ -86,7 +102,7 @@ export async function garantirColecao(e: Emissor, ed: Edicao): Promise<string> {
         { type: 'PermanentFreezeDelegate', frozen: true, authority: dono },
         { type: 'PermanentBurnDelegate', authority: dono },
       ],
-    }).sendAndConfirm(e.umi, { confirm: { commitment: 'confirmed' } });
+    }));
   }
   return colecao.publicKey;
 }
@@ -105,7 +121,7 @@ export async function emitirCarta(
   }
 
   const colecao = await fetchCollection(e.umi, await garantirColecao(e, ed));
-  const r = await create(e.umi, {
+  const assinatura = await enviar(e, create(e.umi, {
     asset: carta,
     collection: colecao,
     owner: publicKey(carteira),
@@ -115,7 +131,6 @@ export async function emitirCarta(
       { type: 'Edition', number: numero },
       { type: 'Attributes', attributeList: [{ key: 'numero', value: String(numero) }, { key: 'total', value: String(ed.total) }] },
     ],
-  }).sendAndConfirm(e.umi, { confirm: { commitment: 'confirmed' } });
-  if (r.result.value.err) throw new Error(`a rede recusou: ${JSON.stringify(r.result.value.err)}`);
-  return { endereco: carta.publicKey, assinatura: base58.deserialize(r.signature)[0] };
+  }));
+  return { endereco: carta.publicKey, assinatura };
 }

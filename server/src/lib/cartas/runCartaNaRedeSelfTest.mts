@@ -61,6 +61,7 @@ function umiLocal(): Umi {
       return tx.signatures[0];
     },
     confirmTransaction: async (s: Uint8Array) => ({ context: { slot: 1 }, value: { err: falhou.get(String(s)) ?? null } }),
+    getSignatureStatuses: async (ss: Uint8Array[]) => ss.map(() => ({ commitment: 'confirmed', error: null })),
     airdrop: naoTem,
   } as unknown as Umi['rpc'];
   return umi;

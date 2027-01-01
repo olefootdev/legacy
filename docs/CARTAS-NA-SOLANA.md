@@ -40,7 +40,7 @@ npm run cartas:rede-de-teste -- chave-de-teste.json   # emite de verdade na rede
 ```
 
 ## Falta
-- Emitir na rede de teste (precisa de SOL de teste) e ver numa Phantom.
+- Ver a carta numa Phantom. Na rede de teste já saíram as nº 1 e 2 (01/01/2027), coleção `CaLxiNdPvKhAWNjt8xDhnjE4QVka9co4EzC9hhF1M7eu`.
 - Parecer jurídico e contrato do Lugano cobrindo a carta digital.
 - Botão no painel para cancelar na rede a carta de um Pix devolvido.
 - Revenda.
