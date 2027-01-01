@@ -38,8 +38,15 @@ for (const id of ['legacy-lugano-revelacao', 'legacy-lugano-consolidacao', 'lega
   await q(`insert into legacy_players (id,name,currency,price_unit_cents) values ($1,$1,'USDT',9500)`, [id]);
   await q(`insert into legacy_player_lots (legacy_player_id,lot_number,supply,price_unit_cents,currency) values ($1,1,2,9500,'USDT')`, [id]);
 }
+const numeradas = readFileSync(process.env.NUMERADAS ?? P + '20270103_cartas_numeradas.sql', 'utf8');
+// Aconteceu em 01/01/2027: este rodou sem o da edição fechada. A venda das outras cartas não pode parar.
+await db.exec(numeradas).catch(async (e) => { console.log('   fora de ordem:', e.message); await db.exec('rollback').catch(() => {}); });
+const foraDeOrdem = await (async () => {
+  const i = (await q(`insert into payment_intents (user_id,external_id,product_kind,product_ref,amount_cents,server_data)
+    values ($1,'fora','card','aberta',52592,'{"card":{"usd_cents":"9500","player":{"id":"aberta","name":"x","mintOverall":"90"}}}') returning id`, [u.davi]))[0].id;
+  try { await q(`select * from carta_reservar($1)`, [i]); await q(`select * from confirm_payment_intent($1,'mp-fora')`, [i]); return 'ok'; } catch (e) { return e.message; }
+})();
 await db.exec(readFileSync(P + '20270103_lugano_edicao_fechada.sql', 'utf8'));
-const numeradas = readFileSync(P + '20270103_cartas_numeradas.sql', 'utf8');
 await db.exec(numeradas); await db.exec(numeradas); // pode rodar de novo
 
 let falhas = 0, n = 0;
@@ -51,6 +58,8 @@ const pix = async (quem, carta = CARTA) => (await q(
 const reservar = async (i) => (await q(`select * from carta_reservar($1)`, [i]))[0];
 const pagar = async (i) => { try { await q(`select * from confirm_payment_intent($1,$2)`, [i, `mp-${i}`]); return 'ok'; } catch (e) { return e.message; } };
 const minha = async (quem) => (await q(`select * from cartas_numeradas where user_id=$1`, [u[quem]]))[0];
+
+ok('SQLs fora de ordem: carta comum continua vendendo', foraDeOrdem === 'ok', foraDeOrdem);
 
 // edição de 2
 const a = await pix('ana'), b = await pix('bia'), c = await pix('caio');

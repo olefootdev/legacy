@@ -10,6 +10,10 @@
 -- =============================================================================
 begin;
 
+-- A coluna nasce no patch da edição fechada. Aqui de novo porque em 01/01/2027 este arquivo rodou sem o
+-- outro: sem ela, a reserva e o gatilho do pagamento falhariam para QUALQUER carta.
+alter table public.legacy_players add column if not exists edicao_fechada boolean not null default false;
+
 -- A vaga segurada enquanto o Pix não é pago. Passou de `ate`, não vale mais (ninguém precisa limpar).
 create table if not exists public.cartas_reservas (
   intent_id         uuid primary key references public.payment_intents(id) on delete cascade,
