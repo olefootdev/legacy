@@ -2,7 +2,7 @@
 import { L } from '@/i18n/L';
 import { CAPITULOS } from '@/historia/capitulos';
 import { TOTAL } from '@/historia/historia';
-import { LUGANO } from './album';
+import { edicaoDe, LUGANO } from './album';
 
 export interface FichaDoCard {
   nome: string; linha: string; letra: string; selo: string; quem: string;
@@ -21,13 +21,14 @@ export interface FichaDoCard {
 const FOCO = [0.92, 1, 1, 0.4, 0.8, 0.5, 0.5];
 const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export function fichaDoCard(n: number, nivel: 1 | 2 | 3): FichaDoCard {
+export function fichaDoCard(n: number, nivel: 1 | 2 | 3 | 4): FichaDoCard {
   if (n === LUGANO) {
+    const e = edicaoDe(n, nivel);
     return {
-      nome: 'Diego Lugano', linha: [L('O Capitão', 'The Captain'), L('O Campeão', 'The Champion'), 'La Celeste'][nivel - 1]!, letra: 'C', selo: L('EMBAIXADOR', 'AMBASSADOR'), quem: L('Embaixador da Olefoot', 'Olefoot ambassador'),
-      fatos: [L('Capitão da seleção uruguaia', 'Uruguay captain'), L('Duas Copas do Mundo', 'Two World Cups'), L('Campeão pelo São Paulo', 'Champion with São Paulo'), L('Embaixador desde 2020', 'Ambassador since 2020')],
-      capa: '', paraSubir: nivel === 1 ? L('vença os sete chefes', 'beat all seven bosses') : L('cumpra as sete missões', 'complete all seven missions'),
-      pessoa: `card-lugano-${nivel}`, cena: `cena-lugano-${nivel}`, parada: `card-lugano-${nivel}`, foco: 0.5, solto: true,
+      nome: 'Diego Lugano', linha: { 1: L('O Capitão', 'The Captain'), 2: L('O Xerife', 'The Sheriff'), 3: 'La Celeste', 4: L('O Campeão', 'The Champion') }[e], letra: 'C', selo: L('EMBAIXADOR', 'AMBASSADOR'), quem: L('Embaixador da Olefoot', 'Olefoot ambassador'),
+      fatos: [L('Capitão da seleção uruguaia', 'Uruguay captain'), L('Duas Copas do Mundo', 'Two World Cups'), e === 4 ? L('Campeão turco pelo Fenerbahçe', 'Turkish champion with Fenerbahçe') : L('Campeão pelo São Paulo', 'Champion with São Paulo'), L('Embaixador desde 2020', 'Ambassador since 2020')],
+      capa: '', paraSubir: nivel === 1 ? L('vença o quarto chefe', 'beat the fourth boss') : nivel === 2 ? L('vença os sete chefes', 'beat all seven bosses') : L('cumpra as sete missões', 'complete all seven missions'),
+      pessoa: `card-lugano-${e}`, cena: `cena-lugano-${e}`, parada: `card-lugano-${e}`, foco: 0.5, solto: true,
     };
   }
   const c = CAPITULOS[n - 1]!;

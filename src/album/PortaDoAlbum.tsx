@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useGameStore } from '@/game/store';
 import { arte } from '@/historia/Palco';
 import { L } from '@/i18n/L';
-import { CARDS, cardFechado, cardsFechados, nivelDoCard, quantosCards } from './album';
+import { BORDA, CARDS, cardFechado, cardsFechados, edicaoDe, nivelDoCard, quantosCards } from './album';
 import { fichaDoCard } from './ficha';
 
 /** A porta do Álbum (Perfil e Carreira): todos os lugares, cheios ou em sombra. Leve: não carrega o 3D. */
@@ -20,7 +20,7 @@ export function PortaDoAlbum() {
         {CARDS.map((n) => {
           const nivel = cardFechado(h, n) ? 0 : nivelDoCard(h, n);
           return (
-            <span key={n} className={`relative aspect-[5/7] overflow-hidden bg-linha ${nivel === 3 ? 'border-2 border-[#8fcbf7]' : nivel === 2 ? 'border-2 border-ouro-27' : nivel === 1 ? 'border-2 border-papel' : cardFechado(h, n) ? 'border-2 border-rua' : 'border border-dashed border-linha'}`}>
+            <span key={n} className={`relative aspect-[5/7] overflow-hidden bg-linha ${nivel ? `border-2 ${BORDA[edicaoDe(n, nivel)]}` : cardFechado(h, n) ? 'border-2 border-rua' : 'border border-dashed border-linha'}`}>
               <img src={arte(fichaDoCard(n, nivel || 1).pessoa)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={{ height: '100%' }} className={`absolute inset-0 w-full max-w-none object-cover object-top ${nivel ? '' : 'brightness-0'}`} />
             </span>
           );

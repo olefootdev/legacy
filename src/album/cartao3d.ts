@@ -2,19 +2,21 @@
 import { L, LOCALE } from '@/i18n/L';
 import { TOTAL, type VitoriaDoCapitulo } from '@/historia/historia';
 import { arte } from '@/historia/Palco';
+import { edicaoDe, type Edicao } from './album';
 import { fichaDoCard } from './ficha';
 import { CARD, VERTICE } from './shader';
 
-export interface CardPraPintar { n: number; nivel: 1 | 2 | 3; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; }
+export interface CardPraPintar { n: number; nivel: 1 | 2 | 3 | 4; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; }
 export interface Pose { ry: number; rx: number; t: number; brilho?: number; }
 export interface Motor { mostrar(c: CardPraPintar): Promise<boolean>; pintar(p: Pose, larg: number, alt: number): void; destruir(): void; }
 
-export const nomeDoNivelDoCard = (nivel: 1 | 2 | 3) => [L('Prata', 'Silver'), L('Ouro', 'Gold'), 'Celeste'][nivel - 1]!;
+export const nomeDoNivelDoCard = (n: number, nivel: 1 | 2 | 3 | 4) => [L('Prata', 'Silver'), L('Ouro', 'Gold'), 'Celeste', L('Rara', 'Rare')][edicaoDe(n, nivel) - 1]!;
 
 const PALETA = {
   1: { base: '#c9cbd0', risco: '#f4f5f7', faceta: '255,255,255', placa: '#eee9df', topo: '#eee9df', costas: '#d5d7dc' },
   2: { base: '#c9a13b', risco: '#f7dc8c', faceta: '0,0,0', placa: '#e0b440', topo: '#f2d27a', costas: '#d8ad3f' },
   3: { base: '#4f9edb', risco: '#dff1ff', faceta: '255,255,255', placa: '#8fcbf7', topo: '#eaf6ff', costas: '#86c3ee' },
+  4: { base: '#2b357f', risco: '#8896ec', faceta: '255,255,255', placa: '#f2cf2c', topo: '#f2cf2c', costas: '#f1d848' },
 } as const;
 const PRETO = '#0d0d0c', PAPEL = '#eee9df', W = 1050, H = 1500;
 type P2 = readonly [number, number];
@@ -48,7 +50,7 @@ const nove = (img: HTMLImageElement, cor: string) => tinta(img, 386, 577, cor, [
 const marcaDe = (img: HTMLImageElement, cor: string, h: number) => tinta(img, Math.round(h * 947.9 / 178.6), h, cor);
 
 /** Devolve a moldura e o mapa de metal dela (r = brilha, g = ângulo da faceta, b = inclinação). */
-function moldura(nivel: 1 | 2 | 3, marca: HTMLImageElement): [HTMLCanvasElement, HTMLCanvasElement] {
+function moldura(nivel: Edicao, marca: HTMLImageElement): [HTMLCanvasElement, HTMLCanvasElement] {
   const cor = PALETA[nivel], x = tela(), y = tela();
   x.fillStyle = cor.base; x.fillRect(0, 0, W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
   const J: P2[] = [[109, 190], [109, 330], [109, 640], [109, 950], [109, 1090], [230, 1190], [525, 1190], [820, 1190], [941, 1090], [941, 950], [941, 640], [941, 330], [941, 190], [820, 112], [525, 112], [230, 112]];
@@ -77,7 +79,7 @@ function moldura(nivel: 1 | 2 | 3, marca: HTMLImageElement): [HTMLCanvasElement,
 }
 
 function placa({ n, nivel }: CardPraPintar): HTMLCanvasElement {
-  const x = tela(), am = PALETA[nivel].placa, c = fichaDoCard(n, nivel);
+  const x = tela(), am = PALETA[edicaoDe(n, nivel)].placa, c = fichaDoCard(n, nivel);
   poli(x, chanfro(70, 1158, 910, 226, 44), am); poli(x, chanfro(78, 1166, 894, 210, 40), PRETO);
   poli(x, [[122, 1166], [286, 1166], [286, 1376], [118, 1376], [78, 1336], [78, 1206]], am);
   x.textAlign = 'center'; x.fillStyle = PRETO; x.font = `400 160px ${IMPACTO}`; x.fillText(c.letra, 184, 1336);
@@ -98,7 +100,7 @@ function quebrar(x: Ctx, texto: string, max: number): string[] {
 
 function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HTMLImageElement, img9: HTMLImageElement): HTMLCanvasElement {
   const x = tela(), c = fichaDoCard(n, nivel);
-  x.fillStyle = PALETA[nivel].costas; x.fillRect(0, 0, W, H);
+  x.fillStyle = PALETA[edicaoDe(n, nivel)].costas; x.fillRect(0, 0, W, H);
   x.strokeStyle = PRETO; x.lineWidth = 8; caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.stroke();
   if (fechado) {
     x.drawImage(tinta(img9, 596, 842, PRETO), 90, 135, 870, 1229);
@@ -106,7 +108,7 @@ function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HT
   }
   x.globalAlpha = 0.1; x.drawImage(nove(img9, PRETO), 215, 250, 620, 926); x.globalAlpha = 1;
   x.fillStyle = PRETO; x.drawImage(marcaDe(marca, PRETO, 64), 110, 120);
-  x.font = `400 56px ${IMPACTO}`; x.textAlign = 'right'; x.fillText(nomeDoNivelDoCard(nivel).toUpperCase(), W - 110, 178); x.textAlign = 'left';
+  x.font = `400 56px ${IMPACTO}`; x.textAlign = 'right'; x.fillText(nomeDoNivelDoCard(n, nivel).toUpperCase(), W - 110, 178); x.textAlign = 'left';
   caber(x, c.nome, VOZ, 190, 830); x.fillText(c.nome, 110, 430);
   x.font = `400 50px ${IMPACTO}`;
   let y = 520;
@@ -170,17 +172,17 @@ export function criarMotor(canvas: HTMLCanvasElement, guardarQuadro = false): Mo
 
   return {
     async mostrar(c) {
-      const vez = ++pedido, f = fichaDoCard(c.n, c.nivel);
+      const vez = ++pedido, f = fichaDoCard(c.n, c.nivel), ed = edicaoDe(c.n, c.nivel);
       const [cena, pessoa, img9, marca] = await Promise.all([
         carregar(arte(f.cena)), carregar(arte(f.pessoa)), carregar('/brand/2027/nove-de-respeito.png'), carregar('/brand/olefoot-yellow-01.svg'),
         document.fonts?.load('80px Anton').catch(() => undefined), document.fonts?.load('80px "Pirata One"').catch(() => undefined),
       ]);
       if (morto || vez !== pedido) return false;
       texturas.forEach((t) => gl.deleteTexture(t));
-      const [fr, fo] = moldura(c.nivel, marca);
+      const [fr, fo] = moldura(ed, marca);
       texturas = [cenario(cena, f.foco), pessoa, nove(img9, '#fff'), fr, fo, placa(c), costas(c, marca, img9)].map(textura);
-      const b = PALETA[c.nivel].base;
-      gl.uniform1f(u.tier, c.nivel); gl.uniform1f(u.solto, f.solto ? 1 : 0); gl.uniform3f(u.base, ...([1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16) / 255) as [number, number, number]));
+      const b = PALETA[ed].base;
+      gl.uniform1f(u.tier, ed); gl.uniform1f(u.solto, f.solto ? 1 : 0); gl.uniform3f(u.base, ...([1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16) / 255) as [number, number, number]));
       pronto = true;
       return true;
     },
