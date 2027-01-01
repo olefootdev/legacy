@@ -44,7 +44,15 @@ Sem o passo 4 a rede de verdade não emite: o botão não aparece. O envio usa o
 Cada fase mostra o que ela É no jogo: camisa, força inicial, os 13 atributos, as habilidades que disparam na partida, o bônus do time e uma estampa própria. Os dados moram em `src/album/lugano.ts`; `npm run test:verso-lugano` confere com o `legend.json` e com `skills.py`. Mudou atributo? Gerar as mídias de novo **antes** de subir no Arweave.
 
 ### Aprovação
-**Verso novo (01/01/2027): falta aprovar.** O fundador aprovou a frente em 01/01/2027 e pediu verso próprio por fase. Lugano: falta, por escrito. Subir só os arquivos de `solana/lugano/`, no repositório privado, depois dos dois sins.
+Fundador: aprovou frente e verso em 01/01/2027. **Lugano: falta, por escrito.** Subir exatamente estes arquivos (sha256), de `solana/lugano/` no repositório privado, sem gerar de novo:
+- `prata.jpg` `56bccc8ff8146f394bef431c7f1938bce6458c9e6ab693b51475f5f804a24c26`
+- `prata.mp4` `a931d4f24c5f5da2a1ec79ef7f094eb82fd6ac849a33d9f2d80c89b9d48862f9`
+- `rara.jpg` `cac0af087e52f397304d4460b5225e8027d3566fe5d224548a31d78cf1fc3d29`
+- `rara.mp4` `5f56b0843ae04ac9a9950f87aeea62962889f39716cbd5f290a40ab55f2aa70f`
+- `ouro.jpg` `39cb9e0b5c70c6e5df02f468ff3ac7e8dcf7e17b6a4f9565770553797b34f812`
+- `ouro.mp4` `b15e59d5600d75b559d67ecf4b497f79e753d209db964ac61edf4b48feb06966`
+- `celeste.jpg` `fd7c0c1ebd5cc973d248ae5d80d6a62de44e7b8b4628403ccacbd7ef17ace6fb`
+- `celeste.mp4` `42208ed12d269d94302eaa00f112a6bafabf3bac5bae2a8a03f9a65602ee70ea`
 
 ## Custo medido
 Solana local, com o programa oficial: 0,0024 SOL por carta, 0,0012 por coleção. As 3.600 cartas, perto de 9 SOL.
