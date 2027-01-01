@@ -21,13 +21,24 @@ Na 1ª versão a carta **não se revende**, nem fora nem dentro do jogo. Abrir d
 3. SQL `supabase/manual-patches/20270103_cartas_numeradas.sql`.
 4. Deploy do servidor no Render e do site.
 5. Só então pôr à venda. Sem o passo 3 a carta vende **sem número e sem trava**.
-6. Ligar a Solana, quando for a hora: `SOLANA_CARTAS_REDE` e `SOLANA_CARTAS_CHAVE` no Render (e `SOLANA_CARTAS_RPC`, opcional). Sem elas a pessoa vê o número e o botão não aparece.
+6. Subir as mídias no Arweave (seção abaixo).
+7. Ligar a Solana, quando for a hora: `SOLANA_CARTAS_REDE` e `SOLANA_CARTAS_CHAVE` no Render (e `SOLANA_CARTAS_RPC`, opcional). Sem elas a pessoa vê o número e o botão não aparece.
 
 ## A chave do emissor
 - Criada pelo fundador, no computador dele. Nunca em chat, git ou print.
 - **Não é a chave da tesouraria do token.** Carteira separada, com pouco SOL (uns 0,5 por vez).
 - Não trocar com a venda em andamento: os endereços saem dela. Guardar cópia.
 - A rede de teste e a principal usam chaves diferentes. Carta começada numa rede não muda para a outra: **não ligar a rede de teste no servidor de produção com cartas vendidas de verdade.**
+
+## As mídias (imagem, vídeo e ficha)
+A Solana guarda dono, número e total. A ficha com nome, história, imagem e vídeo mora no **Arweave**: paga uma vez, não depende do nosso site e **não dá para apagar nem corrigir**. São quatro conjuntos, um por edição; o número não aparece na arte porque a mesma serve a edição inteira.
+
+1. `npm run gerar:midias-solana -- <pasta>` grava as quatro imagens (1600×1600) e vídeos (6 s, em volta) a partir do card do Álbum. Precisa da arte em `public/historia-arte`. A saída é arte: repositório privado.
+2. `npm run cartas:midias -- <pasta>` mostra as fichas. Com uma chave de teste, sobe no ambiente de teste (apaga em ~3 dias, nunca vai para o Arweave).
+3. **O fundador e o Lugano aprovam arte e textos, por escrito.**
+4. O fundador roda com `--de-verdade`, no computador dele, e o resultado vai para `PERMANENTE` em `server/src/lib/cartas/midias.ts`. Deploy no Render.
+
+Sem o passo 4 a rede de verdade não emite: o botão não aparece. O envio usa o Turbo, da ArDrive, pago em SOL. O Irys, dos tutoriais antigos, parou de gravar no Arweave em 01/11/2026.
 
 ## Custo medido
 Solana local, com o programa oficial: 0,0024 SOL por carta, 0,0012 por coleção. As 3.600 cartas, perto de 9 SOL.

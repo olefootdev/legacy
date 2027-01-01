@@ -29,6 +29,7 @@ npm run estudo:respeito     # quanto cada coisa paga de EXP hoje e em quantos di
 npm run test:lancamento       # jogo fechado até 03/01/2027 10:10 BRT: porta do site, do servidor e do banco (docs/OLEFOOT-ENGAJADO.md §8)
 npm run test:cartas-numeradas  # cartas numeradas (docs/CARTAS-NA-SOLANA.md): Pix segura a vaga, pagar dá o número, nunca a 96ª
 npm run test:carta-na-rede     # a carta na Solana, numa Solana local com o programa oficial (sem dinheiro)
+npm run gerar:midias-solana     # imagem e vídeo de cada edição do Lugano para a Solana (-- <pasta>); npm run cartas:midias sobe no Arweave (teste; --de-verdade é para sempre)
 npm run test:lendas-eternas    # quem já partiu (Palhinha) fica em Lendas e sai do mercado: src/data/eternas.ts
 npm run test:missoes-do-dia  # missões do dia contam em qualquer partida (telas: docs/SIMPLIFICACAO-2027.md)
 npm run test:historia       # Modo história (docs/HISTORIA.md): ordem dos capítulos, prêmio único, escolhas, missões, medalhas, cansaço, card do craque, save

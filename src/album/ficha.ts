@@ -26,7 +26,7 @@ export function fichaDoCard(n: number, nivel: 1 | 2 | 3 | 4): FichaDoCard {
     const e = edicaoDe(n, nivel);
     return {
       nome: 'Diego Lugano', linha: { 1: L('O Capitão', 'The Captain'), 2: L('O Xerife', 'The Sheriff'), 3: 'La Celeste', 4: L('O Campeão', 'The Champion') }[e], letra: 'C', selo: L('EMBAIXADOR', 'AMBASSADOR'), quem: L('Embaixador da Olefoot', 'Olefoot ambassador'),
-      fatos: [L('Capitão da seleção uruguaia', 'Uruguay captain'), L('Duas Copas do Mundo', 'Two World Cups'), e === 4 ? L('Campeão turco pelo Fenerbahçe', 'Turkish champion with Fenerbahçe') : L('Campeão pelo São Paulo', 'Champion with São Paulo'), L('Embaixador desde 2020', 'Ambassador since 2020')],
+      fatos: [L('Capitão da seleção uruguaia', 'Uruguay captain'), L('Jogou duas Copas do Mundo', 'Played in two World Cups'), e === 4 ? L('Campeão turco pelo Fenerbahçe', 'Turkish champion with Fenerbahçe') : L('Campeão pelo São Paulo', 'Champion with São Paulo'), L('Embaixador desde 2020', 'Ambassador since 2020')],
       capa: '', paraSubir: nivel === 1 ? L('vença o quarto chefe', 'beat the fourth boss') : nivel === 2 ? L('vença os sete chefes', 'beat all seven bosses') : L('cumpra as sete missões', 'complete all seven missions'),
       pessoa: `card-lugano-${e}`, cena: `cena-lugano-${e}`, parada: `card-lugano-${e}`, foco: 0.5, solto: true,
     };

@@ -178,6 +178,8 @@
     "test:pin": "node scripts/valida-carteira-pin.mjs",
     "test:cartas-numeradas": "node scripts/valida-cartas-numeradas.mjs",
     "test:carta-na-rede": "cd server && NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx src/lib/cartas/runCartaNaRedeSelfTest.mts",
+    "gerar:midias-solana": "node scripts/gerar-midias-solana.mjs",
+    "cartas:midias": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx scripts/cartas-midias-arweave.mts",
     "cartas:rede-de-teste": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx scripts/cartas-na-rede-de-teste.mts",
     "test:card-bro": "node scripts/valida-card-bro.mjs",
     "test:ativacao-3x": "node scripts/valida-ativacao-3x.mjs",

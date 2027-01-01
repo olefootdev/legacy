@@ -10,7 +10,7 @@ import { generateSigner, type Umi } from '@metaplex-foundation/umi';
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import * as lite from 'litesvm';
-import { conferirRede, emissorDoAmbiente, emitirCarta, garantirColecao, montarEmissor } from './naRede.js';
+import { conferirRede, emissorDoAmbiente, emitirCarta, garantirColecao, montarEmissor, trocarFicha } from './naRede.js';
 
 async function programaOficial(): Promise<Uint8Array> {
   const arq = join(tmpdir(), 'olefoot-solana', 'mpl_core.so');
@@ -91,6 +91,12 @@ const r2 = await emitirCarta(e, ed, 17, outro.publicKey);
 ok('pedir de novo: a MESMA carta, sem gastar e sem mudar de dono', r2.endereco === r.endereco && r2.assinatura === null && saldo() === s2 && (await fetchAsset(e.umi, r.endereco as never)).owner === torcedor.publicKey);
 ok('não existe nº 96', await recusa(() => emitirCarta(e, ed, 96, torcedor.publicKey)));
 ok('não existe nº 0', await recusa(() => emitirCarta(e, ed, 0, torcedor.publicKey)));
+
+// a ficha (imagem e vídeo) pode mudar de endereço; quem é dono da carta não mexe nela
+await trocarFicha(e, ed.carta, [17], 'https://arweave.net/prova');
+const a2 = await fetchAsset(e.umi, r.endereco as never);
+ok('a ficha troca na coleção e na carta já emitida', a2.uri === 'https://arweave.net/prova' && (await fetchCollection(e.umi, col)).uri === a2.uri && a2.owner === torcedor.publicKey && a2.edition?.number === 17);
+ok('na rede de verdade, sem ficha no Arweave não emite', await recusa(() => emitirCarta({ ...e, rede: 'mainnet-beta' }, { ...ed, carta: 'carta-sem-ficha' }, 1, torcedor.publicKey)));
 
 // o torcedor (com SOL pra taxa) tenta mandar a carta pra fora
 svm.airdrop(torcedor.publicKey as never, 100_000_000n as never);

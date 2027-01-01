@@ -6,6 +6,7 @@
 import { Hono } from 'hono';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { rateLimit } from '../lib/rateLimit.js';
+import { uriDaFicha } from '../lib/cartas/midias.js';
 import { conferirRede, emissorDoAmbiente, emitirCarta } from '../lib/cartas/naRede.js';
 
 export const cartasRoutes = new Hono();
@@ -17,7 +18,11 @@ async function quem(authHeader: string | undefined): Promise<string | null> {
   return error || !data.user ? null : data.user.id;
 }
 
-const ligado = () => !!process.env.SOLANA_CARTAS_CHAVE?.trim() && !!process.env.SOLANA_CARTAS_REDE?.trim();
+/** Chave posta E as fichas dessas cartas já no lugar definitivo. */
+const ligado = (cartas: string[]) => {
+  const rede = process.env.SOLANA_CARTAS_REDE?.trim();
+  return !!process.env.SOLANA_CARTAS_CHAVE?.trim() && (rede === 'devnet' || rede === 'mainnet-beta') && cartas.every((c) => uriDaFicha(rede, c));
+};
 
 cartasRoutes.get('/api/cartas/minhas', rateLimit(60), async (c) => {
   const uid = await quem(c.req.header('authorization'));
@@ -32,7 +37,7 @@ cartasRoutes.get('/api/cartas/minhas', rateLimit(60), async (c) => {
     legacy_players: { name: string; portrait_public_url: string | null; legacy_player_lots: { lot_number: number; supply: number }[] } | null;
   };
   return c.json({
-    ok: true, ligado: ligado(),
+    ok: true, ligado: ligado((data as unknown as Linha[]).map((l) => l.legacy_player_id)),
     cartas: (data as unknown as Linha[]).map((l) => ({
       carta: l.legacy_player_id, numero: l.numero, situacao: l.situacao, rede: l.rede, endereco: l.endereco,
       nome: l.legacy_players?.name ?? '', retrato: l.legacy_players?.portrait_public_url ?? null,
@@ -49,7 +54,8 @@ cartasRoutes.post('/api/cartas/levar', rateLimit(5), async (c) => {
   if (typeof body?.carta !== 'string') return c.json({ ok: false, error: 'carta obrigatória' }, 400);
 
   const emissor = emissorDoAmbiente();
-  if (!emissor) return c.json({ ok: false, error: 'Ainda não abriu. Sua carta e seu número estão guardados.' }, 503);
+  // Antes de reservar a emissão: sem ficha permanente ela falharia no meio.
+  if (!emissor || !uriDaFicha(emissor.rede, body.carta)) return c.json({ ok: false, error: 'Ainda não abriu. Sua carta e seu número estão guardados.' }, 503);
 
   const ini = await sb.rpc('carta_emitir_iniciar', { p_user: uid, p_carta: body.carta, p_rede: emissor.rede });
   const r = (Array.isArray(ini.data) ? ini.data[0] : ini.data) as

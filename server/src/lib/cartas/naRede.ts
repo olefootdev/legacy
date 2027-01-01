@@ -12,12 +12,13 @@
  *   · cancelável — só para Pix devolvido depois de a carta ter saído do jogo.
  */
 import { createHmac } from 'node:crypto';
-import { create, createCollection, fetchCollection, mplCore } from '@metaplex-foundation/mpl-core';
+import { create, createCollection, fetchAsset, fetchCollection, mplCore, update, updateCollection } from '@metaplex-foundation/mpl-core';
 import {
   createSignerFromKeypair, publicKey, signerIdentity, type KeypairSigner, type TransactionBuilder, type Umi,
 } from '@metaplex-foundation/umi';
 import { base58 } from '@metaplex-foundation/umi/serializers';
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
+import { uriDaFicha } from './midias.js';
 
 export type RedeSolana = 'devnet' | 'mainnet-beta';
 
@@ -26,8 +27,6 @@ const GENESE: Record<RedeSolana, string> = {
   devnet: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG',
   'mainnet-beta': '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d',
 };
-
-const SITE = 'https://game.olefoot.ai';
 
 export interface Emissor { umi: Umi; rede: RedeSolana; chave: Uint8Array }
 export interface Edicao { carta: string; nome: string; total: number }
@@ -86,7 +85,22 @@ async function enviar(e: Emissor, tx: TransactionBuilder, limiteMs = 40_000): Pr
   throw new Error('a rede não confirmou a tempo');
 }
 
-const uriDe = (carta: string) => `${SITE}/cartas/${carta}.json`;
+function uriDe(e: Emissor, carta: string): string {
+  const uri = uriDaFicha(e.rede, carta);
+  if (!uri) throw new Error(`a ficha de ${carta} ainda não está no Arweave`);
+  return uri;
+}
+
+/** Troca o link da ficha da coleção e das cartas já emitidas (o que a rede de teste usa para provar as mídias). */
+export async function trocarFicha(e: Emissor, carta: string, numeros: number[], uri: string): Promise<string[]> {
+  const colecao = await fetchCollection(e.umi, enderecoDaColecao(e, carta).publicKey);
+  const feitas = [await enviar(e, updateCollection(e.umi, { collection: colecao.publicKey, uri }))];
+  for (const n of numeros) {
+    const asset = await fetchAsset(e.umi, enderecoDaCarta(e, carta, n).publicKey);
+    feitas.push(await enviar(e, update(e.umi, { asset, collection: colecao, uri })));
+  }
+  return feitas;
+}
 
 /** Cria a coleção da edição, uma vez. Devolve o endereço. */
 export async function garantirColecao(e: Emissor, ed: Edicao): Promise<string> {
@@ -96,9 +110,9 @@ export async function garantirColecao(e: Emissor, ed: Edicao): Promise<string> {
     await enviar(e, createCollection(e.umi, {
       collection: colecao,
       name: ed.nome,
-      uri: uriDe(ed.carta),
+      uri: uriDe(e, ed.carta),
       plugins: [
-        { type: 'MasterEdition', maxSupply: ed.total, name: ed.nome, uri: uriDe(ed.carta) },
+        { type: 'MasterEdition', maxSupply: ed.total, name: ed.nome, uri: uriDe(e, ed.carta) },
         { type: 'PermanentFreezeDelegate', frozen: true, authority: dono },
         { type: 'PermanentBurnDelegate', authority: dono },
       ],
@@ -126,7 +140,7 @@ export async function emitirCarta(
     collection: colecao,
     owner: publicKey(carteira),
     name: `${ed.nome} nº ${numero} de ${ed.total}`,
-    uri: uriDe(ed.carta),
+    uri: uriDe(e, ed.carta),
     plugins: [
       { type: 'Edition', number: numero },
       { type: 'Attributes', attributeList: [{ key: 'numero', value: String(numero) }, { key: 'total', value: String(ed.total) }] },

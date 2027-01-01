@@ -6,7 +6,7 @@ import { edicaoDe, type Edicao } from './album';
 import { fichaDoCard } from './ficha';
 import { CARD, VERTICE } from './shader';
 
-export interface CardPraPintar { n: number; nivel: 1 | 2 | 3 | 4; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; }
+export interface CardPraPintar { n: number; nivel: 1 | 2 | 3 | 4; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; /** Carta VENDIDA, numerada (docs/CARTAS-NA-SOLANA.md): ela joga, então o verso não diz que é lembrança. */ edicao?: { total: number; linha: string }; }
 export interface Pose { ry: number; rx: number; t: number; brilho?: number; }
 export interface Motor { mostrar(c: CardPraPintar): Promise<boolean>; pintar(p: Pose, larg: number, alt: number): void; destruir(): void; }
 
@@ -78,13 +78,13 @@ function moldura(nivel: Edicao, marca: HTMLImageElement): [HTMLCanvasElement, HT
   return [x.canvas, y.canvas];
 }
 
-function placa({ n, nivel }: CardPraPintar): HTMLCanvasElement {
+function placa({ n, nivel, edicao }: CardPraPintar): HTMLCanvasElement {
   const x = tela(), am = PALETA[edicaoDe(n, nivel)].placa, c = fichaDoCard(n, nivel);
   poli(x, chanfro(70, 1158, 910, 226, 44), am); poli(x, chanfro(78, 1166, 894, 210, 40), PRETO);
   poli(x, [[122, 1166], [286, 1166], [286, 1376], [118, 1376], [78, 1336], [78, 1206]], am);
   x.textAlign = 'center'; x.fillStyle = PRETO; x.font = `400 160px ${IMPACTO}`; x.fillText(c.letra, 184, 1336);
   x.textAlign = 'left'; x.fillStyle = PAPEL; caber(x, c.nome, VOZ, 122, 630); x.fillText(c.nome, 318, 1276);
-  const linha = c.linha.toUpperCase(), selo = c.selo;
+  const linha = (edicao?.linha ?? c.linha).toUpperCase(), selo = edicao ? L(`EDIÇÃO DE ${edicao.total.toLocaleString(LOCALE)}`, `EDITION OF ${edicao.total.toLocaleString(LOCALE)}`) : c.selo;
   x.fillStyle = am; caber(x, linha, IMPACTO, 42, 630); x.fillText(linha, 320, 1352);
   x.font = `400 40px ${IMPACTO}`; x.textAlign = 'center';
   const l = x.measureText(selo).width + 70;
@@ -98,7 +98,7 @@ function quebrar(x: Ctx, texto: string, max: number): string[] {
   return [...linhas, atual];
 }
 
-function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HTMLImageElement, img9: HTMLImageElement): HTMLCanvasElement {
+function costas({ n, nivel, vitoria, missao, fechado, edicao }: CardPraPintar, marca: HTMLImageElement, img9: HTMLImageElement): HTMLCanvasElement {
   const x = tela(), c = fichaDoCard(n, nivel);
   x.fillStyle = PALETA[edicaoDe(n, nivel)].costas; x.fillRect(0, 0, W, H);
   x.strokeStyle = PRETO; x.lineWidth = 8; caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.stroke();
@@ -113,9 +113,9 @@ function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HT
   x.font = `400 50px ${IMPACTO}`;
   let y = 520;
   for (const l of quebrar(x, c.quem.toUpperCase(), 830)) { x.fillText(l, 112, y); y += 64; }
-  const fim = L('LEMBRANÇA. NÃO MUDA A FORÇA DO TIME.', 'A KEEPSAKE. IT DOES NOT CHANGE TEAM STRENGTH.');
+  const fim = edicao ? L(`${edicao.total.toLocaleString(LOCALE)} CARTAS NUMERADAS. NUNCA MAIS QUE ISSO.`, `${edicao.total.toLocaleString(LOCALE)} NUMBERED CARDS. NEVER MORE.`) : L('LEMBRANÇA. NÃO MUDA A FORÇA DO TIME.', 'A KEEPSAKE. IT DOES NOT CHANGE TEAM STRENGTH.');
   if (c.fatos) {
-    x.font = `400 86px ${VOZ}`; x.fillText(c.linha, 110, 690); y = 810;
+    x.font = `400 86px ${VOZ}`; x.fillText(edicao?.linha ?? c.linha, 110, 690); y = 810;
     for (const f of c.fatos) { caber(x, f.toUpperCase(), IMPACTO, 54, 830); x.fillText(f.toUpperCase(), 110, y); x.fillRect(110, y + 26, 830, 4); y += 110; }
     caber(x, fim, IMPACTO, 40, 830); x.fillText(fim, 110, 1370);
     return x.canvas;
