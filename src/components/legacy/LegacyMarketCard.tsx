@@ -5,6 +5,7 @@ import { legacyPortraitFocusStyle } from '@/supabase/legacyPlayers';
 import { rarityTierOf, RARITY_LABEL, type RarityTier } from '@/entities/rarityLabels';
 import { moedaDoJogo } from '@/wallet/constants';
 import { L, LOCALE } from '@/i18n/L';
+import { Figurinha, botaoDaFigurinha, figuraDe } from '@/components/legacy/Figurinha';
 import { posLabel } from '@/components/matchquick/posLabel';
 import { DEGRAU_CLASSES, MarcaRua } from '@/components/ui/Rua';
 import { Segmentos, ctaCartaClasses, degrauDe, fotoFundo, ovrClasses } from '@/components/market/rua/escada';
@@ -74,7 +75,9 @@ export function LegacyMarketCard({
   onOpen: () => void;
 }) {
   const tier = tierOf(row, ovr);
-  const d = degrauDe(ovr);
+  // Busto desenhado: a frente vira figurinha e o resto da carta fica no asfalto.
+  const figura = figuraDe(portrait);
+  const d = figura ? 'respeito' : degrauDe(ovr);
   const [flipped, setFlipped] = useState(false);
 
   const flip = () => setFlipped((f) => !f);
@@ -103,12 +106,15 @@ export function LegacyMarketCard({
     >
       <article
         className={cn(
-          'relative flex h-full flex-col gap-2.5 p-2.5 shadow-[5px_6px_0_rgba(0,0,0,0.55)] sm:p-3',
-          DEGRAU_CLASSES[d],
+          'relative flex h-full flex-col gap-2.5',
+          figura ? flipped && 'bg-concreto' : cn('p-2.5 shadow-[5px_6px_0_rgba(0,0,0,0.55)] sm:p-3', DEGRAU_CLASSES[d]),
         )}
       >
         {/* ---------- FRENTE (fica no fluxo pra segurar a altura da carta) ---------- */}
         <div className={cn('flex min-w-0 flex-1 flex-col gap-2.5', flipped && 'invisible')} aria-hidden={flipped}>
+          {figura ? (
+            <Figurinha figura={figura} nome={row.name} ovr={ovr} pos={row.pos} linha={[tag, row.country].filter(Boolean).join(' · ') || TIER_LABEL[tier]} aviso={scarce} parada={flipped} aoVirar={flip} />
+          ) : (<>
           <div className="flex min-w-0 items-start justify-between gap-2">
             <div className="flex flex-col">
               <span
@@ -143,8 +149,7 @@ export function LegacyMarketCard({
               <img
                 src={portrait}
                 alt={row.name}
-                // Busto desenhado (figurinha) fica sempre em cor; foto segue P&B→cor.
-                className={cn('h-full w-full object-cover', !portrait.includes('/historia-arte/busto-') && 'ole-player-photo-bw transition-[filter] duration-500 group-hover:[filter:grayscale(0)_contrast(1.03)]')}
+                className="ole-player-photo-bw h-full w-full object-cover transition-[filter] duration-500 group-hover:[filter:grayscale(0)_contrast(1.03)]"
                 // Foco que o admin definiu (portrait_focus_x/y/zoom). Ver AdminLegendCreatorPanel.
                 style={legacyPortraitFocusStyle(row)}
                 referrerPolicy="no-referrer"
@@ -167,6 +172,7 @@ export function LegacyMarketCard({
               {tag ? <span className="normal-case tracking-normal"> · {tag}</span> : null}
             </p>
           </div>
+          </>)}
 
           {/* Escassez REAL do lote — barra em segmentos, cor do degrau. */}
           {lot && lot.supply > 0 && (
@@ -222,7 +228,8 @@ export function LegacyMarketCard({
                     e.stopPropagation();
                     onOpen();
                   }}
-                  className={ctaCartaClasses(d)}
+                  className={figura ? botaoDaFigurinha : ctaCartaClasses(d)}
+                  style={figura ? { background: figura.cor } : undefined}
                 >
                   {L('Comprar', 'Buy')} <span aria-hidden>→</span>
                 </button>
