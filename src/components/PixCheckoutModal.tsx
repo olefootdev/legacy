@@ -234,7 +234,9 @@ export function PixCheckoutModal({
       // O erro técnico (ex: token inválido vindo cru do Mercado Pago)
       // não deve aparecer pro cliente — vai pro console e mostramos algo humano.
       console.warn('[PixCheckout] falha no checkout:', { step: result.step, error: result.error });
-      setErrorMsg(friendlyCheckoutError(result.error));
+      setErrorMsg(result.step === 'edicao'
+        ? L(result.error, /já tem/.test(result.error) ? 'You already have this card. One per person.' : /esgotada/i.test(result.error) ? 'Sold out. Every card is sold or reserved.' : "Couldn't reserve the card. Try again.")
+        : friendlyCheckoutError(result.error));
       setStage('error');
       return;
     }

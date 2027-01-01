@@ -1,0 +1,30 @@
+{
+  "name": "Lugano SP",
+  "symbol": "OLECARTA",
+  "description": "Zagueiro do São Paulo campeão da Libertadores e do Mundial de 2005. Edição numerada de 2005 cartas do Olefoot, parceria oficial com Diego Lugano.",
+  "image": "https://game.olefoot.ai/historia-arte/busto-lugano-1.webp",
+  "external_url": "https://game.olefoot.ai",
+  "attributes": [
+    {
+      "trait_type": "Edição",
+      "value": "Prata"
+    },
+    {
+      "trait_type": "Posição",
+      "value": "ZAG"
+    },
+    {
+      "trait_type": "Total",
+      "value": "2005"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://game.olefoot.ai/historia-arte/busto-lugano-1.webp",
+        "type": "image/webp"
+      }
+    ]
+  }
+}

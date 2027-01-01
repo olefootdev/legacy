@@ -3,6 +3,7 @@ import { useGameStore } from '@/game/store';
 import { createInitialWalletState } from '@/wallet/initial';
 import { WalletShell } from './wallet/WalletShell';
 import { WalletAtalhos } from './wallet/WalletAtalhos';
+import { CartasNumeradas } from './wallet/CartasNumeradas';
 import { ActivityStrip } from './wallet/ActivityStrip';
 import { SquadValuationCard } from './wallet/SquadValuationCard';
 import { TrophyShowcase } from './wallet/TrophyShowcase';
@@ -126,6 +127,8 @@ export function Wallet() {
           </span>
         </div>
       ) : null}
+
+      <CartasNumeradas />
 
       <WalletAtalhos />
 

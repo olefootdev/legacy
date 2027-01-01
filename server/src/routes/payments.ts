@@ -21,6 +21,7 @@ import { rateLimit } from '../lib/rateLimit.js';
 import { resolveCardCheckout } from '../lib/cardPricing.js';
 import { fetchUsdBrlVenda } from '../lib/usdBrlQuote.js';
 import { orcar, ALOCACAO_PRESALE, UNIDADE, MINIMO_USD_CENTS } from '../lib/presale/packs.js';
+import { cancelarIntent, reservarCarta } from '../lib/cartas/vagas.js';
 import { converterRecarga, cotacaoEmMicro } from '../lib/recarga.js';
 
 const MP_API_BASE = 'https://api.mercadopago.com';
@@ -364,11 +365,24 @@ paymentsRoutes.post('/api/payments/pix/create', rateLimit(10), async (c) => {
     }
   }
 
+  // 1c. Carta de edição numerada: SEGURA a vaga antes de existir cobrança (ninguém paga pela 96ª).
+  let numerada = false;
+  if (productKind === 'card') {
+    const vaga = await reservarCarta(sb, intent.intent_id);
+    if (!vaga.ok) {
+      await cancelarIntent(sb, intent.intent_id);
+      // A pessoa fechou a tela e voltou: devolve o MESMO Pix, que ainda vale.
+      if (vaga.pixVivo) return c.json({ ok: true, ...vaga.pixVivo });
+      return c.json({ ok: false, step: 'edicao', error: vaga.erro }, vaga.status);
+    }
+    numerada = vaga.numerada;
+  }
+
   // 2. Chama Mercado Pago — POST /v1/payments com payment_method_id='pix'
   try {
     const taxId = customer.tax_id.replace(/\D/g, '');
     const { first, last } = splitName(customer.name);
-    const expiresAt = toMpExpiry(new Date(Date.now() + 60 * 60 * 1000)); // 1 hora
+    const expiresAt = toMpExpiry(new Date(Date.now() + (numerada ? 31 : 60) * 60 * 1000)); // numerada: a vaga vale 45 min, o Pix menos
     // Webhook opcional por-pagamento (também dá pra configurar no painel MP).
     const notificationUrl = process.env.MP_WEBHOOK_URL?.trim() || undefined;
 
@@ -405,6 +419,7 @@ paymentsRoutes.post('/api/payments/pix/create', rateLimit(10), async (c) => {
     const mp = (await mpRes.json().catch(() => ({}))) as MpPaymentResponse;
 
     if (!mpRes.ok) {
+      if (numerada) await cancelarIntent(sb, intent.intent_id); // recusado: solta a vaga já
       const causeDesc = Array.isArray(mp.cause) && mp.cause.length
         ? mp.cause.map((x) => x.description).filter(Boolean).join('; ')
         : undefined;

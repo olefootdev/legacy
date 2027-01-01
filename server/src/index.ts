@@ -48,6 +48,7 @@ import { legendImportRoutes } from './routes/legendImport.js';
 import { solanaWalletRoutes } from './routes/solanaWallet.js';
 import { vaultRoutes, vaultAdminRoutes } from './routes/vault.js';
 import { cspReportRoutes } from './routes/cspReport.js';
+import { cartasRoutes } from './routes/cartas.js';
 import { portaoDoLancamento } from './lib/lancamento.js';
 import { getSupabaseAdmin } from './lib/supabaseAdmin.js';
 import { presaleRoutes } from './routes/presale.js';
@@ -182,6 +183,7 @@ app.route('/', pushRoutes); // AVISOS NO CELULAR (Web Push, Fase 1)
 app.route('/', muroRoutes); // O MURO — nomes públicos: publicar, denunciar, apagar
 app.route('/', arenaRoutes); // Motor de Posses Fase 4 — o filme como arena (assumir o lance)
 app.route('/', solanaWalletRoutes);
+app.route('/', cartasRoutes); // cartas numeradas: as minhas e levar para a Solana
 app.route('/', earningsRoutes);    // regras de Vault, Produção e Stake (públicas)
 app.route('/', vaultRoutes);       // leitura do Vault (sessão do jogador)
 app.route('/', vaultAdminRoutes);  // escrita do Vault (gate de admin no próprio router)

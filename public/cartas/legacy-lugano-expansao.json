@@ -1,0 +1,30 @@
+{
+  "name": "Lugano XERIFE",
+  "symbol": "OLECARTA",
+  "description": "Embaixador da Olefoot. A experiência de São Paulo, Istambul e da Celeste numa carta só. Edição numerada de 500 cartas do Olefoot, parceria oficial com Diego Lugano.",
+  "image": "https://game.olefoot.ai/historia-arte/busto-lugano-2.webp",
+  "external_url": "https://game.olefoot.ai",
+  "attributes": [
+    {
+      "trait_type": "Edição",
+      "value": "Ouro"
+    },
+    {
+      "trait_type": "Posição",
+      "value": "ZAG"
+    },
+    {
+      "trait_type": "Total",
+      "value": "500"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://game.olefoot.ai/historia-arte/busto-lugano-2.webp",
+        "type": "image/webp"
+      }
+    ]
+  }
+}

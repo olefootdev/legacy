@@ -49,9 +49,9 @@ export interface ElencoDaFundacao {
   pacote: string[];
 }
 
-/** Não se vende nem se empresta: a Edição Fundação, o jogador criado, o card da história e a lenda eterna (o servidor também recusa). */
+/** Não se vende nem se empresta: a Edição Fundação, o jogador criado, o card da história a lenda eterna e a carta numerada do Lugano (o servidor também recusa). */
 export const naoSaiDoClube = (p: Pick<PlayerEntity, 'id' | 'edicaoFundacao' | 'criadoPorFoto' | 'cardDaHistoria'>): boolean =>
-  ehEdicaoFundacao(p) || !!p.criadoPorFoto || !!p.cardDaHistoria || ehLendaEterna(p.id);
+  ehEdicaoFundacao(p) || !!p.criadoPorFoto || !!p.cardDaHistoria || ehLendaEterna(p.id) || p.id.startsWith('legacy-lugano-');
 
 export function ehEdicaoFundacao(p: Pick<PlayerEntity, 'id'> & { edicaoFundacao?: boolean }): boolean {
   return p.edicaoFundacao === true || p.id.startsWith('fundacao-');

@@ -1,0 +1,30 @@
+{
+  "name": "Lugano CELESTE",
+  "symbol": "OLECARTA",
+  "description": "Capitão do Uruguai campeão da Copa América de 2011. 95 jogos pela seleção. Edição numerada de 95 cartas do Olefoot, parceria oficial com Diego Lugano.",
+  "image": "https://game.olefoot.ai/historia-arte/busto-lugano-3.webp",
+  "external_url": "https://game.olefoot.ai",
+  "attributes": [
+    {
+      "trait_type": "Edição",
+      "value": "Celeste"
+    },
+    {
+      "trait_type": "Posição",
+      "value": "ZAG"
+    },
+    {
+      "trait_type": "Total",
+      "value": "95"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://game.olefoot.ai/historia-arte/busto-lugano-3.webp",
+        "type": "image/webp"
+      }
+    ]
+  }
+}

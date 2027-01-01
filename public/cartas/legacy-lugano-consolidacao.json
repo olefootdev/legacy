@@ -1,0 +1,30 @@
+{
+  "name": "Lugano FEN",
+  "symbol": "OLECARTA",
+  "description": "Campeão turco em 2007 e 2011. 125 jogos e 21 gols na liga, sendo zagueiro. Edição numerada de 1000 cartas do Olefoot, parceria oficial com Diego Lugano.",
+  "image": "https://game.olefoot.ai/historia-arte/busto-lugano-4.webp",
+  "external_url": "https://game.olefoot.ai",
+  "attributes": [
+    {
+      "trait_type": "Edição",
+      "value": "Rara"
+    },
+    {
+      "trait_type": "Posição",
+      "value": "ZAG"
+    },
+    {
+      "trait_type": "Total",
+      "value": "1000"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://game.olefoot.ai/historia-arte/busto-lugano-4.webp",
+        "type": "image/webp"
+      }
+    ]
+  }
+}
