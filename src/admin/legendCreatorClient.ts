@@ -9,7 +9,7 @@
 import { olefootApiBase } from '@/gamespirit/admin/runtimeTruth';
 import { getSupabase } from '@/supabase/client';
 
-export type LegendPhase = 'revelacao' | 'consolidacao' | 'expansao';
+export type LegendPhase = 'revelacao' | 'consolidacao' | 'expansao' | 'apice';
 export type LegendCurrency = 'USDT' | 'OLEFOOT';
 export type LegendTier = 1 | 2 | 3;
 
@@ -53,6 +53,7 @@ export interface LegendPhasePayload {
       passe: number; marcacao: number; velocidade: number; drible: number;
       finalizacao: number; fisico: number; tatico: number; mentalidade: number;
       confianca: number; fairPlay: number;
+      cabeceio?: number; bolaParada?: number; penalti?: number;
     };
     mintOverall?: number;
     evolutionRate?: number;

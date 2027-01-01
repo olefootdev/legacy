@@ -55,6 +55,7 @@ const PHASE_LABEL: Record<LegendPhase, string> = {
   revelacao: 'Revelação',
   consolidacao: 'Consolidação',
   expansao: 'Expansão',
+  apice: 'Ápice',
 };
 
 const ATTR_KEYS = [
@@ -137,12 +138,14 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
     revelacao: null,
     consolidacao: null,
     expansao: null,
+    apice: null,
   });
   /** Enquadramento (ponto focal) por fase, carregado do banco. */
   const [portraitFocus, setPortraitFocus] = useState<Record<LegendPhase, PortraitFocus>>({
     revelacao: { x: 0.5, y: 0, zoom: 1 },
     consolidacao: { x: 0.5, y: 0, zoom: 1 },
     expansao: { x: 0.5, y: 0, zoom: 1 },
+    apice: { x: 0.5, y: 0, zoom: 1 },
   });
   /** Split de pagamento ÚNICO da lenda (aplicado a todas as fases no envio). */
   const [sharedSplit, setSharedSplit] = useState<LegendSplitEntry[]>(() => [...DEFAULT_SPLIT]);
@@ -170,12 +173,14 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
         revelacao: res.portraits.revelacao ?? null,
         consolidacao: res.portraits.consolidacao ?? null,
         expansao: res.portraits.expansao ?? null,
+        apice: res.portraits.apice ?? null,
       });
       const dfFocus = { x: 0.5, y: 0, zoom: 1 };
       setPortraitFocus({
         revelacao: res.portraitFocus?.revelacao ?? dfFocus,
         consolidacao: res.portraitFocus?.consolidacao ?? dfFocus,
         expansao: res.portraitFocus?.expansao ?? dfFocus,
+        apice: res.portraitFocus?.apice ?? dfFocus,
       });
       // Split e beneficiário são únicos: pega os da 1ª fase (todas iguais).
       const loadedSplit = res.payload.phases.find((p) => (p.paymentSplit?.length ?? 0) > 0)?.paymentSplit;

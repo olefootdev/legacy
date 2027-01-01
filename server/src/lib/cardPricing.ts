@@ -24,7 +24,7 @@ const ATTR_KEYS = [
 ] as const;
 
 type AttrKey = (typeof ATTR_KEYS)[number];
-type PlayerAttrs = Record<AttrKey, number>;
+type PlayerAttrs = Record<AttrKey, number> & Partial<Record<'cabeceio' | 'bolaParada' | 'penalti', number>>;
 
 /**
  * Pesos do OVR POR POSIÇÃO. ESPELHO de `src/entities/ovrWeights.ts` — o servidor
@@ -73,6 +73,11 @@ function attrsFromRow(attributes: Record<string, unknown> | null): PlayerAttrs {
   for (const k of ATTR_KEYS) {
     const v = a[k];
     out[k] = typeof v === 'number' && Number.isFinite(v) ? v : ATTR_DEFAULT;
+  }
+  // Cabeceio, bola parada e pênalti só quando a carta traz: fora do OVR, mas o motor usa.
+  for (const k of ['cabeceio', 'bolaParada', 'penalti'] as const) {
+    const v = a[k];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
   }
   return out;
 }

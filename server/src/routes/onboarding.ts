@@ -57,10 +57,17 @@ export interface Sorteio {
   sorteadoEm: string;
 }
 
+/**
+ * Edição numerada não sai de graça: quem paga por uma carta limitada não pode ver a mesma no pacote de boas-vindas.
+ * O slug da lenda, sem a fase.
+ */
+const FORA_DO_SORTEIO = ['lugano'];
+export const entraNoSorteio = (l: { id: string }): boolean => !FORA_DO_SORTEIO.includes(pessoaDe({ id: l.id }).replace(/^legacy:legacy-/, ''));
+
 type Linha = { id: string; pos: string | null; rarity_label: string | null; name?: string | null };
 
 /** Fases do legacy (espelha `samePersonKey` em src/entities/player.ts). */
-const FASES_LEGACY = ['revelacao', 'consolidacao', 'expansao'];
+const FASES_LEGACY = ['revelacao', 'consolidacao', 'expansao', 'apice'];
 
 /**
  * MESMA PESSOA: o catálogo Genesis tem raridades da mesma pessoa (mesmo nome,
@@ -172,7 +179,7 @@ onboardingRoutes.post('/api/onboarding/sorteio', rateLimit(10), async (c) => {
   if (genErr || legErr) return c.json({ ok: false, error: (genErr ?? legErr)!.message }, 500);
   const genesis = ((gen ?? []) as (Linha & { contract_is_lifetime?: boolean | null })[])
     .filter((g) => g.id && g.contract_is_lifetime !== true);
-  const sorteio = sortear(genesis, (leg ?? []) as { id: string; name: string | null }[], (max) => randomInt(max));
+  const sorteio = sortear(genesis, ((leg ?? []) as { id: string; name: string | null }[]).filter(entraNoSorteio), (max) => randomInt(max));
   if (!sorteio) return c.json({ ok: false, error: 'Catálogo Genesis insuficiente pro sorteio.' }, 503);
 
   // 4) Grava (upsert: cobre o grant recém-criado pela RPC e o grant antigo).

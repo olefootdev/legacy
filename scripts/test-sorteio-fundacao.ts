@@ -4,7 +4,7 @@
  * Rodar: npm run test:sorteio
  */
 import { randomInt } from 'node:crypto';
-import { CHANCES_DE_LENDA, pessoaDe, sortear, tierDoRotulo } from '../server/src/routes/onboarding';
+import { CHANCES_DE_LENDA, pessoaDe, entraNoSorteio, sortear, tierDoRotulo } from '../server/src/routes/onboarding';
 
 let falhas = 0;
 const checa = (nome: string, ok: boolean, det = '') => {
@@ -68,7 +68,12 @@ checa('catálogo vazio = sem sorteio', sortear([], lendas, (m) => randomInt(m)) 
 const semLenda = sortear(genesis, [], (m) => randomInt(m))!;
 checa('sem lendas listadas: os 3 premium saem do topo', semLenda.premium.every((p) => p.tipo === 'premium'));
 
-console.log('4) Mesma pessoa não vem duas vezes');
+console.log('4) Edição numerada não sai de graça');
+checa('nenhum Lugano entra no sorteio', ['revelacao', 'consolidacao', 'expansao', 'apice'].every((f) => !entraNoSorteio({ id: `legacy-lugano-${f}` })));
+checa('as outras lendas continuam', entraNoSorteio({ id: 'legacy-cocito-revelacao' }));
+checa('as 4 fases do Lugano = mesma pessoa', pessoaDe({ id: 'legacy-lugano-apice' }) === pessoaDe({ id: 'legacy-lugano-revelacao' }));
+
+console.log('5) Mesma pessoa não vem duas vezes');
 // Catálogo onde cada pessoa existe em 3 raridades (basic/rare/gold) e cada lenda em 3 fases.
 const triplo = genesis.map((g, i) => ({ ...g, name: `Pessoa ${Math.floor(i / 3)}` }));
 const fases = ['revelacao', 'consolidacao', 'expansao'];

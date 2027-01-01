@@ -10,7 +10,7 @@ import type { PlayerAttributes } from '@/entities/types';
 import { baseAttrsForPosition } from '@/entities/managerProspect';
 import { ovrWeightsForPos } from '@/entities/ovrWeights';
 
-export type LegendPhaseKey = 'revelacao' | 'consolidacao' | 'expansao';
+export type LegendPhaseKey = 'revelacao' | 'consolidacao' | 'expansao' | 'apice';
 
 const KEYS = [
   'passe', 'marcacao', 'velocidade', 'drible', 'finalizacao',
@@ -33,6 +33,7 @@ const PHASE_BIAS: Record<LegendPhaseKey, Partial<Record<AttrKey, number>>> = {
   revelacao:    { velocidade: 5, drible: 4, fisico: 3, tatico: -3, mentalidade: -3, confianca: -1 },
   consolidacao: { tatico: 2, passe: 2, confianca: 2, fisico: 1 },
   expansao:     { tatico: 5, mentalidade: 5, confianca: 3, passe: 2, velocidade: -3, fisico: -1 },
+  apice:        { tatico: 4, mentalidade: 6, confianca: 5, passe: 1, velocidade: -1 },
 };
 
 /** Atributos que DEFINEM cada posição — pra destacar na visualização. */

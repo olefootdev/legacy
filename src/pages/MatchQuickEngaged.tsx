@@ -550,7 +550,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   // Deriva o destaque (label + %) do legacyTeamBooster de cada uma.
   const legacyBoosters = useMemo(() => {
     const BOOSTER_LABEL: Record<string, string> = {
-      morale: 'MORAL', possession_pct: 'POSSE', attack: 'ATAQUE', defense: 'DEFESA',
+      morale: 'MORAL', possession_pct: 'POSSE', attack: 'ATAQUE', attack_pct: 'ATAQUE', defense: 'DEFESA', defense_pct: 'DEFESA',
       finalizacao: 'FINALIZAÇÃO', velocidade: 'VELOCIDADE', passe: 'PASSE',
     };
     const ids = Object.values(lineup).filter((v): v is string => typeof v === 'string');
@@ -577,7 +577,7 @@ export default function MatchQuickEngaged({ aoVivoInicial = false, ligaPartida, 
   // lineup do kickoff, então o legacy substituído "não carregava" (bug do JUCA).
   const legacyLookup = useMemo(() => {
     const BOOSTER_LABEL: Record<string, string> = {
-      morale: 'MORAL', possession_pct: 'POSSE', attack: 'ATAQUE', defense: 'DEFESA',
+      morale: 'MORAL', possession_pct: 'POSSE', attack: 'ATAQUE', attack_pct: 'ATAQUE', defense: 'DEFESA', defense_pct: 'DEFESA',
       finalizacao: 'FINALIZAÇÃO', velocidade: 'VELOCIDADE', passe: 'PASSE',
     };
     const map: Record<string, { name: string; label: string; pct: number }> = {};

@@ -25,7 +25,7 @@ export function generatePlayerId(): string {
 }
 
 /** Pilar 2 (impacto agregado no XI / cartões): mapa em `@/lib/veracityPillarsMap`. */
-const LEGACY_PHASE_SUFFIXES = ['revelacao', 'consolidacao', 'expansao'];
+const LEGACY_PHASE_SUFFIXES = ['revelacao', 'consolidacao', 'expansao', 'apice'];
 
 /**
  * Chave de "MESMA PESSOA" — igual entre variações do mesmo jogador, pra impedir

@@ -21,11 +21,12 @@ import { requireAdminToken } from '../lib/adminAuth.js';
  * POST /api/admin/legend-import
  */
 
-type Phase = 'revelacao' | 'consolidacao' | 'expansao';
+/** `apice` é a quarta fase, opcional: a lenda que tem um momento acima das três (Lugano, a Celeste). */
+type Phase = 'revelacao' | 'consolidacao' | 'expansao' | 'apice';
 type Currency = 'USDT' | 'OLEFOOT';
 type Tier = 1 | 2 | 3;
 
-const VALID_PHASES: readonly Phase[] = ['revelacao', 'consolidacao', 'expansao'];
+const VALID_PHASES: readonly Phase[] = ['revelacao', 'consolidacao', 'expansao', 'apice'];
 
 /** Defaults Panini-tier por tier (admin pode override). */
 const TIER_DEFAULTS: Record<Tier, { supply: number; priceUsdtCents: number; priceOleUnits: number; phase: Phase }> = {
@@ -113,11 +114,20 @@ const ATTR_KEYS = [
   'fisico', 'tatico', 'mentalidade', 'confianca', 'fairPlay',
 ] as const;
 
+const ESPECIALISTAS = ['cabeceio', 'bolaParada', 'penalti'] as const;
+
 function validateAttrs(a: unknown): Record<string, number> | null {
   if (!a || typeof a !== 'object') return null;
   const out: Record<string, number> = {};
   for (const k of ATTR_KEYS) {
     const v = (a as Record<string, unknown>)[k];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 99) return null;
+    out[k] = Math.round(v);
+  }
+  // Especialistas são opcionais: sem eles o jogo calcula pelo porte e pela técnica (src/entities/specialistAttrs.ts).
+  for (const k of ESPECIALISTAS) {
+    const v = (a as Record<string, unknown>)[k];
+    if (v === undefined) continue;
     if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 99) return null;
     out[k] = Math.round(v);
   }
@@ -580,6 +590,7 @@ legendImportRoutes.get('/legend-export', async (c) => {
           mentalidade: typeof attrs.mentalidade === 'number' ? attrs.mentalidade : 70,
           confianca: typeof attrs.confianca === 'number' ? attrs.confianca : 70,
           fairPlay: typeof attrs.fairPlay === 'number' ? attrs.fairPlay : 70,
+          ...Object.fromEntries(ESPECIALISTAS.filter((k) => typeof attrs[k] === 'number').map((k) => [k, attrs[k]!])),
         },
         mintOverall: typeof row.mint_overall === 'number' ? row.mint_overall : undefined,
         evolutionRate: typeof row.evolution_rate === 'number' ? row.evolution_rate : 1,

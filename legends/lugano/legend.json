@@ -1,0 +1,532 @@
+{
+  "playerName": "Diego Alfredo Lugano Morena",
+  "shortName": "Lugano",
+  "collectionId": "mem-lugano-2027",
+  "collectionKind": "memorable",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Diego_Lugano",
+    "https://www.lance.com.br/sao-paulo/lugano.html",
+    "https://www.gazetaesportiva.com/times/sao-paulo/voce-sabia-lugano-e-apenas-o-quinto-estrangeiro-com-mais-jogos-pelo-sao-paulo/",
+    "https://placar.com.br/?p=37493",
+    "https://inside.fifa.com/es/news/lugano-dice-adios-a-las-canchas-2927407"
+  ],
+  "inconsistencies": [
+    "São Paulo 2003-2006: o Lance conta 176 jogos e 11 gols; a Wikipedia em inglês, 95 e 7 (só a liga). Por isso o card não cita número de jogos no clube.",
+    "Atributos são leitura da Olefoot para o jogo, não estatística oficial."
+  ],
+  "phases": [
+    {
+      "phase": "revelacao",
+      "title": "São Paulo 2003-2006: O Capitão",
+      "yearStart": 2003,
+      "yearEnd": 2006,
+      "mainClub": "São Paulo FC",
+      "narrativeTitle": "O ano em que ganhou a América e o mundo",
+      "narrative": "Chegou em 2003 como desconhecido e saiu ídolo. Em 2005 foi zagueiro do time que venceu o Paulista, a Libertadores e o Mundial. Ninguém lembra dele pela saída de bola: lembra pela dividida.",
+      "tier": 1,
+      "collectionCode": "URU-SP-05",
+      "collectionTitle": "Lugano: América e Mundo 2005",
+      "currency": "USDT",
+      "priceUnitCents": 500,
+      "initialSupply": 2005,
+      "paymentSplit": [
+        {
+          "kind": "player",
+          "user_id": null,
+          "label": "Diego Lugano",
+          "percent": 50
+        },
+        {
+          "kind": "olefoot",
+          "user_id": null,
+          "label": "Olefoot",
+          "percent": 35
+        },
+        {
+          "kind": "community",
+          "user_id": null,
+          "label": "Comunidade",
+          "percent": 15
+        }
+      ],
+      "entity": {
+        "name": "Lugano SP",
+        "num": 5,
+        "pos": "ZAG",
+        "archetype": "lenda",
+        "zone": "defesa",
+        "behavior": "defensivo",
+        "country": "Uruguai",
+        "strongFoot": "direito",
+        "creatorType": "lenda",
+        "age": 24,
+        "bio": "Zagueiro do São Paulo campeão da Libertadores e do Mundial de 2005.",
+        "tagline": "Bola dividida com ele já tem dono.",
+        "attrs": {
+          "passe": 66,
+          "marcacao": 88,
+          "velocidade": 74,
+          "drible": 52,
+          "finalizacao": 62,
+          "fisico": 90,
+          "tatico": 80,
+          "mentalidade": 90,
+          "confianca": 86,
+          "fairPlay": 48,
+          "cabeceio": 84,
+          "bolaParada": 60,
+          "penalti": 76
+        },
+        "mintOverall": 81,
+        "evolutionRate": 1.4,
+        "rarity": "premium",
+        "cardSupply": 2005,
+        "isLegacy": true,
+        "legacyTaughtAttributes": [
+          "marcacao",
+          "fisico"
+        ],
+        "legacyTeamBooster": {
+          "defense_pct": 3,
+          "morale": 2
+        },
+        "agentProfileEnabled": true,
+        "agentProfile": {
+          "playerId": "",
+          "position": "ZAG",
+          "role": "CB",
+          "archetype": "lenda",
+          "spatialProfile": {
+            "spatialAwareness": 76,
+            "scanBeforeReceive": 66,
+            "runTiming": 58,
+            "defensivePositioning": 88,
+            "preferredZones": [
+              "own_box",
+              "own_third",
+              "central"
+            ]
+          },
+          "teamProfile": {
+            "supportCarrier": 60,
+            "tacticalDiscipline": 76,
+            "teamCommunication": 80,
+            "defensiveCover": 86,
+            "collectiveMovement": 72
+          },
+          "individualProfile": {
+            "creativity": 40,
+            "decisionUnderPressure": 80,
+            "ballConfidence": 58,
+            "vision": 50,
+            "technicalExecution": 54
+          },
+          "riskProfile": {
+            "baseRisk": 50,
+            "riskUnderPressure": 4,
+            "riskWhenLosing": 16,
+            "riskWhenWinning": -6,
+            "dribbleVsPass": 14
+          },
+          "criticalProfile": {
+            "criticalComposure": 82,
+            "ego": 62,
+            "crowdPressureReaction": 92,
+            "selfishVsTeam": 22,
+            "finishingConfidence": 54
+          },
+          "equippedSkills": [],
+          "learningState": {},
+          "createdAt": "",
+          "updatedAt": "",
+          "version": 1
+        }
+      }
+    },
+    {
+      "phase": "consolidacao",
+      "title": "Fenerbahçe 2006-2011: O Campeão",
+      "yearStart": 2006,
+      "yearEnd": 2011,
+      "mainClub": "Fenerbahçe SK",
+      "narrativeTitle": "Zagueiro que fazia gol",
+      "narrative": "Cinco temporadas em Istambul, 21 gols no campeonato turco e dois títulos da liga, em 2007 e 2011. Na própria área tirava tudo de cabeça. Na do adversário, também.",
+      "tier": 2,
+      "collectionCode": "URU-FEN-07",
+      "collectionTitle": "Lugano: Campeão na Turquia",
+      "currency": "USDT",
+      "priceUnitCents": 1200,
+      "initialSupply": 1000,
+      "paymentSplit": [
+        {
+          "kind": "player",
+          "user_id": null,
+          "label": "Diego Lugano",
+          "percent": 50
+        },
+        {
+          "kind": "olefoot",
+          "user_id": null,
+          "label": "Olefoot",
+          "percent": 35
+        },
+        {
+          "kind": "community",
+          "user_id": null,
+          "label": "Comunidade",
+          "percent": 15
+        }
+      ],
+      "entity": {
+        "name": "Lugano FEN",
+        "num": 2,
+        "pos": "ZAG",
+        "archetype": "lenda",
+        "zone": "defesa",
+        "behavior": "defensivo",
+        "country": "Uruguai",
+        "strongFoot": "direito",
+        "creatorType": "lenda",
+        "age": 27,
+        "bio": "Campeão turco em 2007 e 2011. 125 jogos e 21 gols na liga, sendo zagueiro.",
+        "tagline": "Escanteio a favor: procura o zagueiro.",
+        "attrs": {
+          "passe": 72,
+          "marcacao": 88,
+          "velocidade": 72,
+          "drible": 56,
+          "finalizacao": 82,
+          "fisico": 91,
+          "tatico": 87,
+          "mentalidade": 92,
+          "confianca": 92,
+          "fairPlay": 60,
+          "cabeceio": 92,
+          "bolaParada": 74,
+          "penalti": 87
+        },
+        "mintOverall": 84,
+        "evolutionRate": 0.9,
+        "rarity": "raro",
+        "cardSupply": 1000,
+        "isLegacy": true,
+        "legacyTaughtAttributes": [
+          "finalizacao",
+          "fisico"
+        ],
+        "legacyTeamBooster": {
+          "attack_pct": 4,
+          "morale": 3
+        },
+        "agentProfileEnabled": true,
+        "agentProfile": {
+          "playerId": "",
+          "position": "ZAG",
+          "role": "CB",
+          "archetype": "lenda",
+          "spatialProfile": {
+            "spatialAwareness": 84,
+            "scanBeforeReceive": 76,
+            "runTiming": 80,
+            "defensivePositioning": 88,
+            "preferredZones": [
+              "own_box",
+              "own_third",
+              "central"
+            ]
+          },
+          "teamProfile": {
+            "supportCarrier": 68,
+            "tacticalDiscipline": 82,
+            "teamCommunication": 84,
+            "defensiveCover": 86,
+            "collectiveMovement": 80
+          },
+          "individualProfile": {
+            "creativity": 50,
+            "decisionUnderPressure": 84,
+            "ballConfidence": 68,
+            "vision": 60,
+            "technicalExecution": 64
+          },
+          "riskProfile": {
+            "baseRisk": 52,
+            "riskUnderPressure": 2,
+            "riskWhenLosing": 20,
+            "riskWhenWinning": -8,
+            "dribbleVsPass": 16
+          },
+          "criticalProfile": {
+            "criticalComposure": 88,
+            "ego": 62,
+            "crowdPressureReaction": 90,
+            "selfishVsTeam": 26,
+            "finishingConfidence": 82
+          },
+          "equippedSkills": [],
+          "learningState": {},
+          "createdAt": "",
+          "updatedAt": "",
+          "version": 1
+        }
+      }
+    },
+    {
+      "phase": "expansao",
+      "title": "Olefoot: O Xerife",
+      "yearStart": 2020,
+      "yearEnd": 2027,
+      "mainClub": "Olefoot",
+      "narrativeTitle": "O Lugano inteiro, com a camisa da casa",
+      "narrative": "A carta do embaixador. Não é um ano da carreira: é a soma dela. O zagueiro que já viu tudo, sai jogando e organiza quem está na frente.",
+      "tier": 3,
+      "collectionCode": "URU-OLE-27",
+      "collectionTitle": "Lugano: O Xerife da Olefoot",
+      "currency": "USDT",
+      "priceUnitCents": 2500,
+      "initialSupply": 500,
+      "paymentSplit": [
+        {
+          "kind": "player",
+          "user_id": null,
+          "label": "Diego Lugano",
+          "percent": 50
+        },
+        {
+          "kind": "olefoot",
+          "user_id": null,
+          "label": "Olefoot",
+          "percent": 35
+        },
+        {
+          "kind": "community",
+          "user_id": null,
+          "label": "Comunidade",
+          "percent": 15
+        }
+      ],
+      "entity": {
+        "name": "Lugano XERIFE",
+        "num": 5,
+        "pos": "ZAG",
+        "archetype": "lenda",
+        "zone": "defesa",
+        "behavior": "defensivo",
+        "country": "Uruguai",
+        "strongFoot": "direito",
+        "creatorType": "lenda",
+        "age": 30,
+        "bio": "Embaixador da Olefoot. A experiência de São Paulo, Istambul e da Celeste numa carta só.",
+        "tagline": "Ele fala, a defesa anda.",
+        "attrs": {
+          "passe": 82,
+          "marcacao": 90,
+          "velocidade": 74,
+          "drible": 60,
+          "finalizacao": 80,
+          "fisico": 89,
+          "tatico": 91,
+          "mentalidade": 93,
+          "confianca": 93,
+          "fairPlay": 64,
+          "cabeceio": 86,
+          "bolaParada": 82,
+          "penalti": 87
+        },
+        "mintOverall": 86,
+        "evolutionRate": 0.8,
+        "rarity": "ultra_raro",
+        "cardSupply": 500,
+        "isLegacy": true,
+        "legacyTaughtAttributes": [
+          "passe",
+          "tatico"
+        ],
+        "legacyTeamBooster": {
+          "possession_pct": 3,
+          "morale": 2
+        },
+        "agentProfileEnabled": true,
+        "agentProfile": {
+          "playerId": "",
+          "position": "ZAG",
+          "role": "CB",
+          "archetype": "lenda",
+          "spatialProfile": {
+            "spatialAwareness": 92,
+            "scanBeforeReceive": 88,
+            "runTiming": 66,
+            "defensivePositioning": 92,
+            "preferredZones": [
+              "own_box",
+              "own_third",
+              "central"
+            ]
+          },
+          "teamProfile": {
+            "supportCarrier": 84,
+            "tacticalDiscipline": 92,
+            "teamCommunication": 92,
+            "defensiveCover": 90,
+            "collectiveMovement": 88
+          },
+          "individualProfile": {
+            "creativity": 62,
+            "decisionUnderPressure": 90,
+            "ballConfidence": 82,
+            "vision": 80,
+            "technicalExecution": 76
+          },
+          "riskProfile": {
+            "baseRisk": 42,
+            "riskUnderPressure": -8,
+            "riskWhenLosing": 14,
+            "riskWhenWinning": -12,
+            "dribbleVsPass": 18
+          },
+          "criticalProfile": {
+            "criticalComposure": 92,
+            "ego": 52,
+            "crowdPressureReaction": 92,
+            "selfishVsTeam": 18,
+            "finishingConfidence": 74
+          },
+          "equippedSkills": [],
+          "learningState": {},
+          "createdAt": "",
+          "updatedAt": "",
+          "version": 1
+        }
+      }
+    },
+    {
+      "phase": "apice",
+      "title": "Uruguai 2010-2011: La Celeste",
+      "yearStart": 2010,
+      "yearEnd": 2011,
+      "mainClub": "Seleção do Uruguai",
+      "narrativeTitle": "O capitão que devolveu o Uruguai ao mapa",
+      "narrative": "Capitão da Celeste na Copa de 2010 e no título da Copa América de 2011. São 95 jogos e 9 gols pela seleção: por isso existem só 95 cartas.",
+      "tier": 3,
+      "collectionCode": "URU-CEL-11",
+      "collectionTitle": "Lugano: Capitão da Celeste",
+      "currency": "USDT",
+      "priceUnitCents": 9500,
+      "initialSupply": 95,
+      "paymentSplit": [
+        {
+          "kind": "player",
+          "user_id": null,
+          "label": "Diego Lugano",
+          "percent": 50
+        },
+        {
+          "kind": "olefoot",
+          "user_id": null,
+          "label": "Olefoot",
+          "percent": 35
+        },
+        {
+          "kind": "community",
+          "user_id": null,
+          "label": "Comunidade",
+          "percent": 15
+        }
+      ],
+      "entity": {
+        "name": "Lugano CELESTE",
+        "num": 2,
+        "pos": "ZAG",
+        "archetype": "lenda",
+        "zone": "defesa",
+        "behavior": "defensivo",
+        "country": "Uruguai",
+        "strongFoot": "direito",
+        "creatorType": "lenda",
+        "age": 30,
+        "bio": "Capitão do Uruguai campeão da Copa América de 2011. 95 jogos pela seleção.",
+        "tagline": "Noventa e cinco jogos. Noventa e cinco cartas.",
+        "attrs": {
+          "passe": 82,
+          "marcacao": 94,
+          "velocidade": 73,
+          "drible": 58,
+          "finalizacao": 76,
+          "fisico": 92,
+          "tatico": 95,
+          "mentalidade": 98,
+          "confianca": 97,
+          "fairPlay": 76,
+          "cabeceio": 91,
+          "bolaParada": 74,
+          "penalti": 87
+        },
+        "mintOverall": 90,
+        "evolutionRate": 0.7,
+        "rarity": "epico",
+        "cardSupply": 95,
+        "isLegacy": true,
+        "legacyTaughtAttributes": [
+          "mentalidade",
+          "tatico",
+          "marcacao"
+        ],
+        "legacyTeamBooster": {
+          "defense_pct": 6,
+          "morale": 4
+        },
+        "agentProfileEnabled": true,
+        "agentProfile": {
+          "playerId": "",
+          "position": "ZAG",
+          "role": "CB",
+          "archetype": "lenda",
+          "spatialProfile": {
+            "spatialAwareness": 95,
+            "scanBeforeReceive": 88,
+            "runTiming": 68,
+            "defensivePositioning": 97,
+            "preferredZones": [
+              "own_box",
+              "own_third",
+              "central"
+            ]
+          },
+          "teamProfile": {
+            "supportCarrier": 82,
+            "tacticalDiscipline": 95,
+            "teamCommunication": 98,
+            "defensiveCover": 95,
+            "collectiveMovement": 92
+          },
+          "individualProfile": {
+            "creativity": 54,
+            "decisionUnderPressure": 95,
+            "ballConfidence": 78,
+            "vision": 72,
+            "technicalExecution": 70
+          },
+          "riskProfile": {
+            "baseRisk": 40,
+            "riskUnderPressure": -12,
+            "riskWhenLosing": 18,
+            "riskWhenWinning": -16,
+            "dribbleVsPass": 12
+          },
+          "criticalProfile": {
+            "criticalComposure": 98,
+            "ego": 50,
+            "crowdPressureReaction": 98,
+            "selfishVsTeam": 12,
+            "finishingConfidence": 68
+          },
+          "equippedSkills": [],
+          "learningState": {},
+          "createdAt": "",
+          "updatedAt": "",
+          "version": 1
+        }
+      }
+    }
+  ]
+}
