@@ -80,7 +80,7 @@ void main(){
    float a=u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.?textureLod(pl,u,3.).a:0.;c.rgb*=1.-.55*a*dentro;}
   {vec2 p=P(.07).xy;vec2 u=vec2(p.x/1.24+.5,(.93-p.y)/1.65);
    if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec4 t=texture(pl,u);vec3 k=t.rgb;
-    float am=smoothstep(.68,.76,k.g/max(k.r,.01))*smoothstep(.35,.6,k.r)*smoothstep(.25,.45,k.r-k.b);
+    float am=smoothstep(.68,.76,k.g/max(k.r,.01))*smoothstep(.35,.6,k.r)*smoothstep(.44,.6,k.r-k.b);
     float l=dot(k,vec3(.3,.6,.1));k=mix(k,k*1.12+.02,.6);
     vec3 cor=tier==1.?vec3(.9,.92,.96):vec3(1.,.8,.3);
     if(tier>.5)k=mix(k,metal(p,H,.6,cor*(.55+l),iris*.8),am*.9);

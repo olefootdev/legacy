@@ -33,6 +33,9 @@ export interface HistoriaState {
 export const historiaVazia = (): HistoriaState => ({ vencidos: {}, missoes: [], escolhas: {}, tentativas: {} });
 
 export const venceuCapitulo = (h: HistoriaState | undefined, n: number) => !!h?.vencidos[n];
+/** O card do embaixador Diego Lugano no Álbum: Prata com o primeiro chefe, Ouro com os sete. */
+export const CARD_DO_LUGANO = 8;
+export const nivelDoLugano = (h: HistoriaState | undefined): 0 | 1 | 2 => (venceuCapitulo(h, TOTAL) ? 2 : venceuCapitulo(h, 1) ? 1 : 0);
 export const capituloAberto = (h: HistoriaState | undefined, n: number) => n === 1 || venceuCapitulo(h, n - 1);
 export const quantosVencidos = (h: HistoriaState | undefined) => Object.keys(h?.vencidos ?? {}).length;
 export const capituloAtual = (h: HistoriaState | undefined) => Math.min(TOTAL, quantosVencidos(h) + 1);
@@ -118,6 +121,8 @@ export function hidratarHistoria(raw: unknown): HistoriaState | undefined {
   for (const c of CAPS) if (num(rec(r.tentativas)[c])) out.tentativas[c] = num(rec(r.tentativas)[c]);
   if (limparMinutos(r.segura) >= 0) out.segura = limparMinutos(r.segura);
   const cards = Object.fromEntries(CAPS.flatMap((c) => { const v = rec(r.cards)[c]; return out.vencidos[c] && (v === 1 || (v === 2 && out.missoes.includes(c))) ? [[c, v as 1 | 2]] : []; }));
+  const lugano = rec(r.cards)[CARD_DO_LUGANO];
+  if ((lugano === 1 || lugano === 2) && lugano <= nivelDoLugano(out)) cards[CARD_DO_LUGANO] = lugano;
   if (Object.keys(cards).length) out.cards = cards;
   const u = rec(r.ultimo);
   if (CAPS.includes(String(u.cap))) out.ultimo = { cap: Number(u.cap), venceu: u.venceu === true, gf: num(u.gf), gc: num(u.gc), primeira: u.primeira === true, missao: u.missao === true, ...(u.pen === true ? { pen: true } : {}) };

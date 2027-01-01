@@ -9,7 +9,7 @@ import { overallFromAttributes } from '@/entities/player';
 import { useGameDispatch, useGameStore } from '@/game/store';
 import { CardDoCraque, MontarCard } from '@/historia/CardDoCraque';
 import { cardDe } from '@/historia/card';
-import { cardFechado } from '@/album/album';
+import { cardFechado, LUGANO } from '@/album/album';
 import { CardAberto } from '@/album/CardAberto';
 import { PortaDoAlbum } from '@/album/PortaDoAlbum';
 import { desenharCard, textoDoCard } from '@/historia/cardPraMandar';
@@ -294,8 +294,8 @@ function Resultado({ u, h, fechar }: { u: UltimoJogo; h: HistoriaState; fechar: 
   const [cena, setCena] = useState<'traco' | 'capa' | null>(u.primeira ? 'traco' : null);
   const [imagem, setImagem] = useState<string | null>(null);
   const [mandando, setMandando] = useState(false);
-  const [cardAberto, setCardAberto] = useState(false);
-  const cardNovo = cardFechado(h, u.cap);
+  const [cardAberto, setCardAberto] = useState<number | null>(null);
+  const cardNovo = [u.cap, LUGANO].find((n) => cardFechado(h, n));
   if (cena) return <Palco key={cena} tipo={cena} cap={c} aoFim={() => setCena(cena === 'traco' ? 'capa' : null)} />;
   const mandar = async () => {
     setMandando(true);
@@ -315,8 +315,8 @@ function Resultado({ u, h, fechar }: { u: UltimoJogo; h: HistoriaState; fechar: 
       <p className="text-[18px] leading-relaxed text-papel">{u.venceu ? c.venceu : c.perdeu}</p>
       {!u.venceu ? <p className="border-l-[5px] border-rua bg-concreto px-4 py-3 text-[15px] text-suave">{c.estudo}</p> : null}
       {!u.venceu && cansaco >= CANSADO ? <AvisoDeCansaco quanto={cansaco} /> : null}
-      {cardNovo ? <BotaoRua variante="contorno" className="w-full" onClick={() => setCardAberto(true)}>{h.cards?.[u.cap] ? L('Seu card virou Ouro', 'Your card turned Gold') : L('Card novo: virar', 'New card: flip it')}</BotaoRua> : null}
-      {cardAberto ? <CardAberto n={u.cap} aoFechar={() => setCardAberto(false)} /> : null}
+      {cardNovo ? <BotaoRua variante="contorno" className="w-full" onClick={() => setCardAberto(cardNovo)}>{h.cards?.[cardNovo] ? L('Seu card virou Ouro', 'Your card turned Gold') : L('Card novo: virar', 'New card: flip it')}</BotaoRua> : null}
+      {cardAberto ? <CardAberto key={cardAberto} n={cardAberto} aoFechar={() => setCardAberto(null)} /> : null}
       {u.venceu ? (
         <ul className="flex flex-col text-[16px] text-papel">
           {u.primeira ? <li className="flex justify-between border-b-2 border-linha py-2"><span>{L('Prêmio do capítulo', 'Chapter prize')}</span><b>+{nf(PREMIO[c.n - 1]!)} EXP</b></li> : null}

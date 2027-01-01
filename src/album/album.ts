@@ -1,15 +1,19 @@
 /**
  * O ÁLBUM (docs/HISTORIA.md) — os cards holográficos que se ganham jogando. PURO.
  * Vencer o chefe dá o card de Prata; cumprir a missão dele passa o card para Ouro.
+ * O Lugano (embaixador, autorização assinada) vem em Prata com o primeiro chefe vencido e em Ouro com os sete.
  * É lembrança: não tem preço, não vai ao mercado e não muda a força do time.
  */
-import { TOTAL, venceuCapitulo, type HistoriaState } from '@/historia/historia';
+import { CARD_DO_LUGANO, nivelDoLugano, TOTAL, venceuCapitulo, type HistoriaState } from '@/historia/historia';
 
 /** 0 = ainda não ganhou, 1 = Prata, 2 = Ouro. */
 export type NivelDoCard = 0 | 1 | 2;
-export const CARDS: readonly number[] = Array.from({ length: TOTAL }, (_, i) => i + 1);
+export const CHEFES: readonly number[] = Array.from({ length: TOTAL }, (_, i) => i + 1);
+export const LUGANO = CARD_DO_LUGANO;
+export const CARDS: readonly number[] = [...CHEFES, LUGANO];
 
 export function nivelDoCard(h: HistoriaState | undefined, n: number): NivelDoCard {
+  if (n === LUGANO) return nivelDoLugano(h);
   if (!venceuCapitulo(h, n)) return 0;
   return h!.missoes.includes(String(n)) ? 2 : 1;
 }

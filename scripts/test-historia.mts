@@ -12,7 +12,7 @@ import { naoSaiDoClube as naoSaiNoServidor } from '../server/src/routes/squadMar
 import { naoSaiDoClube } from '../src/onboarding/sorteioFundacao';
 import { TIMES, adversarioDoCapitulo, capituloDoAdversario, elencoDoChefe } from '../src/historia/chefes';
 import { ESCOLHAS, PREMIO, ajusteDoChefe, hidratarHistoria, juntarHistoria, limparNome, venceuCapitulo } from '../src/historia/historia';
-import { CARDS, cardFechado, nivelDoCard, quantosCards } from '../src/album/album';
+import { CARDS, CHEFES, LUGANO, cardFechado, nivelDoCard, quantosCards } from '../src/album/album';
 import { medalhaPorId } from '../src/respeito/medalhas';
 
 let ok = 0, ruim = 0;
@@ -138,7 +138,14 @@ console.log('\n══ álbum de cards');
   check('o save guarda o que já foi virado', rehydrateGameState(JSON.parse(JSON.stringify(s)))?.historia?.cards?.[1] === 2);
   check('save mexido não inventa card', !hidratarHistoria({ cards: { 1: 2, 7: 2 } })?.cards && !hidratarHistoria({ vencidos: { 1: { dia: 'x', gf: 1, gc: 0 } }, cards: { 1: 2, 2: 1 } })?.cards);
   check('dois aparelhos: fica o nível mais alto já virado', juntarHistoria(s.historia, antes.historia)?.cards?.[1] === 2 && juntarHistoria(antes.historia, s.historia)?.cards?.[1] === 2);
-  check('arte dos cards presente, ou fora do git', !existsSync('public/historia-arte') || CARDS.every((n) => existsSync(`public/historia-arte/card-${n}.webp`)));
+  // Embaixador: Prata com o primeiro chefe, Ouro com os sete
+  check('Lugano: o primeiro chefe dá Prata, de costas; sem vitória não há card', nivelDoCard(antes.historia, LUGANO) === 1 && cardFechado(antes.historia, LUGANO) && nivelDoCard(base().historia, LUGANO) === 0 && quantosCards(antes.historia) === 2);
+  const virado = gameReducer(antes, { type: 'ALBUM_VIRAR', n: LUGANO });
+  check('Lugano: virar não mexe em EXP nem no elenco, e o save guarda', virado.finance === antes.finance && virado.players === antes.players && rehydrateGameState(JSON.parse(JSON.stringify(virado)))?.historia?.cards?.[LUGANO] === 1);
+  const sete = { ...virado.historia!, vencidos: Object.fromEntries(CHEFES.map((n) => [n, { dia: '2027-01-03', gf: 1, gc: 0 }])) };
+  check('Lugano: os sete vencidos passam para Ouro, e ele volta de costas', nivelDoCard(sete, LUGANO) === 2 && cardFechado(sete, LUGANO) && quantosCards(sete) === CARDS.length);
+  check('Lugano: save mexido não inventa Ouro', !hidratarHistoria({ vencidos: { 1: { dia: 'x', gf: 1, gc: 0 } }, cards: { 8: 2 } })?.cards && !hidratarHistoria({ cards: { 8: 1 } })?.cards);
+  check('arte dos cards presente, ou fora do git', !existsSync('public/historia-arte') || [...CHEFES.map((n) => `card-${n}`), 'card-lugano', 'cena-lugano-1', 'cena-lugano-2'].every((a) => existsSync(`public/historia-arte/${a}.webp`)));
 }
 
 console.log(`\n${ok} ok, ${ruim} com problema\n`);

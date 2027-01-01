@@ -1,10 +1,10 @@
 /** O card na mão: arrasta para girar, solta e ele volta a balançar; no celular, inclinar também mexe. */
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { CAPITULOS } from '@/historia/capitulos';
 import { arte } from '@/historia/Palco';
 import { L } from '@/i18n/L';
 import { cn } from '@/lib/utils';
+import { fichaDoCard } from './ficha';
 import { criarMotor, type CardPraPintar, type Motor } from './cartao3d';
 
 /** Com `fechado`, começa de costas e chama `aoVirar` quando a frente aparece. `virar` muda → meia-volta. */
@@ -74,12 +74,12 @@ export function Cartao3D({ card, virar, aoVirar, className }: { card: CardPraPin
   const antes = useRef(virar);
   useEffect(() => { if (virar !== antes.current) { antes.current = virar; giro.current.volta += Math.PI; } }, [virar]);
 
-  const c = CAPITULOS[n - 1]!;
-  if (estado === 'parado') return <img src={arte(`chefe-${n}`)} alt={c.chefe} className={cn('object-contain', className)} />;
+  const c = fichaDoCard(n, nivel);
+  if (estado === 'parado') return <img src={arte(c.parada)} alt={c.nome} className={cn('object-contain', className)} />;
   return (
     <canvas
       ref={ref} role="img" data-estado={estado}
-      aria-label={fechado ? L('Card de costas', 'Card face down') : L(`Card de ${c.chefe}`, `${c.chefe} card`)}
+      aria-label={fechado ? L('Card de costas', 'Card face down') : L(`Card de ${c.nome}`, `${c.nome} card`)}
       className={cn('block touch-none cursor-grab transition-opacity duration-300 active:cursor-grabbing', estado === 'pronto' ? 'opacity-100' : 'opacity-0', className)}
     />
   );

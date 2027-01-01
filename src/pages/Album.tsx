@@ -1,6 +1,7 @@
 /** /album — os cards holográficos que a pessoa ganhou jogando (docs/HISTORIA.md, "O Álbum"). */
 import { useEffect, useState } from 'react';
-import { cardFechado, cardsFechados, CARDS, nivelDoCard, quantosCards } from '@/album/album';
+import { cardFechado, cardsFechados, CARDS, CHEFES, LUGANO, nivelDoCard, quantosCards } from '@/album/album';
+import { fichaDoCard } from '@/album/ficha';
 import { CardAberto } from '@/album/CardAberto';
 import { fotoDoCard, nomeDoNivelDoCard, type CardPraPintar } from '@/album/cartao3d';
 import { BotaoRua, TopoPagina } from '@/components/ui';
@@ -18,8 +19,38 @@ function Foto({ card }: { card: CardPraPintar }) {
   const chave = JSON.stringify(card);
   useEffect(() => { let vale = true; void fotoDoCard(JSON.parse(chave) as CardPraPintar).then((v) => { if (vale) setSrc(v); }); return () => { vale = false; }; }, [chave]);
   // Sem WebGL a pessoa ainda vê o card dela, só que parado.
-  if (src === null) return card.fechado ? <span className="absolute inset-3 bg-ouro-27" /> : <img src={arte(`chefe-${card.n}`)} alt="" className="absolute inset-3 h-[calc(100%-24px)] w-[calc(100%-24px)] border-[3px] border-ouro-27 object-cover" />;
+  if (src === null) return card.fechado ? <span className="absolute inset-3 bg-ouro-27" /> : <img src={arte(fichaDoCard(card.n, card.nivel).parada)} alt="" className="absolute inset-3 h-[calc(100%-24px)] w-[calc(100%-24px)] border-[3px] border-ouro-27 object-cover" />;
   return src ? <img src={src} alt="" className="absolute inset-0 h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" /> : <span className="absolute inset-3 animate-pulse bg-concreto" />;
+}
+
+/** O embaixador abre o álbum: aparece desde o começo, para a pessoa saber quem está esperando. */
+function Embaixador({ aoAbrir }: { aoAbrir: () => void }) {
+  const h = useGameStore((s) => s.historia);
+  const nivel = nivelDoCard(h, LUGANO), fechado = cardFechado(h, LUGANO), f = fichaDoCard(LUGANO, nivel || 1);
+  const texto = (
+    <span className="flex min-w-0 flex-1 flex-col gap-1.5 text-left">
+      <span className="font-impact text-[15px] uppercase text-rua">{f.quem}</span>
+      <span className="font-voz text-[clamp(30px,9vw,48px)] leading-none text-papel">{f.nome}</span>
+      <span className="text-[15px] leading-snug text-suave">{fechado ? L('Card novo. Toque para virar.', 'New card. Tap to flip.') : !nivel ? L('Vença o primeiro chefe e ele é seu. Vença os sete e ele vira Ouro.', 'Beat the first boss and he is yours. Beat all seven and he turns Gold.') : nivel === 1 ? L(`Card de Prata. Para virar Ouro: ${f.paraOuro}.`, `Silver card. To turn it Gold: ${f.paraOuro}.`) : L('Card de Ouro. Os sete caíram.', 'Gold card. All seven fell.')}</span>
+    </span>
+  );
+  const caixa = 'group flex w-full min-w-0 items-center gap-3 border-2 bg-concreto p-3 sm:gap-5 sm:p-5';
+  if (!nivel) {
+    return (
+      <div className={`${caixa} border-linha`}>
+        <span className="relative block aspect-[5/7] w-[38%] max-w-[210px] shrink-0 overflow-hidden border-2 border-dashed border-mudo bg-asfalto-27">
+          <img src={arte(f.pessoa)} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} className="absolute inset-x-0 top-[6%] w-full max-w-none brightness-50 grayscale" />
+        </span>
+        {texto}
+      </div>
+    );
+  }
+  return (
+    <button type="button" onClick={aoAbrir} className={`${caixa} hover:border-papel focus-visible:outline-2 focus-visible:outline-rua ${fechado ? 'border-rua' : nivel === 2 ? 'border-ouro-27' : 'border-linha'}`}>
+      <span className="relative block aspect-[12/17] w-[42%] max-w-[240px] shrink-0"><Foto card={{ n: LUGANO, nivel, missao: nivel === 2, ...(fechado ? { fechado } : {}) }} /></span>
+      {texto}
+    </button>
+  );
 }
 
 export default function Album() {
@@ -32,8 +63,9 @@ export default function Album() {
       <TopoPagina titulo={L('Álbum', 'Album')} linha={L('Seus colecionáveis. Venceu o chefe, ganhou o card.', 'Your collectibles. Beat the boss, win the card.')} arte="craque" voltar="/manager" className="min-h-[190px]" aside={<span className="bg-ouro-27 px-3 py-2 font-impact text-[18px] leading-none text-asfalto-27">{tem}/{CARDS.length}</span>} />
       {novos.length ? <BotaoRua className="w-full" onClick={() => setAberto(novos[0]!)}>{novos.length === 1 ? L('Virar card novo', 'Flip new card') : L(`Virar ${novos.length} cards novos`, `Flip ${novos.length} new cards`)}</BotaoRua>
         : tem < CARDS.length ? <BotaoRua className="w-full" to={`/historia?capitulo=${capituloAtual(h)}`}>{tem ? L('Ganhar o próximo', 'Win the next one') : L('Ganhar o primeiro', 'Win the first one')} →</BotaoRua> : null}
+      <Embaixador aoAbrir={() => setAberto(LUGANO)} />
       <ul className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4">
-        {CARDS.map((n) => {
+        {CHEFES.map((n) => {
           const nivel = nivelDoCard(h, n), c = CAPITULOS[n - 1]!, fechado = cardFechado(h, n);
           if (!nivel) {
             return (

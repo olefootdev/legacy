@@ -1,8 +1,8 @@
 /** O motor do card holográfico (WebGL2): monta as texturas de um card e pinta um quadro. Sem estado de tela. */
 import { L, LOCALE } from '@/i18n/L';
-import { CAPITULOS } from '@/historia/capitulos';
 import { TOTAL, type VitoriaDoCapitulo } from '@/historia/historia';
 import { arte } from '@/historia/Palco';
+import { fichaDoCard } from './ficha';
 import { CARD, VERTICE } from './shader';
 
 export interface CardPraPintar { n: number; nivel: 1 | 2; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; }
@@ -11,8 +11,6 @@ export interface Motor { mostrar(c: CardPraPintar): Promise<boolean>; pintar(p: 
 
 export const nomeDoNivelDoCard = (nivel: 1 | 2) => (nivel === 2 ? L('Ouro', 'Gold') : L('Prata', 'Silver'));
 
-/** Que pedaço da cena do capítulo aparece atrás do personagem (0 = esquerda, 1 = direita). */
-const FOCO = [0.92, 1, 1, 0.4, 0.8, 0.5, 0.5];
 const PALETA = {
   1: { base: '#c9cbd0', risco: '#f4f5f7', faceta: '255,255,255', placa: '#eee9df', topo: '#eee9df', costas: '#d5d7dc' },
   2: { base: '#c9a13b', risco: '#f7dc8c', faceta: '0,0,0', placa: '#e0b440', topo: '#f2d27a', costas: '#d8ad3f' },
@@ -78,14 +76,13 @@ function moldura(nivel: 1 | 2, marca: HTMLImageElement): [HTMLCanvasElement, HTM
 }
 
 function placa({ n, nivel }: CardPraPintar): HTMLCanvasElement {
-  const x = tela(), am = PALETA[nivel].placa, c = CAPITULOS[n - 1]!;
+  const x = tela(), am = PALETA[nivel].placa, c = fichaDoCard(n, nivel);
   poli(x, chanfro(70, 1158, 910, 226, 44), am); poli(x, chanfro(78, 1166, 894, 210, 40), PRETO);
   poli(x, [[122, 1166], [286, 1166], [286, 1376], [118, 1376], [78, 1336], [78, 1206]], am);
-  x.textAlign = 'center'; x.fillStyle = PRETO; x.font = `400 160px ${IMPACTO}`; x.fillText(String(n), 184, 1336);
-  x.textAlign = 'left'; x.fillStyle = PAPEL; caber(x, c.chefe, VOZ, 122, 630); x.fillText(c.chefe, 318, 1282);
-  const linha = c.lugar.toUpperCase();
-  x.fillStyle = am; caber(x, linha, IMPACTO, 42, 630); x.fillText(linha, 320, 1346);
-  const selo = nivel === 2 ? L('MISSÃO FEITA', 'MISSION DONE') : L(`${n} DE ${TOTAL}`, `${n} OF ${TOTAL}`);
+  x.textAlign = 'center'; x.fillStyle = PRETO; x.font = `400 160px ${IMPACTO}`; x.fillText(c.letra, 184, 1336);
+  x.textAlign = 'left'; x.fillStyle = PAPEL; caber(x, c.nome, VOZ, 122, 630); x.fillText(c.nome, 318, 1276);
+  const linha = c.linha.toUpperCase(), selo = c.selo;
+  x.fillStyle = am; caber(x, linha, IMPACTO, 42, 630); x.fillText(linha, 320, 1352);
   x.font = `400 40px ${IMPACTO}`; x.textAlign = 'center';
   const l = x.measureText(selo).width + 70;
   poli(x, chanfro(525 - l / 2, 1394, l, 62, 16), PRETO); x.fillStyle = am; x.fillText(selo, 525, 1441);
@@ -99,7 +96,7 @@ function quebrar(x: Ctx, texto: string, max: number): string[] {
 }
 
 function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HTMLImageElement, img9: HTMLImageElement): HTMLCanvasElement {
-  const x = tela(), c = CAPITULOS[n - 1]!;
+  const x = tela(), c = fichaDoCard(n, nivel);
   x.fillStyle = PALETA[nivel].costas; x.fillRect(0, 0, W, H);
   x.strokeStyle = PRETO; x.lineWidth = 8; caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.stroke();
   if (fechado) {
@@ -109,10 +106,17 @@ function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HT
   x.globalAlpha = 0.1; x.drawImage(nove(img9, PRETO), 215, 250, 620, 926); x.globalAlpha = 1;
   x.fillStyle = PRETO; x.drawImage(marcaDe(marca, PRETO, 64), 110, 120);
   x.font = `400 56px ${IMPACTO}`; x.textAlign = 'right'; x.fillText(nomeDoNivelDoCard(nivel).toUpperCase(), W - 110, 178); x.textAlign = 'left';
-  caber(x, c.chefe, VOZ, 190, 830); x.fillText(c.chefe, 110, 430);
+  caber(x, c.nome, VOZ, 190, 830); x.fillText(c.nome, 110, 430);
   x.font = `400 50px ${IMPACTO}`;
   let y = 520;
   for (const l of quebrar(x, c.quem.toUpperCase(), 830)) { x.fillText(l, 112, y); y += 64; }
+  const fim = L('LEMBRANÇA. NÃO MUDA A FORÇA DO TIME.', 'A KEEPSAKE. IT DOES NOT CHANGE TEAM STRENGTH.');
+  if (c.fatos) {
+    x.font = `400 86px ${VOZ}`; x.fillText(c.linha, 110, 690); y = 810;
+    for (const f of c.fatos) { caber(x, f.toUpperCase(), IMPACTO, 54, 830); x.fillText(f.toUpperCase(), 110, y); x.fillRect(110, y + 26, 830, 4); y += 110; }
+    caber(x, fim, IMPACTO, 40, 830); x.fillText(fim, 110, 1370);
+    return x.canvas;
+  }
   x.font = `400 86px ${VOZ}`; y = Math.max(y + 90, 760);
   for (const l of quebrar(x, c.capa.charAt(0) + c.capa.slice(1).toLocaleLowerCase(LOCALE), 830)) { x.fillText(l, 110, y); y += 88; }
   x.fillRect(110, 1050, 830, 6);
@@ -122,14 +126,13 @@ function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HT
     x.fillText(`${vitoria.gf} × ${vitoria.gc}${vitoria.pen ? L(' PÊN.', ' PEN.') : ''}`, W - 110, 1140);
     x.font = `400 44px ${IMPACTO}`; x.fillText(quando, W - 110, 1210); x.textAlign = 'left'; x.fillText(missao ? L('MISSÃO FEITA', 'MISSION DONE') : L('MISSÃO ABERTA', 'MISSION OPEN'), 110, 1210);
   }
-  const fim = L('LEMBRANÇA. NÃO MUDA A FORÇA DO TIME.', 'A KEEPSAKE. IT DOES NOT CHANGE TEAM STRENGTH.');
   caber(x, fim, IMPACTO, 40, 680); x.fillText(fim, 110, 1370); x.textAlign = 'right'; x.font = `400 40px ${IMPACTO}`; x.fillText(`${n} / ${TOTAL}`, W - 110, 1370);
   return x.canvas;
 }
 
-function cenario(img: HTMLImageElement, n: number): HTMLCanvasElement {
-  const x = tela(720, 900), lado = img.height * 0.8;
-  x.drawImage(img, (img.width - lado) * FOCO[n - 1]!, 0, lado, img.height, 0, 0, 720, 900);
+function cenario(img: HTMLImageElement, foco: number): HTMLCanvasElement {
+  const x = tela(720, 900), lado = Math.min(img.width, img.height * 0.8);
+  x.drawImage(img, (img.width - lado) * foco, 0, lado, img.height, 0, 0, 720, 900);
   return x.canvas;
 }
 
@@ -166,15 +169,15 @@ export function criarMotor(canvas: HTMLCanvasElement, guardarQuadro = false): Mo
 
   return {
     async mostrar(c) {
-      const vez = ++pedido;
+      const vez = ++pedido, f = fichaDoCard(c.n, c.nivel);
       const [cena, pessoa, img9, marca] = await Promise.all([
-        carregar(arte(`cena-${c.n}`)), carregar(arte(`card-${c.n}`)), carregar('/brand/2027/nove-de-respeito.png'), carregar('/brand/olefoot-yellow-01.svg'),
+        carregar(arte(f.cena)), carregar(arte(f.pessoa)), carregar('/brand/2027/nove-de-respeito.png'), carregar('/brand/olefoot-yellow-01.svg'),
         document.fonts?.load('80px Anton').catch(() => undefined), document.fonts?.load('80px "Pirata One"').catch(() => undefined),
       ]);
       if (morto || vez !== pedido) return false;
       texturas.forEach((t) => gl.deleteTexture(t));
       const [fr, fo] = moldura(c.nivel, marca);
-      texturas = [cenario(cena, c.n), pessoa, nove(img9, '#fff'), fr, fo, placa(c), costas(c, marca, img9)].map(textura);
+      texturas = [cenario(cena, f.foco), pessoa, nove(img9, '#fff'), fr, fo, placa(c), costas(c, marca, img9)].map(textura);
       const b = PALETA[c.nivel].base;
       gl.uniform1f(u.tier, c.nivel); gl.uniform3f(u.base, ...([1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16) / 255) as [number, number, number]));
       pronto = true;

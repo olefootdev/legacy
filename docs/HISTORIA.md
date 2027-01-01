@@ -119,6 +119,7 @@ Doutora lendo os hábitos de quem joga (hoje ela só joga pelos atributos); plan
 `/album`, com porta no menu do computador (COLECIONÁVEIS), no Perfil e na Carreira. São os cards holográficos 3D dos sete chefes, separados do mercado.
 
 - **Regra** (`src/album/album.ts`): venceu o chefe = card de **Prata**; cumpriu a missão extra dele = **Ouro**. Nasce de costas e a pessoa vira (`ALBUM_VIRAR`, guardado em `historia.cards`). Subiu para Ouro, volta de costas.
+- **Embaixador**: Diego Lugano, o oitavo card. Prata com o primeiro chefe vencido, Ouro com os sete. Textos em `src/album/ficha.ts`; arte privada `card-lugano.webp` e `cena-lugano-1/2.webp`. Em andamento: falta a segunda ilustração, a revisão das telas e a aprovação dele.
 - É lembrança: sem preço, fora do mercado, não muda força, EXP nem medalha. Não tem numeração limitada; "2 de 7" é o lugar na coleção. Edição limitada de verdade precisa de contagem no banco.
 - **Desenho** (`src/album/shader.ts`, `cartao3d.ts`): um passe de WebGL2 com camadas em profundidades diferentes (cenário, o 9 de metal, luz, moldura, personagem, placa). O card nunca se desmonta. Sem WebGL2 aparece a ilustração parada.
 - **Arte** (privada): `historia/card-1.webp` a `card-7.webp` são os recortes dos chefes, 902×1200, fundo transparente; o cenário é a `cena-N`.
