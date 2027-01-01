@@ -26,6 +26,7 @@ import { Hono } from 'hono';
 import { randomInt } from 'node:crypto';
 import { rateLimit } from '../lib/rateLimit.js';
 import { donoDaSessao } from '../lib/sessao.js';
+import { ehNumerada, lerNumeradas } from '../lib/cartas/numeradas.js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 
 export const CHANCES_DE_LENDA = [0.6, 0.45, 0.3] as const;
@@ -57,12 +58,8 @@ export interface Sorteio {
   sorteadoEm: string;
 }
 
-/**
- * Edição numerada não sai de graça: quem paga por uma carta limitada não pode ver a mesma no pacote de boas-vindas.
- * O slug da lenda, sem a fase.
- */
-const FORA_DO_SORTEIO = ['lugano'];
-export const entraNoSorteio = (l: { id: string }): boolean => !FORA_DO_SORTEIO.includes(pessoaDe({ id: l.id }).replace(/^legacy:legacy-/, ''));
+/** Edição numerada não sai de graça: quem paga por uma carta limitada não pode ver a mesma no pacote de boas-vindas. */
+export const entraNoSorteio = (l: { id: string }): boolean => !ehNumerada(l.id);
 
 type Linha = { id: string; pos: string | null; rarity_label: string | null; name?: string | null };
 
@@ -172,6 +169,7 @@ onboardingRoutes.post('/api/onboarding/sorteio', rateLimit(10), async (c) => {
   }
 
   // 3) Pools reais.
+  await lerNumeradas();
   const [{ data: gen, error: genErr }, { data: leg, error: legErr }] = await Promise.all([
     sb.from('genesis_market_players').select('id, name, pos, rarity_label, contract_is_lifetime').eq('listed_on_market', true),
     sb.from('legacy_players').select('id, name').eq('listed_on_market', true),

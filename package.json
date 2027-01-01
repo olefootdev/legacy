@@ -177,6 +177,7 @@
     "test:ciclo-paridade": "tsx scripts/valida-ciclo-expansao.mts",
     "test:pin": "node scripts/valida-carteira-pin.mjs",
     "test:cartas-numeradas": "node scripts/valida-cartas-numeradas.mjs",
+    "test:criar-cartas": "NODE_NO_WARNINGS=1 tsx scripts/test-criar-cartas.mts",
     "test:carta-na-rede": "cd server && NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx src/lib/cartas/runCartaNaRedeSelfTest.mts",
     "test:verso-lugano": "tsx scripts/test-verso-lugano.mts",
     "gerar:midias-solana": "node scripts/gerar-midias-solana.mjs",

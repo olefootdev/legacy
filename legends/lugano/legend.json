@@ -14,6 +14,8 @@
     "São Paulo 2003-2006: o Lance conta 176 jogos e 11 gols; a Wikipedia em inglês, 95 e 7 (só a liga). Por isso o card não cita número de jogos no clube.",
     "Atributos são leitura da Olefoot para o jogo, não estatística oficial."
   ],
+  "slug": "lugano",
+  "edicaoFechada": true,
   "phases": [
     {
       "phase": "revelacao",
@@ -141,6 +143,24 @@
           "updatedAt": "",
           "version": 1
         }
+      },
+      "carta": {
+        "nome": "Diego Lugano",
+        "linha": "O Capitão",
+        "letra": "C",
+        "edicao": "prata",
+        "onde": "São Paulo · 2003–2006",
+        "tipo": "Cão de guarda",
+        "feito": "Libertadores e Mundial de 2005",
+        "marca": [
+          "fisico",
+          "marcacao",
+          "mentalidade"
+        ],
+        "estampa": "faixas",
+        "retrato": "/historia-arte/busto-lugano-1.webp",
+        "pessoa": "/historia-arte/card-lugano-1.webp",
+        "cena": "/historia-arte/cena-lugano-1.webp"
       }
     },
     {
@@ -269,6 +289,24 @@
           "updatedAt": "",
           "version": 1
         }
+      },
+      "carta": {
+        "nome": "Diego Lugano",
+        "linha": "O Campeão",
+        "letra": "C",
+        "edicao": "rara",
+        "onde": "Fenerbahçe · 2006–2011",
+        "tipo": "Zagueiro-artilheiro",
+        "feito": "125 jogos e 21 gols na liga turca",
+        "marca": [
+          "cabeceio",
+          "finalizacao",
+          "fisico"
+        ],
+        "estampa": "listras",
+        "retrato": "/historia-arte/busto-lugano-4.webp",
+        "pessoa": "/historia-arte/card-lugano-4.webp",
+        "cena": "/historia-arte/cena-lugano-4.webp"
       }
     },
     {
@@ -397,6 +435,25 @@
           "updatedAt": "",
           "version": 1
         }
+      },
+      "carta": {
+        "nome": "Diego Lugano",
+        "linha": "O Xerife",
+        "habilidades": ["passe", "lancamento", "desarme", "cabeceio"],
+        "letra": "C",
+        "edicao": "ouro",
+        "onde": "Olefoot · desde 2020",
+        "tipo": "Líbero que arma",
+        "feito": "Embaixador da casa",
+        "marca": [
+          "tatico",
+          "passe",
+          "bolaParada"
+        ],
+        "estampa": "raio",
+        "retrato": "/historia-arte/busto-lugano-2.webp",
+        "pessoa": "/historia-arte/card-lugano-2.webp",
+        "cena": "/historia-arte/cena-lugano-2.webp"
       }
     },
     {
@@ -526,6 +583,24 @@
           "updatedAt": "",
           "version": 1
         }
+      },
+      "carta": {
+        "nome": "Diego Lugano",
+        "linha": "La Celeste",
+        "letra": "C",
+        "edicao": "celeste",
+        "onde": "Uruguai · 2010–2011",
+        "tipo": "Comandante",
+        "feito": "Capitão campeão da Copa América",
+        "marca": [
+          "mentalidade",
+          "tatico",
+          "marcacao"
+        ],
+        "estampa": "sol",
+        "retrato": "/historia-arte/busto-lugano-3.webp",
+        "pessoa": "/historia-arte/card-lugano-3.webp",
+        "cena": "/historia-arte/cena-lugano-3.webp"
       }
     }
   ]

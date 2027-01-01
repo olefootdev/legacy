@@ -1,6 +1,6 @@
 /**
- * As mídias das cartas do Lugano para a Solana (docs/CARTAS-NA-SOLANA.md): imagem e vídeo de cada fase.
- * Uso: npm run gerar:midias-solana -- <pasta-de-saida> [celeste prata rara ouro] [--so-imagem]
+ * As mídias das cartas de um jogador para a Solana (docs/CARTAS-NA-SOLANA.md): imagem e vídeo de cada fase.
+ * Uso: npm run gerar:midias-solana -- <jogador ou arquivo.json> <pasta-de-saida> [celeste prata rara ouro] [--so-imagem]
  * Quadradas, porque a grade das carteiras é quadrada. O número NÃO aparece: a imagem serve a edição inteira.
  * A saída é arte: vai para o repositório privado, nunca para este.
  */
@@ -10,16 +10,13 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const args = process.argv.slice(2), soImagem = args.includes('--so-imagem');
-const [saida, ...quais] = args.filter((a) => !a.startsWith('--'));
-if (!saida) { console.error('falta a pasta de saída'); process.exit(1); }
-const fases = JSON.parse(readFileSync('legends/lugano/legend.json', 'utf8')).phases;
-// nivel = o nível do Álbum que dá aquela edição (album.ts); fundo = o tom atrás da carta.
-const CARTAS = {
-  prata: { fase: 'revelacao', fundo: '#3a3b3e' }, rara: { fase: 'consolidacao', fundo: '#232a5c' },
-  ouro: { fase: 'expansao', fundo: '#4a3a12' }, celeste: { fase: 'apice', fundo: '#1f4a68' },
-};
-const ED = { prata: 1, ouro: 2, celeste: 3, rara: 4 };
-const LINHA = { prata: 'O Capitão', rara: 'O Campeão', ouro: 'O Xerife', celeste: 'La Celeste' };
+const [quem, saida, ...quais] = args.filter((a) => !a.startsWith('--'));
+if (!saida) { console.error('uso: <jogador ou arquivo.json> <pasta de saída>'); process.exit(1); }
+const arquivo = JSON.parse(readFileSync(quem.endsWith('.json') ? quem : `legends/${quem}/legend.json`, 'utf8'));
+// O tom atrás de cada carta.
+const FUNDO = { prata: '#3a3b3e', rara: '#232a5c', ouro: '#4a3a12', celeste: '#1f4a68' };
+const DA_FASE = { revelacao: 'prata', consolidacao: 'rara', expansao: 'ouro', apice: 'celeste' };
+const CARTAS = Object.fromEntries(arquivo.phases.map((f) => [f.carta?.edicao ?? DA_FASE[f.phase], f]));
 const QUADROS = 180, FPS = 30, LADO_V = 1080, LADO_I = 1600, PORTA = 5198;
 
 const vite = spawn('npx', ['vite', '--port', String(PORTA), '--strictPort'], { stdio: 'ignore', detached: true });
@@ -28,22 +25,21 @@ mkdirSync(saida, { recursive: true });
 const t0 = Date.now();
 
 async function pagina(nome) {
-  const c = CARTAS[nome], total = fases.find((f) => f.phase === c.fase).initialSupply;
+  if (!CARTAS[nome]) throw new Error(`este jogador não tem carta ${nome}`);
   const p = await b.newPage({ locale: 'pt-BR' });
   await p.routeWebSocket('**', () => {}); // arquivo editado durante a gravação não recarrega a página
   for (let i = 0; ; i++) { try { await p.goto(`http://localhost:${PORTA}/favicon`, { waitUntil: 'domcontentloaded' }); break; } catch (e) { if (i > 40) throw e; await p.waitForTimeout(500); } }
   await p.setContent('<link rel="stylesheet" href="/src/index.css"><body></body>');
-  await p.evaluate(async ([ed, total, linha, fundo]) => {
+  await p.evaluate(async ([arquivo, fase, fundo]) => {
     await import('/src/index.css');
     document.fonts.add(await new FontFace('Pirata One', 'url(/node_modules/@fontsource/pirata-one/files/pirata-one-latin-400-normal.woff2)').load());
     await Promise.all(['Anton', 'Pirata One'].map((f) => document.fonts.load(`80px "${f}"`)));
     // Sem a fonte da marca a carta sai com letra genérica: melhor não sair.
     for (const f of ['Anton', 'Pirata One']) if (![...document.fonts].some((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded')) throw new Error(`fonte ${f} não carregou`);
     const { criarMotor } = await import('/src/album/cartao3d.ts');
-    const { edicaoDe, LUGANO } = await import('/src/album/album.ts');
-    const nivel = [1, 2, 3, 4].find((k) => edicaoDe(LUGANO, k) === ed);
+    const { cartaNumerada } = await import('/src/album/cartaNumerada.ts');
     const cv = document.createElement('canvas'), m = criarMotor(cv, true);
-    await m.mostrar({ n: LUGANO, nivel, missao: false, edicao: { total, linha } });
+    await m.mostrar({ n: 0, nivel: 1, missao: false, carta: cartaNumerada(arquivo, fase) });
     const q = document.createElement('canvas'), x = q.getContext('2d');
     window.quadro = async (pose, lado, tipo) => {
       q.width = q.height = lado;
@@ -53,7 +49,7 @@ async function pagina(nome) {
       const bl = await new Promise((r) => q.toBlob(r, tipo, 0.95));
       return new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(bl); });
     };
-  }, [ED[nome], total, LINHA[nome], c.fundo]);
+  }, [arquivo, CARTAS[nome], FUNDO[nome]]);
   return p;
 }
 const grava = async (p, pose, lado, tipo, arq) => writeFileSync(arq, Buffer.from(await p.evaluate(([a, l, t]) => window.quadro(a, l, t), [pose, lado, tipo]), 'base64'));

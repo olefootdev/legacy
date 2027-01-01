@@ -29,7 +29,7 @@ const GENESE: Record<RedeSolana, string> = {
 };
 
 export interface Emissor { umi: Umi; rede: RedeSolana; chave: Uint8Array }
-export interface Edicao { carta: string; nome: string; total: number }
+export interface Edicao { carta: string; nome: string; total: number; /** O endereço no Arweave, de `legacy_players.ficha_uri`. */ ficha?: string | null }
 
 /** Monta o emissor em cima de um Umi pronto (o teste passa o dele). */
 export function montarEmissor(umi: Umi, rede: RedeSolana, chave: Uint8Array): Emissor {
@@ -85,9 +85,9 @@ async function enviar(e: Emissor, tx: TransactionBuilder, limiteMs = 40_000): Pr
   throw new Error('a rede não confirmou a tempo');
 }
 
-function uriDe(e: Emissor, carta: string): string {
-  const uri = uriDaFicha(e.rede, carta);
-  if (!uri) throw new Error(`a ficha de ${carta} ainda não está no Arweave`);
+function uriDe(e: Emissor, ed: Edicao): string {
+  const uri = uriDaFicha(e.rede, ed.carta, ed.ficha);
+  if (!uri) throw new Error(`a ficha de ${ed.carta} ainda não está no Arweave`);
   return uri;
 }
 
@@ -110,9 +110,9 @@ export async function garantirColecao(e: Emissor, ed: Edicao): Promise<string> {
     await enviar(e, createCollection(e.umi, {
       collection: colecao,
       name: ed.nome,
-      uri: uriDe(e, ed.carta),
+      uri: uriDe(e, ed),
       plugins: [
-        { type: 'MasterEdition', maxSupply: ed.total, name: ed.nome, uri: uriDe(e, ed.carta) },
+        { type: 'MasterEdition', maxSupply: ed.total, name: ed.nome, uri: uriDe(e, ed) },
         { type: 'PermanentFreezeDelegate', frozen: true, authority: dono },
         { type: 'PermanentBurnDelegate', authority: dono },
       ],
@@ -140,7 +140,7 @@ export async function emitirCarta(
     collection: colecao,
     owner: publicKey(carteira),
     name: `${ed.nome} nº ${numero} de ${ed.total}`,
-    uri: uriDe(e, ed.carta),
+    uri: uriDe(e, ed),
     plugins: [
       { type: 'Edition', number: numero },
       { type: 'Attributes', attributeList: [{ key: 'numero', value: String(numero) }, { key: 'total', value: String(ed.total) }] },

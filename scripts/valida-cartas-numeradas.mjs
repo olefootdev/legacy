@@ -1,7 +1,7 @@
 /**
  * CARTAS NUMERADAS (docs/CARTAS-NA-SOLANA.md). `npm run test:cartas-numeradas`
  * Nunca existe a 96ª: vaga segurada no Pix, número no pagamento, devolução, e o pedido de levar
- * para a carteira. Roda as migrations reais + os dois SQLs que o fundador cola.
+ * para a carteira. Roda as migrations reais + o SQL que o fundador cola.
  */
 import { readFileSync } from 'node:fs';
 import { MIGRATIONS_DA_FASE0, montarBanco } from './lib/bancoDescartavel.mjs';
@@ -31,7 +31,7 @@ const db = await montarBanco({
 // Os lotes de verdade (o stub do banco descartável é uma tabela fina) e o SQL da edição fechada.
 await db.exec(`drop table public.legacy_player_lots;
   alter table public.legacy_players add column rarity_label text, add column price_bro_cents bigint default 0,
-    add column listed_on_market boolean default true, add column portrait_public_url text, add column updated_at timestamptz;`);
+    add column listed_on_market boolean default true, add column portrait_public_url text, add column updated_at timestamptz, add column phase text, add column beneficiary_user_id uuid;`);
 await db.exec(readFileSync('supabase/migrations/20260527133112_legend_creator_lots_and_panini_model.sql', 'utf8').split('-- ─── 5.')[0]);
 const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 for (const id of ['legacy-lugano-revelacao', 'legacy-lugano-consolidacao', 'legacy-lugano-expansao', CARTA, 'aberta']) {
@@ -39,15 +39,20 @@ for (const id of ['legacy-lugano-revelacao', 'legacy-lugano-consolidacao', 'lega
   await q(`insert into legacy_player_lots (legacy_player_id,lot_number,supply,price_unit_cents,currency) values ($1,1,2,9500,'USDT')`, [id]);
 }
 const numeradas = readFileSync(process.env.NUMERADAS ?? P + '20270103_cartas_numeradas.sql', 'utf8');
-// Aconteceu em 01/01/2027: este rodou sem o da edição fechada. A venda das outras cartas não pode parar.
-await db.exec(numeradas).catch(async (e) => { console.log('   fora de ordem:', e.message); await db.exec('rollback').catch(() => {}); });
-const foraDeOrdem = await (async () => {
+await db.exec(numeradas);
+const comum = await (async () => {
   const i = (await q(`insert into payment_intents (user_id,external_id,product_kind,product_ref,amount_cents,server_data)
     values ($1,'fora','card','aberta',52592,'{"card":{"usd_cents":"9500","player":{"id":"aberta","name":"x","mintOverall":"90"}}}') returning id`, [u.davi]))[0].id;
   try { await q(`select * from carta_reservar($1)`, [i]); await q(`select * from confirm_payment_intent($1,'mp-fora')`, [i]); return 'ok'; } catch (e) { return e.message; }
 })();
-await db.exec(readFileSync(P + '20270103_lugano_edicao_fechada.sql', 'utf8'));
-await db.exec(numeradas); await db.exec(numeradas); // pode rodar de novo
+await db.exec(numeradas); // pode rodar de novo
+await db.exec(`update legacy_players set listed_on_market = false where id like 'legacy-lugano-%';
+  update legacy_players set edicao_fechada = true where id like 'legacy-lugano-%'`);
+const porAVenda = async () => { try { await q(`update legacy_players set listed_on_market = true where id = $1`, [CARTA]); return 'ok'; } catch (e) { return e.message; } };
+const incompleta = await porAVenda();
+await q(`update legacy_players set portrait_public_url = 'https://x/r.webp', beneficiary_user_id = $2::uuid, carta_aprovada_em = now(),
+  payment_split = jsonb_build_array(jsonb_build_object('kind','player','user_id',$2::uuid,'percent',50), jsonb_build_object('kind','olefoot','user_id',null,'percent',50)) where id = $1`, [CARTA, u.eva]);
+const completa = await porAVenda();
 
 let falhas = 0, n = 0;
 const ok = (nome, cond, extra = '') => { console.log(`${cond ? '✅' : '❌'} ${nome}${cond ? '' : ` ${extra}`}`); if (!cond) falhas++; };
@@ -59,7 +64,10 @@ const reservar = async (i) => (await q(`select * from carta_reservar($1)`, [i]))
 const pagar = async (i) => { try { await q(`select * from confirm_payment_intent($1,$2)`, [i, `mp-${i}`]); return 'ok'; } catch (e) { return e.message; } };
 const minha = async (quem) => (await q(`select * from cartas_numeradas where user_id=$1`, [u[quem]]))[0];
 
-ok('SQLs fora de ordem: carta comum continua vendendo', foraDeOrdem === 'ok', foraDeOrdem);
+ok('com o SQL e nenhuma numerada: carta comum continua vendendo', comum === 'ok', comum);
+
+ok('carta incompleta não vai à venda, e o banco diz o que falta', incompleta === 'CARTA_INCOMPLETA: retrato,divisao,conta,aprovacao', incompleta);
+ok('completa, vai', completa === 'ok', completa);
 
 // edição de 2
 const a = await pix('ana'), b = await pix('bia'), c = await pix('caio');

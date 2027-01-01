@@ -1,18 +1,138 @@
 -- =============================================================================
--- CARTAS NUMERADAS (docs/CARTAS-NA-SOLANA.md)
--- Para carta com `edicao_fechada`: gerar o Pix SEGURA uma vaga, pagar dá o NÚMERO
--- (17 de 95) e nunca existe a 96ª. O número é o que depois vai para a Solana.
+-- CARTAS NUMERADAS, DE QUALQUER JOGADOR (docs/CARTAS-NA-SOLANA.md)
+-- Roda UMA vez e vale para todos: as cartas nascem no painel (Jogadores > Criar cartas).
+--   · edição fechada esgota uma vez, sai do mercado e nunca abre outro lote
+--   · gerar o Pix SEGURA uma vaga, pagar dá o NÚMERO (17 de 95) e nunca existe a 96ª
+--   · carta incompleta não vai à venda, nem por engano: quem recusa é o banco
 -- Carta sem `edicao_fechada` continua exatamente como está.
 --
--- QUANDO RODAR: depois de 20270103_lugano_edicao_fechada.sql, ANTES de pôr à venda.
 -- COMO RODAR: SQL Editor (projeto xtuveikgwlgbcleloxia), arquivo INTEIRO. Pode rodar de novo.
 -- NÃO põe nada à venda e NÃO mexe na Solana.
 -- =============================================================================
 begin;
 
--- A coluna nasce no patch da edição fechada. Aqui de novo porque em 01/01/2027 este arquivo rodou sem o
--- outro: sem ela, a reserva e o gatilho do pagamento falhariam para QUALQUER carta.
-alter table public.legacy_players add column if not exists edicao_fechada boolean not null default false;
+alter table public.legacy_players
+  add column if not exists edicao_fechada boolean not null default false,
+  add column if not exists carta jsonb,
+  add column if not exists carta_aprovada_em timestamptz,
+  add column if not exists ficha_uri text;
+comment on column public.legacy_players.edicao_fechada is 'Edição numerada: ao esgotar o lote, sai do mercado e nunca abre outro.';
+comment on column public.legacy_players.carta is 'O desenho e os textos da carta numerada (src/album/cartaNumerada.ts).';
+comment on column public.legacy_players.carta_aprovada_em is 'Quando o jogador aprovou, por escrito, arte, textos, números e preço.';
+comment on column public.legacy_players.ficha_uri is 'A ficha permanente no Arweave. Sem ela a carta vende, mas não vai para a Solana.';
+
+-- ─── esgotou, acabou ────────────────────────────────────────────────────────
+create or replace function public.emit_next_lot(p_legacy_player_id text)
+returns public.legacy_player_lots
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_last public.legacy_player_lots;
+  v_new public.legacy_player_lots;
+  v_next_number int;
+  v_next_supply int;
+  v_next_price bigint;
+begin
+  select * into v_last
+    from public.legacy_player_lots
+    where legacy_player_id = p_legacy_player_id
+    order by lot_number desc
+    limit 1;
+
+  if not found then
+    raise exception 'no lots found for legacy player %', p_legacy_player_id;
+  end if;
+
+  if v_last.status <> 'sold_out' then
+    raise exception 'last lot is not sold_out (status=%)', v_last.status;
+  end if;
+
+  -- Edição fechada: acabou, acabou.
+  update public.legacy_players
+     set listed_on_market = false, updated_at = now()
+   where id = p_legacy_player_id and edicao_fechada;
+  if found then
+    return null;
+  end if;
+
+  v_next_number := v_last.lot_number + 1;
+  v_next_supply := greatest(1, floor(v_last.supply::numeric / 2)::int);
+  v_next_price := round(v_last.price_unit_cents::numeric * 1.25)::bigint;
+
+  insert into public.legacy_player_lots (
+    legacy_player_id, lot_number, supply, sold, price_unit_cents, currency, status
+  )
+  values (
+    p_legacy_player_id, v_next_number, v_next_supply, 0, v_next_price, v_last.currency, 'open'
+  )
+  returning * into v_new;
+
+  update public.legacy_players
+     set price_unit_cents = v_new.price_unit_cents,
+         price_bro_cents = case
+           when currency = 'OLEFOOT' then v_new.price_unit_cents
+           else price_bro_cents
+         end,
+         updated_at = now()
+   where id = p_legacy_player_id;
+
+  return v_new;
+end;
+$$;
+
+-- ─── pôr à venda: só completa ───────────────────────────────────────────────
+create or replace function public.carta_o_que_falta_interno(p public.legacy_players)
+returns text[] language sql stable security definer set search_path = public as $$
+  select array_remove(array[
+    case when coalesce(p.portrait_public_url, '') = '' then 'retrato' end,
+    case when coalesce(p.price_unit_cents, 0) <= 0 then 'preco' end,
+    case when not exists (select 1 from legacy_player_lots l
+                           where l.legacy_player_id = p.id and l.status = 'open' and l.sold < l.supply) then 'unidades' end,
+    case when coalesce((select sum((e->>'percent')::numeric)
+                          from jsonb_array_elements(case when jsonb_typeof(p.payment_split) = 'array' then p.payment_split else '[]' end) e), 0) <> 100
+         then 'divisao' end,
+    -- Quem recebe: sem conta vinculada a parte dele não teria para onde ir.
+    case when p.beneficiary_user_id is null or exists (
+           select 1 from jsonb_array_elements(case when jsonb_typeof(p.payment_split) = 'array' then p.payment_split else '[]' end) e
+            where e->>'kind' in ('player', 'facilitator') and (e->>'percent')::numeric > 0 and nullif(e->>'user_id', '') is null)
+         then 'conta' end,
+    case when p.carta_aprovada_em is null then 'aprovacao' end
+  ], null)
+$$;
+
+create or replace function public.carta_ao_por_a_venda()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_falta text[];
+begin
+  if new.edicao_fechada and new.listed_on_market then
+    if tg_op = 'UPDATE' and old.listed_on_market and old.edicao_fechada then return new; end if;
+    v_falta := carta_o_que_falta_interno(new);
+    if cardinality(v_falta) > 0 then
+      raise exception 'CARTA_INCOMPLETA: %', array_to_string(v_falta, ',');
+    end if;
+  end if;
+  return new;
+end;
+$$;
+-- `zz`: depois dos gatilhos que preenchem a divisão do pagamento.
+drop trigger if exists trg_zz_carta_ao_por_a_venda on public.legacy_players;
+create trigger trg_zz_carta_ao_por_a_venda before insert or update on public.legacy_players
+  for each row execute function public.carta_ao_por_a_venda();
+
+-- O que o painel mostra de um jogador.
+create or replace function public.carta_situacao(p_ids text[])
+returns table (id text, nome text, fase text, unidades integer, vendidas integer, centavos bigint, a_venda boolean,
+               numerada boolean, falta text[], aprovada_em timestamptz, ficha text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.name, p.phase, l.supply, l.sold, p.price_unit_cents::bigint, p.listed_on_market,
+         p.edicao_fechada, carta_o_que_falta_interno(p), p.carta_aprovada_em, p.ficha_uri
+    from legacy_players p
+    left join legacy_player_lots l on l.legacy_player_id = p.id and l.lot_number = 1
+   where p.id = any(p_ids)
+   order by l.supply desc nulls last
+$$;
 
 -- A vaga segurada enquanto o Pix não é pago. Passou de `ate`, não vale mais (ninguém precisa limpar).
 create table if not exists public.cartas_reservas (
@@ -195,16 +315,21 @@ $$;
 -- Portas: tudo do servidor.
 revoke all on function public.carta_tamanho_interno(text)                            from public, anon, authenticated;
 revoke all on function public.carta_ocupadas_interno(text, uuid)                     from public, anon, authenticated;
+revoke all on function public.carta_o_que_falta_interno(public.legacy_players)       from public, anon, authenticated;
+revoke all on function public.carta_ao_por_a_venda()                                 from public, anon, authenticated;
+revoke all on function public.carta_situacao(text[])                                 from public, anon, authenticated;
 revoke all on function public.carta_reservar(uuid, integer)                          from public, anon, authenticated;
 revoke all on function public.carta_ao_mudar_pagamento()                             from public, anon, authenticated;
 revoke all on function public.carta_emitir_iniciar(uuid, text, text)                 from public, anon, authenticated;
 revoke all on function public.carta_emitir_concluir(text, integer, text, text)       from public, anon, authenticated;
+grant execute on function public.carta_situacao(text[])                              to service_role;
 grant execute on function public.carta_reservar(uuid, integer)                       to service_role;
 grant execute on function public.carta_emitir_iniciar(uuid, text, text)              to service_role;
 grant execute on function public.carta_emitir_concluir(text, integer, text, text)    to service_role;
 
 commit;
 
-select p.name as carta, l.supply as unidades, p.edicao_fechada as numerada, p.listed_on_market as a_venda
-  from public.legacy_players p join public.legacy_player_lots l on l.legacy_player_id = p.id
- where p.edicao_fechada order by l.supply;
+select case when count(*) = 7 then 'PRONTO: agora é tudo pelo painel' else 'ALGO FALTOU: me mande esta tela' end as resultado
+  from pg_proc where pronamespace = 'public'::regnamespace
+   and proname in ('carta_reservar', 'carta_ao_mudar_pagamento', 'carta_ao_por_a_venda', 'carta_situacao',
+                   'carta_o_que_falta_interno', 'carta_emitir_iniciar', 'carta_emitir_concluir');

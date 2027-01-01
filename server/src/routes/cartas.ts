@@ -19,9 +19,9 @@ async function quem(authHeader: string | undefined): Promise<string | null> {
 }
 
 /** Chave posta E as fichas dessas cartas já no lugar definitivo. */
-const ligado = (cartas: string[]) => {
+const ligado = (cartas: { id: string; ficha: string | null }[]) => {
   const rede = process.env.SOLANA_CARTAS_REDE?.trim();
-  return !!process.env.SOLANA_CARTAS_CHAVE?.trim() && (rede === 'devnet' || rede === 'mainnet-beta') && cartas.every((c) => uriDaFicha(rede, c));
+  return !!process.env.SOLANA_CARTAS_CHAVE?.trim() && (rede === 'devnet' || rede === 'mainnet-beta') && cartas.every((c) => uriDaFicha(rede, c.id, c.ficha));
 };
 
 cartasRoutes.get('/api/cartas/minhas', rateLimit(60), async (c) => {
@@ -29,15 +29,15 @@ cartasRoutes.get('/api/cartas/minhas', rateLimit(60), async (c) => {
   const sb = getSupabaseAdmin();
   if (!uid || !sb) return c.json({ ok: false, error: 'Entre na sua conta.' }, 401);
   const { data, error } = await sb.from('cartas_numeradas')
-    .select('legacy_player_id, numero, situacao, rede, endereco, legacy_players(name, portrait_public_url, legacy_player_lots(lot_number, supply))')
+    .select('legacy_player_id, numero, situacao, rede, endereco, legacy_players(name, portrait_public_url, ficha_uri, legacy_player_lots(lot_number, supply))')
     .eq('user_id', uid).neq('situacao', 'devolvida').order('vendida_em');
   if (error) return c.json({ ok: true, ligado: false, cartas: [] }); // SQL ainda não colado
   type Linha = {
     legacy_player_id: string; numero: number; situacao: string; rede: string | null; endereco: string | null;
-    legacy_players: { name: string; portrait_public_url: string | null; legacy_player_lots: { lot_number: number; supply: number }[] } | null;
+    legacy_players: { name: string; portrait_public_url: string | null; ficha_uri: string | null; legacy_player_lots: { lot_number: number; supply: number }[] } | null;
   };
   return c.json({
-    ok: true, ligado: ligado((data as unknown as Linha[]).map((l) => l.legacy_player_id)),
+    ok: true, ligado: ligado((data as unknown as Linha[]).map((l) => ({ id: l.legacy_player_id, ficha: l.legacy_players?.ficha_uri ?? null }))),
     cartas: (data as unknown as Linha[]).map((l) => ({
       carta: l.legacy_player_id, numero: l.numero, situacao: l.situacao, rede: l.rede, endereco: l.endereco,
       nome: l.legacy_players?.name ?? '', retrato: l.legacy_players?.portrait_public_url ?? null,
@@ -54,8 +54,9 @@ cartasRoutes.post('/api/cartas/levar', rateLimit(5), async (c) => {
   if (typeof body?.carta !== 'string') return c.json({ ok: false, error: 'carta obrigatória' }, 400);
 
   const emissor = emissorDoAmbiente();
+  const { data: ficha } = await sb.from('legacy_players').select('name, ficha_uri').eq('id', body.carta).maybeSingle();
   // Antes de reservar a emissão: sem ficha permanente ela falharia no meio.
-  if (!emissor || !uriDaFicha(emissor.rede, body.carta)) return c.json({ ok: false, error: 'Ainda não abriu. Sua carta e seu número estão guardados.' }, 503);
+  if (!emissor || !uriDaFicha(emissor.rede, body.carta, ficha?.ficha_uri)) return c.json({ ok: false, error: 'Ainda não abriu. Sua carta e seu número estão guardados.' }, 503);
 
   const ini = await sb.rpc('carta_emitir_iniciar', { p_user: uid, p_carta: body.carta, p_rede: emissor.rede });
   const r = (Array.isArray(ini.data) ? ini.data[0] : ini.data) as
@@ -74,8 +75,7 @@ cartasRoutes.post('/api/cartas/levar', rateLimit(5), async (c) => {
 
   try {
     await conferirRede(emissor);
-    const { data: ficha } = await sb.from('legacy_players').select('name').eq('id', body.carta).single();
-    const na = await emitirCarta(emissor, { carta: body.carta, nome: String(ficha?.name ?? '').trim(), total: r.total }, r.numero, r.carteira);
+    const na = await emitirCarta(emissor, { carta: body.carta, nome: String(ficha?.name ?? '').trim(), total: r.total, ficha: ficha?.ficha_uri }, r.numero, r.carteira);
     const fim = await sb.rpc('carta_emitir_concluir', {
       p_carta: body.carta, p_numero: r.numero, p_endereco: na.endereco, p_assinatura: na.assinatura,
     });

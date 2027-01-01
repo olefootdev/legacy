@@ -10,7 +10,7 @@ confere('as três cartas dele são eternas', ['revelacao', 'consolidacao', 'expa
 confere('as outras lendas seguem no mercado', !ehLendaEterna('legacy-adauto-revelacao') && !ehLendaEterna('genesis-1'));
 confere('a carta não sai do clube de quem tem', naoSaiDoClube(carta('legacy-palhinha-revelacao')) && !naoSaiDoClube(carta('legacy-adauto-revelacao')));
 const srv = readFileSync('server/src/routes/squadMarket.ts', 'utf8');
-confere('o servidor recusa revender e emprestar', /\^legacy-\(palhinha\|lugano\)-/.test(srv));
+confere('o servidor recusa revender e emprestar', /\^legacy-palhinha-/.test(srv));
 confere('a página dele é homenagem, com os anos', LEGENDS_BY_SLUG.palhinha?.eterno?.nasceu === 1967 && LEGENDS_BY_SLUG.palhinha.eterno.partiu === 2026);
 confere('toda página de quem partiu está fora do mercado', Object.values(LEGENDS_BY_SLUG).every((l) => !!l.eterno === ehLendaEterna(l.slug)));
 console.log(mal ? `\n❌ ${mal}` : '\n✅ lendas eternas: tudo certo');

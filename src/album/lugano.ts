@@ -7,7 +7,7 @@ import { L } from '@/i18n/L';
 import type { Edicao } from './album';
 
 export type Atributo = 'passe' | 'marcacao' | 'velocidade' | 'drible' | 'finalizacao' | 'fisico' | 'tatico' | 'mentalidade' | 'confianca' | 'fairPlay' | 'cabeceio' | 'bolaParada' | 'penalti';
-export type Habilidade = 'desarme' | 'cabeceio' | 'passe' | 'lancamento';
+export type Habilidade = 'desarme' | 'cabeceio' | 'passe' | 'lancamento' | 'drible' | 'conducao' | 'cruzamento';
 export interface VersoDoLugano {
   fase: string; camisa: number; forca: number; onde: string; tipo: string; feito: string; frase: string;
   attrs: Record<Atributo, number>;
@@ -21,7 +21,7 @@ export const nomeDoAtributo = (a: Atributo) => ({
   fisico: L('Físico', 'Physical'), tatico: L('Tático', 'Tactics'), mentalidade: L('Mentalidade', 'Mentality'), confianca: L('Confiança', 'Confidence'), fairPlay: 'Fair play',
   cabeceio: L('Cabeceio', 'Heading'), bolaParada: L('Bola parada', 'Set pieces'), penalti: L('Pênalti', 'Penalties'),
 })[a];
-export const nomeDaHabilidade = (h: Habilidade) => ({ desarme: L('Desarme', 'Tackle'), cabeceio: L('Cabeceio', 'Header'), passe: L('Passe', 'Pass'), lancamento: L('Lançamento', 'Long ball') })[h];
+export const nomeDaHabilidade = (h: Habilidade) => ({ desarme: L('Desarme', 'Tackle'), cabeceio: L('Cabeceio', 'Header'), passe: L('Passe', 'Pass'), lancamento: L('Lançamento', 'Long ball'), drible: L('Drible', 'Dribble'), conducao: L('Condução', 'Ball carrying'), cruzamento: L('Cruzamento', 'Cross') })[h];
 
 export const versoDoLugano = (e: Edicao): VersoDoLugano => ({
   1: {

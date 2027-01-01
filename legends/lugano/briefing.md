@@ -62,17 +62,14 @@ A Celeste custa 19 vezes a Prata e não dá 19 vezes a força. Quem paga mais le
 
 1. Publicar o site (traz os desenhos novos da Prata e da Rara).
 2. Deploy do `server/` no Render: aceita a quarta fase e tira o Lugano do sorteio de boas-vindas.
-3. Painel, Legend Creator: subir `legend.json`, slug `lugano`, vincular a conta do Lugano e conferir a divisão.
-4. Rodar `supabase/manual-patches/20270103_lugano_edicao_fechada.sql`: fecha a edição e põe os desenhos.
-5. Só então listar.
+3. Rodar `supabase/manual-patches/20270103_cartas_numeradas.sql` (uma vez só, vale para todos os jogadores).
+4. Painel, Jogadores > Criar cartas: abrir `legend.json`, criar, e seguir a lista do que falta até pôr à venda.
 
 ## Antes de vender
 
 - O contrato precisa cobrir a **venda** da carta, e ele aprovar desenhos e textos.
 - Camisas parecidas com a do São Paulo, do Fenerbahçe e do Uruguai são risco na venda. A Ouro usa a da Olefoot.
-- O jogo não grava o número da unidade ("17 de 95"). Não prometer numeração até existir.
-- Pix gerado antes de esgotar ainda entrega a carta depois. Na Celeste, com 95, isso precisa de reserva de vaga antes do lançamento.
-- A carta vive no banco da Olefoot, não na blockchain. Não chamar de NFT até ser.
+- Número, vaga reservada no Pix e a carta na Solana: `docs/CARTAS-NA-SOLANA.md`. Não chamar de NFT até a Solana estar ligada.
 
 ## Fontes
 

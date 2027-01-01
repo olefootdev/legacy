@@ -3,15 +3,19 @@ import { L, LOCALE } from '@/i18n/L';
 import { TOTAL, type VitoriaDoCapitulo } from '@/historia/historia';
 import { arte } from '@/historia/Palco';
 import { edicaoDe, LUGANO, type Edicao } from './album';
+import type { CartaNumerada, Estampa } from './cartaNumerada';
 import { fichaDoCard } from './ficha';
 import { nomeDaHabilidade, nomeDoAtributo, versoDoLugano, type Atributo } from './lugano';
 import { CARD, VERTICE } from './shader';
 
-export interface CardPraPintar { n: number; nivel: 1 | 2 | 3 | 4; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; /** Carta VENDIDA, numerada (docs/CARTAS-NA-SOLANA.md): ela joga, então o verso não diz que é lembrança. */ edicao?: { total: number; linha: string }; }
+export interface CardPraPintar { n: number; nivel: 1 | 2 | 3 | 4; vitoria?: VitoriaDoCapitulo; missao: boolean; /** Costas lisas: ainda não foi virado. */ fechado?: boolean; /** Carta VENDIDA, numerada (docs/CARTAS-NA-SOLANA.md): ela joga, então o verso não diz que é lembrança. */ edicao?: { total: number; linha: string }; /** Carta numerada de qualquer jogador, lida do arquivo dele: manda no lugar de `n` e `nivel`. */ carta?: CartaNumerada; }
 export interface Pose { ry: number; rx: number; t: number; brilho?: number; }
 export interface Motor { mostrar(c: CardPraPintar): Promise<boolean>; pintar(p: Pose, larg: number, alt: number): void; destruir(): void; }
 
-export const nomeDoNivelDoCard = (n: number, nivel: 1 | 2 | 3 | 4) => [L('Prata', 'Silver'), L('Ouro', 'Gold'), 'Celeste', L('Rara', 'Rare')][edicaoDe(n, nivel) - 1]!;
+export const nomeDaEdicao = (ed: Edicao) => [L('Prata', 'Silver'), L('Ouro', 'Gold'), 'Celeste', L('Rara', 'Rare')][ed - 1]!;
+export const nomeDoNivelDoCard = (n: number, nivel: 1 | 2 | 3 | 4) => nomeDaEdicao(edicaoDe(n, nivel));
+const edDe = (c: CardPraPintar): Edicao => c.carta?.ed ?? edicaoDe(c.n, c.nivel);
+const ESTAMPA_DO_LUGANO: Record<Edicao, Estampa> = { 1: 'faixas', 2: 'raio', 3: 'sol', 4: 'listras' };
 
 const PALETA = {
   1: { base: '#c9cbd0', risco: '#f4f5f7', faceta: '255,255,255', placa: '#eee9df', topo: '#eee9df', costas: '#d5d7dc' },
@@ -34,7 +38,7 @@ const imagens = new Map<string, Promise<HTMLImageElement>>();
 function carregar(src: string): Promise<HTMLImageElement> {
   let p = imagens.get(src);
   if (!p) {
-    p = new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { imagens.delete(src); erro(new Error(src)); }; i.src = src; });
+    p = new Promise((ok, erro) => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => { imagens.delete(src); erro(new Error(src)); }; i.src = src; });
     imagens.set(src, p);
   }
   return p;
@@ -79,8 +83,9 @@ function moldura(nivel: Edicao, marca: HTMLImageElement): [HTMLCanvasElement, HT
   return [x.canvas, y.canvas];
 }
 
-function placa({ n, nivel, edicao }: CardPraPintar): HTMLCanvasElement {
-  const x = tela(), am = PALETA[edicaoDe(n, nivel)].placa, c = fichaDoCard(n, nivel);
+function placa(card: CardPraPintar): HTMLCanvasElement {
+  const { n, nivel, carta } = card, edicao = carta ?? card.edicao;
+  const x = tela(), am = PALETA[edDe(card)].placa, c = carta ? { ...carta, selo: '' } : fichaDoCard(n, nivel);
   poli(x, chanfro(70, 1158, 910, 226, 44), am); poli(x, chanfro(78, 1166, 894, 210, 40), PRETO);
   poli(x, [[122, 1166], [286, 1166], [286, 1376], [118, 1376], [78, 1336], [78, 1206]], am);
   x.textAlign = 'center'; x.fillStyle = PRETO; x.font = `400 160px ${IMPACTO}`; x.fillText(c.letra, 184, 1336);
@@ -99,26 +104,28 @@ function quebrar(x: Ctx, texto: string, max: number): string[] {
   return [...linhas, atual];
 }
 
-/** O desenho do fundo do verso, um por fase: a faixa do São Paulo, as listras do Fenerbahçe, o raio do Xerife, o sol do Uruguai. */
-function estampa(x: Ctx, ed: Edicao) {
+/** O desenho do fundo do verso. No Lugano: a faixa do São Paulo, as listras do Fenerbahçe, o raio do Xerife, o sol do Uruguai. */
+function estampa(x: Ctx, qual: Estampa) {
   x.save(); caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.clip(); x.fillStyle = PRETO; x.globalAlpha = 0.09;
-  if (ed === 1) { x.fillRect(0, 196, W, 70); x.fillRect(0, 292, W, 130); }
-  else if (ed === 4) for (let i = 0; i < 5; i++) x.fillRect(40 + i * 216, 0, 108, H);
-  else if (ed === 2) for (const d of [0, 420, 840]) poli(x, [[620, d - 120], [1000, d - 120], [760, d + 190], [980, d + 190], [430, d + 700], [610, d + 290], [420, d + 290]], PRETO);
+  if (qual === 'faixas') { x.fillRect(0, 196, W, 70); x.fillRect(0, 292, W, 130); }
+  else if (qual === 'listras') for (let i = 0; i < 5; i++) x.fillRect(40 + i * 216, 0, 108, H);
+  else if (qual === 'raio') for (const d of [0, 420, 840]) poli(x, [[620, d - 120], [1000, d - 120], [760, d + 190], [980, d + 190], [430, d + 700], [610, d + 290], [420, d + 290]], PRETO);
+  else if (qual === 'diagonais') for (let i = -4; i < 6; i++) poli(x, [[i * 260, H], [i * 260 + 110, H], [i * 260 + 760, 0], [i * 260 + 650, 0]], PRETO);
   else for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, b = a + Math.PI / 16; poli(x, [[790, 250], [790 + 2000 * Math.cos(a), 250 + 2000 * Math.sin(a)], [790 + 2000 * Math.cos(b), 250 + 2000 * Math.sin(b)]], PRETO); }
   x.restore();
 }
 
-/** O verso do Lugano: o que aquela fase É no jogo. Na carta vendida e na lembrança do Álbum, só muda o rodapé. */
-function costasDoLugano({ n, nivel, edicao }: CardPraPintar, marca: HTMLImageElement): HTMLCanvasElement {
-  const x = tela(), ed = edicaoDe(n, nivel), v = versoDoLugano(ed), cor = PALETA[ed].costas;
+/** O verso da carta que joga: o que aquela fase É no jogo. Na carta vendida e na lembrança do Álbum, só muda o rodapé. */
+function costasDaCarta(card: CardPraPintar, marca: HTMLImageElement): HTMLCanvasElement {
+  const { n, nivel, carta } = card, edicao = carta ?? card.edicao;
+  const x = tela(), ed = edDe(card), v = carta?.verso ?? versoDoLugano(ed), cor = PALETA[ed].costas;
   const escreve = (s: string, px: number, max: number, a: number, b: number, c = PRETO, fonte = IMPACTO, lado: CanvasTextAlign = 'left') => { x.fillStyle = c; x.textAlign = lado; caber(x, s, fonte, px, max); x.fillText(s, a, b); };
-  x.fillStyle = cor; x.fillRect(0, 0, W, H); estampa(x, ed);
+  x.fillStyle = cor; x.fillRect(0, 0, W, H); estampa(x, carta?.estampa ?? ESTAMPA_DO_LUGANO[ed]);
   x.strokeStyle = PRETO; x.lineWidth = 8; caminho(x, chanfro(40, 40, W - 80, H - 80, 80)); x.stroke();
   x.drawImage(marcaDe(marca, PRETO, 52), 110, 104);
-  escreve(nomeDoNivelDoCard(n, nivel).toUpperCase(), 52, 300, W - 110, 152, PRETO, IMPACTO, 'right');
+  escreve(nomeDaEdicao(ed).toUpperCase(), 52, 300, W - 110, 152, PRETO, IMPACTO, 'right');
   // Quem ele é nesta fase, com a camisa dela.
-  escreve(fichaDoCard(n, nivel).linha, 168, 620, 106, 322, PRETO, VOZ);
+  escreve(carta?.linha ?? fichaDoCard(n, nivel).linha, 168, 620, 106, 322, PRETO, VOZ);
   escreve(v.onde.toUpperCase(), 50, 620, 110, 396);
   escreve(String(v.camisa), 250, 200, W - 110, 396, PRETO, IMPACTO, 'right');
   // Força e estilo.
@@ -181,7 +188,7 @@ function costas({ n, nivel, vitoria, missao, fechado }: CardPraPintar, marca: HT
   return x.canvas;
 }
 
-function cenario(img: HTMLImageElement, foco: number): HTMLCanvasElement {
+function cenario(img: HTMLImageElement | HTMLCanvasElement, foco: number): HTMLCanvasElement {
   const x = tela(720, 900), lado = Math.min(img.width, img.height * 0.8);
   x.drawImage(img, (img.width - lado) * foco, 0, lado, img.height, 0, 0, 720, 900);
   return x.canvas;
@@ -220,15 +227,17 @@ export function criarMotor(canvas: HTMLCanvasElement, guardarQuadro = false): Mo
 
   return {
     async mostrar(c) {
-      const vez = ++pedido, f = fichaDoCard(c.n, c.nivel), ed = edicaoDe(c.n, c.nivel);
+      const vez = ++pedido, ed = edDe(c), f = c.carta ? { pessoa: c.carta.pessoa, cena: c.carta.cena, foco: 0.5, solto: true } : fichaDoCard(c.n, c.nivel);
+      // No arquivo do jogador a arte é um endereço; nos cards do Álbum, um nome em /historia-arte. Sem arte ainda, sai só a moldura.
+      const imagem = (s?: string) => (!s ? Promise.resolve(tela(8, 8).canvas) : carregar(c.carta ? s : arte(s)));
       const [cena, pessoa, img9, marca] = await Promise.all([
-        carregar(arte(f.cena)), carregar(arte(f.pessoa)), carregar('/brand/2027/nove-de-respeito.png'), carregar('/brand/olefoot-yellow-01.svg'),
+        imagem(f.cena), imagem(f.pessoa), carregar('/brand/2027/nove-de-respeito.png'), carregar('/brand/olefoot-yellow-01.svg'),
         document.fonts?.load('80px Anton').catch(() => undefined), document.fonts?.load('80px "Pirata One"').catch(() => undefined),
       ]);
       if (morto || vez !== pedido) return false;
       texturas.forEach((t) => gl.deleteTexture(t));
       const [fr, fo] = moldura(ed, marca);
-      texturas = [cenario(cena, f.foco), pessoa, nove(img9, '#fff'), fr, fo, placa(c), c.n === LUGANO && !c.fechado ? costasDoLugano(c, marca) : costas(c, marca, img9)].map(textura);
+      texturas = [cenario(cena, f.foco), pessoa, nove(img9, '#fff'), fr, fo, placa(c), c.carta || (c.n === LUGANO && !c.fechado) ? costasDaCarta(c, marca) : costas(c, marca, img9)].map(textura);
       const b = PALETA[ed].base;
       gl.uniform1f(u.tier, ed); gl.uniform1f(u.solto, f.solto ? 1 : 0); gl.uniform3f(u.base, ...([1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16) / 255) as [number, number, number]));
       pronto = true;
@@ -250,8 +259,8 @@ export function criarMotor(canvas: HTMLCanvasElement, guardarQuadro = false): Mo
 let estudio: { cv: HTMLCanvasElement; m: Motor } | null = null;
 let fila: Promise<unknown> = Promise.resolve();
 const fotos = new Map<string, Promise<string | null>>();
-export function fotoDoCard(c: CardPraPintar, larg = 480, alt = 680): Promise<string | null> {
-  const chave = JSON.stringify([c, larg, alt, LOCALE]);
+export function fotoDoCard(c: CardPraPintar, larg = 480, alt = 680, verso = false): Promise<string | null> {
+  const chave = JSON.stringify([c, larg, alt, verso, LOCALE]);
   let p = fotos.get(chave);
   if (!p) {
     p = fila.then(async () => {
@@ -263,7 +272,7 @@ export function fotoDoCard(c: CardPraPintar, larg = 480, alt = 680): Promise<str
       }
       const { cv, m } = estudio;
       await m.mostrar(c);
-      m.pintar({ ry: c.fechado ? Math.PI - 0.2 : -0.24, rx: 0.05, t: 1.2 }, larg, alt);
+      m.pintar(verso ? { ry: Math.PI, rx: 0, t: 1.2 } : { ry: c.fechado ? Math.PI - 0.2 : -0.24, rx: 0.05, t: 1.2 }, larg, alt);
       return estudio ? cv.toDataURL('image/webp', 0.9) : null;
     }).catch(() => null);
     fila = p; fotos.set(chave, p);

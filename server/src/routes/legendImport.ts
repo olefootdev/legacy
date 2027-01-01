@@ -27,6 +27,9 @@ type Currency = 'USDT' | 'OLEFOOT';
 type Tier = 1 | 2 | 3;
 
 const VALID_PHASES: readonly Phase[] = ['revelacao', 'consolidacao', 'expansao', 'apice'];
+export const FASES_DA_LENDA = VALID_PHASES;
+/** Os ids de uma lenda, um por um: com `like 'legacy-ana-%'`, mexer na Ana mexeria também na `ana-maria`. */
+export const idsDaLenda = (slug: string): string[] => VALID_PHASES.map((f) => `legacy-${slug}-${f}`);
 
 /** Defaults Panini-tier por tier (admin pode override). */
 const TIER_DEFAULTS: Record<Tier, { supply: number; priceUsdtCents: number; priceOleUnits: number; phase: Phase }> = {
@@ -55,6 +58,8 @@ interface LegendPhasePayload {
   collectionCode?: string;
   /** Título legível (ex: Campeão Brasileiro 1995). */
   collectionTitle?: string;
+  /** O desenho e os textos da carta numerada (src/album/cartaNumerada.ts). Só com `edicaoFechada`. */
+  carta?: Record<string, unknown>;
   /** Override do tier default. */
   currency?: Currency;
   priceUnitCents?: number;
@@ -104,6 +109,8 @@ interface LegendImportPayload {
   collectionKind?: string;
   sources?: string[];
   inconsistencies?: string[];
+  /** Cartas numeradas: o total nunca cresce. Exige preço e quantidade no arquivo e o SQL 20270103_cartas_numeradas. */
+  edicaoFechada?: boolean;
   /** Card da casa pra TODAS as fases (atalho — o mesmo que houseOwned em cada). */
   houseOwned?: boolean;
   phases: LegendPhasePayload[];
@@ -180,6 +187,34 @@ function validateSplit(split: unknown): { ok: true; entries: SplitEntry[] } | { 
   return { ok: true, entries };
 }
 
+const TEXTOS_DA_CARTA = ['nome', 'linha', 'letra', 'edicao', 'onde', 'tipo', 'feito', 'estampa'] as const;
+const IMAGENS_DA_CARTA = ['retrato', 'pessoa', 'cena'] as const;
+const SITE = 'https://game.olefoot.ai';
+function validarCarta(v: unknown): string | null {
+  if (v === undefined) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return 'carta must be object';
+  const c = v as Record<string, unknown>;
+  for (const k of TEXTOS_DA_CARTA) if (c[k] !== undefined && (typeof c[k] !== 'string' || (c[k] as string).length > 80)) return `carta.${k} invalid (texto de até 80 letras)`;
+  for (const k of IMAGENS_DA_CARTA) if (c[k] !== undefined && (typeof c[k] !== 'string' || !/^(https:\/\/|\/(?!\/))\S+$/.test(c[k] as string))) return `carta.${k} invalid (endereço da imagem)`;
+  if (c.edicao !== undefined && !['prata', 'rara', 'ouro', 'celeste'].includes(c.edicao as string)) return 'carta.edicao must be prata|rara|ouro|celeste';
+  if (c.marca !== undefined && (!Array.isArray(c.marca) || c.marca.length !== 3 || c.marca.some((k) => ![...ATTR_KEYS, ...ESPECIALISTAS].includes(k)))) return 'carta.marca must be 3 attributes';
+  if (c.habilidades !== undefined && (!Array.isArray(c.habilidades) || c.habilidades.length > 7 || c.habilidades.some((h) => typeof h !== 'string' || h.length > 20))) return 'carta.habilidades invalid';
+  return null;
+}
+/** Só os campos conhecidos vão para o banco, que é lido pelo site. */
+const limparCarta = (c: Record<string, unknown> = {}) =>
+  Object.fromEntries([...TEXTOS_DA_CARTA, ...IMAGENS_DA_CARTA, 'marca', 'habilidades'].filter((k) => c[k] !== undefined).map((k) => [k, c[k]]));
+
+/** A conta já vinculada não se perde quando o arquivo volta sem ela. */
+function manterContas(novo: SplitEntry[], antes: unknown): SplitEntry[] {
+  const velhas = Array.isArray(antes) ? [...(antes as SplitEntry[])] : [];
+  return novo.map((e) => {
+    if (e.user_id) return e;
+    const i = velhas.findIndex((v) => v.kind === e.kind && v.user_id);
+    return i < 0 ? e : { ...e, user_id: velhas.splice(i, 1)[0]!.user_id };
+  });
+}
+
 function validatePayload(raw: unknown): { ok: true; payload: LegendImportPayload } | { ok: false; reason: string } {
   if (!raw || typeof raw !== 'object') return { ok: false, reason: 'payload must be object' };
   const p = raw as LegendImportPayload;
@@ -215,6 +250,15 @@ function validatePayload(raw: unknown): { ok: true; payload: LegendImportPayload
     }
     const sv = validateSplit(ph.paymentSplit);
     if (!sv.ok) return { ok: false, reason: `phases[${i}].${sv.reason}` };
+    if (p.edicaoFechada === true) {
+      // Promessa a quem compra: nada de valor padrão escondido.
+      if (ph.currency !== 'USDT') return { ok: false, reason: `phases[${i}]: carta numerada é em dólar (currency USDT)` };
+      if (!Number.isInteger(ph.priceUnitCents) || ph.priceUnitCents! < 1) return { ok: false, reason: `phases[${i}].priceUnitCents required` };
+      if (!Number.isInteger(ph.initialSupply) || ph.initialSupply! < 1) return { ok: false, reason: `phases[${i}].initialSupply required` };
+      if (sv.entries.length === 0) return { ok: false, reason: `phases[${i}].paymentSplit required` };
+      const cv = validarCarta(ph.carta);
+      if (cv) return { ok: false, reason: `phases[${i}].${cv}` };
+    }
   }
   return { ok: true, payload: p };
 }
@@ -239,7 +283,7 @@ function resolvePricing(ph: LegendPhasePayload): ResolvedPricing {
   return { tier, currency, priceUnitCents, initialSupply };
 }
 
-function buildLegacyRow(slug: string, payload: LegendImportPayload, ph: LegendPhasePayload, pricing: ResolvedPricing, split: SplitEntry[]) {
+export function buildLegacyRow(slug: string, payload: LegendImportPayload, ph: LegendPhasePayload, pricing: ResolvedPricing, split: SplitEntry[]) {
   const e = ph.entity;
   // Nome puro como digitado (sem sufixo "— Fase"); os nomes já se diferenciam
   // (ex: Goncalves93/95/98). O export ainda usa stripPhaseLabel p/ saves antigos.
@@ -286,6 +330,14 @@ function buildLegacyRow(slug: string, payload: LegendImportPayload, ph: LegendPh
     beneficiary_user_id: ph.beneficiaryUserId ?? null,
     house_owned: ph.houseOwned === true || payload.houseOwned === true,
     updated_at: new Date().toISOString(),
+    // Só nas numeradas: a lenda comum continua importando mesmo num banco sem as colunas novas.
+    ...(payload.edicaoFechada === true ? {
+      edicao_fechada: true,
+      carta: { ...limparCarta(ph.carta), ...(Number.isFinite(e.num) ? { camisa: e.num } : {}) },
+      // Mudou o arquivo, o jogador aprova de novo.
+      carta_aprovada_em: null,
+      ...(typeof ph.carta?.retrato === 'string' ? { portrait_public_url: new URL(ph.carta.retrato, SITE).href } : {}),
+    } : {}),
   };
 }
 
@@ -335,13 +387,30 @@ legendImportRoutes.post('/legend-import', async (c) => {
     return c.json({ error: `payload invalid: ${validation.reason}` }, 400);
   }
 
+  // O que já existe: carta numerada vendida não muda, e a conta vinculada não se perde.
+  const numerada = validation.payload.edicaoFechada === true;
+  const antes = new Map<string, Record<string, unknown>>();
+  {
+    const ids = validation.payload.phases.map((ph) => `legacy-${slug}-${ph.phase}`);
+    const { data, error } = await sb.from('legacy_players').select('*, legacy_player_lots(sold)').in('id', ids);
+    if (error) return c.json({ error: error.message }, 500);
+    for (const l of data ?? []) antes.set(String(l.id), l as Record<string, unknown>);
+    for (const l of antes.values()) {
+      const vendidas = ((l.legacy_player_lots ?? []) as { sold: number }[]).reduce((s, x) => s + (x.sold ?? 0), 0);
+      if (l.edicao_fechada === true && !numerada) return c.json({ error: `${l.name} é carta numerada: o arquivo precisa dizer "edicaoFechada": true.` }, 409);
+      if (numerada && vendidas > 0) return c.json({ error: `${l.name} já vendeu ${vendidas}: quem comprou, comprou esta carta. Nada foi mudado.` }, 409);
+    }
+  }
+
   const cards: Record<string, unknown>[] = [];
   const lots: Record<string, unknown>[] = [];
   for (const ph of validation.payload.phases) {
     const pricing = resolvePricing(ph);
     const sv = validateSplit(ph.paymentSplit);
-    const splitEntries = sv.ok ? sv.entries : [];
+    const velha = antes.get(`legacy-${slug}-${ph.phase}`);
+    const splitEntries = manterContas(sv.ok ? sv.entries : [], velha?.payment_split);
     const row = buildLegacyRow(slug, validation.payload, ph, pricing, splitEntries);
+    row.beneficiary_user_id ??= splitEntries.find((e) => e.kind === 'player')?.user_id ?? null;
     cards.push(row);
     lots.push(buildInitialLot(row.id, pricing));
   }
@@ -354,7 +423,7 @@ legendImportRoutes.post('/legend-import', async (c) => {
 
   if (cardErr) {
     console.error('[legend-import] cards upsert error:', cardErr.message);
-    return c.json({ error: cardErr.message }, 500);
+    return c.json({ error: numerada && /edicao_fechada|carta/.test(cardErr.message) ? 'Falta rodar o SQL 20270103_cartas_numeradas.sql (uma vez só). Nada foi criado.' : cardErr.message }, 500);
   }
 
   // 2. Inserir lotes iniciais (só se ainda não existir lote 1 — preserva histórico)
@@ -520,7 +589,7 @@ legendImportRoutes.get('/legend-export', async (c) => {
   const { data: rows, error } = await sb
     .from('legacy_players')
     .select('*')
-    .like('id', `legacy-${slug}-%`);
+    .in('id', idsDaLenda(slug));
 
   if (error) {
     console.error('[legend-export] query error:', error.message);
@@ -557,6 +626,7 @@ legendImportRoutes.get('/legend-export', async (c) => {
       tier: typeof row.tier === 'number' ? (row.tier as 1 | 2 | 3) : undefined,
       collectionCode: typeof row.collection_code === 'string' ? row.collection_code : undefined,
       collectionTitle: typeof row.collection_title === 'string' ? row.collection_title : undefined,
+      carta: row.carta ? limparCarta(row.carta as Record<string, unknown>) : undefined,
       currency: (typeof row.currency === 'string' ? row.currency : 'USDT') as 'USDT' | 'OLEFOOT',
       priceUnitCents:
         typeof row.price_unit_cents === 'number' ? row.price_unit_cents : undefined,
@@ -568,7 +638,7 @@ legendImportRoutes.get('/legend-export', async (c) => {
         typeof row.beneficiary_user_id === 'string' ? row.beneficiary_user_id : undefined,
       entity: {
         name: stripPhaseLabel(typeof row.name === 'string' ? row.name : ''),
-        num: 4,
+        num: typeof (row.carta as { camisa?: unknown } | null)?.camisa === 'number' ? (row.carta as { camisa: number }).camisa : 4,
         pos: typeof row.pos === 'string' ? row.pos : 'ZAG',
         archetype: 'lenda',
         zone: 'def',
@@ -618,6 +688,7 @@ legendImportRoutes.get('/legend-export', async (c) => {
   const payload: LegendImportPayload = {
     collectionId,
     collectionKind: 'memorable',
+    ...(sorted.some((r) => (r as Record<string, unknown>).edicao_fechada === true) ? { edicaoFechada: true } : {}),
     phases,
   };
 
@@ -679,7 +750,7 @@ legendImportRoutes.post('/legend-save-links', async (c) => {
   const { data: rows, error: qErr } = await sb
     .from('legacy_players')
     .select('id')
-    .like('id', `legacy-${slug}-%`);
+    .in('id', idsDaLenda(slug));
   if (qErr) return c.json({ error: qErr.message }, 500);
   if (!rows || rows.length === 0) {
     return c.json({ error: `nenhum card pra slug=${slug} (importe primeiro)` }, 404);
@@ -688,7 +759,7 @@ legendImportRoutes.post('/legend-save-links', async (c) => {
   const { error: uErr } = await sb
     .from('legacy_players')
     .update({ payment_split: split, beneficiary_user_id: beneficiary, updated_at: new Date().toISOString() })
-    .like('id', `legacy-${slug}-%`);
+    .in('id', idsDaLenda(slug));
   if (uErr) return c.json({ error: uErr.message }, 500);
 
   return c.json({ ok: true, slug, updated: rows.length, beneficiary });

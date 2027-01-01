@@ -44,6 +44,7 @@ import { adminExpansaoRoutes } from './routes/adminExpansao.js';
 import { adminPresaleRoutes } from './routes/adminPresale.js';
 import { adminSuporteRoutes } from './routes/adminSuporte.js';
 import { revelaAdminRoutes } from './routes/revelaAdmin.js';
+import { adminCartasRoutes } from './routes/adminCartas.js';
 import { legendImportRoutes } from './routes/legendImport.js';
 import { solanaWalletRoutes } from './routes/solanaWallet.js';
 import { vaultRoutes, vaultAdminRoutes } from './routes/vault.js';
@@ -202,6 +203,7 @@ app.route('/api/admin', adminExpansaoRoutes); // ciclos, árvore, satélites, pr
 app.route('/api/admin', adminPresaleRoutes);  // torneira e vitrine da pré-venda (gate no router)
 app.route('/api/admin', adminSuporteRoutes);  // PIN travado e vendas de card (gate no router)
 app.route('/api/revela-admin', revelaAdminRoutes);
+app.route('/api/admin/cartas', adminCartasRoutes);
 app.route('/api/admin', legendImportRoutes);
 // Serviço Python /insights (e seu proxy /api/insights/*, OLEFOOT_INSIGHTS_URL)
 // APOSENTADO em 2026-10-05 — o SCOUTS calcula tudo localmente no cliente.

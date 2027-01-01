@@ -36,6 +36,8 @@ export type LegacyPlayerRow = {
   portrait_focus_y: number | null;
   portrait_zoom: number | null;
   card_supply: number | null;
+  edicao_fechada?: boolean | null;
+  carta?: { camisa?: number } | null;
   created_at: string | null;
   updated_at: string | null;
 };
@@ -131,11 +133,11 @@ export function legacyRowToPlayerEntity(row: LegacyPlayerRow): PlayerEntity {
   const strongFoot: PlayerStrongFoot | undefined =
     sf === 'right' || sf === 'left' || sf === 'both' ? sf : undefined;
   const ovr = overallFromAttributes(attrs, row.pos);
-  return createPlayer({
+  const jogador = createPlayer({
     // BUG FIX: row.id já pode vir com o prefixo "legacy-" (ex.: legacy-juca-
     // consolidacao). Sem o guard, virava "legacy-legacy-..." (id duplicado).
     id: row.id.startsWith('legacy-') ? row.id : `legacy-${row.id}`,
-    num: 99,
+    num: row.carta?.camisa ?? 99,
     name: row.name.trim(),
     pos: row.pos.trim(),
     archetype: 'lenda',
@@ -162,6 +164,7 @@ export function legacyRowToPlayerEntity(row: LegacyPlayerRow): PlayerEntity {
     legacyTeamBooster: row.team_booster ?? {},
     legacyTaughtAttributes: Array.isArray(row.taught_attributes) ? row.taught_attributes : [],
   });
+  return row.edicao_fechada ? { ...jogador, cartaNumerada: true } : jogador;
 }
 
 export async function fetchAllLegacyPlayerRows(): Promise<LegacyPlayerRow[]> {

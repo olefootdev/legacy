@@ -202,6 +202,7 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
         if (!parsed.collectionId || !Array.isArray(parsed.phases)) {
           throw new Error('JSON sem collectionId ou phases');
         }
+        if (parsed.edicaoFechada) { setError('Este arquivo é de carta numerada: use Jogadores > Criar cartas.'); return; }
         setPayload(parsed);
         // Auto-detect slug do nome do arquivo
         const fname = file.name.replace(/\.json$/, '');

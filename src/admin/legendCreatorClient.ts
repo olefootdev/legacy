@@ -8,6 +8,7 @@
 
 import { olefootApiBase } from '@/gamespirit/admin/runtimeTruth';
 import { getSupabase } from '@/supabase/client';
+import type { CartaDoArquivo } from '@/album/cartaNumerada';
 
 export type LegendPhase = 'revelacao' | 'consolidacao' | 'expansao' | 'apice';
 export type LegendCurrency = 'USDT' | 'OLEFOOT';
@@ -30,6 +31,8 @@ export interface LegendPhasePayload {
   tier?: LegendTier;
   collectionCode?: string;
   collectionTitle?: string;
+  /** Só na carta numerada. */
+  carta?: CartaDoArquivo;
   currency?: LegendCurrency;
   priceUnitCents?: number;
   initialSupply?: number;
@@ -68,6 +71,10 @@ export interface LegendPhasePayload {
 }
 
 export interface LegendImportPayload {
+  /** O nome da lenda no endereço (`legacy-<slug>-<fase>`), quando o arquivo traz. */
+  slug?: string;
+  /** Cartas numeradas: criadas em Jogadores > Criar cartas. */
+  edicaoFechada?: boolean;
   playerName?: string;
   shortName?: string;
   collectionId: string;
@@ -304,3 +311,22 @@ export function slugify(s: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 }
+
+/** Cartas numeradas (server/src/routes/adminCartas.ts): o que falta em cada uma e os três botões. */
+export interface SituacaoDaCarta {
+  id: string; nome: string; fase: LegendPhase; unidades: number | null; vendidas: number | null; centavos: number; a_venda: boolean;
+  falta: string[]; aprovada_em: string | null; ficha: string | null;
+}
+async function cartas<T>(caminho: string, corpo?: unknown): Promise<T> {
+  const res = await fetch(`${olefootApiBase()}/api/admin/cartas${caminho}`, {
+    method: corpo ? 'POST' : 'GET', headers: await authHeaders(!!corpo), ...(corpo ? { body: JSON.stringify(corpo) } : {}),
+  });
+  if (res.status === 404) throw new Error('O servidor ainda não tem essa tela: falta o deploy no Render.');
+  const b = (await res.json()) as T & { error?: string };
+  if (!res.ok || b.error) throw new Error(b.error ?? `HTTP ${res.status}`);
+  return b;
+}
+export const adminJogadoresComCartas = () => cartas<{ jogadores: { slug: string; nome: string; cartas: number; a_venda: number }[] }>('').then((r) => r.jogadores);
+export const adminSituacaoDasCartas = (slug: string) => cartas<{ cartas: SituacaoDaCarta[] }>(`/${slug}`).then((r) => r.cartas);
+export const adminMudarCartas = (slug: string, acao: 'aprovacao' | 'venda' | 'fichas', corpo: { aprovada: boolean } | { a_venda: boolean } | { fichas: Record<string, string> }) =>
+  cartas<{ cartas: SituacaoDaCarta[] }>(`/${slug}/${acao}`, corpo).then((r) => r.cartas);

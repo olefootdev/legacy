@@ -117,6 +117,8 @@ export interface PlayerEntity {
    * empresta — o servidor recusa anúncio e ela fica na venda do time.
    */
   edicaoFundacao?: boolean;
+  /** Edição numerada (docs/CARTAS-NA-SOLANA.md): uma por conta, não se revende. */
+  cartaNumerada?: boolean;
   /** País (texto livre) */
   country?: string;
   /** Pé bom */

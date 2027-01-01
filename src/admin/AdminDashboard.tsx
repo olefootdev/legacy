@@ -51,6 +51,7 @@ import { AdminGenesisPortraitsPanel } from './panels/AdminGenesisPortraitsPanel'
 import { AdminShopPanel } from './panels/AdminShopPanel';
 import { AdminMarketPanel } from './panels/AdminMarketPanel';
 import { AdminLegacyPanel } from './panels/AdminLegacyPanel';
+import { AdminCriarCartasPanel } from './panels/AdminCriarCartasPanel';
 import { AdminLegendCreatorPanel } from './panels/AdminLegendCreatorPanel';
 import { AdminContributionsPanel } from './panels/AdminContributionsPanel';
 import { AdminProfanityPanel } from './panels/AdminProfanityPanel';
@@ -101,6 +102,7 @@ type SubTabId =
   | 'genesisPortraits'
   | 'legacy'
   | 'legendCreator'
+  | 'criarCartas'
   | 'skills'
   | 'gameSpirit'
   | 'createPlayerAgents'
@@ -155,6 +157,7 @@ const TABS: { id: TabId; label: string; icon: typeof LayoutDashboard; subTabs?: 
       { id: 'playerEvolution', label: 'Evolução' },
       { id: 'genesisPortraits', label: 'Fotos Genesis' },
       { id: 'legacy', label: 'Legacy DNA' },
+      { id: 'criarCartas', label: 'Criar cartas' },
       { id: 'legendCreator', label: 'Legend Creator' },
       { id: 'contribuicoes', label: 'Contribuições' },
       { id: 'skills', label: 'Skills' },
@@ -215,6 +218,8 @@ const HASH_TO_TAB: Record<string, TabId | SubTabId> = {
   suporte: 'suporte',
   pin: 'suporte',
   legacy: 'legacy',
+  criarCartas: 'criarCartas',
+  'criar-cartas': 'criarCartas',
   legendCreator: 'legendCreator',
   'legend-creator': 'legendCreator',
   skills: 'skills',
@@ -425,6 +430,7 @@ export function AdminDashboard() {
               {tab === 'jogadores' && subTab === 'playerEvolution' ? <AdminPlayerEvolutionPanel /> : null}
               {tab === 'jogadores' && subTab === 'genesisPortraits' ? <AdminGenesisPortraitsPanel /> : null}
               {tab === 'jogadores' && subTab === 'legacy' ? <AdminLegacyPanel /> : null}
+              {tab === 'jogadores' && subTab === 'criarCartas' ? <AdminCriarCartasPanel /> : null}
               {tab === 'jogadores' && subTab === 'legendCreator' ? <AdminLegendCreatorPanel /> : null}
               {tab === 'jogadores' && subTab === 'contribuicoes' ? <AdminContributionsPanel /> : null}
               {tab === 'jogadores' && subTab === 'skills' ? <AdminSkillsPanel /> : null}

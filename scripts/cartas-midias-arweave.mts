@@ -1,9 +1,9 @@
 /**
- * Sobe imagem, vídeo e ficha das cartas do Lugano no Arweave, pelo Turbo (ArDrive), pago em SOL.
+ * Sobe imagem, vídeo e ficha das cartas de um jogador no Arweave, pelo Turbo (ArDrive), pago em SOL.
  *   npm i --no-save @ardrive/turbo-sdk@2.2.0        # só quem vai subir precisa
- *   npm run cartas:midias -- <pasta das mídias>                       # só monta e mostra as fichas
- *   npm run cartas:midias -- <pasta> <chave.json>                     # rede de TESTE (apaga em ~3 dias)
- *   npm run cartas:midias -- <pasta> <chave.json> --de-verdade        # 🔴 PARA SEMPRE, não apaga nem corrige
+ *   npm run cartas:midias -- <jogador ou arquivo.json> <pasta>        # só monta e mostra as fichas
+ *   npm run cartas:midias -- <jogador> <pasta> <chave.json>           # rede de TESTE (apaga em ~3 dias)
+ *   npm run cartas:midias -- <jogador> <pasta> <chave.json> --de-verdade # 🔴 PARA SEMPRE, não apaga nem corrige
  * A pasta vem de `npm run gerar:midias-solana`. Guarda o que já subiu em enviados-*.json: repetir não paga de novo.
  * (O Irys, que a maioria dos tutoriais usa, parou de gravar no Arweave em 01/11/2026.)
  */
@@ -11,32 +11,34 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import type { ArquivoDoJogador, FaseDoArquivo } from '../src/album/cartaNumerada';
 
 // A ficha é em português, seja qual for o idioma da máquina de quem sobe.
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'pt-BR', languages: ['pt-BR'] }, configurable: true });
-const { nomeDaHabilidade, nomeDoAtributo, versoDoLugano } = await import('../src/album/lugano');
-const EDICAO = { Prata: 1, Ouro: 2, Celeste: 3, Rara: 4 } as const;
+const { nomeDaHabilidade, nomeDoAtributo } = await import('../src/album/lugano');
+const { cartaNumerada, edicaoDaFase } = await import('../src/album/cartaNumerada');
 
 const args = process.argv.slice(2), deVerdade = args.includes('--de-verdade');
-const [pasta, arqChave] = args.filter((a) => !a.startsWith('--'));
-if (!pasta) { console.error('falta a pasta das mídias'); process.exit(1); }
+const [quem, pasta, arqChave] = args.filter((a) => !a.startsWith('--'));
+if (!quem || !pasta) { console.error('uso: <jogador ou arquivo.json> <pasta das mídias>'); process.exit(1); }
 
-const FASES = [['revelacao', 'prata', 'Prata'], ['consolidacao', 'rara', 'Rara'], ['expansao', 'ouro', 'Ouro'], ['apice', 'celeste', 'Celeste']] as const;
-const legenda = JSON.parse(readFileSync('legends/lugano/legend.json', 'utf8')).phases as {
-  phase: string; title: string; initialSupply: number; entity: { name: string; pos: string; bio: string };
-}[];
+type Fase = FaseDoArquivo & { title?: string; initialSupply: number; entity: { bio?: string } };
+const arquivo = JSON.parse(readFileSync(quem.endsWith('.json') ? quem : `legends/${quem}/legend.json`, 'utf8')) as Omit<ArquivoDoJogador, 'phases'> & { slug?: string; phases: Fase[] };
+const slug = arquivo.slug ?? quem;
+if (!/^[a-z0-9-]+$/.test(slug)) { console.error('o arquivo não diz o "slug" do jogador'); process.exit(1); }
+const FASES = arquivo.phases.map((f) => { const ed = edicaoDaFase(f); return [f, ed, ed[0]!.toUpperCase() + ed.slice(1)] as const; });
 
-function ficha(fase: string, edicao: keyof typeof EDICAO, imagem: string, video: string) {
-  const f = legenda.find((x) => x.phase === fase)!, v = versoDoLugano(EDICAO[edicao]);
+function ficha(f: Fase, edicao: string, imagem: string, video: string) {
+  const c = cartaNumerada(arquivo, f), v = c.verso;
   return {
     name: f.entity.name,
     symbol: 'OLECARTA',
-    description: `${f.entity.bio} Edição numerada de ${f.initialSupply.toLocaleString('pt-BR')} cartas do Olefoot, parceria oficial com Diego Lugano.`,
+    description: `${f.entity.bio ?? c.verso.frase} Edição numerada de ${f.initialSupply.toLocaleString('pt-BR')} cartas do Olefoot, parceria oficial com ${c.nome}.`,
     image: imagem,
     animation_url: video,
     external_url: 'https://game.olefoot.ai',
     attributes: [
-      { trait_type: 'Edição', value: edicao }, { trait_type: 'Fase', value: f.title },
+      { trait_type: 'Edição', value: edicao }, { trait_type: 'Fase', value: f.title ?? f.collectionTitle ?? c.linha },
       { trait_type: 'Posição', value: f.entity.pos }, { trait_type: 'Total', value: String(f.initialSupply) },
       // O jogador: os mesmos números do verso da carta (npm run test:verso-lugano).
       { trait_type: 'Camisa', value: String(v.camisa) }, { trait_type: 'Estilo', value: v.tipo }, { trait_type: 'Força inicial', value: String(v.forca) },
@@ -92,6 +94,6 @@ const mapa: Record<string, string> = {};
 for (const [fase, arq, ed] of FASES) {
   const img = await subir(`${arq}.jpg`, readFileSync(`${pasta}/${arq}.jpg`), 'image/jpeg');
   const vid = await subir(`${arq}.mp4`, readFileSync(`${pasta}/${arq}.mp4`), 'video/mp4');
-  mapa[`legacy-lugano-${fase}`] = await subir(`${arq} ficha`, Buffer.from(JSON.stringify(ficha(fase, ed, img, vid))), 'application/json');
+  mapa[`legacy-${slug}-${fase.phase}`] = await subir(`${arq} ficha`, Buffer.from(JSON.stringify(ficha(fase, ed, img, vid))), 'application/json');
 }
-console.log(`\n${deVerdade ? 'Cole em PERMANENTE (server/src/lib/cartas/midias.ts)' : 'Teste, não vale para a rede de verdade'}:\n${JSON.stringify(mapa, null, 2)}`);
+console.log(`\n${deVerdade ? 'Cole no painel: Jogadores > Criar cartas > O que falta' : 'Teste, não vale para a rede de verdade'}:\n${JSON.stringify(mapa, null, 2)}`);
