@@ -105,12 +105,14 @@ ok('cria as quatro', (await cria(lugano)).s === 200);
 let c = (await cartas('/lugano')).cartas;
 ok('  com a quantidade do arquivo, fora da venda', c.map((x) => x.unidades).join() === '2005,1000,500,95' && c.every((x) => !x.a_venda), c);
 ok('  retrato, preço e divisão já vieram; faltam a conta e a aprovação', c.every((x) => x.falta.join() === 'conta,aprovacao'), c);
-ok('  a divisão é a do arquivo (50/35/15, sem facilitador)', JSON.stringify((await db.query<{ p: { percent: number }[] }>(`select payment_split p from legacy_players where id='legacy-lugano-apice'`)).rows[0]!.p.map((e) => e.percent)) === '[50,35,15]');
+ok('  a divisão é a do arquivo (50/25/15 e 10 do facilitador)', JSON.stringify((await db.query<{ p: { percent: number }[] }>(`select payment_split p from legacy_players where id='legacy-lugano-apice'`)).rows[0]!.p.map((e) => e.percent)) === '[50,25,15,10]');
 ok('pôr à venda incompleta: recusado, nenhuma vai', (await cartas('/lugano/venda', { a_venda: true })).s === 500 && (await cartas('/lugano')).cartas.every((x) => !x.a_venda));
-const U = '11111111-1111-1111-1111-111111111111';
+const U = '11111111-1111-1111-1111-111111111111', FAC = '22222222-2222-2222-2222-222222222222';
+const contas = (fac: string | null) => ({ slug: 'lugano', split: lugano.phases[0].paymentSplit.map((e: { kind: string }) => ({ ...e, user_id: e.kind === 'player' ? U : e.kind === 'facilitator' ? fac : null })), beneficiary: U });
 // Quem tem nome parecido não pode ser afetado.
 await cria({ ...ler('adauto'), phases: ler('adauto').phases.slice(0, 1) }, 'lugano-sp');
-ok('vincula a conta do jogador', (await chama(legendImportRoutes, '/legend-save-links', { slug: 'lugano', split: lugano.phases[0].paymentSplit.map((e: { kind: string }) => (e.kind === 'player' ? { ...e, user_id: U } : e)), beneficiary: U })).updated === 4);
+ok('vincula só o jogador: ainda falta conta, a do facilitador', (await chama(legendImportRoutes, '/legend-save-links', contas(null))).updated === 4 && (await cartas('/lugano')).cartas.every((x) => x.falta.join() === 'conta,aprovacao'));
+ok('vincula a do facilitador: falta só a aprovação', (await chama(legendImportRoutes, '/legend-save-links', contas(FAC))).updated === 4 && (await cartas('/lugano')).cartas.every((x) => x.falta.join() === 'aprovacao'));
 ok('  sem mexer na lenda de nome parecido', (await db.query(`select 1 from legacy_players where id like 'legacy-lugano-sp-%' and beneficiary_user_id is null`)).rows.length === 1);
 ok('registra a aprovação: nada mais falta', (await cartas('/lugano/aprovacao', { aprovada: true })).cartas.every((x) => x.falta.length === 0));
 ok('salvar o arquivo de novo mantém a conta e pede nova aprovação', (await cria(lugano)).s === 200 && (await cartas('/lugano')).cartas.every((x) => x.falta.join() === 'aprovacao'));

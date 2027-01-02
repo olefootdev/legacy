@@ -20,10 +20,10 @@ Uma vez só, para todos os jogadores:
 1. Site publicado e deploy do servidor no Render.
 2. SQL `supabase/manual-patches/20270103_cartas_numeradas.sql`. A última linha tem que dizer PRONTO.
 
-Para cada jogador, no painel, **Jogadores > Criar cartas**:
-1. Abrir o arquivo dele (`legends/<jogador>/legend.json`). A tela pinta frente e verso de cada carta.
+Para cada jogador, no painel, **Jogadores > Card Creator**:
+1. Abrir o arquivo dele (`legends/<jogador>/legend.json`). A tela pinta frente e verso de cada carta, e tudo se edita ali: textos, atributos, preço, divisão, foto e enquadramento.
 2. Criar as cartas. Já nascem numeradas, com a quantidade do arquivo e fora da venda.
-3. Cumprir a lista: conta do jogador, aprovação por escrito, retrato. Arweave não impede a venda, só a ida para a Solana.
+3. Cumprir a lista: conta do jogador, conta do facilitador (quando há), aprovação por escrito, retrato. Arweave não impede a venda, só a ida para a Solana.
 4. Pôr à venda. Carta incompleta é recusada **pelo banco**. Depois da primeira venda, nada nela muda.
 
 ### O arquivo do jogador
@@ -51,7 +51,7 @@ A Solana guarda dono, número e total. A ficha com nome, história, imagem e ví
 1. `npm run gerar:midias-solana -- <jogador> <pasta>` grava imagem (1600×1600) e vídeo (6 s, em volta) de cada carta. Precisa da arte em `public/historia-arte`. A saída é arte: repositório privado.
 2. `npm run cartas:midias -- <jogador> <pasta>` mostra as fichas. Com uma chave de teste, sobe no ambiente de teste (apaga em ~3 dias, nunca vai para o Arweave).
 3. **O fundador e o jogador aprovam arte e textos, por escrito.**
-4. O fundador roda com `--de-verdade`, no computador dele, e cola o resultado no painel (Criar cartas, passo 3). Sem deploy.
+4. O fundador roda com `--de-verdade`, no computador dele, e cola o resultado no painel (Card Creator, O que falta para vender). Sem deploy.
 
 Sem o passo 4 a rede de verdade não emite: o botão não aparece. O envio usa o Turbo, da ArDrive, pago em SOL. O Irys, dos tutoriais antigos, parou de gravar no Arweave em 01/11/2026.
 

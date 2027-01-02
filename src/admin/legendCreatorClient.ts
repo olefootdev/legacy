@@ -73,7 +73,7 @@ export interface LegendPhasePayload {
 export interface LegendImportPayload {
   /** O nome da lenda no endereço (`legacy-<slug>-<fase>`), quando o arquivo traz. */
   slug?: string;
-  /** Cartas numeradas: criadas em Jogadores > Criar cartas. */
+  /** Cartas numeradas: criadas em Jogadores > Card Creator. */
   edicaoFechada?: boolean;
   playerName?: string;
   shortName?: string;

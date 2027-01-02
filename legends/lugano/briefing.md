@@ -55,15 +55,15 @@ A Celeste custa 19 vezes a Prata e não dá 19 vezes a força. Quem paga mais le
 
 ## Conta cheia (tudo vendido)
 
-10.025 + 12.000 + 12.500 + 9.025 = **US$ 43.550**, antes de taxas e impostos. A divisão do arquivo é 50% Lugano, 35% Olefoot e
-15% comunidade (mesmo padrão das outras lendas, sem facilitador). **O contrato manda**: ajustar no painel.
+10.025 + 12.000 + 12.500 + 9.025 = **US$ 43.550**, antes de taxas e impostos. A divisão do arquivo é 50% Lugano, 25% Olefoot,
+15% comunidade e 10% facilitador (o padrão das outras lendas; a conta se vincula no painel). **O contrato manda**: ajustar no painel.
 
 ## Ordem para pôr no ar
 
 1. Publicar o site (traz os desenhos novos da Prata e da Rara).
 2. Deploy do `server/` no Render: aceita a quarta fase e tira o Lugano do sorteio de boas-vindas.
 3. Rodar `supabase/manual-patches/20270103_cartas_numeradas.sql` (uma vez só, vale para todos os jogadores).
-4. Painel, Jogadores > Criar cartas: abrir `legend.json`, criar, e seguir a lista do que falta até pôr à venda.
+4. Painel, Jogadores > Card Creator: abrir `legend.json`, criar, e seguir a lista do que falta até pôr à venda.
 
 ## Antes de vender
 

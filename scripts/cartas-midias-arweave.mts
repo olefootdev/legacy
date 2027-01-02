@@ -96,4 +96,4 @@ for (const [fase, arq, ed] of FASES) {
   const vid = await subir(`${arq}.mp4`, readFileSync(`${pasta}/${arq}.mp4`), 'video/mp4');
   mapa[`legacy-${slug}-${fase.phase}`] = await subir(`${arq} ficha`, Buffer.from(JSON.stringify(ficha(fase, ed, img, vid))), 'application/json');
 }
-console.log(`\n${deVerdade ? 'Cole no painel: Jogadores > Criar cartas > O que falta' : 'Teste, não vale para a rede de verdade'}:\n${JSON.stringify(mapa, null, 2)}`);
+console.log(`\n${deVerdade ? 'Cole no painel: Jogadores > Card Creator > O que falta' : 'Teste, não vale para a rede de verdade'}:\n${JSON.stringify(mapa, null, 2)}`);

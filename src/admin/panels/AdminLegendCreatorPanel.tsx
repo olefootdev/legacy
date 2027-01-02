@@ -1,13 +1,16 @@
 /**
- * AdminLegendCreatorPanel — Wizard de tokenização de lendas.
+ * CARD CREATOR (era o Legend Creator) — o único painel de criar cards, de qualquer jogador.
  *
  * Fluxo:
- *  1. Upload do legend.json (ou começar vazio)
- *  2. Ajustar atributos / coleção / preço / split por fase
- *  3. Tokenizar → POST /api/admin/legend-import → cria 3 cards + 3 lotes
+ *  1. Abrir o arquivo do jogador, um jogador já criado, ou começar vazio
+ *  2. Ajustar atributos / coleção / preço / split / foto por fase
+ *  3. Criar → POST /api/admin/legend-import → 1 card + 1 lote por fase
+ *
+ * Dois tipos: carta NUMERADA (total fixo, desenho próprio, o que falta e a venda em src/admin/cartas,
+ * docs/CARTAS-NA-SOLANA.md) e card em LOTES (o lote esgota, o próximo nasce menor e mais caro).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   Check,
@@ -15,6 +18,7 @@ import {
   ChevronRight,
   Coins,
   Database,
+  Download,
   Link2,
   RefreshCw,
   Save,
@@ -30,6 +34,8 @@ import {
   adminGenerateAccessLink,
   adminSaveLegendLinks,
   adminImportLegend,
+  adminJogadoresComCartas,
+  adminSituacaoDasCartas,
   adminSetLegacyPortrait,
   DEFAULT_SPLIT,
   isSplitValid,
@@ -43,12 +49,18 @@ import {
   type LegendSplitEntry,
   type LegendTier,
   type PortraitFocus,
+  type SituacaoDaCarta,
 } from '../legendCreatorClient';
 import { uploadImageToPinataViaServer } from '@/media/pinataUploadClient';
 import { portraitFocusStyle } from '@/supabase/legacyPlayers';
 import { PortraitFocusEditor } from '@/admin/components/PortraitFocusEditor';
 import { GACHA_POSITIONS, positionLabelPt } from '@/entities/positionLabels';
 import type { PlayerAttributes } from '@/entities/types';
+import { problemasDoArquivo, type ArquivoDoJogador } from '@/album/cartaNumerada';
+import { fetchAllLegacyPlayerRows } from '@/supabase/legacyPlayers';
+import { RARITY_LABEL } from '@/entities/rarityLabels';
+import { ATTR_PT, CartaDaFase } from '@/admin/cartas/CartaDaFase';
+import { CartasAVenda } from '@/admin/cartas/CartasAVenda';
 import { calibrateLegendAttrs, weightedOverall, keyAttrsForPosition } from '@/admin/legendAttrCalibration';
 
 const PHASE_LABEL: Record<LegendPhase, string> = {
@@ -62,6 +74,25 @@ const ATTR_KEYS = [
   'passe', 'marcacao', 'velocidade', 'drible', 'finalizacao',
   'fisico', 'tatico', 'mentalidade', 'confianca', 'fairPlay',
 ] as const;
+
+/** Não entram na força (OVR), mas valem na partida e saem no verso da carta. */
+const ESPECIALISTAS = ['cabeceio', 'bolaParada', 'penalti'] as const;
+type QualquerAtributo = (typeof ATTR_KEYS)[number] | (typeof ESPECIALISTAS)[number];
+const FASES: LegendPhase[] = ['revelacao', 'consolidacao', 'expansao', 'apice'];
+/** rarity_label do banco → a tag do jogo. */
+const RARIDADES = [['premium', RARITY_LABEL.premium], ['raro', RARITY_LABEL.raro], ['ultra_raro', RARITY_LABEL.ultra], ['epico', RARITY_LABEL.epico], ['revelacao', RARITY_LABEL.revelacao], ['ai_plus', RARITY_LABEL.ai]] as const;
+const BONUS_DO_TIME = [['defense_pct', 'Defesa %'], ['attack_pct', 'Ataque %'], ['possession_pct', 'Posse %'], ['stamina_pct', 'Fôlego %'], ['morale', 'Moral']] as const;
+/** Ponto de partida da carta numerada: quantidade e preço por fase. */
+const NUMERADA_PADRAO: Record<LegendPhase, { tier: LegendTier; total: number; centavos: number }> = {
+  revelacao: { tier: 1, total: 2000, centavos: 500 }, consolidacao: { tier: 2, total: 1000, centavos: 1200 },
+  expansao: { tier: 3, total: 500, centavos: 2500 }, apice: { tier: 3, total: 100, centavos: 9500 },
+};
+const SITE = 'https://game.olefoot.ai';
+const semFotos = (): Record<LegendPhase, string | null> => ({ revelacao: null, consolidacao: null, expansao: null, apice: null });
+const focoPadrao = (): Record<LegendPhase, PortraitFocus> => ({
+  revelacao: { x: 0.5, y: 0, zoom: 1 }, consolidacao: { x: 0.5, y: 0, zoom: 1 }, expansao: { x: 0.5, y: 0, zoom: 1 }, apice: { x: 0.5, y: 0, zoom: 1 },
+});
+const porFase = (p: LegendPhasePayload[]) => [...p].sort((a, b) => FASES.indexOf(a.phase) - FASES.indexOf(b.phase));
 
 function emptyAttrs() {
   return {
@@ -107,16 +138,39 @@ function emptyPhase(phase: LegendPhase, tier: LegendTier): LegendPhasePayload {
   };
 }
 
-function emptyPayload(slug = ''): LegendImportPayload {
-  return {
-    collectionId: slug ? `mem-${slug}-2026` : '',
-    collectionKind: 'memorable',
+function faseNumerada(phase: LegendPhase): LegendPhasePayload {
+  const d = NUMERADA_PADRAO[phase];
+  return { ...emptyPhase(phase, d.tier), initialSupply: d.total, priceUnitCents: d.centavos };
+}
+
+function emptyPayload(slug = '', numerada = true): LegendImportPayload {
+  const base = { collectionId: slug ? `mem-${slug}-2027` : '', collectionKind: 'memorable' as const };
+  return numerada ? { ...base, edicaoFechada: true, phases: FASES.map(faseNumerada) } : {
+    ...base,
     phases: [
       emptyPhase('revelacao', 1),
       emptyPhase('consolidacao', 2),
       emptyPhase('expansao', 3),
     ],
   };
+}
+
+const NOME_DA_PARTE: Record<LegendSplitEntry['kind'], string> = { player: 'Jogador', olefoot: 'Olefoot', community: 'Comunidade', facilitator: 'Facilitador' };
+
+const divisaoNoBanco = async (slug: string) => (await adminExportLegend(slug)).payload.phases[0]?.paymentSplit ?? [];
+/** Quem está sem conta recebe a que já está vinculada no banco, na ordem. */
+function comContas(split: LegendSplitEntry[], banco: LegendSplitEntry[]): LegendSplitEntry[] {
+  const livres = banco.filter((e) => e.user_id && !split.some((s) => s.user_id === e.user_id));
+  return split.map((e) => {
+    const i = e.user_id ? -1 : livres.findIndex((v) => v.kind === e.kind);
+    return i < 0 ? e : { ...e, user_id: livres[i]!.user_id, label: livres.splice(i, 1)[0]!.label };
+  });
+}
+
+/** Na carta numerada, a foto do card faz parte da carta e o nome da frente fica gravado. */
+function prontoParaEnviar(p: LegendImportPayload, fotos: Record<LegendPhase, string | null>): LegendImportPayload {
+  if (!p.edicaoFechada) return p;
+  return { ...p, phases: p.phases.map((f) => ({ ...f, currency: 'USDT', carta: { ...f.carta, nome: f.carta?.nome ?? p.shortName ?? p.playerName ?? f.entity.name, retrato: fotos[f.phase] ?? f.carta?.retrato } })) };
 }
 
 interface Props {
@@ -134,19 +188,18 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<LegendPhase | null>('revelacao');
   /** URLs de portrait por fase (após upload bem-sucedido). */
-  const [portraits, setPortraits] = useState<Record<LegendPhase, string | null>>({
-    revelacao: null,
-    consolidacao: null,
-    expansao: null,
-    apice: null,
-  });
+  const [portraits, setPortraits] = useState<Record<LegendPhase, string | null>>(semFotos);
+  /** As fotos como estão no banco: na carta numerada, só o enquadramento delas se salva à parte. */
+  const [fotosSalvas, setFotosSalvas] = useState<Record<LegendPhase, string | null>>(semFotos);
   /** Enquadramento (ponto focal) por fase, carregado do banco. */
-  const [portraitFocus, setPortraitFocus] = useState<Record<LegendPhase, PortraitFocus>>({
-    revelacao: { x: 0.5, y: 0, zoom: 1 },
-    consolidacao: { x: 0.5, y: 0, zoom: 1 },
-    expansao: { x: 0.5, y: 0, zoom: 1 },
-    apice: { x: 0.5, y: 0, zoom: 1 },
-  });
+  const [portraitFocus, setPortraitFocus] = useState<Record<LegendPhase, PortraitFocus>>(focoPadrao);
+  /** Cartas numeradas já criadas deste jogador, com o que falta em cada uma. */
+  const [cartas, setCartas] = useState<SituacaoDaCarta[]>([]);
+  /** O que está no banco, para saber se há mudança sem salvar. */
+  const [salvo, setSalvo] = useState({ payload: '', split: '' });
+  /** Muda a cada jogador aberto: zera o que foi digitado (e-mail, link, URL) para não vazar para o próximo. */
+  const [aberto, setAberto] = useState(0);
+  const [jogadores, setJogadores] = useState<{ slug: string; nome: string; aVenda?: boolean }[]>([]);
   /** Split de pagamento ÚNICO da lenda (aplicado a todas as fases no envio). */
   const [sharedSplit, setSharedSplit] = useState<LegendSplitEntry[]>(() => [...DEFAULT_SPLIT]);
   /** Beneficiário (uuid do atleta) ÚNICO da lenda. */
@@ -156,8 +209,24 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
   const [loadingFromDb, setLoadingFromDb] = useState(false);
   const [loadSlugInput, setLoadSlugInput] = useState('');
 
-  async function handleLoadFromDb() {
-    const trimmed = loadSlugInput.trim();
+  const numerada = payload.edicaoFechada === true;
+  const vendidas = cartas.reduce((n, c) => n + (c.vendidas ?? 0), 0);
+
+  /** Quem já foi criado, para abrir com um toque. Falhou uma fonte, a outra ainda aparece. */
+  const listar = useCallback(async () => {
+    const [num, todos] = await Promise.all([adminJogadoresComCartas().catch(() => []), fetchAllLegacyPlayerRows().catch(() => [])]);
+    const mapa = new Map<string, { slug: string; nome: string; aVenda?: boolean }>();
+    for (const l of todos) {
+      const m = /^legacy-(.+)-(revelacao|consolidacao|expansao|apice)$/.exec(l.id);
+      if (m && !mapa.has(m[1]!)) mapa.set(m[1]!, { slug: m[1]!, nome: m[1]!.split('-').map((p) => p[0]?.toUpperCase() + p.slice(1)).join(' ') });
+    }
+    for (const j of num) mapa.set(j.slug, { slug: j.slug, nome: j.nome, aVenda: j.a_venda > 0 });
+    setJogadores([...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome)));
+  }, []);
+  useEffect(() => { void listar(); }, [listar]);
+
+  async function handleLoadFromDb(qual = loadSlugInput) {
+    const trimmed = qual.trim();
     if (!trimmed || !/^[a-z0-9-]+$/.test(trimmed)) {
       setError('Slug inválido pra carregar (use kebab-case)');
       return;
@@ -167,24 +236,23 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
     setLoadingFromDb(true);
     try {
       const res = await adminExportLegend(trimmed);
+      const situacao = res.payload.edicaoFechada ? await adminSituacaoDasCartas(res.slug) : [];
+      const fotos = { ...semFotos(), ...res.portraits };
+      const arquivo: LegendImportPayload = { ...res.payload, phases: porFase(res.payload.phases) };
       setSlug(res.slug);
-      setPayload(res.payload);
-      setPortraits({
-        revelacao: res.portraits.revelacao ?? null,
-        consolidacao: res.portraits.consolidacao ?? null,
-        expansao: res.portraits.expansao ?? null,
-        apice: res.portraits.apice ?? null,
-      });
-      const dfFocus = { x: 0.5, y: 0, zoom: 1 };
-      setPortraitFocus({
-        revelacao: res.portraitFocus?.revelacao ?? dfFocus,
-        consolidacao: res.portraitFocus?.consolidacao ?? dfFocus,
-        expansao: res.portraitFocus?.expansao ?? dfFocus,
-        apice: res.portraitFocus?.apice ?? dfFocus,
-      });
+      setPayload(arquivo);
+      setAberto((n) => n + 1);
+      setSaveLinksMsg(null);
+      setPortraits(fotos);
+      setFotosSalvas(fotos);
+      setCartas(situacao);
+      setPortraitFocus({ ...focoPadrao(), ...res.portraitFocus });
+      setExpanded(arquivo.phases[0]?.phase ?? null);
       // Split e beneficiário são únicos: pega os da 1ª fase (todas iguais).
       const loadedSplit = res.payload.phases.find((p) => (p.paymentSplit?.length ?? 0) > 0)?.paymentSplit;
-      setSharedSplit(loadedSplit && loadedSplit.length > 0 ? loadedSplit : [...DEFAULT_SPLIT]);
+      const divisao = loadedSplit && loadedSplit.length > 0 ? loadedSplit : [...DEFAULT_SPLIT];
+      setSharedSplit(divisao);
+      setSalvo({ payload: JSON.stringify(arquivo), split: JSON.stringify(divisao) });
       setSharedBeneficiary(res.payload.phases.find((p) => p.beneficiaryUserId)?.beneficiaryUserId ?? '');
       setIsEditing(true);
     } catch (e) {
@@ -194,28 +262,58 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
     }
   }
 
-  function handleFileUpload(file: File) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result)) as LegendImportPayload;
-        if (!parsed.collectionId || !Array.isArray(parsed.phases)) {
-          throw new Error('JSON sem collectionId ou phases');
-        }
-        if (parsed.edicaoFechada) { setError('Este arquivo é de carta numerada: use Jogadores > Criar cartas.'); return; }
-        setPayload(parsed);
-        // Auto-detect slug do nome do arquivo
-        const fname = file.name.replace(/\.json$/, '');
-        if (!slug && fname && /^[a-z0-9-]+$/.test(fname)) setSlug(fname);
-        const baseName = parsed.phases[0]?.entity?.name;
-        if (!slug && baseName) setSlug(slugify(baseName));
-        setError(null);
-        setIsEditing(false); // upload de JSON = modo criação nova (mesmo que upsert)
-      } catch (e) {
-        setError(`Arquivo inválido: ${e instanceof Error ? e.message : String(e)}`);
+  async function handleFileUpload(file: File) {
+    try {
+      const parsed = JSON.parse(await file.text()) as LegendImportPayload;
+      if (!parsed.collectionId || !Array.isArray(parsed.phases) || !parsed.phases.length) {
+        throw new Error('JSON sem collectionId ou phases');
       }
-    };
-    reader.readAsText(file);
+      // O endereço do jogador: o que o arquivo diz, senão o nome do arquivo, senão o nome dele.
+      const fname = file.name.replace(/\.json$/, '').replace(/ ?\(\d+\)$/, '');
+      const novo = parsed.slug ?? (fname !== 'legend' && /^[a-z0-9-]+$/.test(fname) ? fname : slugify(parsed.shortName ?? parsed.playerName ?? parsed.phases[0]?.entity?.name ?? ''));
+      const situacao = parsed.edicaoFechada ? await adminSituacaoDasCartas(novo) : [];
+      // Já criado: as contas vinculadas vêm do banco, porque o arquivo não guarda conta de ninguém.
+      const noBanco = situacao.length ? await divisaoNoBanco(novo) : [];
+      setSlug(novo);
+      setPayload({ ...parsed, phases: porFase(parsed.phases) });
+      setAberto((n) => n + 1);
+      // Nada do jogador que estava aberto antes pode sobrar aqui.
+      setPortraits({ ...semFotos(), ...Object.fromEntries(parsed.phases.filter((p) => p.carta?.retrato).map((p) => [p.phase, p.carta!.retrato!])) });
+      setFotosSalvas(semFotos());
+      setPortraitFocus(focoPadrao());
+      const divisao = parsed.phases.find((p) => (p.paymentSplit?.length ?? 0) > 0)?.paymentSplit;
+      setSharedSplit(comContas(divisao ?? [...DEFAULT_SPLIT], noBanco));
+      setSharedBeneficiary('');
+      setCartas(situacao);
+      setSalvo({ payload: '', split: noBanco.length ? JSON.stringify(noBanco) : '' });
+      setExpanded(parsed.phases[0]!.phase);
+      setResult(null);
+      setSaveLinksMsg(null);
+      setError(null);
+      setIsEditing(false); // upload de JSON = modo criação nova (mesmo que upsert)
+    } catch (e) {
+      setError(`Não abriu o arquivo: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  function mudarTipo(num: boolean) {
+    if (num === numerada) return;
+    // Formulário ainda em branco: troca também as quantidades e os preços sugeridos.
+    if (!slug && payload.phases.every((p) => !p.entity.name.trim())) { setPayload(emptyPayload('', num)); return; }
+    setPayload((p) => ({
+      ...p, edicaoFechada: num ? true : undefined,
+      phases: p.phases.map((f) => (num && f.currency === 'OLEFOOT' ? { ...f, currency: 'USDT', priceUnitCents: NUMERADA_PADRAO[f.phase].centavos } : f)),
+    }));
+  }
+
+  function baixarArquivo() {
+    // Sem conta nem e-mail de ninguém: o arquivo pode ser guardado e mandado.
+    const split = sharedSplit.map((e) => ({ ...e, user_id: null, label: e.label?.includes('@') ? NOME_DA_PARTE[e.kind] : e.label }));
+    const arq = { ...prontoParaEnviar(payload, portraits), slug, phases: prontoParaEnviar(payload, portraits).phases.map((f) => ({ ...f, paymentSplit: split, beneficiaryUserId: undefined })) };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(arq, null, 2)], { type: 'application/json' }));
+    a.download = `${slug || 'jogador'}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   function updatePhase(phase: LegendPhase, patch: Partial<LegendPhasePayload>) {
@@ -234,7 +332,7 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
     }));
   }
 
-  function updatePhaseAttr(phase: LegendPhase, key: (typeof ATTR_KEYS)[number], value: number) {
+  function updatePhaseAttr(phase: LegendPhase, key: QualquerAtributo, value: number) {
     setPayload((prev) => ({
       ...prev,
       phases: prev.phases.map((p) =>
@@ -279,9 +377,10 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
       // do slot player — senão o card não aparece pro atleta (bug do Marcelo).
       const playerUid = sharedSplit.find((e) => e.kind === 'player' && e.user_id)?.user_id ?? null;
       const beneficiary = sharedBeneficiary.trim() || playerUid || undefined;
+      const base = prontoParaEnviar(payload, portraits);
       const payloadToSend: LegendImportPayload = {
-        ...payload,
-        phases: payload.phases.map((ph) => ({
+        ...base,
+        phases: base.phases.map((ph) => ({
           ...ph,
           paymentSplit: sharedSplit,
           beneficiaryUserId: beneficiary,
@@ -296,12 +395,19 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
         const url = portraits[ph.phase];
         if (!url) continue;
         try {
-          await adminSetLegacyPortrait(`legacy-${slug}-${ph.phase}`, url, undefined, portraitFocus[ph.phase]);
+          await adminSetLegacyPortrait(`legacy-${slug}-${ph.phase}`, new URL(url, SITE).href, undefined, portraitFocus[ph.phase]);
         } catch (err) {
           console.warn('[legend] retrato não salvo:', ph.phase, err);
         }
       }
       setResult(res);
+      setFotosSalvas(portraits);
+      const divisao = numerada ? comContas(sharedSplit, await divisaoNoBanco(slug)) : sharedSplit;
+      setSharedSplit(divisao);
+      setSalvo({ payload: JSON.stringify(payload), split: JSON.stringify(divisao) });
+      setIsEditing(true);
+      if (numerada) setCartas(await adminSituacaoDasCartas(slug));
+      void listar();
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -318,10 +424,18 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
       setSaveLinksMsg('Slug inválido.');
       return;
     }
+    // Mudar quanto cada um recebe é mudar a carta: passa pelo salvar, que pede a aprovação de novo.
+    const quanto = (x: LegendSplitEntry[]) => x.map((e) => `${e.kind}:${e.percent}`).join();
+    if (numerada && salvo.split && quanto(JSON.parse(salvo.split) as LegendSplitEntry[]) !== quanto(sharedSplit)) {
+      setSaveLinksMsg(vendidas > 0 ? '✗ Já vendeu: a divisão não muda mais.' : '✗ Você mudou a porcentagem: use Revisar e salvar, no fim da página.');
+      return;
+    }
     setSavingLinks(true);
     try {
       const res = await adminSaveLegendLinks(slug, sharedSplit, sharedBeneficiary.trim() || undefined);
       setSaveLinksMsg(`✓ vínculo salvo em ${res.updated} card(s)${res.beneficiary ? '' : ' — sem beneficiário'}`);
+      setSalvo((v) => ({ ...v, split: JSON.stringify(sharedSplit) }));
+      if (numerada) setCartas(await adminSituacaoDasCartas(slug));
     } catch (e) {
       setSaveLinksMsg(`✗ ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -333,25 +447,27 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
     () => !submitting && slug.length > 0 && payload.phases.every((p) => p.entity.name.trim().length > 0),
     [submitting, slug, payload.phases],
   );
+  const emBranco = payload.phases.every((p) => !p.entity.name.trim());
+  const problemas = useMemo(() => (numerada && !emBranco ? problemasDoArquivo(payload as ArquivoDoJogador) : []), [numerada, emBranco, payload]);
+  const mudancas = salvo.payload !== JSON.stringify(payload) || salvo.split !== JSON.stringify(sharedSplit);
 
   return (
     <div className="space-y-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-white">Legend Creator</h2>
-          <p className="text-sm text-white/60">
-            Tokeniza lendas reais: pesquisa (skill) → 3 fases → lotes Panini → split 4-way.
-          </p>
+          <h2 className="text-xl font-bold text-white">Card Creator</h2>
+          <p className="text-sm text-white/60">Todo card de jogador nasce aqui, do arquivo à venda.</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           {/* Carregar do banco (edição) */}
           <div className="flex items-end gap-1">
             <label className="flex flex-col gap-1 text-xs">
               <span className="font-semibold uppercase tracking-wider text-white/60">
-                Carregar slug do banco
+                Abrir jogador já criado
               </span>
               <input
                 type="text"
+                list="jogadores-criados"
                 placeholder="marcelo-goncalves"
                 value={loadSlugInput}
                 onChange={(e) => setLoadSlugInput(e.target.value)}
@@ -378,14 +494,14 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
 
           <label className="inline-flex items-center gap-2 cursor-pointer rounded-md border border-white/20 bg-neon-yellow/10 px-3 py-2 text-sm font-semibold text-neon-yellow hover:bg-neon-yellow/20">
             <Upload size={16} className="text-neon-yellow" />
-            Upload legend.json
+            Abrir arquivo do jogador
             <input
               type="file"
               accept="application/json"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                if (f) handleFileUpload(f);
+                if (f) void handleFileUpload(f);
                 e.target.value = '';
               }}
             />
@@ -393,12 +509,39 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
         </div>
       </header>
 
+      <datalist id="jogadores-criados">{jogadores.map((j) => <option key={j.slug} value={j.slug}>{j.nome}</option>)}</datalist>
+      {jogadores.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {jogadores.map((j) => (
+            <button key={j.slug} type="button" disabled={loadingFromDb || submitting} onClick={() => void handleLoadFromDb(j.slug)}
+              className={`min-h-11 rounded-md border px-3 text-sm font-semibold text-white disabled:opacity-40 ${j.slug === slug ? 'border-neon-yellow' : 'border-white/20 hover:bg-white/10'}`}>
+              {j.nome}{j.aVenda !== undefined && <span className="ml-2 font-normal text-white/60">{j.aVenda ? 'à venda' : 'fora da venda'}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Tipo do card */}
+      <section className="rounded-lg border border-white/20 bg-deep-black/60 p-4">
+        <h3 className="text-sm font-semibold uppercase tracking-wider text-white">Tipo</h3>
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {([[true, 'Carta numerada', 'Total fixo, que nunca cresce. Tem frente e verso próprios e pode ir para a Solana.'], [false, 'Card em lotes', 'Quando um lote esgota, abre outro menor e 25% mais caro.']] as const).map(([num, nome, diz]) => (
+            <button key={nome} type="button" aria-pressed={numerada === num} disabled={cartas.length > 0} onClick={() => mudarTipo(num)}
+              className={`min-h-11 rounded-md border p-3 text-left disabled:cursor-not-allowed ${numerada === num ? 'border-neon-yellow bg-neon-yellow/10' : 'border-white/20 hover:bg-white/5 disabled:opacity-40'}`}>
+              <b className="text-sm text-white">{nome}</b><span className="block text-xs text-white/60">{diz}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {isEditing && (
         <div className="flex items-center gap-2 rounded border border-neon-yellow/40 bg-neon-yellow/10 p-3 text-sm text-neon-yellow">
           <Database size={16} className="text-neon-yellow" />
           <span>
-            Editando <b>{slug}</b> do banco. As alterações serão salvas como UPSERT no card e no
-            lote 1 inicial. <span className="text-white/70">Lotes em andamento (≥ 2) não são afetados.</span>
+            Editando <b>{slug}</b>.{' '}
+            {vendidas > 0 ? `Já vendeu ${vendidas}: esta edição não muda mais. Só as contas e o enquadramento da foto.`
+              : numerada ? 'Salvar tira as cartas da venda e pede a aprovação do jogador de novo.'
+                : <>Salvar atualiza o card e o lote 1, e tira o card do mercado até você listar de novo. <span className="text-white/70">Lotes em andamento (≥ 2) não são afetados.</span></>}
           </span>
         </div>
       )}
@@ -422,22 +565,22 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
         </div>
       </section>
 
-      {/* Split de pagamento — ÚNICO pra lenda inteira (vale pras 3 coleções) */}
+      {/* Split de pagamento — ÚNICO pra lenda inteira (vale pra todas as coleções) */}
       <section className="rounded-lg border border-amber-400/30 bg-amber-500/[0.04] p-4 space-y-3">
         <div>
           <h3 className="text-sm font-semibold uppercase tracking-wider text-amber-200">
             Split de pagamento (vale pra todas as coleções)
           </h3>
           <p className="text-[11px] text-white/45">
-            Preenche uma vez — aplica nas 3 fases no envio. Soma 100%, até 5 facilitadores.
+            Preenche uma vez — aplica em todas as fases no envio. Soma 100%, até 5 facilitadores.
           </p>
         </div>
-        <SplitEditor split={sharedSplit} onChange={setSharedSplit} />
+        <SplitEditor key={aberto} split={sharedSplit} onChange={setSharedSplit} />
         <LabeledInput
           label="Beneficiary user id (uuid do atleta — opcional; sai do split se vazio)"
           value={sharedBeneficiary}
           onChange={setSharedBeneficiary}
-          placeholder="uuid de auth.users (vale pras 3 fases)"
+          placeholder="uuid de auth.users (vale pra todas as fases)"
         />
         <div className="flex items-center gap-2">
           <button
@@ -462,9 +605,15 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
       <section className="space-y-3">
         {payload.phases.map((ph) => (
           <PhaseEditor
-            key={ph.phase}
+            key={`${aberto}-${ph.phase}`}
             phase={ph}
+            arquivo={payload}
             slug={slug}
+            numerada={numerada}
+            travada={numerada && vendidas > 0}
+            urlSalva={fotosSalvas[ph.phase]}
+            aoTirar={payload.phases.length > 1 && !cartas.some((c) => c.fase === ph.phase) && !isEditing
+              ? () => setPayload((p) => ({ ...p, phases: p.phases.filter((f) => f.phase !== ph.phase) })) : undefined}
             portraitUrl={portraits[ph.phase]}
             onPortraitUploaded={(url) =>
               setPortraits((prev) => ({ ...prev, [ph.phase]: url }))
@@ -480,7 +629,21 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
             onChangeAttr={(k, v) => updatePhaseAttr(ph.phase, k, v)}
           />
         ))}
+        {vendidas === 0 && payload.phases.length < FASES.length && (
+          <div className="flex flex-wrap gap-2">
+            {FASES.filter((f) => !payload.phases.some((p) => p.phase === f)).map((f) => (
+              <button key={f} type="button" className="min-h-11 rounded-md border border-dashed border-white/25 px-3 text-sm font-semibold text-white/80 hover:bg-white/5"
+                onClick={() => { setPayload((p) => ({ ...p, phases: porFase([...p.phases, numerada ? faseNumerada(f) : emptyPhase(f, NUMERADA_PADRAO[f].tier)]) })); setExpanded(f); }}>
+                + Fase {PHASE_LABEL[f]}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
+
+      {numerada && cartas.length > 0 && (
+        <CartasAVenda slug={slug} cartas={cartas} split={sharedSplit} mudancas={vendidas === 0 && mudancas} aoMudar={(c) => { setCartas(c); void listar(); }} />
+      )}
 
       {/* CTA */}
       <section className="sticky bottom-4 z-10 rounded-lg border border-white/20 bg-deep-black/95 p-4 backdrop-blur">
@@ -506,15 +669,26 @@ export function AdminLegendCreatorPanel({ defaultSlug = '' }: Props) {
             </ul>
           </div>
         )}
+        {problemas.length > 0 && (
+          <details className="mb-3 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+            <summary className="cursor-pointer font-semibold">{problemas.length === 1 ? '1 coisa para corrigir' : `${problemas.length} coisas para corrigir`}</summary>
+            <ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5">{problemas.map((p) => <li key={p}>{p}</li>)}</ul>
+          </details>
+        )}
+        <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={baixarArquivo} disabled={emBranco} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-white/20 px-4 text-sm font-semibold text-white disabled:opacity-40">
+          <Download size={16} />Baixar arquivo
+        </button>
         <button
           type="button"
           onClick={() => { setError(null); setResult(null); if (canSubmit) setShowPreview(true); }}
-          disabled={!canSubmit}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-neon-yellow px-4 py-3 font-bold text-deep-black transition hover:bg-neon-yellow/90 disabled:opacity-40"
+          disabled={!canSubmit || problemas.length > 0 || (numerada && vendidas > 0)}
+          className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md bg-neon-yellow px-4 py-3 font-bold text-deep-black transition hover:bg-neon-yellow/90 disabled:opacity-40"
         >
           {isEditing ? <Save size={20} className="text-deep-black" /> : <Coins size={20} className="text-deep-black" />}
-          {isEditing ? 'Revisar e salvar' : 'Revisar e tokenizar'}
+          {isEditing ? 'Revisar e salvar' : 'Revisar e criar'}
         </button>
+        </div>
       </section>
 
       {showPreview && (
@@ -566,7 +740,7 @@ function TokenizePreview({
   if (splitSum !== 100) warnings.push(`Split soma ${splitSum}% (precisa 100%)`);
   if (!effectiveBeneficiary) warnings.push('Jogador não vinculado — o atleta não recebe nem vê o card no playervip. Vincule o e-mail dele no split.');
   for (const e of split) {
-    if (e.kind === 'facilitator' && !e.user_id) warnings.push('Facilitador sem conta vinculada — os 10% dele não caem. Vincule o e-mail no split.');
+    if (e.kind === 'facilitator' && !e.user_id) warnings.push(`Facilitador sem conta vinculada — os ${e.percent}% dele não caem. Vincule o e-mail no split.`);
   }
   for (const ph of phases) {
     if (!ph.collectionCode?.trim()) warnings.push(`${PHASE_LABEL[ph.phase]}: sem collection_code`);
@@ -644,7 +818,7 @@ function TokenizePreview({
           </button>
           <button type="button" onClick={onConfirm} disabled={submitting}
             className="flex-[2] rounded bg-neon-yellow px-4 py-2.5 text-sm font-black uppercase tracking-wider text-deep-black hover:bg-neon-yellow/90 disabled:opacity-40">
-            {submitting ? (isEditing ? 'Salvando…' : 'Criando…') : isEditing ? 'Confirmar e salvar' : 'Confirmar e criar os 3 cards'}
+            {submitting ? (isEditing ? 'Salvando…' : 'Criando…') : isEditing ? 'Confirmar e salvar' : `Confirmar e criar ${phases.length === 1 ? 'o card' : `os ${phases.length} cards`}`}
           </button>
         </div>
       </div>
@@ -762,12 +936,6 @@ function PriceField({
   );
 }
 
-const ATTR_PT: Record<string, string> = {
-  passe: 'Passe', marcacao: 'Marcação', velocidade: 'Velocidade', drible: 'Drible',
-  finalizacao: 'Finalização', fisico: 'Físico', tatico: 'Tático', mentalidade: 'Mentalidade',
-  confianca: 'Confiança', fairPlay: 'Fair Play',
-};
-
 /** Barras dos 10 atributos, com ★ nos que definem a posição. Só leitura. */
 function AttrBars({ attrs, pos }: { attrs: Record<string, number>; pos: string }) {
   const key = new Set<string>(keyAttrsForPosition(pos));
@@ -799,11 +967,18 @@ function AttrBars({ attrs, pos }: { attrs: Record<string, number>; pos: string }
 }
 
 function PhaseEditor({
-  phase, slug, portraitUrl, onPortraitUploaded, portraitFocus, onPortraitFocusChange,
+  phase, arquivo, slug, numerada, travada, urlSalva, aoTirar, portraitUrl, onPortraitUploaded, portraitFocus, onPortraitFocusChange,
   expanded, onToggle, onChange, onChangeEntity, onChangeAttr,
 }: {
   phase: LegendPhasePayload;
+  arquivo: LegendImportPayload;
   slug: string;
+  numerada: boolean;
+  /** Já vendeu: a carta não muda. */
+  travada: boolean;
+  urlSalva: string | null;
+  /** Tira a fase do arquivo; ausente quando ela já existe no banco. */
+  aoTirar?: () => void;
   portraitUrl: string | null;
   onPortraitUploaded: (url: string | null) => void;
   portraitFocus: PortraitFocus;
@@ -812,8 +987,10 @@ function PhaseEditor({
   onToggle: () => void;
   onChange: (patch: Partial<LegendPhasePayload>) => void;
   onChangeEntity: (patch: Partial<LegendPhasePayload['entity']>) => void;
-  onChangeAttr: (k: (typeof ATTR_KEYS)[number], v: number) => void;
+  onChangeAttr: (k: QualquerAtributo, v: number) => void;
 }) {
+  const noJogo = weightedOverall(phase.entity.attrs as unknown as PlayerAttributes, phase.entity.pos);
+  const bonus = phase.entity.legacyTeamBooster ?? {};
   return (
     <div className="rounded-lg border border-white/20 bg-deep-black/40 overflow-hidden">
       <button
@@ -833,7 +1010,7 @@ function PhaseEditor({
           )}
           {phase.tier && (
             <span className="text-xs text-white/70">
-              · Tier {phase.tier} · {phase.initialSupply}× {fmtPrice(phase.priceUnitCents, phase.currency)}
+              · {numerada ? '' : `Tier ${phase.tier} · `}{phase.initialSupply}× {fmtPrice(phase.priceUnitCents, phase.currency)}
             </span>
           )}
         </div>
@@ -843,6 +1020,7 @@ function PhaseEditor({
       </button>
       {expanded && (
         <div className="border-t border-white/20 p-4 space-y-4">
+          {numerada && <CartaDaFase arquivo={arquivo} fase={phase} slug={slug} travada={travada} aoMudar={(carta) => onChange({ carta })} />}
           {/* Identidade da fase */}
           <fieldset className="space-y-2">
             <legend className="text-xs font-semibold uppercase tracking-wider text-white/60">
@@ -881,6 +1059,18 @@ function PhaseEditor({
                 onChange={(v) => onChangeEntity({ strongFoot: v })}
                 placeholder="direito"
               />
+              {numerada && <LabeledNumber label="Número da camisa" value={phase.entity.num ?? 0} onChange={(v) => onChangeEntity({ num: v })} min={1} max={99} />}
+              <LabeledInput label="País" value={phase.entity.country ?? ''} onChange={(v) => onChangeEntity({ country: v })} placeholder="Brasil" />
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="font-semibold uppercase tracking-wider text-white/60">Raridade no jogo</span>
+                <select value={phase.entity.rarity ?? 'premium'} onChange={(e) => onChangeEntity({ rarity: e.target.value })}
+                  className="rounded border border-white/25 bg-deep-black px-2 py-1.5 text-sm text-white focus:border-neon-yellow focus:outline-none">
+                  {!RARIDADES.some(([v]) => v === (phase.entity.rarity ?? 'premium')) && <option value={phase.entity.rarity}>{phase.entity.rarity}</option>}
+                  {RARIDADES.map(([v, nome]) => <option key={v} value={v}>{nome}</option>)}
+                </select>
+              </label>
+              <LabeledNumber label="Ano de início" value={phase.yearStart ?? 0} onChange={(v) => onChange({ yearStart: v || undefined })} />
+              <LabeledNumber label="Ano final" value={phase.yearEnd ?? 0} onChange={(v) => onChange({ yearEnd: v || undefined })} />
             </div>
             <LabeledInput
               label="Bio (1-2 linhas)"
@@ -901,6 +1091,9 @@ function PhaseEditor({
             <PortraitUploader
               slug={slug}
               phase={phase.phase}
+              naCarta={numerada}
+              urlSalva={urlSalva}
+              travada={travada}
               currentUrl={portraitUrl}
               currentFocus={portraitFocus}
               onUploaded={onPortraitUploaded}
@@ -938,7 +1131,11 @@ function PhaseEditor({
               <button
                 type="button"
                 onClick={() => onChangeEntity({
-                  attrs: calibrateLegendAttrs(phase.entity.pos, phase.phase, phase.entity.mintOverall ?? 70),
+                  attrs: {
+                    ...calibrateLegendAttrs(phase.entity.pos, phase.phase, phase.entity.mintOverall ?? 70),
+                    // Os três especialistas não entram na força: ficam como estão.
+                    ...Object.fromEntries(ESPECIALISTAS.filter((k) => phase.entity.attrs[k] !== undefined).map((k) => [k, phase.entity.attrs[k]!])),
+                  },
                 })}
                 className="inline-flex items-center gap-1.5 rounded bg-cyan-500 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-black hover:bg-cyan-400"
                 title="Distribui os atributos pela posição e fase de vida pra bater o OVR alvo"
@@ -950,16 +1147,21 @@ function PhaseEditor({
               </span>
             </div>
 
+            {phase.entity.mintOverall !== undefined && phase.entity.mintOverall !== noJogo && (
+              <p className="text-sm text-amber-200">O card diz força {phase.entity.mintOverall}, mas no jogo esses atributos dão {noJogo}.{' '}
+                <button type="button" className="min-h-11 font-bold underline" onClick={() => onChangeEntity({ mintOverall: noJogo })}>Usar {noJogo}</button></p>
+            )}
+
             {/* Barras: * = atributo-chave da posição (o que define o jogador). */}
             <AttrBars attrs={phase.entity.attrs} pos={phase.entity.pos} />
 
             <details className="text-xs">
               <summary className="cursor-pointer text-white/45 hover:text-white/70">Editar números à mão</summary>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {ATTR_KEYS.map((k) => (
+                {[...ATTR_KEYS, ...ESPECIALISTAS].map((k) => (
                   <LabeledNumber
                     key={k}
-                    label={k}
+                    label={`${ATTR_PT[k] ?? k}${phase.entity.attrs[k] === undefined ? ' (automático)' : ''}`}
                     value={phase.entity.attrs[k] ?? 0}
                     onChange={(v) => onChangeAttr(k, Math.max(0, Math.min(99, v)))}
                     min={0}
@@ -968,6 +1170,18 @@ function PhaseEditor({
                 ))}
               </div>
             </details>
+
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-white/60">Bônus que ele dá ao time</span>
+              <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {BONUS_DO_TIME.map(([k, nome]) => (
+                  <LabeledNumber key={k} label={nome} value={bonus[k] ?? 0} min={0} max={10} onChange={(v) => {
+                    const novo = { ...bonus }; if (v > 0) novo[k] = Math.min(10, v); else delete novo[k];
+                    onChangeEntity({ legacyTeamBooster: novo });
+                  }} />
+                ))}
+              </div>
+            </div>
           </fieldset>
 
           {/* Coleção & preço */}
@@ -994,8 +1208,8 @@ function PhaseEditor({
               />
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-semibold uppercase tracking-wider text-white/60">Currency</span>
+              {!numerada && <label className="flex flex-col gap-1 text-xs">
+                <span className="font-semibold uppercase tracking-wider text-white/60">Moeda</span>
                 <select
                   value={phase.currency ?? 'USDT'}
                   onChange={(e) => {
@@ -1009,25 +1223,26 @@ function PhaseEditor({
                   <option value="USDT">USDT (US$)</option>
                   <option value="OLEFOOT">OLEFOOT (unidades)</option>
                 </select>
-              </label>
+              </label>}
               <PriceField
                 currency={(phase.currency ?? 'USDT') as LegendCurrency}
                 priceUnitCents={phase.priceUnitCents ?? 0}
                 onChange={(v) => onChange({ priceUnitCents: v })}
               />
               <LabeledNumber
-                label="Supply inicial (lote 1)"
+                label={numerada ? 'Total de cartas' : 'Quantidade do lote 1'}
                 value={phase.initialSupply ?? 0}
                 onChange={(v) => onChange({ initialSupply: v })}
               />
             </div>
             <p className="text-[11px] text-white/40">
-              Lotes seguintes: 50% do supply e +25% no preço, automático.
+              {numerada ? 'Este total nunca cresce. Depois da primeira venda, nada muda.' : 'Lotes seguintes: 50% da quantidade e +25% no preço, automático.'}
             </p>
           </fieldset>
 
           {/* Split de pagamento e beneficiário são ÚNICOS por lenda — editados
               no topo do wizard, não por fase. */}
+          {aoTirar && <button type="button" className="min-h-11 text-sm text-white/60 underline" onClick={aoTirar}>Tirar esta fase</button>}
         </div>
       )}
     </div>
@@ -1068,10 +1283,14 @@ function TaglineField({
 }
 
 function PortraitUploader({
-  slug, phase, currentUrl, currentFocus, onUploaded, onFocusChange,
+  slug, phase, naCarta, urlSalva, travada, currentUrl, currentFocus, onUploaded, onFocusChange,
 }: {
   slug: string;
   phase: LegendPhase;
+  /** Carta numerada: trocar a foto muda a carta, então ela só vai ao banco no Salvar, que pede nova aprovação. */
+  naCarta: boolean;
+  urlSalva: string | null;
+  travada: boolean;
   currentUrl: string | null;
   currentFocus: PortraitFocus;
   onUploaded: (url: string | null) => void;
@@ -1102,7 +1321,7 @@ function PortraitUploader({
     setSavingFocus(true);
     setFocusSaved(false);
     try {
-      await adminSetLegacyPortrait(legacyPlayerId, workingUrl, undefined, currentFocus);
+      await adminSetLegacyPortrait(legacyPlayerId, new URL(workingUrl, SITE).href, undefined, currentFocus);
       onUploaded(workingUrl);
       setUrlInput('');
       setFocusSaved(true);
@@ -1136,7 +1355,7 @@ function PortraitUploader({
       });
       if (upload.ok === true) {
         // 2) Persiste a URL pública no row de legacy_players.
-        await adminSetLegacyPortrait(legacyPlayerId, upload.media.publicUrl, undefined, currentFocus);
+        if (!naCarta) await adminSetLegacyPortrait(legacyPlayerId, upload.media.publicUrl, undefined, currentFocus);
         onUploaded(upload.media.publicUrl);
       } else {
         const failMsg = (upload as { error: string }).error || 'Falha no upload';
@@ -1175,7 +1394,7 @@ function PortraitUploader({
         </span>
         <label
           className={`inline-flex items-center justify-center gap-2 cursor-pointer rounded border border-white/20 bg-neon-yellow/10 px-3 py-2 text-center font-semibold text-neon-yellow hover:bg-neon-yellow/20 ${
-            uploading || !legacyPlayerId ? 'pointer-events-none opacity-40' : ''
+            uploading || travada || !legacyPlayerId ? 'pointer-events-none opacity-40' : ''
           }`}
         >
           {uploading ? (
@@ -1199,7 +1418,7 @@ function PortraitUploader({
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
-            disabled={uploading || !legacyPlayerId}
+            disabled={uploading || travada || !legacyPlayerId}
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -1224,7 +1443,7 @@ function PortraitUploader({
 
       {/* Colar URL já hospedada (Pinata/IPFS) — sem upload da máquina.
           O preview aparece assim que a URL é válida (não precisa salvar primeiro). */}
-      <div className="flex items-center gap-2">
+      {!travada && <div className="flex items-center gap-2">
         <Link2 size={14} className="shrink-0 text-cyan-300" />
         <input
           type="url"
@@ -1241,7 +1460,7 @@ function PortraitUploader({
           placeholder="Cola a URL do Pinata/IPFS…"
           className="min-w-0 flex-1 rounded border border-white/15 bg-black/40 px-2.5 py-1.5 font-mono text-xs text-white/90 placeholder:text-white/30 focus:border-cyan-400 focus:outline-none"
         />
-      </div>
+      </div>}
 
       {/* Enquadramento (ponto focal) — card + token. Aparece com a URL colada. */}
       {workingUrl && (
@@ -1254,14 +1473,14 @@ function PortraitUploader({
             onChange={(x, y, zoom) => onFocusChange({ x, y, zoom })}
           />
           <div className="mt-2 flex items-center gap-2">
-            <button
+            {naCarta && workingUrl !== urlSalva ? <span className="text-xs text-white/60">A foto e o enquadramento vão junto quando você criar ou salvar as cartas.</span> : <button
               type="button"
               onClick={() => void handleSaveFocus()}
               disabled={savingFocus || !legacyPlayerId}
               className="inline-flex items-center gap-1.5 rounded bg-neon-yellow px-3 py-1.5 text-xs font-black uppercase text-black hover:brightness-110 disabled:opacity-50"
             >
-              <Save size={13} /> {savingFocus ? 'Salvando…' : 'Salvar foto + enquadramento'}
-            </button>
+              <Save size={13} /> {savingFocus ? 'Salvando…' : naCarta ? 'Salvar enquadramento' : 'Salvar foto + enquadramento'}
+            </button>}
             {!legacyPlayerId && (
               <span className="text-[11px] text-amber-300">defina o slug pra salvar</span>
             )}
@@ -1375,11 +1594,11 @@ function SplitEditor({
       {split.map((e, i) => (
         <div key={i} className="flex flex-wrap items-end gap-2 rounded border border-white/20 bg-white/[0.04] p-2">
           <div className="flex flex-col gap-1 text-xs">
-            <span className="font-semibold uppercase tracking-wider text-white/60">Kind</span>
-            <span className="rounded border border-white/30 bg-white/10 px-2 py-1 text-sm font-semibold text-white">{e.kind}</span>
+            <span className="font-semibold uppercase tracking-wider text-white/60">Quem</span>
+            <span className="rounded border border-white/30 bg-white/10 px-2 py-1 text-sm font-semibold text-white">{NOME_DA_PARTE[e.kind]}</span>
           </div>
           <LabeledInput
-            label="Label"
+            label="Nome"
             value={e.label ?? ''}
             onChange={(v) => updateEntry(i, { label: v })}
           />
@@ -1392,7 +1611,7 @@ function SplitEditor({
           />
           {(e.kind === 'player' || e.kind === 'facilitator') && (
             <div className="flex flex-col gap-1 text-xs">
-              <span className="font-semibold uppercase tracking-wider text-white/60">User</span>
+              <span className="font-semibold uppercase tracking-wider text-white/60">Conta</span>
               <div className="flex items-center gap-1">
                 <input
                   type="email"

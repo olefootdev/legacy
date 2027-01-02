@@ -27,7 +27,7 @@ npm run test:uma-verdade    # Fase 0: 0 gols no aparelho + 200 partidas placar =
 npm run test:respeito       # Respeito (docs/RESPEITO.md): 47 medalhas, 9 níveis, nada comprado conta, sobrevive à virada
 npm run estudo:respeito     # quanto cada coisa paga de EXP hoje e em quantos dias cada nível chega
 npm run test:lancamento       # jogo fechado até 03/01/2027 10:10 BRT: porta do site, do servidor e do banco (docs/OLEFOOT-ENGAJADO.md §8)
-npm run test:criar-cartas      # CRIAR CARTAS de qualquer jogador (painel Jogadores > Criar cartas): arquivo → carta → o que falta → venda, rotas reais num banco descartável
+npm run test:criar-cartas      # CRIAR CARTAS de qualquer jogador (painel Jogadores > Card Creator): arquivo → carta → o que falta → venda, rotas reais num banco descartável
 npm run test:cartas-numeradas  # cartas numeradas (docs/CARTAS-NA-SOLANA.md): Pix segura a vaga, pagar dá o número, nunca a 96ª
 npm run test:carta-na-rede     # a carta na Solana, numa Solana local com o programa oficial (sem dinheiro)
 npm run test:verso-lugano      # o verso das cartas do Lugano (src/album/lugano.ts) × legend.json × skills.py: número, habilidade e bônus são os do jogo
